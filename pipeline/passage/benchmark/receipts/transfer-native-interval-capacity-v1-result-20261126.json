@@ -1,0 +1,1178 @@
+{
+  "kind": "passage_native_interval_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "native_interval_capacity_pass",
+  "reason": "Corrected native16Hz interval capacity passes. All 18 admitted sources reuse bound predicted masks/credit; anonymous full groups, full plus contiguous fragments, exact-owner paths, and visible/credited role/root controls retain identical 20/22 truths, straight 10/12 and close 7/8; historical 10/10 including counterflow 4/4 and retreat-arm crossings 2/2. Two misses are straight-03 first actor with no outside view. No fragmentation expansion gain. Full groups generate 230 proposals, 102 eligible; combined 248/111; exact-owner 52/29. Four standalone-negative full-group proposals are different-owner; no exact-owner negative proposals. Coarse continuation alternative on 76/102 eligible full-group proposals has same-owner credit; not a hard veto. Privileged exact conflict recurrence on frozen candidates: full-group maximum 43 across 18 scenes, same-owner-only maximum 35, true capacity 20. Exact-owner grouped maximum 20 even without cross-role owner restriction, all 20 representable truths; cardinality alone may still choose wrong pairs, direction or timing. Extra same-owner event capacity in nine scenes (15 excess), including close positives 7 excess and retreat arms 1. Root and role controls have zero FP on this small cohort; this does not establish real separation or credible turns.",
+  "initial_freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-interval-capacity-v1-freeze-20261126.json",
+  "initial_freeze_sha256": "d035e5bc9ada6503010d62c5ca3fcc96ed4364b42a7d8538d212e329338b1c94",
+  "retry_reason": "Original freeze d035e5bc9ada6503010d62c5ca3fcc96ed4364b42a7d8538d212e329338b1c94 completed all 18 scene calculations but failed JSON serialization of NumPy empty-frame counts. No published result; method and gate unchanged. Serialize before opening output.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-interval-capacity-v1-retry-freeze-20261126.json",
+  "freeze_sha256": "0fcfa0548495d9757091054eaf812cdae3e8018b993d957956cd6923cdf6e43d",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/native-interval-capacity-v1/retry-result.json",
+  "result_sha256": "9db9247405dc8160b6e0cdf7715e6afcf5e7b9d88c38a4b67cf12fc56ff4d977",
+  "helper_revision": "9c6598d022779f125b8fe2221bd9466ca6b7a199",
+  "helper_sha256": "a2207600412547ff2963602b7102228161eeccf5427c91e64b2fb10f5768c401",
+  "summary": {
+    "straight": {
+      "scenes": 12,
+      "truths": 12,
+      "frames": 1560,
+      "empty_frames": 620,
+      "group": {
+        "paths": 79,
+        "proposals": 130,
+        "eligible_proposals": 51,
+        "proposals_with_continuation": 123,
+        "eligible_with_continuation": 46,
+        "eligible_truths": 10,
+        "matched": 10,
+        "misses": {
+          "missing_credited_local_path": 2
+        }
+      },
+      "combined": {
+        "paths": 81,
+        "proposals": 140,
+        "eligible_proposals": 56,
+        "proposals_with_continuation": 133,
+        "eligible_with_continuation": 51,
+        "eligible_truths": 10,
+        "matched": 10,
+        "misses": {
+          "missing_credited_local_path": 2
+        }
+      },
+      "exact_owner": {
+        "paths": 40,
+        "proposals": 26,
+        "eligible_proposals": 14,
+        "proposals_with_continuation": 7,
+        "eligible_with_continuation": 4,
+        "eligible_truths": 10,
+        "matched": 10,
+        "misses": {
+          "missing_credited_local_path": 2
+        }
+      },
+      "visible_role": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 2
+      },
+      "credited_role": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 2
+      },
+      "visible_root": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 2
+      },
+      "credited_root": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 2
+      }
+    },
+    "straight_close": {
+      "scenes": 4,
+      "truths": 8,
+      "frames": 520,
+      "empty_frames": 272,
+      "group": {
+        "paths": 39,
+        "proposals": 92,
+        "eligible_proposals": 38,
+        "proposals_with_continuation": 88,
+        "eligible_with_continuation": 35,
+        "eligible_truths": 7,
+        "matched": 7,
+        "misses": {
+          "missing_credited_local_path": 1
+        }
+      },
+      "combined": {
+        "paths": 41,
+        "proposals": 102,
+        "eligible_proposals": 43,
+        "proposals_with_continuation": 98,
+        "eligible_with_continuation": 40,
+        "eligible_truths": 7,
+        "matched": 7,
+        "misses": {
+          "missing_credited_local_path": 1
+        }
+      },
+      "exact_owner": {
+        "paths": 19,
+        "proposals": 22,
+        "eligible_proposals": 11,
+        "proposals_with_continuation": 4,
+        "eligible_with_continuation": 2,
+        "eligible_truths": 7,
+        "matched": 7,
+        "misses": {
+          "missing_credited_local_path": 1
+        }
+      },
+      "visible_role": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1
+      },
+      "credited_role": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1
+      },
+      "visible_root": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1
+      },
+      "credited_root": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1
+      }
+    },
+    "straight_negative": {
+      "scenes": 4,
+      "truths": 0,
+      "frames": 520,
+      "empty_frames": 166,
+      "group": {
+        "paths": 13,
+        "proposals": 4,
+        "eligible_proposals": 0,
+        "proposals_with_continuation": 3,
+        "eligible_with_continuation": 0,
+        "eligible_truths": 0,
+        "matched": 0,
+        "misses": {}
+      },
+      "combined": {
+        "paths": 13,
+        "proposals": 4,
+        "eligible_proposals": 0,
+        "proposals_with_continuation": 3,
+        "eligible_with_continuation": 0,
+        "eligible_truths": 0,
+        "matched": 0,
+        "misses": {}
+      },
+      "exact_owner": {
+        "paths": 8,
+        "proposals": 0,
+        "eligible_proposals": 0,
+        "proposals_with_continuation": 0,
+        "eligible_with_continuation": 0,
+        "eligible_truths": 0,
+        "matched": 0,
+        "misses": {}
+      },
+      "visible_role": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "credited_role": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "visible_root": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "credited_root": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "historical": {
+      "scenes": 6,
+      "truths": 10,
+      "frames": 2124,
+      "empty_frames": 633,
+      "group": {
+        "paths": 56,
+        "proposals": 100,
+        "eligible_proposals": 51,
+        "proposals_with_continuation": 99,
+        "eligible_with_continuation": 50,
+        "eligible_truths": 10,
+        "matched": 10,
+        "misses": {}
+      },
+      "combined": {
+        "paths": 58,
+        "proposals": 108,
+        "eligible_proposals": 55,
+        "proposals_with_continuation": 107,
+        "eligible_with_continuation": 54,
+        "eligible_truths": 10,
+        "matched": 10,
+        "misses": {}
+      },
+      "exact_owner": {
+        "paths": 31,
+        "proposals": 26,
+        "eligible_proposals": 15,
+        "proposals_with_continuation": 15,
+        "eligible_with_continuation": 10,
+        "eligible_truths": 10,
+        "matched": 10,
+        "misses": {}
+      },
+      "visible_role": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0
+      },
+      "credited_role": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0
+      },
+      "visible_root": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0
+      },
+      "credited_root": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "historical_retreat": {
+      "scenes": 2,
+      "truths": 2,
+      "frames": 708,
+      "empty_frames": 211,
+      "group": {
+        "paths": 16,
+        "proposals": 14,
+        "eligible_proposals": 7,
+        "proposals_with_continuation": 14,
+        "eligible_with_continuation": 7,
+        "eligible_truths": 2,
+        "matched": 2,
+        "misses": {}
+      },
+      "combined": {
+        "paths": 16,
+        "proposals": 14,
+        "eligible_proposals": 7,
+        "proposals_with_continuation": 14,
+        "eligible_with_continuation": 7,
+        "eligible_truths": 2,
+        "matched": 2,
+        "misses": {}
+      },
+      "exact_owner": {
+        "paths": 10,
+        "proposals": 5,
+        "eligible_proposals": 2,
+        "proposals_with_continuation": 4,
+        "eligible_with_continuation": 2,
+        "eligible_truths": 2,
+        "matched": 2,
+        "misses": {}
+      },
+      "visible_role": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "credited_role": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "visible_root": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "credited_root": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "historical_counterflow": {
+      "scenes": 2,
+      "truths": 4,
+      "frames": 708,
+      "empty_frames": 73,
+      "group": {
+        "paths": 18,
+        "proposals": 31,
+        "eligible_proposals": 17,
+        "proposals_with_continuation": 31,
+        "eligible_with_continuation": 17,
+        "eligible_truths": 4,
+        "matched": 4,
+        "misses": {}
+      },
+      "combined": {
+        "paths": 20,
+        "proposals": 39,
+        "eligible_proposals": 21,
+        "proposals_with_continuation": 39,
+        "eligible_with_continuation": 21,
+        "eligible_truths": 4,
+        "matched": 4,
+        "misses": {}
+      },
+      "exact_owner": {
+        "paths": 10,
+        "proposals": 7,
+        "eligible_proposals": 6,
+        "proposals_with_continuation": 7,
+        "eligible_with_continuation": 6,
+        "eligible_truths": 4,
+        "matched": 4,
+        "misses": {}
+      },
+      "visible_role": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "credited_role": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "visible_root": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "credited_root": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "gate": {
+    "exact_owner": true,
+    "anonymous": true
+  },
+  "settlement_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/native-interval-capacity-v1/settlement-diagnosis.json",
+    "sha256": "85cc9cab0b9d4aa56b67b14626fc36f5ffd6447eb65fa569ee19125daae553a1",
+    "method": "Post-result descriptive candidate census; reconstruct exact original loss/birth/anchor resources and use existing ConflictRecurrence to measure maximum compatible event counts before/after privileged same-owner filter. Count endpoint-owner errors and coarse same-owner continuation alternatives. No new fit or selected event score; maximum count is an optimistic overcount opportunity, not actual FP.",
+    "summary": {
+      "straight": {
+        "group": {
+          "classification": {
+            "different_owners": 69,
+            "eligible": 51,
+            "same_owner_continuation_eligible": 37,
+            "same_owner_continuation_ineligible": 65,
+            "same_owner_wrong_interval": 4,
+            "same_owner_wrong_direction": 1,
+            "unassigned_endpoint": 5
+          },
+          "capacity": 10,
+          "maximum_all": 25,
+          "maximum_same_owner": 18,
+          "extra_all": 15,
+          "extra_same_owner": 8,
+          "scenes_with_extra_same_owner": 4
+        },
+        "combined": {
+          "classification": {
+            "different_owners": 74,
+            "eligible": 56,
+            "same_owner_continuation_eligible": 42,
+            "same_owner_continuation_ineligible": 70,
+            "same_owner_wrong_interval": 4,
+            "same_owner_wrong_direction": 1,
+            "unassigned_endpoint": 5
+          },
+          "capacity": 10,
+          "maximum_all": 25,
+          "maximum_same_owner": 18,
+          "extra_all": 15,
+          "extra_same_owner": 8,
+          "scenes_with_extra_same_owner": 4
+        },
+        "exact_owner": {
+          "classification": {
+            "different_owners": 12,
+            "eligible": 14,
+            "same_owner_continuation_eligible": 2,
+            "same_owner_continuation_ineligible": 3
+          },
+          "capacity": 10,
+          "maximum_all": 10,
+          "maximum_same_owner": 10,
+          "extra_all": 0,
+          "extra_same_owner": 0,
+          "scenes_with_extra_same_owner": 0
+        }
+      },
+      "straight_close": {
+        "group": {
+          "classification": {
+            "different_owners": 44,
+            "eligible": 38,
+            "same_owner_continuation_eligible": 27,
+            "same_owner_continuation_ineligible": 42,
+            "same_owner_wrong_interval": 4,
+            "same_owner_wrong_direction": 1,
+            "unassigned_endpoint": 5
+          },
+          "capacity": 7,
+          "maximum_all": 15,
+          "maximum_same_owner": 14,
+          "extra_all": 8,
+          "extra_same_owner": 7,
+          "scenes_with_extra_same_owner": 3
+        },
+        "combined": {
+          "classification": {
+            "different_owners": 49,
+            "eligible": 43,
+            "same_owner_continuation_eligible": 32,
+            "same_owner_continuation_ineligible": 47,
+            "same_owner_wrong_interval": 4,
+            "same_owner_wrong_direction": 1,
+            "unassigned_endpoint": 5
+          },
+          "capacity": 7,
+          "maximum_all": 15,
+          "maximum_same_owner": 14,
+          "extra_all": 8,
+          "extra_same_owner": 7,
+          "scenes_with_extra_same_owner": 3
+        },
+        "exact_owner": {
+          "classification": {
+            "different_owners": 11,
+            "eligible": 11,
+            "same_owner_continuation_eligible": 2,
+            "same_owner_continuation_ineligible": 2
+          },
+          "capacity": 7,
+          "maximum_all": 7,
+          "maximum_same_owner": 7,
+          "extra_all": 0,
+          "extra_same_owner": 0,
+          "scenes_with_extra_same_owner": 0
+        }
+      },
+      "straight_negative": {
+        "group": {
+          "classification": {
+            "different_owners": 4,
+            "same_owner_continuation_ineligible": 3
+          },
+          "capacity": 0,
+          "maximum_all": 2,
+          "maximum_same_owner": 0,
+          "extra_all": 2,
+          "extra_same_owner": 0,
+          "scenes_with_extra_same_owner": 0
+        },
+        "combined": {
+          "classification": {
+            "different_owners": 4,
+            "same_owner_continuation_ineligible": 3
+          },
+          "capacity": 0,
+          "maximum_all": 2,
+          "maximum_same_owner": 0,
+          "extra_all": 2,
+          "extra_same_owner": 0,
+          "scenes_with_extra_same_owner": 0
+        },
+        "exact_owner": {
+          "classification": {},
+          "capacity": 0,
+          "maximum_all": 0,
+          "maximum_same_owner": 0,
+          "extra_all": 0,
+          "extra_same_owner": 0,
+          "scenes_with_extra_same_owner": 0
+        }
+      },
+      "historical": {
+        "group": {
+          "classification": {
+            "eligible": 51,
+            "same_owner_continuation_eligible": 39,
+            "different_owners": 45,
+            "same_owner_continuation_ineligible": 42,
+            "unassigned_endpoint": 4
+          },
+          "capacity": 10,
+          "maximum_all": 18,
+          "maximum_same_owner": 17,
+          "extra_all": 8,
+          "extra_same_owner": 7,
+          "scenes_with_extra_same_owner": 5
+        },
+        "combined": {
+          "classification": {
+            "eligible": 55,
+            "same_owner_continuation_eligible": 43,
+            "different_owners": 49,
+            "same_owner_continuation_ineligible": 45,
+            "unassigned_endpoint": 4
+          },
+          "capacity": 10,
+          "maximum_all": 18,
+          "maximum_same_owner": 17,
+          "extra_all": 8,
+          "extra_same_owner": 7,
+          "scenes_with_extra_same_owner": 5
+        },
+        "exact_owner": {
+          "classification": {
+            "eligible": 15,
+            "different_owners": 11,
+            "same_owner_continuation_ineligible": 5,
+            "same_owner_continuation_eligible": 3
+          },
+          "capacity": 10,
+          "maximum_all": 10,
+          "maximum_same_owner": 10,
+          "extra_all": 0,
+          "extra_same_owner": 0,
+          "scenes_with_extra_same_owner": 0
+        }
+      },
+      "historical_retreat": {
+        "group": {
+          "classification": {
+            "different_owners": 7,
+            "same_owner_continuation_ineligible": 7,
+            "eligible": 7,
+            "same_owner_continuation_eligible": 5
+          },
+          "capacity": 2,
+          "maximum_all": 3,
+          "maximum_same_owner": 3,
+          "extra_all": 1,
+          "extra_same_owner": 1,
+          "scenes_with_extra_same_owner": 1
+        },
+        "combined": {
+          "classification": {
+            "different_owners": 7,
+            "same_owner_continuation_ineligible": 7,
+            "eligible": 7,
+            "same_owner_continuation_eligible": 5
+          },
+          "capacity": 2,
+          "maximum_all": 3,
+          "maximum_same_owner": 3,
+          "extra_all": 1,
+          "extra_same_owner": 1,
+          "scenes_with_extra_same_owner": 1
+        },
+        "exact_owner": {
+          "classification": {
+            "different_owners": 3,
+            "same_owner_continuation_ineligible": 2,
+            "eligible": 2
+          },
+          "capacity": 2,
+          "maximum_all": 2,
+          "maximum_same_owner": 2,
+          "extra_all": 0,
+          "extra_same_owner": 0,
+          "scenes_with_extra_same_owner": 0
+        }
+      },
+      "all": {
+        "group": {
+          "classification": {
+            "different_owners": 114,
+            "eligible": 102,
+            "same_owner_continuation_eligible": 76,
+            "same_owner_continuation_ineligible": 107,
+            "same_owner_wrong_interval": 4,
+            "same_owner_wrong_direction": 1,
+            "unassigned_endpoint": 9
+          },
+          "capacity": 20,
+          "maximum_all": 43,
+          "maximum_same_owner": 35,
+          "extra_all": 23,
+          "extra_same_owner": 15,
+          "scenes_with_extra_same_owner": 9
+        },
+        "combined": {
+          "classification": {
+            "different_owners": 123,
+            "eligible": 111,
+            "same_owner_continuation_eligible": 85,
+            "same_owner_continuation_ineligible": 115,
+            "same_owner_wrong_interval": 4,
+            "same_owner_wrong_direction": 1,
+            "unassigned_endpoint": 9
+          },
+          "capacity": 20,
+          "maximum_all": 43,
+          "maximum_same_owner": 35,
+          "extra_all": 23,
+          "extra_same_owner": 15,
+          "scenes_with_extra_same_owner": 9
+        },
+        "exact_owner": {
+          "classification": {
+            "different_owners": 23,
+            "eligible": 29,
+            "same_owner_continuation_eligible": 5,
+            "same_owner_continuation_ineligible": 8
+          },
+          "capacity": 20,
+          "maximum_all": 20,
+          "maximum_same_owner": 20,
+          "extra_all": 0,
+          "extra_same_owner": 0,
+          "scenes_with_extra_same_owner": 0
+        }
+      }
+    },
+    "recurrence_sha256": "a3ffdf7abe735632ecc38870558252384274635a4123388c5afbee58f3d6d01a"
+  },
+  "cases": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "truths": 2,
+      "arms": {
+        "group": {
+          "matched": 2,
+          "proposals": 9,
+          "eligible_proposals": 4,
+          "misses": []
+        },
+        "combined": {
+          "matched": 2,
+          "proposals": 9,
+          "eligible_proposals": 4,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 2,
+          "proposals": 4,
+          "eligible_proposals": 2,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "truths": 1,
+      "arms": {
+        "group": {
+          "matched": 1,
+          "proposals": 4,
+          "eligible_proposals": 2,
+          "misses": []
+        },
+        "combined": {
+          "matched": 1,
+          "proposals": 4,
+          "eligible_proposals": 2,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 1,
+          "proposals": 1,
+          "eligible_proposals": 1,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "truths": 0,
+      "arms": {
+        "group": {
+          "matched": 0,
+          "proposals": 2,
+          "eligible_proposals": 0,
+          "misses": []
+        },
+        "combined": {
+          "matched": 0,
+          "proposals": 2,
+          "eligible_proposals": 0,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "truths": 2,
+      "arms": {
+        "group": {
+          "matched": 2,
+          "proposals": 26,
+          "eligible_proposals": 7,
+          "misses": []
+        },
+        "combined": {
+          "matched": 2,
+          "proposals": 26,
+          "eligible_proposals": 7,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 2,
+          "proposals": 4,
+          "eligible_proposals": 2,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "truths": 1,
+      "arms": {
+        "group": {
+          "matched": 1,
+          "proposals": 24,
+          "eligible_proposals": 8,
+          "misses": []
+        },
+        "combined": {
+          "matched": 1,
+          "proposals": 24,
+          "eligible_proposals": 8,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 1,
+          "proposals": 1,
+          "eligible_proposals": 1,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "truths": 0,
+      "arms": {
+        "group": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": []
+        },
+        "combined": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "truths": 2,
+      "arms": {
+        "group": {
+          "matched": 2,
+          "proposals": 39,
+          "eligible_proposals": 18,
+          "misses": []
+        },
+        "combined": {
+          "matched": 2,
+          "proposals": 49,
+          "eligible_proposals": 23,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 2,
+          "proposals": 12,
+          "eligible_proposals": 6,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "truths": 1,
+      "arms": {
+        "group": {
+          "matched": 1,
+          "proposals": 6,
+          "eligible_proposals": 3,
+          "misses": []
+        },
+        "combined": {
+          "matched": 1,
+          "proposals": 6,
+          "eligible_proposals": 3,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 1,
+          "proposals": 2,
+          "eligible_proposals": 1,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "truths": 0,
+      "arms": {
+        "group": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": []
+        },
+        "combined": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "truths": 2,
+      "arms": {
+        "group": {
+          "matched": 1,
+          "proposals": 18,
+          "eligible_proposals": 9,
+          "misses": [
+            {
+              "truth": 0,
+              "cause": "missing_credited_local_path"
+            }
+          ]
+        },
+        "combined": {
+          "matched": 1,
+          "proposals": 18,
+          "eligible_proposals": 9,
+          "misses": [
+            {
+              "truth": 0,
+              "cause": "missing_credited_local_path"
+            }
+          ]
+        },
+        "exact_owner": {
+          "matched": 1,
+          "proposals": 2,
+          "eligible_proposals": 1,
+          "misses": [
+            {
+              "truth": 0,
+              "cause": "missing_credited_local_path"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "truths": 1,
+      "arms": {
+        "group": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": [
+            {
+              "truth": 0,
+              "cause": "missing_credited_local_path"
+            }
+          ]
+        },
+        "combined": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": [
+            {
+              "truth": 0,
+              "cause": "missing_credited_local_path"
+            }
+          ]
+        },
+        "exact_owner": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": [
+            {
+              "truth": 0,
+              "cause": "missing_credited_local_path"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "truths": 0,
+      "arms": {
+        "group": {
+          "matched": 0,
+          "proposals": 2,
+          "eligible_proposals": 0,
+          "misses": []
+        },
+        "combined": {
+          "matched": 0,
+          "proposals": 2,
+          "eligible_proposals": 0,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 0,
+          "proposals": 0,
+          "eligible_proposals": 0,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "truths": 2,
+      "arms": {
+        "group": {
+          "matched": 2,
+          "proposals": 18,
+          "eligible_proposals": 9,
+          "misses": []
+        },
+        "combined": {
+          "matched": 2,
+          "proposals": 18,
+          "eligible_proposals": 9,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 2,
+          "proposals": 4,
+          "eligible_proposals": 2,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "truths": 1,
+      "arms": {
+        "group": {
+          "matched": 1,
+          "proposals": 6,
+          "eligible_proposals": 3,
+          "misses": []
+        },
+        "combined": {
+          "matched": 1,
+          "proposals": 6,
+          "eligible_proposals": 3,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 1,
+          "proposals": 2,
+          "eligible_proposals": 1,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "truths": 2,
+      "arms": {
+        "group": {
+          "matched": 2,
+          "proposals": 11,
+          "eligible_proposals": 7,
+          "misses": []
+        },
+        "combined": {
+          "matched": 2,
+          "proposals": 11,
+          "eligible_proposals": 7,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 2,
+          "proposals": 2,
+          "eligible_proposals": 2,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "truths": 2,
+      "arms": {
+        "group": {
+          "matched": 2,
+          "proposals": 37,
+          "eligible_proposals": 18,
+          "misses": []
+        },
+        "combined": {
+          "matched": 2,
+          "proposals": 37,
+          "eligible_proposals": 18,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 2,
+          "proposals": 10,
+          "eligible_proposals": 5,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "truths": 1,
+      "arms": {
+        "group": {
+          "matched": 1,
+          "proposals": 8,
+          "eligible_proposals": 4,
+          "misses": []
+        },
+        "combined": {
+          "matched": 1,
+          "proposals": 8,
+          "eligible_proposals": 4,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 1,
+          "proposals": 3,
+          "eligible_proposals": 1,
+          "misses": []
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "truths": 2,
+      "arms": {
+        "group": {
+          "matched": 2,
+          "proposals": 20,
+          "eligible_proposals": 10,
+          "misses": []
+        },
+        "combined": {
+          "matched": 2,
+          "proposals": 28,
+          "eligible_proposals": 14,
+          "misses": []
+        },
+        "exact_owner": {
+          "matched": 2,
+          "proposals": 5,
+          "eligible_proposals": 4,
+          "misses": []
+        }
+      }
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 69,
+    "focused_tests": 3,
+    "scientific_run_valid": true,
+    "source_count": 18
+  },
+  "next_action": "Prioritize fragmented same-owner path reconciliation, not another normal-motion estimator or cross-camera identity. Freeze a local continuation representation bound on these consumed corrected scenes: can an anonymous same-camera temporal graph with explicit null and competing links recover enough exact-owner group continuity to suppress excess resource-compatible events (35 same-owner max vs 20 truth capacity)? Compare original groups, privileged links within an observable candidate graph, and unconstrained exact-owner grouping; preserve 20/22 capacity, 7/8 straight close, 4/4 counterflow, and measure owner conflicts and false count opportunity. Do not use a hard continuation veto or force maximum-cardinality event allocation. If oracle local links cannot restore capacity/count bounds, change representation before fitting. If succeeds, qualify new corrected sources (including genuine retreats/returns and longer occupied negatives), held-family learned/local continuation, joint event/null settlement and settled synthetic P065 comparison; then frozen real transfer.",
+  "limits": "This is a privileged capacity/overcount opportunity diagnostic on 18 consumed corrected synthetic scenes, not an anonymous settled TP/FP/FN score. 4s straight clips and two historical retreat arms do not qualify natural turns or continuous hard-negative duration. Same-owner path majority is not exact endpoint ownership. No new real data, fit, deployment or accuracy claim."
+}
