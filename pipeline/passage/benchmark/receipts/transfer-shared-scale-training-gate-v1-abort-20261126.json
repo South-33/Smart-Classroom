@@ -1,0 +1,21 @@
+{
+  "kind": "passage_shared_scale_training_gate_v1_abort",
+  "date": "2026-11-26",
+  "decision": "numerical_bound_audit_abort",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-shared-scale-training-gate-v1-freeze-20261126.json",
+  "freeze_sha256": "1ec0dd663ace723684303bd0d87e44c5ad6c5336a22e4b060eac65cdd95078f4",
+  "helper_revision": "e8e8da72e86541f8e4d4c7e878e4ca270c78d276",
+  "helper_sha256": "36a7ac1f9d23c5bd80a0df6b8b07bb97c8355848509cb50302cf3e63ed2f065d",
+  "bound_files": 342,
+  "scope": "Six consumed dense synthetic training scenes, reuse four certified results, evaluate only cont02 positive and counterflow. Exact normalized anatomy, metric flow scale, admission, side and runs privileged.",
+  "verification": {
+    "preflight": true,
+    "focused_tests": 3,
+    "runner_exit": 1,
+    "completed_new_scenes": 0,
+    "full_result": false
+  },
+  "reason": "Interrupted before any new scene checkpoint. Audit found the interval support capped each pixel at the floor maximum before linear quantile interpolation, which can underestimate the final capped quantile. Potentially invalid pixels must be replaced by a global maximum before quantile, not merely the floor cap. A synthetic two-pixel counterexample verifies the flaw. Earlier shared-scale interval certificates are provisional until corrected replay; point witnesses and exact-height control unaffected.",
+  "next_action": "Revalidate all six training scenes using corrected interval support and unchanged adaptive search/certificate policy; no old lower bounds reused. Stop first failed gate. Retain exact-height control scores and original observations. No change to scientific objective or calibration.",
+  "limits": "Privileged normalized visible surface labels, exact metric flow scale, side, admission and run membership. Outer reachability is conservative; five midpoint witnesses and merged interval cost bounds are not exhaustive exact-scale optimization. A noncertified result cannot establish continuous-scale impossibility. No genuine turn, real or production claim. All six training scenes previously consumed; not independent or real confirmation. Refinement only proves or leaves unresolved the existing decision; not a new observable or independent evaluation."
+}
