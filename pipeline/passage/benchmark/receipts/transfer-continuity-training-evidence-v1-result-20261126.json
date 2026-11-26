@@ -1,0 +1,192 @@
+{
+  "kind": "passage_continuity_training_evidence_v1_result",
+  "date": "2026-11-26",
+  "decision": "accepted",
+  "raw_decision": "training_continuity_evidence_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-continuity-training-evidence-v1-freeze-20261126.json",
+  "freeze_sha256": "37eca816f85c6bbcbddb5c9ed5b5ba182a38cfe313ed2527008569f02e227152",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/result.json",
+  "result_sha256": "70dbaeb22f2446b11d142c457c34bcc908a573fbf0c23be29be5ec758299f591",
+  "helper_revision": "dfc4ebed43fafb2005e27ab9e572a48e596e232a",
+  "helper_sha256": "f4732fbb26c78974523e91f5648a22d98cc27a75e65dfe11c85a1eb50ebf1018",
+  "bound_files": 252,
+  "scope": "Six dense training scenes only, continuation-00/02, 1267 canonical rows,40 runs. Original corrected sources, synthetic exact heights/admission/side/run membership.",
+  "summary": {
+    "admitted": 1267,
+    "supported": 1267,
+    "runs": 40,
+    "pairs": 1227,
+    "root_coverage": 1267,
+    "depth_coverage": 1267,
+    "measured": {
+      "flow_region_depth": 1211,
+      "flow_depth": 1210
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "evidence_path": "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/negative/evidence.json",
+      "evidence_sha256": "cc01eaa1afbd2266fa6acdc1b3040cad8e823e474b3ccc4fd31b7c30dbaf9427",
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/negative/surface/inside.npz": "bddb3716929d37f550ba80d1ad28f6fcb62874da121cc446e81c99471cbe1502",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/negative/surface/outside.npz": "45b96f89bd937bae32fecd40f02911605f3e2a7e26515591f5aff0551157a2d9",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/negative/surface/result.json": "baba19d3876d7aea52cd9e0ccaa50297002ba55822cfcdbce8c896a8d1c829bc"
+      },
+      "census": {
+        "admitted": 267,
+        "supported": 267,
+        "runs": 6,
+        "pairs": 261,
+        "root_coverage": 267,
+        "depth_coverage": 267,
+        "measured": {
+          "flow_region_depth": 261,
+          "flow_depth": 261
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "evidence_path": "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/negative/evidence.json",
+      "evidence_sha256": "20c223ec104a1c217505456eaded64ba95a4fc1c84b10860146cdd4789b92978",
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/negative/surface/inside.npz": "af5275e76573e383fdbeaaa02b068da238d2b0856de699468ff0c09f790a8b7a",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/negative/surface/outside.npz": "ad2f8008f3e7c3c1ab5b962f734fa2ba89d90f2d605cab9599606b591e1bff6f",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/negative/surface/result.json": "2ce0c1ea8bdcc25a13356ed7d3db6223781749b66116194a0866e482e412d375"
+      },
+      "census": {
+        "admitted": 325,
+        "supported": 325,
+        "runs": 6,
+        "pairs": 319,
+        "root_coverage": 325,
+        "depth_coverage": 325,
+        "measured": {
+          "flow_region_depth": 319,
+          "flow_depth": 319
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "evidence_path": "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/positive/evidence.json",
+      "evidence_sha256": "a39be013da0b378a6424fdd07fc978404a6889b45fb90f81c855d6405434184e",
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/positive/surface/inside.npz": "eed34af42df82d846c88a1ec0f1af36240e9e2fccea12167a0ebaf3a5878cceb",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/positive/surface/outside.npz": "76194f1c128dda46e6db7b44df60599219cfe430196af36a2efdc58735055b1b",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/positive/surface/result.json": "1ab5a6e9ac944c77c9c5cc27789a2438c31946ef6b507db3de5af2a9bf93fec9"
+      },
+      "census": {
+        "admitted": 172,
+        "supported": 172,
+        "runs": 7,
+        "pairs": 165,
+        "root_coverage": 172,
+        "depth_coverage": 172,
+        "measured": {
+          "flow_region_depth": 159,
+          "flow_depth": 158
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "evidence_path": "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/counterflow/evidence.json",
+      "evidence_sha256": "5034c3b62095f193d9677c969e8799e7a023299dbfcbac417f033983a8986441",
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/counterflow/surface/inside.npz": "2f6e4079807d7fae457fd98de671c84300f56fb45b84c3d36375c94e1ac8672f",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/counterflow/surface/outside.npz": "7b3c5cb55894be5f150a59336ae67b33256cfc9aeccfaddfbce60fe77aea97ae",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/counterflow/surface/result.json": "d02fdc05d018f6cb335c073930155c350db3fd5cfdc9f49446cb1d2ac9dd07a2"
+      },
+      "census": {
+        "admitted": 154,
+        "supported": 154,
+        "runs": 7,
+        "pairs": 147,
+        "root_coverage": 154,
+        "depth_coverage": 154,
+        "measured": {
+          "flow_region_depth": 143,
+          "flow_depth": 143
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "evidence_path": "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/positive/evidence.json",
+      "evidence_sha256": "07dfd81f19f16a604afd64b2b7b1ad84c48dd0610d850ab358ab21b981df80c4",
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/positive/surface/inside.npz": "58d7fe7a939db0d76e2eac559ebc41bcf34597449689887a9398618bce511890",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/positive/surface/outside.npz": "e93c419a26916d00173c6fa18527c016fa8dfb053a7341d280f164155ed7423c",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/positive/surface/result.json": "ebd5bc3064dc952b192fb094a826aea2715b68db67b2830008c6229630cfa400"
+      },
+      "census": {
+        "admitted": 177,
+        "supported": 177,
+        "runs": 6,
+        "pairs": 171,
+        "root_coverage": 177,
+        "depth_coverage": 177,
+        "measured": {
+          "flow_region_depth": 169,
+          "flow_depth": 169
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "evidence_path": "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/counterflow/evidence.json",
+      "evidence_sha256": "dab139ba67f1e8ec5c046fa46b4e936bd74bb7333742e32ae781d28aad6efbae",
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/counterflow/surface/inside.npz": "220e68b5407e601eaaa3c51c79a0a7a91da4878be4b9d4175e4248da2d065d3c",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/counterflow/surface/outside.npz": "2451ffd255617d49aebe786a3b238a5c5486aec4ba348fcec12ceb3359b79cc0",
+        "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/counterflow/surface/result.json": "4daf8dc60f03014023f0c188c16f33fcb4b8ca388f2df466b736170ac795660e"
+      },
+      "census": {
+        "admitted": 172,
+        "supported": 172,
+        "runs": 8,
+        "pairs": 164,
+        "root_coverage": 172,
+        "depth_coverage": 172,
+        "measured": {
+          "flow_region_depth": 160,
+          "flow_depth": 160
+        }
+      }
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 2,
+    "new_source_replays": 6
+  },
+  "reason": "All 1267 admitted rows have valid height support, exact root coverage and nominal depth coverage. Region-scaled and exact-depth flow measured 1211 and 1210 of 1227 links. Exact within-run displacements and missing measured links explicitly retained. Reusable training-only source evidence, no association or accuracy result.",
+  "next_action": "Freeze whole-path shared anchor solver with motion-connected segments, explicit uncertain missing links and candidate joins. Compare exact-relative and both flow depth arms; fit only clock and velocity residual scales and null reward on the opposite training layout; require complete path cost separation and both settled scores8/0/0. If ambiguity persists, diagnose capacity versus insufficient continuity or body evidence.",
+  "limits": "Privileged measurement and training-only diagnostic, fixed envelope learned on all training layouts including both internal families. Not independent validation. No real footage or production changes."
+}
