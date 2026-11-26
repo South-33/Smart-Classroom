@@ -1,0 +1,469 @@
+{
+  "kind": "passage_side_free_runs_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualified_training_capacity",
+  "raw_decision": "side_split_removal_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-side-free-runs-v1-freeze-20261126.json",
+  "freeze_sha256": "57ce54ba07c631be9845dd8b482986d9b86fdd4c79f8b56653f04f09e8d4b449",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/side-free-runs-v1/result.json",
+  "result_sha256": "ca70e201bf1db3cdf01af5b6fd149eae25cfc02824885031fa708907cb06fc74",
+  "helper_revision": "51bf417c1a66241ba3baed54b2ca12b02997d790",
+  "helper_sha256": "2b850d395b9fb2956882d87f6a213d8af2c92bedceb258e3a01f6afe6520d62d",
+  "bound_files": 359,
+  "scope": "Six consumed dense training scenes continuation-00/02; owner admission and exact height remain privileged. Remove side-derived run breaks as well as exact side plane/readout.",
+  "scores": {
+    "actor_interval125": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "summary": {
+    "old_runs": 40,
+    "runs": 37,
+    "new_edges": 3,
+    "measured": 2,
+    "min_margin": 0.8922824983263933
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "old_runs": 6,
+      "runs": 6,
+      "new_edges": [],
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5906025546993146,
+        "objective": -11.015972006130351,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-00-negative.json",
+      "sha256": "1e566a2ca66bec19165aa77b348f011c365ed167b8e334f5dc9798796898cc97"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "old_runs": 6,
+      "runs": 6,
+      "new_edges": [],
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8922824983263933,
+        "objective": -8.097245271196599,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-02-negative.json",
+      "sha256": "8587dae74d5091344025e3ae400af972d41da9c0542a59890130645d30203bd5"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "old_runs": 7,
+      "runs": 6,
+      "new_edges": [
+        {
+          "edge": [
+            121,
+            122
+          ],
+          "exact": [
+            0.0,
+            -0.040625
+          ],
+          "values": {
+            "flow_region_depth": {
+              "delta": [
+                0.007114489573703908,
+                -0.02212297901051049
+              ],
+              "condition": 9.164301675638455,
+              "cycle_m": 0.0016785038307746548,
+              "support": [
+                1096,
+                1210
+              ]
+            }
+          }
+        }
+      ],
+      "reused": false,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 1.507253220108737,
+        "objective": -9.86534844278971,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1500.0,
+            "hi_ms": 2437.5,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              43,
+              129
+            ]
+          }
+        ]
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/side-free-runs-v1/continuation-00-counterflow.json",
+      "sha256": "0983277a7fb1d39d2e41ebcbce6e98846c4924aeeeb0fe77e107a4a6e93a2a96"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "old_runs": 8,
+      "runs": 6,
+      "new_edges": [
+        {
+          "edge": [
+            143,
+            145
+          ],
+          "exact": [
+            0.0,
+            -0.040625
+          ],
+          "values": {
+            "flow_region_depth": {
+              "delta": [
+                -0.018608561812396465,
+                -0.04834556999924193
+              ],
+              "condition": 3.136073667666106,
+              "cycle_m": 0.004271417348055463,
+              "support": [
+                6641,
+                5144
+              ]
+            }
+          }
+        },
+        {
+          "edge": [
+            146,
+            148
+          ],
+          "exact": [
+            0.0,
+            0.040625
+          ],
+          "values": {
+            "flow_region_depth": null
+          }
+        }
+      ],
+      "reused": false,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.6727706954701667,
+        "objective": -12.917174205180427,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1375.0,
+            "hi_ms": 2187.5,
+            "timestamp_ms": 1781.25,
+            "anchors": [
+              133,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2375.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              41,
+              153
+            ]
+          }
+        ]
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/side-free-runs-v1/continuation-02-counterflow.json",
+      "sha256": "ed7d7b05723fee627c758631b189323d3596d67397148b583689475fe56aea12"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "old_runs": 7,
+      "runs": 7,
+      "new_edges": [],
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.585898228202332,
+        "objective": 14.131870208809033,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 625.0,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 968.75,
+            "anchors": [
+              165,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-00-positive.json",
+      "sha256": "529edfc7d7e7855bb8ddd914d4d4ec154070352e89b9b044fe8545e22967ed8c"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "old_runs": 6,
+      "runs": 6,
+      "new_edges": [],
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5773618962074067,
+        "objective": -10.861863492296246,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 875.0,
+            "anchors": [
+              161,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 812.5,
+            "hi_ms": 1437.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              169,
+              28
+            ]
+          }
+        ]
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-02-positive.json",
+      "sha256": "c03f5eee7c9667f0f935b778083724a7ac13c51739ee89d460b9ac08c858389e"
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "reused_scenes": 4,
+    "new_case_solves": 2,
+    "unresolved_paths": 0
+  },
+  "reason": "Remove exact side from run construction as well as geometry and readout. 40->37 runs, three new within-view edges, both counterflows retain correct partitions and2/0/0 each; other four scenes exact reuse. 6/6 certified partitions,8/0/0 both. Cont00 counterflow margin .110675->1.50725, cont02 3.66865->3.67277. Owner admission and same-owner grouping still privileged.",
+  "next_action": "Audit observable same-camera local run construction with exact-height geometry and admitted masks only. Compare every plausible <=125ms link against owner truth after measurement; establish capacity and ambiguity before fitting or creating irreversible fragments. Preserve side-free control; then observable anatomy/scale, admission, genuine turns, continuous negatives and independent settled synthetic P065 before real transfer.",
+  "limits": "Exact metric surface height and metric flow scale, admission and same-owner grouping remain privileged. No genuine turns/continuous occupied negatives, independent synthetic comparison or real transfer yet. No production change."
+}
