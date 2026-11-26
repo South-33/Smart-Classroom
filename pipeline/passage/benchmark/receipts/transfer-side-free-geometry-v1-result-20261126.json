@@ -1,0 +1,424 @@
+{
+  "kind": "passage_side_free_geometry_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualified_training_capacity",
+  "raw_decision": "side_plane_removal_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-side-free-geometry-v1-freeze-20261126.json",
+  "freeze_sha256": "4cc92af25ce499313d032d5fab535e9f233aac2323a84d567eca44376dca9455",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/result.json",
+  "result_sha256": "238b6e19a7536e303917813e27844df82ad2b6a1f4d2d177dd3315bb18eef434",
+  "helper_revision": "b5ecded9e1de6df9347eb68e402a40cfe114276a",
+  "helper_sha256": "68f4bd0152754e9899eaa44cf6b245475b0228159f4d131fa2539e0c5d4cd4d2",
+  "bound_files": 348,
+  "scope": "Six consumed synthetic dense training scenes continuation-00/02 only. Exact-height regions, original region-scaled flow, admission and run membership held fixed. Remove the signed side half-plane from all trajectory fits and use geometric definite sides only for event readout.",
+  "scores": {
+    "actor_interval125": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "census": {
+    "rows": 1267,
+    "definite": 1211,
+    "wrong": 0
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5906025546993146,
+        "objective": -11.015972006130351,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "census": {
+        "rows": 267,
+        "definite": 267,
+        "wrong": 0
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 23,
+      "partitions": 27,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-00-negative.json",
+      "sha256": "1e566a2ca66bec19165aa77b348f011c365ed167b8e334f5dc9798796898cc97"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8922824983263933,
+        "objective": -8.097245271196599,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "census": {
+        "rows": 325,
+        "definite": 325,
+        "wrong": 0
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 18,
+      "partitions": 20,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-02-negative.json",
+      "sha256": "8587dae74d5091344025e3ae400af972d41da9c0542a59890130645d30203bd5"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.1106753622188954,
+        "objective": -14.628515013773026,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1500.0,
+            "hi_ms": 2437.5,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              43,
+              129
+            ]
+          }
+        ]
+      },
+      "census": {
+        "rows": 154,
+        "definite": 144,
+        "wrong": 0
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 26,
+      "partitions": 54,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-00-counterflow.json",
+      "sha256": "aab5b6eaa24ec4925313414b6525ce212a5daa738c3e96cb3a24e61eb5e98a67"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6,
+            7
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.668651334118227,
+        "objective": -22.309182491469784,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1375.0,
+            "hi_ms": 2187.5,
+            "timestamp_ms": 1781.25,
+            "anchors": [
+              133,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2375.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              41,
+              153
+            ]
+          }
+        ]
+      },
+      "census": {
+        "rows": 172,
+        "definite": 149,
+        "wrong": 0
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 35,
+      "partitions": 104,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-02-counterflow.json",
+      "sha256": "05bb21d520d3cf0fcfa44efff60d6c94e3aafc30603bfd6c363920a181118ac0"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.585898228202332,
+        "objective": 14.131870208809033,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 625.0,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 968.75,
+            "anchors": [
+              165,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "census": {
+        "rows": 172,
+        "definite": 164,
+        "wrong": 0
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 22,
+      "partitions": 35,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-00-positive.json",
+      "sha256": "529edfc7d7e7855bb8ddd914d4d4ec154070352e89b9b044fe8545e22967ed8c"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5773618962074067,
+        "objective": -10.861863492296246,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 875.0,
+            "anchors": [
+              161,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 812.5,
+            "hi_ms": 1437.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              169,
+              28
+            ]
+          }
+        ]
+      },
+      "census": {
+        "rows": 177,
+        "definite": 162,
+        "wrong": 0
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 12,
+      "partitions": 10,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/side-free-geometry-v1/continuation-02-positive.json",
+      "sha256": "c03f5eee7c9667f0f935b778083724a7ac13c51739ee89d460b9ac08c858389e"
+    }
+  ],
+  "verification": {
+    "strict_binding_and_checkpoint_verification": true,
+    "focused_tests": 8,
+    "case_solves": 6,
+    "unresolved_paths": 0
+  },
+  "reason": "Removing the true-side plane alone retains all6 certified correct partitions,8/0/0 both; min margin .110675. Geometry-only side readout skips ambiguous rows. Original runs still have privileged side-derived splits; does not qualify side-free run construction.",
+  "next_action": "Audit side-derived run boundaries; merge adjacent same-owner same-view runs at original125ms continuity limit without consulting side, and acquire missing within-run flow only if required. Compare exact-height geometry and geometry-only readout, no physical-side constraint. Then prioritize observable local run construction and anatomical evidence rather than additional oracle scale refinement.",
+  "limits": "Exact height and original flow scale, canonical admission, owner/view/side-derived run boundaries privileged. Exact side remains in diagnostic audit and control only, not new association objective or event readout. No genuine turns or continuous occupied negatives qualified. No production change."
+}
