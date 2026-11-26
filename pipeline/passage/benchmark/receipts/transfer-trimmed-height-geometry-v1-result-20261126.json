@@ -1,0 +1,717 @@
+{
+  "kind": "passage_trimmed_height_geometry_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualify_coverage_reject_irreversible_broad_geometry_grouping",
+  "reason": "Fixed 20% absolute contamination order statistic restores all1267 admitted roots,1193 definite sides,0 wrong; low-credit25/37 and duplicates15/15 covered. Geometry retains1230/1230 desired links but wrong-owner candidates204->484 versus owned-height control. First two negatives and cont00 counterflow certify 2/0/0 both; cont02 counterflow fails on unsupported geometry-only join138->139,1 wrong/mixed run,9 runs/98 paths. Remaining two positives geometry audited, decoder not run. Same-owner duplicate overlap21/21 but distinct22/571; overlap not a dedup proof.",
+  "next_action": "Separate candidate retention from irreversible commitment: retain broad trimmed regions for all candidates and full-path fitting, require direct tight-union geometry corroboration for unsupported geometry-only local fallback. No true links excluded from global candidates. Reuse measured flow, test fixed decoder and preserve uncertainty when no corroboration. If wrong joins or fragmentation persist, retain explicit branching instead of threshold adjustment.",
+  "verification": {
+    "focused_tests": 2,
+    "scene_count": 6,
+    "decoded_scenes": 3,
+    "failed_local_scene": 1,
+    "geometry_only_scenes": 2
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-trimmed-height-geometry-v1-freeze-20261126.json",
+  "freeze_sha256": "5b242ab620ef7e2afaa91a2b03fd85130608b37d3694d6885b1eb637c3428ec7",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/trimmed-height-geometry-v1/result.json",
+  "result_sha256": "0e925e0e0d2864d18ed1d2e5653693a7ab034ae884a76570c29c3729dbbb9fc1",
+  "helper_revision": "6552d98161dd3419d0529cd048d33de83c99bfbe",
+  "helper_sha256": "48cc819a3707bf4e4c2ef9ff70e5e99c40b258f5c994476a9fbafe9cd2d8870f",
+  "scope": "Six consumed dense training scenes continuation-00/02; all1319 masks measured, canonical1267 admitted rows retained for controlled association. Anonymous human-pixel height and validity remain privileged.",
+  "raw_decision": "trimmed_anonymous_geometry_not_qualified",
+  "bound_files": 399,
+  "summary": {
+    "groups": {
+      "admitted": {
+        "rows": 1267,
+        "supported": 1267,
+        "nonempty": 1267,
+        "covered": 1267,
+        "definite": 1193,
+        "wrong_side": 0
+      },
+      "low_credit": {
+        "rows": 37,
+        "supported": 37,
+        "nonempty": 30,
+        "covered": 25,
+        "definite": 30,
+        "wrong_side": 0
+      },
+      "same_view_duplicate": {
+        "rows": 15,
+        "supported": 15,
+        "nonempty": 15,
+        "covered": 15,
+        "definite": 9,
+        "wrong_side": 0
+      },
+      "cross_view_duplicate": {
+        "rows": 0,
+        "supported": 0,
+        "nonempty": 0,
+        "covered": 0,
+        "definite": 0,
+        "wrong_side": 0
+      }
+    },
+    "duplicates": {
+      "same_view_same_owner": {
+        "total": 21,
+        "possible": 21,
+        "unsupported": 0
+      },
+      "same_view_distinct": {
+        "total": 571,
+        "possible": 22,
+        "unsupported": 2
+      },
+      "cross_view_same_owner": {
+        "total": 0,
+        "possible": 0,
+        "unsupported": 0
+      },
+      "cross_view_distinct": {
+        "total": 529,
+        "possible": 0,
+        "unsupported": 4
+      }
+    },
+    "scores": {
+      "actor_interval125": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 267,
+          "supported": 267,
+          "nonempty": 267,
+          "covered": 267,
+          "definite": 267,
+          "wrong_side": 0,
+          "median_area": 0.4420500730854503
+        },
+        "low_credit": {
+          "rows": 9,
+          "supported": 9,
+          "nonempty": 7,
+          "covered": 6,
+          "definite": 7,
+          "wrong_side": 0,
+          "median_area": 0.32144027850389256
+        },
+        "same_view_duplicate": {
+          "rows": 2,
+          "supported": 2,
+          "nonempty": 2,
+          "covered": 2,
+          "definite": 2,
+          "wrong_side": 0,
+          "median_area": 0.3829534877182743
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 2,
+          "possible": 2,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 119,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 60,
+          "possible": 0,
+          "unsupported": 0
+        }
+      },
+      "geometry_ok": true,
+      "links": {
+        "desired": 261,
+        "retained": 261,
+        "wrong_owner": 24,
+        "possible": 535,
+        "temporal": 959
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            2,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6400773643462774,
+        "objective": -11.11086695832152,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "local_audit": {
+        "desired": 261,
+        "correct": 261,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/trimmed-height-geometry-v1/continuation-00-negative.json",
+      "sha256": "131449a38b5b755a4a818b92acc4be3102727a0ac3f4123559839a408934c928"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 325,
+          "supported": 325,
+          "nonempty": 325,
+          "covered": 325,
+          "definite": 325,
+          "wrong_side": 0,
+          "median_area": 0.45235230481061883
+        },
+        "low_credit": {
+          "rows": 22,
+          "supported": 22,
+          "nonempty": 19,
+          "covered": 15,
+          "definite": 19,
+          "wrong_side": 0,
+          "median_area": 0.3555931481505635
+        },
+        "same_view_duplicate": {
+          "rows": 1,
+          "supported": 1,
+          "nonempty": 1,
+          "covered": 1,
+          "definite": 1,
+          "wrong_side": 0,
+          "median_area": 0.7127534850691002
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 3,
+          "possible": 3,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 114,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 195,
+          "possible": 0,
+          "unsupported": 3
+        }
+      },
+      "geometry_ok": true,
+      "links": {
+        "desired": 319,
+        "retained": 319,
+        "wrong_owner": 20,
+        "possible": 648,
+        "temporal": 1041
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 1.0358240399875696,
+        "objective": -8.34653463509802,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "local_audit": {
+        "desired": 319,
+        "correct": 319,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/trimmed-height-geometry-v1/continuation-02-negative.json",
+      "sha256": "c2a9946098e85ace6713569e3eaaa37b7b6fe03ec913c2242bd825e87cd30d6d"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 154,
+          "supported": 154,
+          "nonempty": 154,
+          "covered": 154,
+          "definite": 139,
+          "wrong_side": 0,
+          "median_area": 0.38228897586684707
+        },
+        "low_credit": {
+          "rows": 1,
+          "supported": 1,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        },
+        "same_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 33,
+          "possible": 0,
+          "unsupported": 1
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 86,
+          "possible": 0,
+          "unsupported": 1
+        }
+      },
+      "geometry_ok": true,
+      "links": {
+        "desired": 148,
+        "retained": 148,
+        "wrong_owner": 0,
+        "possible": 290,
+        "temporal": 415
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.16667725454246352,
+        "objective": -9.89197404034051,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              41,
+              133
+            ]
+          }
+        ]
+      },
+      "local_audit": {
+        "desired": 148,
+        "correct": 148,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/trimmed-height-geometry-v1/continuation-00-counterflow.json",
+      "sha256": "358f643dee68734f6757a819850b439471e76302df595a1ee2f70c89d89a68f7"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 172,
+          "supported": 172,
+          "nonempty": 172,
+          "covered": 172,
+          "definite": 141,
+          "wrong_side": 0,
+          "median_area": 0.3510617722735456
+        },
+        "low_credit": {
+          "rows": 2,
+          "supported": 2,
+          "nonempty": 2,
+          "covered": 2,
+          "definite": 2,
+          "wrong_side": 0,
+          "median_area": 0.554478577426368
+        },
+        "same_view_duplicate": {
+          "rows": 6,
+          "supported": 6,
+          "nonempty": 6,
+          "covered": 6,
+          "definite": 1,
+          "wrong_side": 0,
+          "median_area": 0.5054934766141215
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 9,
+          "possible": 9,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 50,
+          "possible": 3,
+          "unsupported": 0
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 115,
+          "possible": 0,
+          "unsupported": 0
+        }
+      },
+      "geometry_ok": true,
+      "links": {
+        "desired": 166,
+        "retained": 166,
+        "wrong_owner": 16,
+        "possible": 335,
+        "temporal": 488
+      },
+      "score": {
+        "scored": false,
+        "reason": "mixed_or_excessive_fragments"
+      },
+      "local_audit": {
+        "desired": 166,
+        "correct": 162,
+        "missed": 4,
+        "skip": 0,
+        "wrong": 1,
+        "mixed_runs": 1,
+        "runs": 9,
+        "true_runs": 6
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/trimmed-height-geometry-v1/continuation-02-counterflow.json",
+      "sha256": "96c1af38d0a6740490c3ceb90da196f0160e8df73e7644461f963e37d8f7029a"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 172,
+          "supported": 172,
+          "nonempty": 172,
+          "covered": 172,
+          "definite": 163,
+          "wrong_side": 0,
+          "median_area": 0.41677054194642416
+        },
+        "low_credit": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        },
+        "same_view_duplicate": {
+          "rows": 5,
+          "supported": 5,
+          "nonempty": 5,
+          "covered": 5,
+          "definite": 4,
+          "wrong_side": 0,
+          "median_area": 0.5032545311263288
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 6,
+          "possible": 6,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 130,
+          "possible": 15,
+          "unsupported": 0
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 32,
+          "possible": 0,
+          "unsupported": 0
+        }
+      },
+      "geometry_ok": true,
+      "links": {
+        "desired": 165,
+        "retained": 165,
+        "wrong_owner": 202,
+        "possible": 525,
+        "temporal": 798
+      },
+      "score": null,
+      "local_audit": null,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/trimmed-height-geometry-v1/continuation-00-positive.json",
+      "sha256": "641f81fc6db808e33482bf951b88f2182c09932a9b3c956011df3309b43d8457"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 177,
+          "supported": 177,
+          "nonempty": 177,
+          "covered": 177,
+          "definite": 158,
+          "wrong_side": 0,
+          "median_area": 0.38864796806149604
+        },
+        "low_credit": {
+          "rows": 3,
+          "supported": 3,
+          "nonempty": 2,
+          "covered": 2,
+          "definite": 2,
+          "wrong_side": 0,
+          "median_area": 0.5447875885740809
+        },
+        "same_view_duplicate": {
+          "rows": 1,
+          "supported": 1,
+          "nonempty": 1,
+          "covered": 1,
+          "definite": 1,
+          "wrong_side": 0,
+          "median_area": 0.3447216770518546
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 1,
+          "possible": 1,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 125,
+          "possible": 4,
+          "unsupported": 1
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 41,
+          "possible": 0,
+          "unsupported": 0
+        }
+      },
+      "geometry_ok": true,
+      "links": {
+        "desired": 171,
+        "retained": 171,
+        "wrong_owner": 222,
+        "possible": 552,
+        "temporal": 800
+      },
+      "score": null,
+      "local_audit": null,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/trimmed-height-geometry-v1/continuation-02-positive.json",
+      "sha256": "4f42b78ee63d86c42df2bb2063eeda1402cdc3308194aab8162428d15f6fff0d"
+    }
+  ],
+  "limits": "Exact surface height, human-pixel validity and canonical admission remain privileged; assumption of at least80% mask purity is not observable. Low-credit and duplicate rows are measured but not admitted to decoder in this ablation. No new independent or real claim."
+}
