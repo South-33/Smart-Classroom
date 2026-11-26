@@ -1,0 +1,386 @@
+{
+  "kind": "passage_correlated_row_motion_v1_abort",
+  "date": "2026-11-26",
+  "decision": "numerical_abort",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-correlated-row-motion-v1-freeze-20261126.json",
+  "freeze_sha256": "3c5cfcb009506dbd83453d2c0d27719ec6ce124758600dcfcbf75ad145e631ba",
+  "helper_revision": "4d1a6b3a16c25a435b9b61eea833d5ab2a517e54",
+  "helper_sha256": "4d2e7e69e79979c16ce054e086282fa0278675e35d94db2c24db6ce0adfe2514",
+  "bound_files": 82,
+  "scope": "Same six dense training scenes, reciprocal continuation-00/02 training-layout calibration. Prior independent full-row flow/material scores retained as control. No external held or real data.",
+  "checkpoints": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/correlated-row-motion-v1/flow_region_depth_observed_only-continuation-00-continuation-00-negative.json",
+      "sha256": "911905fc801332e5bb6979d7f85d1ebdc3acc93ff46e0fa902833b216b7fc5e3",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "scale": {
+        "observed": 0.060758915387697565,
+        "bias": 0.5865204054365942,
+        "gap": 0.020587928895556235,
+        "observed_samples": 563,
+        "bias_runs": 19,
+        "gap_samples": 18,
+        "mean_gap": 0.44886363636363635
+      },
+      "candidates": 23,
+      "target_supported": false,
+      "unresolved": [
+        {
+          "path": [
+            0
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 9.79502590148229e-11,
+          "dual": 1.6149221173031303e-06,
+          "violation": -0.039464773523415944,
+          "clock_seconds": 0.0
+        },
+        {
+          "path": [
+            0,
+            1
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 8.378207155823603e-11,
+          "dual": 1.5436980315280957e-06,
+          "violation": -0.03853244836794793,
+          "clock_seconds": 0.3125
+        },
+        {
+          "path": [
+            0,
+            1,
+            2
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 6.904996019407861e-11,
+          "dual": 1.2482790790954712e-06,
+          "violation": -0.03594303262880558,
+          "clock_seconds": 0.5
+        },
+        {
+          "path": [
+            0,
+            2
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 5.92202745175463e-11,
+          "dual": 1.1306452889769947e-06,
+          "violation": -0.036658410695327534,
+          "clock_seconds": 0.8125
+        },
+        {
+          "path": [
+            0,
+            4
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 2.699726664445734e-09,
+          "dual": 3.014991298844194e-07,
+          "violation": -9.999999999621423e-06,
+          "clock_seconds": 0.8125
+        },
+        {
+          "path": [
+            0,
+            5
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 3.3841895952235745e-10,
+          "dual": 1.52997716033193e-06,
+          "violation": -9.999999999843467e-06,
+          "clock_seconds": 1.875
+        },
+        {
+          "path": [
+            1,
+            2
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 1.3098552797963237e-10,
+          "dual": 1.1544779973671204e-06,
+          "violation": -0.06023157334230947,
+          "clock_seconds": 0.1875
+        },
+        {
+          "path": [
+            2
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 1.392949228185003e-10,
+          "dual": 1.0589454031845191e-06,
+          "violation": -0.061179981098679365,
+          "clock_seconds": 0.0
+        },
+        {
+          "path": [
+            3
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 8.748893276511183e-11,
+          "dual": 1.4424442489197054e-06,
+          "violation": -0.05791183798092066,
+          "clock_seconds": 0.0
+        },
+        {
+          "path": [
+            3,
+            1
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 1.9075435675475205e-11,
+          "dual": 6.068434005787604e-07,
+          "violation": -1.0000000000065512e-05,
+          "clock_seconds": 0.3125
+        },
+        {
+          "path": [
+            3,
+            1,
+            2
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 1.7194068391290784e-10,
+          "dual": 1.749282402027652e-06,
+          "violation": -1.0000000000065512e-05,
+          "clock_seconds": 0.5
+        },
+        {
+          "path": [
+            3,
+            2
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 1.8869550366673593e-09,
+          "dual": 5.452561904761843e-07,
+          "violation": -9.999999999843467e-06,
+          "clock_seconds": 0.8125
+        },
+        {
+          "path": [
+            3,
+            4
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 3.1115587884045226e-10,
+          "dual": 3.931252964384235e-06,
+          "violation": -0.03399783478606322,
+          "clock_seconds": 0.8125
+        },
+        {
+          "path": [
+            4
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 4.312042112264436e-10,
+          "dual": 3.302366146699931e-06,
+          "violation": -0.024226446072232122,
+          "clock_seconds": 0.0
+        },
+        {
+          "path": [
+            5
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 2.0654203347625355e-10,
+          "dual": 6.644158246048304e-07,
+          "violation": -0.06397988129329163,
+          "clock_seconds": 0.0
+        }
+      ],
+      "strict": 1
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/correlated-row-motion-v1/flow_region_depth_observed_only-continuation-00-continuation-00-positive.json",
+      "sha256": "b0683f0da28e505b891ecf0d8ce33a7619beff8cd9a765300a0f79a8c6bb6395",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "scale": {
+        "observed": 0.060758915387697565,
+        "bias": 0.5865204054365942,
+        "gap": 0.020587928895556235,
+        "observed_samples": 563,
+        "bias_runs": 19,
+        "gap_samples": 18,
+        "mean_gap": 0.44886363636363635
+      },
+      "candidates": 22,
+      "target_supported": false,
+      "unresolved": [
+        {
+          "path": [
+            0
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 8.539997875534056e-11,
+          "dual": 1.6707947260441447e-07,
+          "violation": -0.042016097395352975,
+          "clock_seconds": 0.0
+        },
+        {
+          "path": [
+            0,
+            1
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 2.0779138826254595e-10,
+          "dual": 5.292692316083425e-07,
+          "violation": -1.0000000423227018e-05,
+          "clock_seconds": 0.25
+        },
+        {
+          "path": [
+            0,
+            1,
+            2
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 2.0896717689566913e-09,
+          "dual": 2.8866512527467303e-06,
+          "violation": -9.99954908793843e-06,
+          "clock_seconds": 0.625
+        },
+        {
+          "path": [
+            0,
+            2
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 8.808955787031891e-10,
+          "dual": 7.295963704578856e-07,
+          "violation": -9.999999999843467e-06,
+          "clock_seconds": 0.8125
+        },
+        {
+          "path": [
+            3,
+            4
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 1.0980509557168006e-10,
+          "dual": 1.01482187495755e-06,
+          "violation": -0.006041622096105644,
+          "clock_seconds": 0.1875
+        },
+        {
+          "path": [
+            3,
+            6
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 7.549610936408158e-11,
+          "dual": 4.913082258736767e-07,
+          "violation": -9.999999999843467e-06,
+          "clock_seconds": 0.4375
+        },
+        {
+          "path": [
+            4
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 7.019738262892261e-11,
+          "dual": 4.6728032606496717e-07,
+          "violation": -0.047055876227110965,
+          "clock_seconds": 0.0
+        },
+        {
+          "path": [
+            5,
+            4
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 9.451334159749081e-11,
+          "dual": 8.139226884140704e-07,
+          "violation": -9.999999999621423e-06,
+          "clock_seconds": 0.625
+        },
+        {
+          "path": [
+            5,
+            6
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 9.941763124549086e-11,
+          "dual": 7.442092162567374e-07,
+          "violation": -0.014644961019793443,
+          "clock_seconds": 0.875
+        },
+        {
+          "path": [
+            6
+          ],
+          "strict": false,
+          "reason": "unresolved",
+          "iterations": 48000,
+          "primal": 8.63098550962782e-11,
+          "dual": 4.806824449310465e-07,
+          "violation": -0.013413102799281151,
+          "clock_seconds": 0.0
+        }
+      ],
+      "strict": 5
+    }
+  ],
+  "verification": {
+    "preflight": true,
+    "focused_tests": 6,
+    "runner_exit": 1,
+    "full_result": false
+  },
+  "reason": "First two calibration scenes have 15 and10 unresolved paths under three-split ADMM at48000/1e-7. Negative unresolved paths have physical violation negative, small primal residual and dual residual above tolerance. Interrupt after two checkpoints to avoid repeated numerical failure. No settled comparison, no physical infeasibility claim, no scientific rejection of correlated motion.",
+  "next_action": "Numerical-only retry: eliminate random-effect quadratic in the row update, two constraint splits, adaptive numerical penalty and explicit best feasible upper/valid dual lower bounds. Qualify complete covers using conservative certified cost margins rather than requiring identical convergence of every irrelevant candidate. Preserve original calibrated objective and physical regions. No held tuning.",
+  "limits": "Privileged height/admission/side/run membership, material arm privileged correspondences/depth. Training-layout reciprocal folds share fixed training envelope. Run-mean variance uses method of moments; composite loss with gap targets derived from same measurements is not a calibrated joint probability. No genuine turn/real/production claim."
+}
