@@ -1,0 +1,146 @@
+{
+  "kind": "passage_coherent_region_motion_v1_result",
+  "date": "2026-11-26",
+  "decision": "coherent_motion_qualified_with_exact_depth_only_under_initial_budget",
+  "raw_decision": "coherent_region_motion_diagnostic_complete",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-coherent-region-motion-v1-freeze-20261126.json",
+  "freeze_sha256": "e3ee1ff92c289d18360ad0c2374372e5ca6be08066272be117b76c852993cf11",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/coherent-region-motion-v1/result.json",
+  "result_sha256": "a6b9b5a94aa57421fece3f3e8404dacb641a542f4971276490fe4bbc347f92bc",
+  "helper_revision": "c3dec5965a7c915454a9b5135a7db088abda89c9",
+  "helper_sha256": "1bf6b74e580b8cf9d506563c78341810559153b166fe4d38f4c7ed710a6d56ca",
+  "bound_files": 230,
+  "scope": "Same two consumed held dense positive scenes/332 admitted original rows/13 privileged runs/4 truths. Reuse verified exact-height surfaces and saved short transport measurements. No new rendering or training.",
+  "summary": {
+    "flow_estimated_depth": {
+      "runs": 13,
+      "strict": 12,
+      "measured": 308,
+      "median_error_m": 0.021425667259654668,
+      "raw_median_error_m": 0.021648751930748382,
+      "p90_error_m": 0.04816304517754496,
+      "max_iterations": 6000
+    },
+    "flow_depth": {
+      "runs": 13,
+      "strict": 13,
+      "measured": 312,
+      "median_error_m": 0.021124671048033502,
+      "raw_median_error_m": 0.020779724741852808,
+      "p90_error_m": 0.04280661484310913,
+      "max_iterations": 1950,
+      "actor_interval125": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "material_depth": {
+      "runs": 13,
+      "strict": 13,
+      "measured": 314,
+      "median_error_m": 0.024515912461452575,
+      "raw_median_error_m": 0.024159779349265553,
+      "p90_error_m": 0.05826506137891874,
+      "max_iterations": 2210,
+      "actor_interval125": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "gate": {
+    "flow_estimated_depth": {
+      "strict": false,
+      "truth": false
+    },
+    "flow_depth": {
+      "strict": true,
+      "truth": true
+    },
+    "material_depth": {
+      "strict": true,
+      "truth": true
+    }
+  },
+  "passing": [
+    "flow_depth",
+    "material_depth"
+  ],
+  "numerical_failure": {
+    "rows": [
+      0,
+      3,
+      6,
+      9,
+      12,
+      15,
+      18,
+      21,
+      24,
+      27,
+      30,
+      33,
+      36,
+      39,
+      42,
+      45,
+      48,
+      51,
+      54,
+      57,
+      60,
+      63,
+      66,
+      69,
+      72,
+      75,
+      78,
+      81,
+      84,
+      88,
+      92,
+      95,
+      98,
+      101,
+      105,
+      108,
+      109,
+      111,
+      113,
+      116,
+      119,
+      123,
+      125,
+      127,
+      129,
+      131
+    ],
+    "measured": 39,
+    "iterations": 6000,
+    "primal": 1.683705832394855e-08,
+    "dual": 1.925622523039905e-06,
+    "violation": -1.3925971487083189e-11,
+    "objective": 1.448120273477205e-07
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "held_scenes": 2,
+    "exact_height_replay": 2
+  },
+  "reason": "Exact depth DIS and material13/13 strict trajectories, both settle4/0/0 actor and midpoint. Estimated depth12/13, second scene2/0/0, first not scored. One 46-row run with39 supported links reaches iteration cap at primal1.68e-8, dual1.93e-6, violation -1.39e-11, objective1.45e-7. This is numerical nonconvergence, not evidence of physical infeasibility or failed settlement. Preserve original gate and rerun only with a larger numerical budget, no measurement/decoder tuning.",
+  "next_action": "Numerical-only continuation with identical measurements/objective/constraints/tolerance and max24000 iterations; compare completed original arms exactly and score missing first scene if converged. Preserve original helper revision in Git. If estimated depth still fails settled gate after numerical resolution, use height-region derived scale instead of frozen point depth.",
+  "limits": "Exact height, admission, side and run boundaries privileged; exact depth/material controls privileged. ADMM finite convergence, no infeasibility certificate; failure may be numerical. Motion fit is separate from event association and retains only one shape per run, not exhaustive joint trajectory inference. Consumed two positives, no counterflow/negative/turn qualification or real claim."
+}
