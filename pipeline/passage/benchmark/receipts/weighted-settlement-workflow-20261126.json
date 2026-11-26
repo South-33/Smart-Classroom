@@ -1,0 +1,2670 @@
+{
+  "kind": "passage_weighted_settlement_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_exact_weighted_path_settlement_and_ambiguity_audit",
+  "reason": "Capacity alone hides which compatible candidates a decoder would select. Exact weighted matching with optional nulls and explicit anchor conflicts provides a practical settlement primitive without enumerating the full independent-set partition. Privileged joint episode maximum16 has 0..14 ineligible candidates across maximum sets; require selected-set truth matching and settled TP/FP/FN, not only capacity.",
+  "method": "Reconstruct all60 proposal sets from the bound physical-episode raw local_resources/details (loss/birth slots and shared anchors); verify cardinality against each frozen maximum. Demonstration integer weight16-round(interval_width_ms/62.5), null0, no fit or threshold selection. For exact ambiguity use N+1 minus/plus binary ineligibility as lexicographic weights so cardinality dominates. Compare all three objective values against ConflictRecurrence on every set of <=20 proposals (45 arms); focused tests compare 128 deterministic random proposal sets plus null/shared-anchor cases. Time three solves per arm, excluding input reconstruction and reference recurrence. No new source read or rendering.",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/weighted_path_matching.py",
+  "test_path": "pipeline/passage/experiment/transfer_feasibility/test_weighted_path_matching.py",
+  "test_sha256": "3b200baeb6cd4a67819161ce526818d216e135c48e79167e1e99e1bd03401967",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/weighted-settlement-workflow-v1/result.json",
+  "result_sha256": "b5eeb1efafb24c09c895a5a8e80d82c4a3a2c6bfb9cb25e49668f1c70c1dec33",
+  "verification": {
+    "focused_tests": 2,
+    "random_reference_sets": 128,
+    "cardinality_parity_arms": 60,
+    "weighted_reference_parity_arms": 45
+  },
+  "limits": "Integer weights only; explicit quantization needed for learned scores. Disjoint path loss/birth slots plus anchor conflicts only; overlapping path hypotheses need different constraints. Nulls zero, no forced matching, tied optima may differ. Ambiguity uses privileged proposal eligibility and counts ineligible candidates, not distinct truth matching or actual FP; eligible duplicates may also be false events. Exact maximum-weight settlement, not likelihood or gradient calculation. Demonstration gap score is not a candidate or tuned threshold. Timing is one CPU run, no end-to-end speed claim.",
+  "scope": "12 dense scenes/5 arms, frozen interval proposal details; no new source read or training",
+  "input_path": "pipeline/passage/experiment/transfer_feasibility/output/physical-episode-capacity-v1/result.json",
+  "input_sha256": "471226ce2bbecdac1c784b78c2991cba55f1432a5772c9f5fc9868c0945dedff",
+  "receipt_path": "pipeline/passage/benchmark/receipts/transfer-physical-episode-capacity-v1-result-20261126.json",
+  "receipt_sha256": "c041adac99f5b915be4173843c2ec71ab3b9bbf76836bb470bcd9e7aab44bf1d",
+  "helper_sha256": "534f29b1c08f76c6420f03cbf3ec466e1c67547e864a8753e0160a90a90c2d8b",
+  "reference_sha256": "a3ffdf7abe735632ecc38870558252384274635a4123388c5afbee58f3d6d01a",
+  "networkx": "3.7",
+  "summary": {
+    "role": {
+      "maximum": 36,
+      "minimum_ineligible": 13,
+      "maximum_ineligible": 36,
+      "demo_selected": 28,
+      "demo_ineligible": 19,
+      "proposals": 232
+    },
+    "anchor_side": {
+      "maximum": 29,
+      "minimum_ineligible": 12,
+      "maximum_ineligible": 29,
+      "demo_selected": 23,
+      "demo_ineligible": 18,
+      "proposals": 164
+    },
+    "local_side": {
+      "maximum": 31,
+      "minimum_ineligible": 8,
+      "maximum_ineligible": 31,
+      "demo_selected": 27,
+      "demo_ineligible": 17,
+      "proposals": 229
+    },
+    "joint_side": {
+      "maximum": 16,
+      "minimum_ineligible": 0,
+      "maximum_ineligible": 14,
+      "demo_selected": 13,
+      "demo_ineligible": 3,
+      "proposals": 30
+    },
+    "joint_same_owner": {
+      "maximum": 16,
+      "minimum_ineligible": 0,
+      "maximum_ineligible": 0,
+      "demo_selected": 12,
+      "demo_ineligible": 0,
+      "proposals": 16
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "arm": "role",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 0.0006528999947477132,
+      "reference": {
+        "states": 1,
+        "seconds": 4.879999323748052e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "arm": "anchor_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 7.180002285167575e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 1.2500007869675756e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "arm": "local_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 6.859999848529696e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 8.700008038431406e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "arm": "joint_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 6.540000322274864e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 8.500006515532732e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 0.00012209999840706587,
+      "reference": {
+        "states": 1,
+        "seconds": 9.599985787644982e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "arm": "role",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.6200020480901e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 7.599999662488699e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "arm": "anchor_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.9699988923966885e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 6.999995093792677e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "arm": "local_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.390000296756625e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 6.999995093792677e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "arm": "joint_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.9699988923966885e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 7.499998901039362e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 6.520000169984996e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 7.399998139590025e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "arm": "role",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 0.00011690001701936126,
+      "reference": {
+        "states": 1,
+        "seconds": 8.100003469735384e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "arm": "anchor_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.520001286640763e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 8.000002708286047e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "arm": "local_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.329999839887023e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 7.399998139590025e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "arm": "joint_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.490001058205962e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 6.89999433234334e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.460000829771161e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 6.89999433234334e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "arm": "role",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.319999763742089e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 6.999995093792677e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "arm": "anchor_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 0.00012579999747686088,
+      "reference": {
+        "states": 1,
+        "seconds": 8.700008038431406e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "arm": "local_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.669999518431723e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 7.499998901039362e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "arm": "joint_side",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.439997767098248e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 6.999995093792677e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 0,
+      "matched_capacity": 0,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 0,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        },
+        "high": {
+          "weight": 0,
+          "witness": [],
+          "states": 1
+        }
+      },
+      "seconds": 5.6899996707215905e-05,
+      "reference": {
+        "states": 1,
+        "seconds": 7.599999662488699e-06
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "arm": "role",
+      "proposals": 21,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 27,
+        "witness": [
+          0,
+          4,
+          8
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 66,
+          "witness": [
+            2,
+            4,
+            9
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 69,
+          "witness": [
+            14,
+            16,
+            18
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0018779000092763454,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "arm": "anchor_side",
+      "proposals": 21,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 27,
+        "witness": [
+          0,
+          4,
+          8
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 66,
+          "witness": [
+            2,
+            4,
+            9
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 69,
+          "witness": [
+            14,
+            16,
+            18
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.002212499995948747,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "arm": "local_side",
+      "proposals": 21,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 27,
+        "witness": [
+          0,
+          4,
+          8
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 66,
+          "witness": [
+            2,
+            4,
+            9
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 69,
+          "witness": [
+            14,
+            16,
+            18
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0019358000135980546,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "arm": "joint_side",
+      "proposals": 4,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 16,
+        "witness": [
+          1,
+          2
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 2,
+        "low": {
+          "weight": 10,
+          "witness": [
+            0,
+            3
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 12,
+          "witness": [
+            1,
+            2
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.001782100007403642,
+      "reference": {
+        "states": 6,
+        "seconds": 0.0002736999886110425
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 2,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 16,
+        "witness": [
+          0,
+          1
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0005233999982010573,
+      "reference": {
+        "states": 3,
+        "seconds": 0.00010880001354962587
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "arm": "role",
+      "proposals": 34,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 50,
+        "witness": [
+          5,
+          9,
+          14,
+          17
+        ],
+        "states": 7
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 4,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 4,
+        "low": {
+          "weight": 140,
+          "witness": [
+            14,
+            17,
+            20,
+            22
+          ],
+          "states": 7
+        },
+        "high": {
+          "weight": 144,
+          "witness": [
+            6,
+            10,
+            29,
+            31
+          ],
+          "states": 7
+        }
+      },
+      "seconds": 0.008778299990808591,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "arm": "anchor_side",
+      "proposals": 19,
+      "matched_capacity": 1,
+      "settled_demo": {
+        "weight": 30,
+        "witness": [
+          1,
+          3
+        ],
+        "states": 3
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 1,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 59,
+          "witness": [
+            4,
+            10,
+            11
+          ],
+          "states": 3
+        },
+        "high": {
+          "weight": 63,
+          "witness": [
+            4,
+            16,
+            17
+          ],
+          "states": 3
+        }
+      },
+      "seconds": 0.002810300007695332,
+      "reference": {
+        "states": 65,
+        "seconds": 0.0005877999938093126
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "arm": "local_side",
+      "proposals": 30,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 45,
+        "witness": [
+          3,
+          6,
+          29
+        ],
+        "states": 3
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 93,
+          "witness": [
+            15,
+            16,
+            29
+          ],
+          "states": 3
+        },
+        "high": {
+          "weight": 96,
+          "witness": [
+            7,
+            25,
+            27
+          ],
+          "states": 3
+        }
+      },
+      "seconds": 0.0030122000025585294,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "arm": "joint_side",
+      "proposals": 3,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 29,
+        "witness": [
+          0,
+          1
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 1,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 1,
+        "low": {
+          "weight": 8,
+          "witness": [
+            0,
+            2
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 9,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.00039569998625665903,
+      "reference": {
+        "states": 5,
+        "seconds": 0.00015040001017041504
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 2,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 15,
+        "witness": [
+          0
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0004896000027656555,
+      "reference": {
+        "states": 3,
+        "seconds": 0.00011240001185797155
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "arm": "role",
+      "proposals": 14,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 37,
+        "witness": [
+          0,
+          4,
+          12
+        ],
+        "states": 5
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 4,
+        "minimum_ineligible": 2,
+        "maximum_ineligible": 4,
+        "low": {
+          "weight": 58,
+          "witness": [
+            3,
+            4,
+            7,
+            12
+          ],
+          "states": 3
+        },
+        "high": {
+          "weight": 64,
+          "witness": [
+            1,
+            6,
+            7,
+            12
+          ],
+          "states": 3
+        }
+      },
+      "seconds": 0.0024449999909847975,
+      "reference": {
+        "states": 73,
+        "seconds": 0.00045779999345541
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "arm": "anchor_side",
+      "proposals": 8,
+      "matched_capacity": 1,
+      "settled_demo": {
+        "weight": 18,
+        "witness": [
+          3,
+          6
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 1,
+        "maximum_ineligible": 2,
+        "low": {
+          "weight": 17,
+          "witness": [
+            1,
+            2
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 20,
+          "witness": [
+            5,
+            6
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0006278000073507428,
+      "reference": {
+        "states": 17,
+        "seconds": 0.00016880000475794077
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "arm": "local_side",
+      "proposals": 18,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 33,
+        "witness": [
+          10,
+          14,
+          15
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 1,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 56,
+          "witness": [
+            2,
+            4,
+            15
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 60,
+          "witness": [
+            6,
+            14,
+            16
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0014060999965295196,
+      "reference": {
+        "states": 122,
+        "seconds": 0.000677700008964166
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "arm": "joint_side",
+      "proposals": 4,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 20,
+        "witness": [
+          0,
+          3
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 2,
+        "low": {
+          "weight": 10,
+          "witness": [
+            0,
+            3
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 12,
+          "witness": [
+            1,
+            2
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0005732999998144805,
+      "reference": {
+        "states": 6,
+        "seconds": 9.709998266771436e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 2,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 20,
+        "witness": [
+          0,
+          1
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.00028979999478906393,
+      "reference": {
+        "states": 3,
+        "seconds": 4.7600013203918934e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "arm": "role",
+      "proposals": 20,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 53,
+        "witness": [
+          3,
+          10,
+          13,
+          16
+        ],
+        "states": 5
+      },
+      "demo_ineligible": 3,
+      "ambiguity": {
+        "maximum": 4,
+        "minimum_ineligible": 1,
+        "maximum_ineligible": 4,
+        "low": {
+          "weight": 83,
+          "witness": [
+            0,
+            6,
+            11,
+            13
+          ],
+          "states": 7
+        },
+        "high": {
+          "weight": 88,
+          "witness": [
+            3,
+            8,
+            10,
+            17
+          ],
+          "states": 7
+        }
+      },
+      "seconds": 0.005470200005220249,
+      "reference": {
+        "states": 247,
+        "seconds": 0.0009716999775264412
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "arm": "anchor_side",
+      "proposals": 10,
+      "matched_capacity": 1,
+      "settled_demo": {
+        "weight": 40,
+        "witness": [
+          0,
+          3,
+          4,
+          9
+        ],
+        "states": 5
+      },
+      "demo_ineligible": 4,
+      "ambiguity": {
+        "maximum": 4,
+        "minimum_ineligible": 3,
+        "maximum_ineligible": 4,
+        "low": {
+          "weight": 41,
+          "witness": [
+            1,
+            3,
+            5,
+            7
+          ],
+          "states": 5
+        },
+        "high": {
+          "weight": 48,
+          "witness": [
+            0,
+            3,
+            6,
+            7
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.002084500010823831,
+      "reference": {
+        "states": 34,
+        "seconds": 0.0004155999922659248
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "arm": "local_side",
+      "proposals": 28,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 58,
+        "witness": [
+          1,
+          7,
+          13,
+          17,
+          27
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 4,
+      "ambiguity": {
+        "maximum": 5,
+        "minimum_ineligible": 3,
+        "maximum_ineligible": 5,
+        "low": {
+          "weight": 142,
+          "witness": [
+            2,
+            7,
+            13,
+            20,
+            21
+          ],
+          "states": 2
+        },
+        "high": {
+          "weight": 150,
+          "witness": [
+            3,
+            7,
+            8,
+            20,
+            26
+          ],
+          "states": 2
+        }
+      },
+      "seconds": 0.0023215000110212713,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "arm": "joint_side",
+      "proposals": 4,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 30,
+        "witness": [
+          0,
+          3
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 2,
+        "low": {
+          "weight": 10,
+          "witness": [
+            0,
+            3
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 12,
+          "witness": [
+            1,
+            2
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0006611999997403473,
+      "reference": {
+        "states": 7,
+        "seconds": 0.00017320000915788114
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 2,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 30,
+        "witness": [
+          0,
+          1
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.000433700013672933,
+      "reference": {
+        "states": 3,
+        "seconds": 8.869997691363096e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "arm": "role",
+      "proposals": 31,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 48,
+        "witness": [
+          2,
+          3,
+          8,
+          14
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 4,
+        "minimum_ineligible": 1,
+        "maximum_ineligible": 4,
+        "low": {
+          "weight": 127,
+          "witness": [
+            2,
+            6,
+            8,
+            11
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 132,
+          "witness": [
+            18,
+            21,
+            24,
+            27
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.002086399996187538,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "arm": "anchor_side",
+      "proposals": 24,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 36,
+        "witness": [
+          2,
+          3,
+          7
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 1,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 1,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 74,
+          "witness": [
+            2,
+            3,
+            7
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 78,
+          "witness": [
+            17,
+            19,
+            21
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.001679799985140562,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "arm": "local_side",
+      "proposals": 27,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 38,
+        "witness": [
+          2,
+          3,
+          25
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 1,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 1,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 83,
+          "witness": [
+            2,
+            3,
+            25
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 87,
+          "witness": [
+            20,
+            22,
+            24
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.001556600007461384,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "arm": "joint_side",
+      "proposals": 4,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 29,
+        "witness": [
+          0,
+          3
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 2,
+        "low": {
+          "weight": 10,
+          "witness": [
+            0,
+            3
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 12,
+          "witness": [
+            1,
+            2
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0005277000018395483,
+      "reference": {
+        "states": 6,
+        "seconds": 0.00017770001431927085
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 2,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 29,
+        "witness": [
+          0,
+          1
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0003665999975055456,
+      "reference": {
+        "states": 3,
+        "seconds": 7.579999510198832e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "arm": "role",
+      "proposals": 72,
+      "matched_capacity": 1,
+      "settled_demo": {
+        "weight": 65,
+        "witness": [
+          2,
+          12,
+          16,
+          27,
+          32,
+          34,
+          47
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 6,
+      "ambiguity": {
+        "maximum": 10,
+        "minimum_ineligible": 9,
+        "maximum_ineligible": 10,
+        "low": {
+          "weight": 721,
+          "witness": [
+            0,
+            13,
+            20,
+            27,
+            33,
+            35,
+            47,
+            55,
+            61,
+            64
+          ],
+          "states": 69
+        },
+        "high": {
+          "weight": 740,
+          "witness": [
+            5,
+            12,
+            19,
+            24,
+            32,
+            33,
+            35,
+            55,
+            61,
+            70
+          ],
+          "states": 73
+        }
+      },
+      "seconds": 0.08221920000505634,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "arm": "anchor_side",
+      "proposals": 42,
+      "matched_capacity": 1,
+      "settled_demo": {
+        "weight": 55,
+        "witness": [
+          1,
+          8,
+          15,
+          16,
+          20,
+          26
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 5,
+      "ambiguity": {
+        "maximum": 7,
+        "minimum_ineligible": 6,
+        "maximum_ineligible": 7,
+        "low": {
+          "weight": 295,
+          "witness": [
+            0,
+            11,
+            14,
+            16,
+            17,
+            19,
+            26
+          ],
+          "states": 15
+        },
+        "high": {
+          "weight": 308,
+          "witness": [
+            7,
+            10,
+            13,
+            17,
+            18,
+            36,
+            37
+          ],
+          "states": 15
+        }
+      },
+      "seconds": 0.013354800001252443,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "arm": "local_side",
+      "proposals": 65,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 93,
+        "witness": [
+          4,
+          24,
+          30,
+          48,
+          52,
+          53,
+          59
+        ],
+        "states": 13
+      },
+      "demo_ineligible": 4,
+      "ambiguity": {
+        "maximum": 7,
+        "minimum_ineligible": 3,
+        "maximum_ineligible": 7,
+        "low": {
+          "weight": 459,
+          "witness": [
+            1,
+            26,
+            31,
+            50,
+            53,
+            57,
+            60
+          ],
+          "states": 15
+        },
+        "high": {
+          "weight": 469,
+          "witness": [
+            14,
+            18,
+            21,
+            24,
+            46,
+            48,
+            52
+          ],
+          "states": 16
+        }
+      },
+      "seconds": 0.0280794000136666,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "arm": "joint_side",
+      "proposals": 4,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 30,
+        "witness": [
+          0,
+          3
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 2,
+        "low": {
+          "weight": 10,
+          "witness": [
+            0,
+            3
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 12,
+          "witness": [
+            1,
+            2
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0006093000120017678,
+      "reference": {
+        "states": 7,
+        "seconds": 0.0001550000160932541
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 2,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 30,
+        "witness": [
+          0,
+          1
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.00031200001831166446,
+      "reference": {
+        "states": 3,
+        "seconds": 5.4100004490464926e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "arm": "role",
+      "proposals": 18,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 1,
+        "witness": [
+          3
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 57,
+          "witness": [
+            2,
+            3,
+            16
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 60,
+          "witness": [
+            11,
+            13,
+            15
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0012417999969329685,
+      "reference": {
+        "states": 122,
+        "seconds": 0.0006160000048112124
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "arm": "anchor_side",
+      "proposals": 18,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 1,
+        "witness": [
+          3
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 57,
+          "witness": [
+            2,
+            3,
+            16
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 60,
+          "witness": [
+            11,
+            13,
+            15
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0009272000170312822,
+      "reference": {
+        "states": 122,
+        "seconds": 0.000666000007186085
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "arm": "local_side",
+      "proposals": 18,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 1,
+        "witness": [
+          3
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 3,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 3,
+        "low": {
+          "weight": 57,
+          "witness": [
+            2,
+            3,
+            16
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 60,
+          "witness": [
+            11,
+            13,
+            15
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0007944000244606286,
+      "reference": {
+        "states": 122,
+        "seconds": 0.0007866000232752413
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "arm": "joint_side",
+      "proposals": 4,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 1,
+        "witness": [
+          3
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 2,
+        "low": {
+          "weight": 10,
+          "witness": [
+            0,
+            3
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 12,
+          "witness": [
+            1,
+            2
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.00038850001874379814,
+      "reference": {
+        "states": 6,
+        "seconds": 8.009999874047935e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 2,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 1,
+        "witness": [
+          1
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.0006264999974519014,
+      "reference": {
+        "states": 3,
+        "seconds": 5.8299978263676167e-05
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "arm": "role",
+      "proposals": 22,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 22,
+        "witness": [
+          13,
+          18
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 4,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 4,
+        "low": {
+          "weight": 92,
+          "witness": [
+            2,
+            14,
+            17,
+            20
+          ],
+          "states": 3
+        },
+        "high": {
+          "weight": 96,
+          "witness": [
+            11,
+            12,
+            13,
+            18
+          ],
+          "states": 3
+        }
+      },
+      "seconds": 0.0021785999997518957,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "arm": "anchor_side",
+      "proposals": 22,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 22,
+        "witness": [
+          13,
+          18
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 4,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 4,
+        "low": {
+          "weight": 92,
+          "witness": [
+            2,
+            14,
+            17,
+            20
+          ],
+          "states": 3
+        },
+        "high": {
+          "weight": 96,
+          "witness": [
+            11,
+            12,
+            13,
+            18
+          ],
+          "states": 3
+        }
+      },
+      "seconds": 0.002275399980135262,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "arm": "local_side",
+      "proposals": 22,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 22,
+        "witness": [
+          13,
+          18
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 2,
+      "ambiguity": {
+        "maximum": 4,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 4,
+        "low": {
+          "weight": 92,
+          "witness": [
+            2,
+            14,
+            17,
+            20
+          ],
+          "states": 3
+        },
+        "high": {
+          "weight": 96,
+          "witness": [
+            11,
+            12,
+            13,
+            18
+          ],
+          "states": 3
+        }
+      },
+      "seconds": 0.0020416000043042004,
+      "reference": null
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "arm": "joint_side",
+      "proposals": 3,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 1,
+        "low": {
+          "weight": 8,
+          "witness": [
+            0,
+            2
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 9,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.00032649998320266604,
+      "reference": {
+        "states": 5,
+        "seconds": 0.0001272000081371516
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "arm": "joint_same_owner",
+      "proposals": 2,
+      "matched_capacity": 2,
+      "settled_demo": {
+        "weight": 0,
+        "witness": [],
+        "states": 1
+      },
+      "demo_ineligible": 0,
+      "ambiguity": {
+        "maximum": 2,
+        "minimum_ineligible": 0,
+        "maximum_ineligible": 0,
+        "low": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        },
+        "high": {
+          "weight": 6,
+          "witness": [
+            0,
+            1
+          ],
+          "states": 1
+        }
+      },
+      "seconds": 0.00042520000715740025,
+      "reference": {
+        "states": 3,
+        "seconds": 0.0001897999900393188
+      }
+    }
+  ],
+  "timing": {
+    "total_seconds": 0.1841058001446072,
+    "reference_parity_arms": 45,
+    "max_states": 73,
+    "hard_case": {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "arm": "role",
+      "proposals": 72,
+      "matched_capacity": 1,
+      "settled_demo": {
+        "weight": 65,
+        "witness": [
+          2,
+          12,
+          16,
+          27,
+          32,
+          34,
+          47
+        ],
+        "states": 1
+      },
+      "demo_ineligible": 6,
+      "ambiguity": {
+        "maximum": 10,
+        "minimum_ineligible": 9,
+        "maximum_ineligible": 10,
+        "low": {
+          "weight": 721,
+          "witness": [
+            0,
+            13,
+            20,
+            27,
+            33,
+            35,
+            47,
+            55,
+            61,
+            64
+          ],
+          "states": 69
+        },
+        "high": {
+          "weight": 740,
+          "witness": [
+            5,
+            12,
+            19,
+            24,
+            32,
+            33,
+            35,
+            55,
+            61,
+            70
+          ],
+          "states": 73
+        }
+      },
+      "seconds": 0.08221920000505634,
+      "reference": null
+    }
+  }
+}
