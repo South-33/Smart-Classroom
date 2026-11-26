@@ -1,0 +1,73 @@
+{
+  "kind": "passage_region_scaled_motion_v1_result",
+  "date": "2026-11-26",
+  "decision": "region_scale_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-region-scaled-motion-v1-freeze-20261126.json",
+  "freeze_sha256": "b600f5d17727f198942e06b855131da0f6627ccbca7a9e769257b204712ee429",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/region-scaled-motion-v1/result.json",
+  "result_sha256": "b93f00cc37af9ed30a4527ea163c45772824a440b8e05b070ae95656a0120b16",
+  "helper_revision": "7f069600c85d1e54fec093e67d4e603daffedf03",
+  "helper_sha256": "4313a242902124ae5b81fa74f6cc2034da72857a2cbae3457ee9ecb21682dbef",
+  "bound_files": 238,
+  "scope": "Same two consumed held dense positives/332 admitted original detector rows/13 privileged runs/4 truths. Verified raw image and exact-height surface evidence; no training or new rendering.",
+  "summary": {
+    "rows": 332,
+    "pairs": 319,
+    "depth_coverage": 332,
+    "depth_median_error_m": {
+      "region": 0.0755706675754565,
+      "estimated": 0.3176970616757307
+    },
+    "depth_p90_error_m": {
+      "region": 0.12985116573328845,
+      "estimated": 0.9517627627984232
+    },
+    "flow_depth": {
+      "measured": 312,
+      "median_error_m": 0.020779724741852808,
+      "p90_error_m": 0.04082288902500136
+    },
+    "flow_estimated_depth": {
+      "measured": 308,
+      "median_error_m": 0.02159415179033948,
+      "p90_error_m": 0.04644268934326457
+    },
+    "flow_region_depth": {
+      "measured": 312,
+      "median_error_m": 0.019460205343391178,
+      "p90_error_m": 0.04081877489549968
+    },
+    "strict": 13,
+    "runs": 13,
+    "actor_interval125": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "gate": {
+    "strict": true,
+    "truth": true
+  },
+  "objective": {
+    "objective": 14465,
+    "upper": 18374,
+    "wrong_joins": 0
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 1,
+    "held_scenes": 2,
+    "height_replay": 2,
+    "prior_flow_pair_replays": 638,
+    "coherent_control_replays": 4
+  },
+  "reason": "Height region nominal depth interval covers332/332 exact roots. Median absolute depth error76mm vs318mm frozen point, p90 130 vs952mm. Region-scaled flow312/319 measured, median19.46mm p90 40.82mm displacement; exact-depth312 median20.78/p90 40.82; frozen point-depth308 median21.59/p90 46.44. All13 coherent trajectories strictly feasible and both scores4/0/0, zero wrong joins; previous point-depth actor2/2/2 despite anonymous4/0/0. Thus region evidence supplies scale as well as absolute constraints on these two positives. Exact heights and admission/run/side privileged, no independent or real accuracy claim.",
+  "next_action": "Freeze an extension across the four remaining held dense negative and counterflow scenes using the same training height envelope, exact-height regions, region-derived flow and coherent fit, with fixed-shape and exact-depth controls. Reuse existing no-RGB replay and exact ray census qualification. Require all six dense scenes 8TP/0FP/0FN both scores, zero negative FP, no strict infeasibility, and report side ambiguity. If fails, diagnose representation versus settlement. If passes, qualify genuine turns/continuous negatives and test observable metric height/body evidence on training layouts only; remove side/admission/run privilege before independent synthetic P065 and frozen real comparison.",
+  "limits": "Exact metric visible height, AOV admission, side and runs privileged; depth interval excludes exact side but derives from privileged height. Fixed representative depth and common-depth translation approximate surface geometry. Coherent fit and finite anchor settlement not exhaustive joint MAP. Consumed two positives only; no independent validation, real or production change."
+}
