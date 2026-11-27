@@ -688,9 +688,16 @@ def calibrate_synthetic_dev_thresholds(
                 rendered_dev, rendered_logits, rendered_frames, rendered_steps,
                 rendered_rates, th0, prominence,
             )
-            if m_dev["negative_fp"] == 0 and m_dev["fp"] <= baseline_mixed["fp"] and all(
-                m_dev["cadence"][rate]["fp"] <= row["fp"] and m_dev["cadence"][rate]["negative_fp"] == 0
-                for rate, row in baseline_mixed["cadence"].items()
+            if (
+                m_dev["negative_fp"] == 0
+                and m_dev["fp"] <= baseline_mixed["fp"]
+                and m_dev["tp"] >= baseline_mixed["tp"] - 10
+                and all(
+                    m_dev["cadence"][rate]["fp"] <= row["fp"]
+                    and m_dev["cadence"][rate]["negative_fp"] == 0
+                    and m_dev["cadence"][rate]["tp"] >= max(1, row["tp"] - 6)
+                    for rate, row in baseline_mixed["cadence"].items()
+                )
             ):
                 candidate_primary.append((te, tx))
             if not eligible(m_dev, baseline_mixed):
@@ -1108,7 +1115,7 @@ def train_arm(
             used_thresholds = thresholds
             cal_grid = arm.get("threshold_grid")
             if cal_grid:
-                ov_deltas = arm.get("overflow_threshold_deltas", (0.0,))
+                ov_deltas = arm.get("overflow_threshold_deltas", (0.0,)) if (epoch >= 4 or epoch == epochs) else (0.0,)
                 cal = calibrate_synthetic_dev_thresholds(
                     rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
                     proc_dev, p_logits, proc_dev_frames, proc_dev_steps,
