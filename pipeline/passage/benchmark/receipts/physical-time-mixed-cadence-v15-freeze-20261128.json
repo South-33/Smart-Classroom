@@ -317,7 +317,7 @@
   "limits": "Thresholds and checkpoints are chosen strictly on consumed synthetic dev; reserved 20-scene 15 FPS final scope and real footage remain unopened during training and selection.",
   "experiment": "physical-time-mixed-cadence-v15",
   "bindings": {
-    "helper_sha256": "44ccc49f5ce5edc2f4b9e54667092689999e1359c72de45467cdf4530071dd01",
+    "helper_sha256": "45df19686dd9405f623cee770de17c02e69300b7529d406678aa8983fee1c5c2",
     "files": {
       "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
@@ -855,12 +855,13 @@
       "pipeline/passage/experiment/outcome_reward/output/long-v2/final-specs/long-final-negative-04/negative/render-spec.json": "783c02410e8e7e87665c04983fae7276c3f497cf613e26c5e6ac88a45c7787a9",
       "pipeline/passage/experiment/outcome_reward/output/long-v2/final-specs/long-final-negative-05/negative/render-spec.json": "34272e7100775ad064e25e3fc0ae7253e5cda88c75be1612d0a9e43276c45ba8",
       "pipeline/passage/experiment/outcome_reward/output/long-v2/final-specs/long-final-negative-06/negative/render-spec.json": "5870c0c3aa8bdc024d95bfabc152b86ac62f5de53c9fd532c2e776ecc9d98ad0",
-      "pipeline/passage/experiment/outcome_reward/output/long-v2/final-specs/long-final-negative-07/negative/render-spec.json": "6bede060a2ffe9353fba8c94ff712d3097dd3091fdc5d8b1eef64dfa47b945cf"
+      "pipeline/passage/experiment/outcome_reward/output/long-v2/final-specs/long-final-negative-07/negative/render-spec.json": "6bede060a2ffe9353fba8c94ff712d3097dd3091fdc5d8b1eef64dfa47b945cf",
+      "pipeline/passage/experiment/outcome_reward/physical_time_train.py": "45df19686dd9405f623cee770de17c02e69300b7529d406678aa8983fee1c5c2"
     }
   },
-  "revision": "0288effd1e719b6b178c87fe209771d58053cf01",
-  "helper_revision": "0288effd1e719b6b178c87fe209771d58053cf01",
-  "helper_sha256": "44ccc49f5ce5edc2f4b9e54667092689999e1359c72de45467cdf4530071dd01",
+  "revision": "dc687f0a821137e0d1a832151e73e8b9f9ceb4ea",
+  "helper_revision": "dc687f0a821137e0d1a832151e73e8b9f9ceb4ea",
+  "helper_sha256": "45df19686dd9405f623cee770de17c02e69300b7529d406678aa8983fee1c5c2",
   "compose_direction_heads": true,
   "compose_threshold_grid": [
     0.25,
