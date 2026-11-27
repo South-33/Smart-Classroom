@@ -1,0 +1,37 @@
+{
+  "kind": "physical_display_link_corruption_diagnosis",
+  "date": "2026-11-27",
+  "symptom": "Physical SmartCampus LCD showed dense red, blue and purple sparkle/corruption, strongest in dark regions, while UI geometry remained recognizable.",
+  "software_evidence": {
+    "terminal_renderer": "raster",
+    "renderer_note": "Production terminal uses QWidget/QLabel/QPixmap backing-store rendering. The previously rejected OpenGL renderer is not active.",
+    "remote_capture": "Dashboard LCD source is PIL ImageGrab of the complete X11 :0 surface, not a terminal re-render.",
+    "remote_capture_result": "The X11/dashboard image remained clean while the physical panel was corrupted.",
+    "prior_gl_incident_difference": "The older OpenGL failure was visible in remote capture inside both GL camera panes and cleared when raster was restored. The current incident is not that failure mode.",
+    "kernel_display_errors": "No relevant recent DRM/NVIDIA/display/link errors were found in the kernel journal during diagnosis."
+  },
+  "link_evidence": {
+    "x11_output": "DP-1",
+    "logical_geometry": "1080x1920 portrait",
+    "physical_timing": "1920x1080@60",
+    "pixel_clock_mhz": 148.5,
+    "connector_type": "DisplayPort",
+    "signal_format": "TMDS",
+    "xorg_sink": "Samsung SmartCampus (DFP-1): Internal TMDS",
+    "xorg_max_pixel_clock_mhz": 165.0,
+    "interpretation": "The active timing is about 90% of the reported TMDS pixel-clock ceiling. Combined with colored sparkles that are absent from X11 capture, this makes the cable/adapter/controller/panel output path the leading suspect, but it does not identify which physical component is faulty."
+  },
+  "diagnostic_attempts": {
+    "reduced_blanking": "A temporary 1920x1080 ~60 Hz reduced-blanking modeline at 138.5 MHz was created for diagnosis, but the NVIDIA RandR output rejected attaching the custom timing with BadMatch. The temporary mode definitions were removed and the original 1920x1080@60 mode was retained.",
+    "display_power": "The saved display mode was set to off during diagnosis so outside-camera activity cannot wake the panel. X11 reports DPMS enabled and Monitor Off. This is monitor sleep, not proof of complete electrical power removal.",
+    "ddc": "ddcutil is not installed, so no deeper DDC/CI monitor-power control was attempted."
+  },
+  "dashboard_change": {
+    "commit": "ffb5d0a7",
+    "change": "LCD stream now keeps the qualified 1080x1920 native capture resolution at JPEG quality 85 instead of downscaling to 540x960.",
+    "live_soak": "At 4 FPS the native stream measured about 196 KiB/frame, about 31 ms capture+encode, and about 11% of one CPU core while production engine health remained PASS at 30 FPS per camera.",
+    "limit": "Software capture verifies pixels before the physical DP/TMDS link. It cannot display bit errors, panel-electrical corruption, monitor firmware/OSD content, or faults introduced after X11 scanout."
+  },
+  "decision": "Keep raster rendering and native X11 dashboard capture. Do not add a software workaround for the physical corruption without new evidence. Leave the physical display off until inspection. First physical recovery tests are reseating both ends of the display path, then replacing the cable/adapter if present, then isolating the LCD controller/panel. A full physical power removal is more diagnostic than DPMS sleep if corruption recurs after wake.",
+  "limits": "No external DP/HDMI capture device or oscilloscope/link analyzer was available. No physical cable, adapter, controller board or panel was manipulated during this diagnosis."
+}
