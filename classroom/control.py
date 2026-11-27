@@ -13,6 +13,7 @@ from classroom.tuya.ac import (
     FAN_CODES,
     MODE_CODES,
     TuyaClient,
+    TuyaError,
     get_status as get_ac_status,
     load_env_file,
     require_env,
@@ -66,22 +67,43 @@ class RoomController:
         )
 
     def status(self) -> dict[str, Any]:
-        with self._ac_lock:
-            self.client.ensure_authenticated()
-            ac = get_ac_status(self.client, self.infrared_id, self.remote_id)
-        with self._light_lock:
-            self.client.ensure_authenticated()
-            relays, lights_online = get_relay_snapshot(self.client, self.panel_id)
-        return {
+        payload: dict[str, Any] = {
             "available": True,
             "updated_at": time.time(),
-            "ac": _public_ac_state(ac),
-            "lights": {
-                load: bool(relays.get(code, False))
-                for load, code in LOAD_CODES.items()
-            },
-            "lights_online": lights_online,
+            "ac_online": None,
+            "ac": {},
+            "lights": {},
+            "lights_online": False,
         }
+        with self._ac_lock:
+            try:
+                self.client.ensure_authenticated()
+                infrared = self.client.request(
+                    "GET",
+                    f"/v1.0/devices/{self.infrared_id}",
+                    timeout=4.0,
+                )
+                ac = get_ac_status(self.client, self.infrared_id, self.remote_id)
+            except TuyaError as exc:
+                payload["ac_error"] = str(exc)
+            else:
+                payload["ac_online"] = bool(infrared.get("online"))
+                payload["ac"] = _public_ac_state(ac)
+        with self._light_lock:
+            try:
+                self.client.ensure_authenticated()
+                relays, lights_online = get_relay_snapshot(self.client, self.panel_id)
+            except TuyaError as exc:
+                payload["lights_error"] = str(exc)
+            else:
+                payload["lights"] = {
+                    load: bool(relays.get(code, False))
+                    for load, code in LOAD_CODES.items()
+                }
+                payload["lights_online"] = lights_online
+        if payload.get("ac_error") and payload.get("lights_error"):
+            payload["available"] = False
+        return payload
 
     def control(self, payload: dict[str, Any]) -> dict[str, Any]:
         target = str(payload.get("target") or "").strip().lower()

@@ -48,6 +48,19 @@ on/off pulses or treat one immediate stale refresh as a failed command.
 IR has no physical readback. The AC state shown in the dashboard is the last
 virtual state accepted by Tuya, not proof that the indoor unit received the IR
 signal. Keep IR 5 powered with line of sight to the AC.
+Room status separately reads the IR hub's direct Tuya `online` flag. When the
+hub is offline, keep the last virtual AC state visible for context but disable
+AC editing/sending in the dashboard and label the fault as `IR hub offline`;
+working light controls remain independent.
+Tuya's F3 child-device `online` flag can lag even while its relay snapshot is
+readable and desired-state commands succeed. Automation keeps using that flag
+conservatively when capturing a restore baseline, but manual dashboard buttons
+remain available when both mapped relay values are present; a failed command is
+still surfaced to the operator.
+Room status isolates expected Tuya failures per physical path: `ac_error` does
+not clear a valid light snapshot, and `lights_error` does not clear the virtual
+AC state. Only simultaneous failures make the whole room-control status
+unavailable.
 
 ## Automation behavior
 

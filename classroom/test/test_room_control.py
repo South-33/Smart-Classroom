@@ -9,6 +9,9 @@ from classroom.tuya.ac import TuyaError
 class FakeTuyaClient:
     def __init__(self) -> None:
         self.authenticated = 0
+        self.ir_online = True
+        self.fail_ac = False
+        self.fail_lights = False
         self.ac = {"power": 1, "mode": 0, "temp": 23, "wind": 2}
         self.relays = {"switch_1": False, "switch_2": True}
         self.commands: list[tuple[str, dict | None]] = []
@@ -19,8 +22,16 @@ class FakeTuyaClient:
     def request(self, method: str, path: str, body: dict | None = None, **_kwargs):
         self.commands.append((path, body))
         if path.endswith("/ac/status"):
+            if self.fail_ac:
+                raise TuyaError("IR cloud path unavailable")
             return dict(self.ac)
+        if path == "/v1.0/devices/ir":
+            if self.fail_ac:
+                raise TuyaError("IR cloud path unavailable")
+            return {"online": self.ir_online}
         if path == "/v1.0/devices/panel":
+            if self.fail_lights:
+                raise TuyaError("light cloud path unavailable")
             return {
                 "online": True,
                 "status": [
@@ -52,6 +63,7 @@ def test_status_exposes_only_confirmed_light_loads_and_named_ac_state() -> None:
     status = room.status()
 
     assert status["available"] is True
+    assert status["ac_online"] is True
     assert status["lights_online"] is True
     assert status["lights"] == {"front": False, "back": True}
     assert status["ac"] == {
@@ -60,6 +72,53 @@ def test_status_exposes_only_confirmed_light_loads_and_named_ac_state() -> None:
         "temperature": 23,
         "fan": "medium",
     }
+
+
+def test_status_exposes_offline_ir_without_losing_virtual_ac_state() -> None:
+    room, client = controller()
+    client.ir_online = False
+
+    status = room.status()
+
+    assert status["available"] is True
+    assert status["ac_online"] is False
+    assert status["ac"] == {
+        "power": True,
+        "mode": "cool",
+        "temperature": 23,
+        "fan": "medium",
+    }
+    assert status["lights_online"] is True
+
+
+def test_status_keeps_ac_when_independent_light_status_fails() -> None:
+    room, client = controller()
+    client.fail_lights = True
+
+    status = room.status()
+
+    assert status["available"] is True
+    assert status["ac_online"] is True
+    assert status["ac"]["temperature"] == 23
+    assert status["lights"] == {}
+    assert status["lights_online"] is False
+    assert status["lights_error"] == "light cloud path unavailable"
+    assert "ac_error" not in status
+
+
+def test_status_keeps_lights_when_independent_ac_status_fails() -> None:
+    room, client = controller()
+    client.fail_ac = True
+
+    status = room.status()
+
+    assert status["available"] is True
+    assert status["ac_online"] is None
+    assert status["ac"] == {}
+    assert status["ac_error"] == "IR cloud path unavailable"
+    assert status["lights"] == {"front": False, "back": True}
+    assert status["lights_online"] is True
+    assert "lights_error" not in status
 
 
 def test_light_control_rejects_unmapped_channels() -> None:

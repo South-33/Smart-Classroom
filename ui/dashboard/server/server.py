@@ -552,6 +552,7 @@ class RemoteServer:
                 "available": False,
                 "error": self.room_error or "room control is not configured",
                 "ac": {},
+                "ac_online": False,
                 "lights": {},
                 "lights_online": False,
             }
@@ -563,6 +564,7 @@ class RemoteServer:
                     "available": False,
                     "error": str(exc),
                     "ac": {},
+                    "ac_online": False,
                     "lights": {},
                     "lights_online": False,
                 }

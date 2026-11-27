@@ -347,7 +347,10 @@ than adding a dashboard-wide push/cache system.
 
 - No metric observations means count zero and null duration; a measured zero has a positive sample count. Missing/stale is different. Some bookkeeping metrics sample zero per cycle; those counts are not model calls.
 - The Health service count covers seven core units, including the media owner and shared listener. Its details expose cgroup CPU (percent of one core) and memory from the same shared sample. It reports nonempty task groups, not full systemd/runtime health; unreadable counters are unknown rather than passing. CPU is unknown until consecutive readable counters establish a sampling interval; never substitute zero.
-- A controller query exception currently clears both AC/lights sections and sets `lights_online=false`; that does not prove both independent paths are offline. Automation/door snapshots remain separate.
+- AC/IR status and F3 light status are independent. A Tuya error on one path is
+  returned as `ac_error` or `lights_error` without clearing the other path;
+  `available=false` requires both room-control paths to fail. Automation/door
+  snapshots remain separate.
 - `room.updated_at` is query completion time, not device transition time or physical AC confirmation. Failed queries may omit it.
 - Saved playback currently offers 1x/2x/4x with at most eight frame-pair requests per second and one pair in flight. It skips obsolete display moments to preserve playback speed; that is not exhaustive frame review.
 - Keep that eight-pair review ceiling. An October 19 loopback probe on a real

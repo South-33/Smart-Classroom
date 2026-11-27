@@ -149,7 +149,10 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   }, [active, refresh]);
 
   const lights = record(room?.lights);
-  const lightsOnline = room == null ? false : room.lights_online !== false;
+  const lightsAvailable = room != null && typeof lights.front === "boolean" && typeof lights.back === "boolean";
+  const acOnline = room == null ? null : room.ac_online !== false;
+  const acError = text(room?.ac_error);
+  const lightsError = text(room?.lights_error);
   const roomControlError = text(room?.error);
 
   useEffect(() => {
@@ -313,6 +316,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   const delayLabel = (minutes: number) => minutes === 0 ? "test / immediate" : minutes === 1 ? "1 min" : minutes < 60 ? `${minutes} min` : minutes === 60 ? "1 hour" : `${minutes / 60} hours`;
   const lightState = (load: "front" | "back") => lightOverrides[load] ?? Boolean(lights[load]);
   const roomReady = Boolean(room);
+  const acDisabled = !roomReady || acWorking || acOnline === false || Boolean(acError);
   const controlUnavailable = Boolean(error || roomControlError);
   const lastAction = text(automation.last_action, runtimeLine);
   const allowedLabel = doorDraft.allowed_roles.length === IDENTITY_ROLES.length
@@ -328,7 +332,13 @@ export function RoomPage({ active = true }: { active?: boolean }) {
           <header className="card-h">
             <b>Now</b>
             <span className="card-m">
-              {controlUnavailable ? <span className="is-bad">Control unavailable</span> : "IR remote · sends on Save"}
+              {controlUnavailable
+                ? <span className="is-bad">Control unavailable</span>
+                : acError
+                  ? <span className="is-bad">AC unavailable</span>
+                : acOnline === false
+                  ? <span className="is-bad">IR hub offline</span>
+                  : "IR remote · sends on Save"}
             </span>
           </header>
 
@@ -336,13 +346,13 @@ export function RoomPage({ active = true }: { active?: boolean }) {
             <div className="ac-remote-head">
               <div>
                 <b>Air conditioner</b>
-                <span>{roomReady ? `Last sent: ${Boolean(record(room?.ac).power) ? "On" : "Off"} · ${number(record(room?.ac).temperature, acDraft.temperature)}°C · ${cap(text(record(room?.ac).mode, acDraft.mode))} · ${cap(text(record(room?.ac).fan, acDraft.fan))}` : "Last sent unavailable"}</span>
+                <span>{roomReady ? `${acOnline === false ? "Last virtual state" : "Last sent"}: ${Boolean(record(room?.ac).power) ? "On" : "Off"} · ${number(record(room?.ac).temperature, acDraft.temperature)}°C · ${cap(text(record(room?.ac).mode, acDraft.mode))} · ${cap(text(record(room?.ac).fan, acDraft.fan))}` : "Last sent unavailable"}</span>
               </div>
               <Switch
                 checked={acDraft.power}
                 label={acDraft.power ? "On" : "Off"}
                 ariaLabel="AC power command"
-                disabled={!roomReady || acWorking}
+                disabled={acDisabled}
                 title="This is the command that will be sent when you save. The IR AC has no physical readback."
                 onChange={(power) => { setAcDraft((value) => ({ ...value, power })); markAcDirty(true); }}
               />
@@ -350,16 +360,16 @@ export function RoomPage({ active = true }: { active?: boolean }) {
 
             <div className="ac-controls">
               <div className="stepper" role="group" aria-label="Temperature">
-                <button type="button" disabled={acWorking} aria-label="Cooler" onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.max(16, value.temperature - 1) })); markAcDirty(true); }}>−</button>
+                <button type="button" disabled={acDisabled} aria-label="Cooler" onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.max(16, value.temperature - 1) })); markAcDirty(true); }}>−</button>
                 <b>{acDraft.temperature}°C</b>
-                <button type="button" disabled={acWorking} aria-label="Warmer" onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.min(30, value.temperature + 1) })); markAcDirty(true); }}>+</button>
+                <button type="button" disabled={acDisabled} aria-label="Warmer" onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.min(30, value.temperature + 1) })); markAcDirty(true); }}>+</button>
               </div>
               <div className="cycle"><i>Mode</i>
                 <Picker
                   className="pick--inline"
                   ariaLabel="AC mode"
                   value={acDraft.mode}
-                  disabled={acWorking}
+                  disabled={acDisabled}
                   options={["cool", "dry", "fan", "auto", "heat"].map((mode) => ({ value: mode, label: cap(mode) }))}
                   onChange={(mode) => { setAcDraft((value) => ({ ...value, mode })); markAcDirty(true); }}
                 />
@@ -369,7 +379,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
                   className="pick--inline"
                   ariaLabel="AC fan"
                   value={acDraft.fan}
-                  disabled={acWorking}
+                  disabled={acDisabled}
                   options={["auto", "low", "medium", "high"].map((fan) => ({ value: fan, label: cap(fan) }))}
                   onChange={(fan) => { setAcDraft((value) => ({ ...value, fan })); markAcDirty(true); }}
                 />
@@ -377,10 +387,12 @@ export function RoomPage({ active = true }: { active?: boolean }) {
             </div>
 
             <div className="ac-remote-save">
-              <span className="muted">{acDirty ? "Pending command not sent" : "No pending changes"}</span>
-              <button className="btn" type="button" onClick={() => void saveAc()} disabled={!acDirty || acWorking || !roomReady}>{acWorking ? "Saving…" : "Save"}</button>
+              <span className="muted">{acError ? "AC status unavailable" : acOnline === false ? "Reconnect IR 5 in Smart Life" : acDirty ? "Pending command not sent" : "No pending changes"}</span>
+              <button className="btn" type="button" onClick={() => void saveAc()} disabled={!acDirty || acDisabled}>{acWorking ? "Saving…" : "Save"}</button>
             </div>
           </div>
+
+          {acError ? <div className="row row--note is-warn"><span>AC control · {acError}</span></div> : null}
 
           <div className="room-lights">
             <div className="room-section-label">Lights</div>
@@ -389,21 +401,22 @@ export function RoomPage({ active = true }: { active?: boolean }) {
               const on = lightState(load);
               return (
                 <button
-                  className={`zone-btn ${on && lightsOnline ? "is-lit" : ""}`}
+                  className={`zone-btn ${on && lightsAvailable ? "is-lit" : ""}`}
                   type="button"
                   key={load}
-                  disabled={!roomReady || !lightsOnline || Boolean(lightPending[load])}
+                  disabled={!roomReady || !lightsAvailable || Boolean(lightPending[load])}
                   aria-pressed={on}
                   onClick={() => void toggleLight(load, !on)}
                 >
                   <svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 1a5 5 0 0 0-3 9v2h6v-2a5 5 0 0 0-3-9zM6 13h4v1.5H6z" /></svg>
                   <b>{cap(load)}</b>
-                  <span>{!lightsOnline ? "Unknown" : on ? "On" : "Off"}</span>
+                  <span>{!lightsAvailable ? "Unknown" : on ? "On" : "Off"}</span>
                 </button>
               );
             })}
             </div>
           </div>
+          {lightsError ? <div className="row row--note is-warn"><span>Lights · {lightsError}</span></div> : null}
           {error ? <div className="row row--note is-warn"><span>{error}</span></div> : null}
           {!error && roomControlError ? <div className="row row--note is-warn"><span>Room controls · {roomControlError}</span></div> : null}
         </section>
