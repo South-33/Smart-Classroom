@@ -191,7 +191,10 @@ settings="\$HOME/.config/smartcampus/terminal.env"
 output="\${SMARTCAMPUS_TERMINAL_OUTPUT:-}"
 output_rotation="\${SMARTCAMPUS_TERMINAL_OUTPUT_ROTATION:-normal}"
 if [[ -n "\$output" ]]; then
-  /usr/bin/xrandr --output "\$output" --rotate "\$output_rotation"
+  # Xorg can start with the sink detected but no active mode after a GDM
+  # restart from DPMS sleep. Explicitly enable the EDID-preferred mode before
+  # rotating so the real 1024x600 controller becomes a 600x1024 portrait root.
+  /usr/bin/xrandr --output "\$output" --auto --rotate "\$output_rotation"
 fi
 exec $(printf '%q' "$python") -m ui.terminal.app \\
   --width "\${SMARTCAMPUS_TERMINAL_WIDTH:-600}" \\

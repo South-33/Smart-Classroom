@@ -24,6 +24,15 @@ cost but increased whole-terminal CPU. The [receipt](../../jetson/receipts/remai
 keeps that rejection. Qualify against actual fullscreen geometry; launch
 dimensions are only requests.
 
+The physical DP-1 controller's real EDID prefers 1024x600 at about 59.82 Hz,
+which becomes the terminal's intended 600x1024 portrait surface after right
+rotation. Do not restore the retired `ConnectedMonitor`/`CustomEDID` override
+that forced synthetic 1920x1080 timing; that configuration coincided with
+physical-only red/blue display corruption while X11 capture remained clean.
+The installed launcher uses `xrandr --auto` before rotation, and terminal-session
+activation wakes an asleep sink before restarting GDM so Xorg can read the real
+EDID before the saved screen-power policy is restored.
+
 The existing status poll owns the power policy; no separate scheduler is needed.
 The terminal allows up to 10 seconds of status staleness before showing
 `PIPELINE OFFLINE`. Status publication runs off the inference thread and can

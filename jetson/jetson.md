@@ -233,6 +233,22 @@ a clear image. Raster is now the default; GL remains an explicit diagnostic
 override. The exact GL/driver cause and long-term stability remain open. The
 earlier short performance qualification does not establish display reliability.
 
+The November 27 [physical display-link diagnosis](receipts/display-link-corruption-20261127.json)
+found a separate physical-only corruption mode. A legacy `/etc/X11/xorg.conf`
+override forced `DP-1` through a synthetic 1920x1080 EDID at 148.5 MHz even
+though the attached controller advertises 1024x600 at 50.25 MHz as its preferred
+timing. The raster X11 capture remained clean while the panel showed dense
+red/blue/purple corruption. With the legacy `ConnectedMonitor`/`CustomEDID`
+overrides removed and the sink awake for Xorg probing, NVIDIA selects the real
+1024x600 timing and the terminal returns at its intended 600x1024 portrait
+geometry. `configure_terminal_session.sh --activate` now temporarily wakes the
+sink before restarting GDM so a saved Screen Off state cannot hide the EDID and
+produce an 8x8 fallback root. The terminal launcher also uses `xrandr --auto`
+before rotation because NVIDIA can return from that restart with the sink and
+preferred mode known but no mode active. This fixes the configuration mismatch;
+an on-site visual check is still required to prove the physical corruption is
+gone.
+
 The [October 16 sleep-refresh check](receipts/display-sleep-refresh-20261016.json)
 removes full-rate raster repainting while the screen is off. Terminal redraws
 then match the existing LCD stream's 4 FPS; wake restores the configured rate.

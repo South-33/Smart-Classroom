@@ -29,6 +29,19 @@ if ! sudo -n true >/dev/null 2>&1; then
   exit 3
 fi
 
+# A retired manual setup forced DP-1 through a synthetic 1920x1080 EDID. The
+# physical controller advertises 1024x600 as its preferred timing; driving the
+# synthetic 148.5 MHz mode produced physical-only red/blue pixel corruption
+# while the X11 capture stayed clean. Remove only those known legacy overrides
+# and let NVIDIA validate the real sink EDID on the next Xorg start.
+xorg_config=/etc/X11/xorg.conf
+if sudo -n test -f "$xorg_config"; then
+  sudo -n sed -i \
+    -e '/ConnectedMonitor.*DP-1/d' \
+    -e '/CustomEDID.*smartcampus-1080p\.bin/d' \
+    "$xorg_config"
+fi
+
 # Keep the known-good GDM/Xorg/xcb display contract, but remove the GNOME
 # desktop, compositor and session helpers that exist only to host one
 # fullscreen SmartCampus surface.  The existing systemd service remains the
@@ -149,10 +162,46 @@ if [[ "$activate" -eq 1 ]]; then
   # Selection above applies to the next GDM login. Deployment activates it
   # immediately so the exact production session is health-checked before the
   # operation is allowed to pass.
+  #
+  # Wake the sink before restarting Xorg. If the saved SmartCampus display mode
+  # is Off, the previous X server can leave the controller in DPMS sleep. Xorg
+  # then sees no EDID and falls back to an 8x8 root. Stop the terminal first so
+  # it cannot race this temporary wake; the new terminal restores the saved
+  # display policy after Xorg has read the real EDID.
+  terminal_settings="$HOME/.config/smartcampus/terminal.env"
+  display_output=""
+  if [[ -f "$terminal_settings" ]]; then
+    # This is the same trusted per-user settings file sourced by the terminal
+    # launcher installed by install_services.sh.
+    # shellcheck disable=SC1090
+    source "$terminal_settings"
+    display_output="${SMARTCAMPUS_TERMINAL_OUTPUT:-}"
+  fi
+  systemctl --user stop smartcampus-terminal.service >/dev/null 2>&1 || true
+  DISPLAY=:0 XAUTHORITY="/run/user/$uid/gdm/Xauthority" \
+    xset s off +dpms dpms 0 0 0 dpms force on >/dev/null 2>&1 || true
+  DISPLAY=:0 XAUTHORITY="/run/user/$uid/gdm/Xauthority" \
+    xset -dpms >/dev/null 2>&1 || true
   sudo -n systemctl restart gdm3
   terminal_ready=0
   for _ in $(seq 1 125); do
-    if systemctl --user is-active --quiet smartcampus-terminal.service \
+    output_ready=1
+    if [[ -n "$display_output" ]]; then
+      output_ready=0
+      if DISPLAY=:0 XAUTHORITY="/run/user/$uid/gdm/Xauthority" \
+        xrandr --query 2>/dev/null \
+        | awk -v output="$display_output" '$1 == output && $2 == "connected" { found=1 } END { exit !found }'; then
+        output_ready=1
+      fi
+    fi
+    geometry_ready=0
+    if DISPLAY=:0 XAUTHORITY="/run/user/$uid/gdm/Xauthority" \
+      xdpyinfo 2>/dev/null \
+      | awk '/dimensions:/{split($2, size, "x"); exit !(size[1] > 64 && size[2] > 64)}'; then
+      geometry_ready=1
+    fi
+    if [[ "$output_ready" -eq 1 && "$geometry_ready" -eq 1 ]] \
+      && systemctl --user is-active --quiet smartcampus-terminal.service \
       && DISPLAY=:0 XAUTHORITY="/run/user/$uid/gdm/Xauthority" \
         xwininfo -root -tree 2>/dev/null | grep -F 'SmartCampus Terminal' >/dev/null; then
       terminal_ready=1
@@ -161,7 +210,7 @@ if [[ "$activate" -eq 1 ]]; then
     sleep 0.2
   done
   if [[ "$terminal_ready" -ne 1 ]]; then
-    echo "SmartCampus terminal window did not return after GDM session activation" >&2
+    echo "SmartCampus physical output/terminal did not return after GDM session activation" >&2
     exit 4
   fi
   if pgrep -x gnome-shell >/dev/null 2>&1; then

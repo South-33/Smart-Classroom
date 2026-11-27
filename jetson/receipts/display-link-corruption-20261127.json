@@ -12,26 +12,41 @@
   },
   "link_evidence": {
     "x11_output": "DP-1",
-    "logical_geometry": "1080x1920 portrait",
-    "physical_timing": "1920x1080@60",
-    "pixel_clock_mhz": 148.5,
+    "legacy_logical_geometry": "1080x1920 portrait",
+    "legacy_physical_timing": "1920x1080@60",
+    "legacy_pixel_clock_mhz": 148.5,
     "connector_type": "DisplayPort",
     "signal_format": "TMDS",
-    "xorg_sink": "Samsung SmartCampus (DFP-1): Internal TMDS",
-    "xorg_max_pixel_clock_mhz": 165.0,
-    "interpretation": "The active timing is about 90% of the reported TMDS pixel-clock ceiling. Combined with colored sparkles that are absent from X11 capture, this makes the cable/adapter/controller/panel output path the leading suspect, but it does not identify which physical component is faulty."
+    "legacy_forced_edid": "/etc/X11/edid/smartcampus-1080p.bin; product SmartCampus; serial HEADLESS0001; preferred 1920x1080@60; range descriptor max dotclock 170 MHz",
+    "physical_edid": "LEN L1950wD; preferred 1024x600@59.821; 50.25 MHz; range descriptor max dotclock 140 MHz",
+    "physical_edid_sha256_observed": "07ee8b8361264a829890d64b4a897964840b4c6ab678518e73b3ac65bbb73edd",
+    "forced_edid_sha256": "cc890dda69fa8b3f4903148a6d2ed1b7aa36b8f6490bc848d820ccc4f38c8d1f",
+    "interpretation": "The July Xorg override hid the real controller EDID and selected a 148.5 MHz 1080p timing instead of the controller's 50.25 MHz preferred timing. The forced timing also exceeds the physical EDID range descriptor's 140 MHz maximum dot clock. This configuration mismatch is the strongest identified cause of the physical-only colored corruption."
   },
   "diagnostic_attempts": {
     "reduced_blanking": "A temporary 1920x1080 ~60 Hz reduced-blanking modeline at 138.5 MHz was created for diagnosis, but the NVIDIA RandR output rejected attaching the custom timing with BadMatch. The temporary mode definitions were removed and the original 1920x1080@60 mode was retained.",
-    "display_power": "The saved display mode was set to off during diagnosis so outside-camera activity cannot wake the panel. X11 reports DPMS enabled and Monitor Off. This is monitor sleep, not proof of complete electrical power removal.",
+    "real_edid_without_wake": "Removing both Xorg overrides while the sink was already DPMS-off caused Xorg to start with no output and an 8x8 root. The original config was restored immediately.",
+    "real_edid_with_wake": "After waking the sink first, removing ConnectedMonitor and CustomEDID, and restarting GDM, Xorg read the physical EDID and exposed 1024x600@59.821 at 50.25 MHz. NVIDIA can initially leave the root at 8x8 with no mode active, so the terminal launcher must run xrandr --auto before rotation; that activates the preferred mode and returns the terminal at exactly 600x1024 portrait.",
+    "display_power": "The screen was kept off while unattended except for the bounded EDID-startup probe. DPMS sleep is not proof of complete electrical power removal.",
     "ddc": "ddcutil is not installed, so no deeper DDC/CI monitor-power control was attempted."
   },
   "dashboard_change": {
     "commit": "ffb5d0a7",
-    "change": "LCD stream now keeps the qualified 1080x1920 native capture resolution at JPEG quality 85 instead of downscaling to 540x960.",
-    "live_soak": "At 4 FPS the native stream measured about 196 KiB/frame, about 31 ms capture+encode, and about 11% of one CPU core while production engine health remained PASS at 30 FPS per camera.",
+    "change": "LCD stream keeps the native X11 capture resolution at JPEG quality 85 instead of forcing a 540-pixel thumbnail. Before the EDID correction, a 1080x1920 capture measured about 196 KiB/frame and about 31 ms capture+encode at 4 FPS; the corrected physical X11 surface is 600x1024 and therefore cheaper.",
+    "corrected_live_frame": "After the EDID fix the dashboard LCD stream delivered a 600x1024 JPEG of 70,359 bytes from the real X11 surface.",
     "limit": "Software capture verifies pixels before the physical DP/TMDS link. It cannot display bit errors, panel-electrical corruption, monitor firmware/OSD content, or faults introduced after X11 scanout."
   },
-  "decision": "Keep raster rendering and native X11 dashboard capture. Do not add a software workaround for the physical corruption without new evidence. Leave the physical display off until inspection. First physical recovery tests are reseating both ends of the display path, then replacing the cable/adapter if present, then isolating the LCD controller/panel. A full physical power removal is more diagnostic than DPMS sleep if corruption recurs after wake.",
-  "limits": "No external DP/HDMI capture device or oscilloscope/link analyzer was available. No physical cable, adapter, controller board or panel was manipulated during this diagnosis."
+  "unattended_restart_validation": {
+    "starting_saved_mode": "off",
+    "result": "PASS",
+    "sequence": "configure_terminal_session stopped the terminal, woke the sink, restarted GDM, NVIDIA read the real EDID, the terminal launcher enabled the preferred mode with xrandr --auto and rotated it right, then terminal power policy restored Screen Off.",
+    "final_physical_timing": "1024x600@59.821, 50.25 MHz",
+    "final_x11_geometry": "600x1024 portrait",
+    "terminal_window": "600x1024",
+    "final_saved_mode": "off",
+    "legacy_overrides_present": false,
+    "runtime_health": "PASS; engine remained PID 1453 with zero restarts and both cameras reported 30.0 FPS in the final snapshot."
+  },
+  "decision": "Remove the legacy DP-1 ConnectedMonitor/CustomEDID overrides and use the physical controller's preferred 1024x600 timing, rotated to the terminal's intended 600x1024 portrait surface. Keep raster rendering and native X11 dashboard capture. Before a GDM restart, temporarily wake an asleep sink so Xorg can read the real EDID; the terminal launcher explicitly enables the EDID-preferred mode with xrandr --auto before rotation, then restores the saved display-power policy. Keep the unattended physical display off until an on-site visual check.",
+  "limits": "The corrected timing and terminal geometry were verified remotely, but nobody was on site to inspect the physical panel after the change. If colored corruption remains at 50.25 MHz, continue with cable/adapter/controller/panel isolation. No external capture device or link analyzer was available."
 }

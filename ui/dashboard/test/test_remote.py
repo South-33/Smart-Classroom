@@ -68,20 +68,20 @@ def test_lcd_stream_keeps_native_qualified_display_resolution(monkeypatch, tmp_p
     def grab(**kwargs):
         capture_kwargs.update(kwargs)
         encoder._stop.set()  # Finish after publishing this one complete capture.
-        return Image.new("RGB", (1080, 1920), "green")
+        return Image.new("RGB", (600, 1024), "green")
 
     monkeypatch.setattr(owner.ImageGrab, "grab", grab)
     try:
         encoder._terminal_run()
         assert capture_kwargs == {"xdisplay": encoder._display}
-        assert encoder.metrics_snapshot()["terminal"]["source_size"] == (1080, 1920)
+        assert encoder.metrics_snapshot()["terminal"]["source_size"] == (600, 1024)
         reader = EncodedPreviewStreamReader("TERMINAL", ipc_dir=tmp_path)
         from io import BytesIO
         try:
             item = reader.read()
             assert item is not None
             with Image.open(BytesIO(item.jpeg)) as image:
-                assert image.size == (1080, 1920)
+                assert image.size == (600, 1024)
         finally:
             reader.close()
     finally:

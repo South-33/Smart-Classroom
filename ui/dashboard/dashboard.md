@@ -186,9 +186,10 @@ window appeared in the remote stream.
 The physical terminal and the remote display preview have different jobs and
 cadences. The terminal continues to redraw at its configured 30 FPS while the
 remote whole-screen X11 capture is intentionally sampled at 4 FPS to bound
-screenshot/JPEG cost. The qualified 1080x1920 display is streamed at native
-resolution rather than downscaled; JPEG quality 85 keeps text and small UI
-details useful for comparing the X11 scanout source with the physical panel.
+screenshot/JPEG cost. The physical controller's preferred timing is 1024x600,
+rotated to a 600x1024 X11 surface; that surface is streamed at native resolution
+rather than downscaled. JPEG quality 85 keeps text and small UI details useful
+for comparing the X11 scanout source with the physical panel.
 The browser decodes each incoming JPEG and draws it into one persistent canvas.
 Existing pixels remain visible until the replacement is ready, so the viewer
 does not alternate or hide DOM image elements between frames. Remote 4 FPS
