@@ -1,0 +1,98 @@
+{
+  "kind": "passage_paused_research_housekeeping",
+  "date": "2026-11-27",
+  "decision": "consolidate_unpublished_research_and_keep_production_unchanged",
+  "reason": "254 unpublished commits add useful negative evidence and review tools, but no qualified P065 replacement. Retire closed launchers and make the current decision distinct from historical workflow and source-qualification reports.",
+  "history": {
+    "base": "826aec7064882177a21b6af26053457557a0c7d4",
+    "original_head": "6a4cf29a1929f0b04bb392fc5c20f14c57b467dc",
+    "local_recovery_tag": "archive/passage-before-cleanup-20261127",
+    "exact_loose_source_and_truth_files": {
+      "pipeline/passage/benchmark/receipts/transfer-settled-edge-provenance-v1-freeze-20261127.json": "1d30f686bef40ea61c14da557b243a9eae4df44024f6f859ecf255996cb119e7",
+      "pipeline/passage/benchmark/residual_error_audit.py": "67ba34a7636334954d9d21389984c843c6ddf46785df44e314f586192727639e",
+      "pipeline/passage/benchmark/test/test_residual_error_audit.py": "c5fe5851d36dee9bb24952062834201ae3fe6ac7907a6eaef176490704f29567",
+      "pipeline/passage/review/labels/passage_20261126_145521_e38261aa_blind.json": "c46fd43486199b53d5786520425015de33e30524fc062317fa08b0ef4b7db73b",
+      "pipeline/passage/review/labels/passage_nov26_confirmation_batch12_20261127.json": "5c41e675b75fbb92a6d6fb037a5d4ab17ae9cef406da172ad88696f0fa8b7ad5"
+    },
+    "retired_trial_files": 133,
+    "retired_trial_lines": 10195,
+    "unfinished_probe_files_archived": 3
+  },
+  "retained": {
+    "new_historical_receipts": 249,
+    "verified_nov26_truth_batches": 14,
+    "truth_crossings": 0,
+    "bounded_visible_negative_media_minutes": 56.1588889,
+    "promotion_credit": 0,
+    "original_receipt_paths_and_hashes_unchanged": true
+  },
+  "production": {
+    "health": "PASS",
+    "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "camera_fps": [
+      30.5,
+      30.5
+    ],
+    "quiet_sample_not_loaded_capacity": true,
+    "recorder_acquisition_fps": 15,
+    "recorder_lookback_seconds": 5,
+    "writer_drops": 0,
+    "buffer_dropped_pairs": 0,
+    "last_error": null,
+    "inside_exposure": "existing endpoint warning",
+    "services_restarted": false
+  },
+  "remaining_confirmation_retention": {
+    "kind": "paused_confirmation_retention",
+    "selected": 6,
+    "rows": [
+      {
+        "session": "20261126_154015_c0b1d1d2",
+        "status": "protected",
+        "expires_at_utc": "2026-12-04T00:56:53.937694+00:00"
+      },
+      {
+        "session": "20261126_155142_0dab5006",
+        "status": "protected",
+        "expires_at_utc": "2026-12-04T00:56:53.937694+00:00"
+      },
+      {
+        "session": "20261126_160931_0e52eb9e",
+        "status": "protected",
+        "expires_at_utc": "2026-12-04T00:56:53.937694+00:00"
+      },
+      {
+        "session": "20261126_162752_be8348b3",
+        "status": "protected",
+        "expires_at_utc": "2026-12-04T00:56:53.937694+00:00"
+      },
+      {
+        "session": "20261126_164547_868d748a",
+        "status": "protected",
+        "expires_at_utc": "2026-12-04T00:56:53.937694+00:00"
+      },
+      {
+        "session": "20261126_165037_dff2536b",
+        "status": "protected",
+        "expires_at_utc": "2026-12-04T00:56:53.937694+00:00"
+      }
+    ],
+    "disk_free_gib": 26.99,
+    "services_restarted": false,
+    "predictions_opened": false
+  },
+  "verification": {
+    "focused_tests_passed": 807,
+    "dependency_consistency": "pip check passed",
+    "note": "Initial collection found SciPy missing; declared in simulation extras and installed. No model experiment, new truth review, training or real prediction scoring performed.",
+    "historical_freeze_checkout_repair": {
+      "cause": "Two historical freeze digests bind CRLF bytes, but their original Git blobs stored LF.",
+      "action": "Preserve the existing bound CRLF bytes with explicit binary attributes; scientific hashes and results stay unchanged.",
+      "freezes": [
+        "transfer-incomplete-view-settlement-v1-freeze-20261127.json",
+        "transfer-visible-slot-rescue-v1-freeze-20261127.json"
+      ]
+    }
+  },
+  "next_action": "Remain paused. On explicit resume, investigate a distinct camera-visible measurement using a real error reproduction and held-family settled comparison. Finish frozen review queue without mixing confirmation with diagnostics; investigate low crossing yield before further quiet-minute expansion."
+}

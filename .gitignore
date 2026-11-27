@@ -33,6 +33,8 @@ tmp/
 
 # The tracked person detector lives with the person pipeline. Other model
 # artifacts stay local because they are large or device-specific.
+pipeline/detection/models/*.pt
+!pipeline/detection/models/yolo26n.pt
 pipeline/pose/models/yolo26n-pose.pt
 pipeline/recognition/models/*
 *.onnx
