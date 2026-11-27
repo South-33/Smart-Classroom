@@ -53,6 +53,22 @@ def test_set_relays_falls_back_to_standard_device_command() -> None:
     ]
 
 
+def test_set_relays_replays_standard_command_after_primary_success() -> None:
+    calls: list[str] = []
+
+    class Client:
+        def request(self, _method, path, _body=None, **_kwargs):
+            calls.append(path)
+            return True
+
+    set_relays(Client(), "panel", {"front": True})
+
+    assert calls == [
+        "/v1.0/iot-03/devices/panel/commands",
+        "/v1.0/devices/panel/commands",
+    ]
+
+
 def test_relay_snapshot_includes_device_online_state() -> None:
     class Client:
         def request(self, _method, path, _body=None, **_kwargs):

@@ -39,9 +39,11 @@ The recloser's SET/arrow buttons configure local protection and are not a
 Jetson control interface.
 
 A successful F3 command is returned optimistically; Tuya's follow-up relay
-status has been observed to trail it by roughly three seconds. Do not diagnose
-the circuit with short on/off pulses or treat one immediate stale refresh as a
-failed command.
+status has been observed to trail it by roughly three seconds. The iot-03
+command endpoint has also acknowledged a command that never reached relay
+state, so the controller replays the same idempotent desired state once through
+Tuya's standard device-command endpoint. Do not diagnose the circuit with short
+on/off pulses or treat one immediate stale refresh as a failed command.
 
 IR has no physical readback. The AC state shown in the dashboard is the last
 virtual state accepted by Tuya, not proof that the indoor unit received the IR

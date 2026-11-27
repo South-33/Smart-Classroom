@@ -49,34 +49,33 @@ def set_relay(client: TuyaClient, panel_id: str, load: str, state: bool) -> None
 def set_relays(client: TuyaClient, panel_id: str, states: dict[str, bool]) -> None:
     if not states:
         return
-    result = client.request(
-        "POST",
-        f"/v1.0/iot-03/devices/{panel_id}/commands",
-        {
-            "commands": [
-                {"code": load_code(load), "value": state}
-                for load, state in states.items()
-            ]
-        },
-        timeout=TUYA_LIGHT_TIMEOUT_SECONDS,
-    )
-    if result is True:
-        return
+    payload = {
+        "commands": [
+            {"code": load_code(load), "value": state}
+            for load, state in states.items()
+        ]
+    }
+    # The iot-03 endpoint has been observed returning ``true`` while the relay
+    # state never changes. Always replay the same desired state through Tuya's
+    # standard device endpoint. The command is idempotent, and the second path
+    # both improves delivery and exposes useful gateway-offline errors instead
+    # of treating the first acknowledgement as proof of a physical change.
+    primary_error: TuyaError | None = None
+    try:
+        client.request(
+            "POST",
+            f"/v1.0/iot-03/devices/{panel_id}/commands",
+            payload,
+            timeout=TUYA_LIGHT_TIMEOUT_SECONDS,
+        )
+    except TuyaError as error:
+        primary_error = error
 
-    # The newer iot-03 endpoint sometimes reports only ``false`` when the
-    # gateway cannot accept a command. Replaying the same desired-state command
-    # through the standard device endpoint is safe and gives us Tuya's useful
-    # error code (for example, 2001 when the Zigbee gateway is offline).
     try:
         fallback = client.request(
             "POST",
             f"/v1.0/devices/{panel_id}/commands",
-            {
-                "commands": [
-                    {"code": load_code(load), "value": state}
-                    for load, state in states.items()
-                ]
-            },
+            payload,
             timeout=TUYA_LIGHT_TIMEOUT_SECONDS,
         )
     except TuyaError as error:
@@ -85,8 +84,11 @@ def set_relays(client: TuyaClient, panel_id: str, states: dict[str, bool]) -> No
                 "Classroom light gateway is offline. Check GW006 power/network connection."
             ) from error
         raise
-    if fallback is not True:
-        raise TuyaError(f"Tuya did not confirm the relay command: {fallback!r}")
+    if fallback is True:
+        return
+    if primary_error is not None:
+        raise primary_error
+    raise TuyaError(f"Tuya did not confirm the relay command: {fallback!r}")
 
 
 def build_parser() -> argparse.ArgumentParser:

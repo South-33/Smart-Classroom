@@ -122,6 +122,12 @@ def test_room_batch_sends_both_lights_together_and_complete_ac_without_readback(
                 {"code": "switch_1", "value": True},
                 {"code": "switch_2", "value": False},
             ]
+        },
+        {
+            "commands": [
+                {"code": "switch_1", "value": True},
+                {"code": "switch_2", "value": False},
+            ]
         }
     ]
     assert not any(path.endswith("/ac/status") for path, _body in client.commands)
