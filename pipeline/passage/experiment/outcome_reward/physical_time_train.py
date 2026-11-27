@@ -554,42 +554,47 @@ def calibrate_synthetic_dev_thresholds(
     proc_steps: Sequence[Any],
     *,
     grid: Sequence[float],
+    overflow_deltas: Sequence[float] = (0.0,),
     prominence: float,
     baseline_mixed: dict[str, Any],
     baseline_proc: dict[str, Any],
     enforce_proc_tp_floor: bool = False,
 ) -> tuple[tuple[tuple[float, float], tuple[float, float]], dict[str, Any], dict[str, Any]] | None:
-    """Sweep thresholds strictly on synthetic dev logits to satisfy mixed dev gate and procedural precision gate."""
+    """Sweep primary and overflow lane thresholds strictly on synthetic dev logits."""
     best_choice = None
     best_key = None
     for t_entry in grid:
         for t_exit in grid:
             te, tx = float(t_entry), float(t_exit)
-            th = ((te, tx), (te, tx))
-            m_dev = score_logits(
-                rendered_dev, rendered_logits, rendered_frames, rendered_steps,
-                rendered_rates, th, prominence,
-            )
-            if not eligible(m_dev, baseline_mixed):
-                continue
-            p_dev = score_logits(
-                proc_dev, proc_logits, proc_frames, proc_steps,
-                None, th, prominence,
-            )
-            if p_dev["fp"] > baseline_proc["fp"]:
-                continue
-            if enforce_proc_tp_floor and p_dev["tp"] < baseline_proc["tp"]:
-                continue
-            key = (
-                1 if p_dev["tp"] >= baseline_proc["tp"] else 0,
-                m_dev["tp"] - m_dev["fp"] - m_dev["negative_fp"] * 4,
-                p_dev["tp"] - p_dev["fp"] * 2,
-                m_dev["tp"] + p_dev["tp"],
-                -m_dev["fp"] - p_dev["fp"],
-            )
-            if best_key is None or key > best_key:
-                best_key = key
-                best_choice = (th, m_dev, p_dev)
+            for de in overflow_deltas:
+                for dx in overflow_deltas:
+                    te1 = round(max(0.25, min(0.85, te + float(de))), 4)
+                    tx1 = round(max(0.25, min(0.85, tx + float(dx))), 4)
+                    th = ((te, tx), (te1, tx1))
+                    m_dev = score_logits(
+                        rendered_dev, rendered_logits, rendered_frames, rendered_steps,
+                        rendered_rates, th, prominence,
+                    )
+                    if not eligible(m_dev, baseline_mixed):
+                        continue
+                    p_dev = score_logits(
+                        proc_dev, proc_logits, proc_frames, proc_steps,
+                        None, th, prominence,
+                    )
+                    if p_dev["fp"] > baseline_proc["fp"]:
+                        continue
+                    if enforce_proc_tp_floor and p_dev["tp"] < baseline_proc["tp"]:
+                        continue
+                    key = (
+                        1 if p_dev["tp"] >= baseline_proc["tp"] else 0,
+                        m_dev["tp"] - m_dev["fp"] - m_dev["negative_fp"] * 4,
+                        p_dev["tp"] - p_dev["fp"] * 2,
+                        m_dev["tp"] + p_dev["tp"],
+                        -m_dev["fp"] - p_dev["fp"],
+                    )
+                    if best_key is None or key > best_key:
+                        best_key = key
+                        best_choice = (th, m_dev, p_dev)
     return best_choice
 
 
@@ -942,10 +947,11 @@ def train_arm(
             used_thresholds = thresholds
             cal_grid = arm.get("threshold_grid")
             if cal_grid:
+                ov_deltas = arm.get("overflow_threshold_deltas", (0.0,))
                 cal = calibrate_synthetic_dev_thresholds(
                     rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
                     proc_dev, p_logits, proc_dev_frames, proc_dev_steps,
-                    grid=cal_grid, prominence=prominence,
+                    grid=cal_grid, overflow_deltas=ov_deltas, prominence=prominence,
                     baseline_mixed=baseline_dev, baseline_proc=baseline_proc,
                 )
                 if cal is not None:
@@ -1162,6 +1168,7 @@ def run(freeze_path: Path) -> None:
         exit_cands = exit_cands[:max_pair_cands]
         if entry_cands and exit_cands:
             cal_grid = f.get("compose_threshold_grid", [0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80])
+            ov_deltas = f.get("compose_overflow_threshold_deltas", (0.0,))
             best_pair: tuple[dict[str, Any], dict[str, Any], Any, dict[str, Any]] | None = None
             best_pair_key: tuple[int, int, int, int, int] | None = None
             for e_cand in entry_cands:
@@ -1171,7 +1178,7 @@ def run(freeze_path: Path) -> None:
                     cal_pair = calibrate_synthetic_dev_thresholds(
                         rendered_dev, r_pair, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
                         proc_dev, p_pair, proc_dev_frames, proc_dev_steps,
-                        grid=cal_grid, prominence=prominence,
+                        grid=cal_grid, overflow_deltas=ov_deltas, prominence=prominence,
                         baseline_mixed=baseline["p065"]["mixed_dev"], baseline_proc=baseline["p065"]["proc_dev"],
                     )
                     if cal_pair is None:
