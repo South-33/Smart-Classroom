@@ -97,6 +97,26 @@ def zero_channel_peak_loss(
     return (per_channel * ch_weight).sum() / ch_weight.sum().clamp(min=1.0)
 
 
+def positive_event_peak_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    valid: torch.Tensor,
+    *,
+    margin: float = 1.5,
+) -> torch.Tensor:
+    """Undiluted sequence-level positive peak margin loss on channels containing a truth event."""
+    valid_4d = valid.unsqueeze(-1).unsqueeze(-1)
+    pos_window = (targets >= 0.5) & valid_4d
+    channel_has_pos = pos_window.any(dim=1)
+    if not bool(channel_has_pos.any()):
+        return logits.new_zeros(())
+    masked = logits.masked_fill(~pos_window, -1e4)
+    peak_logit = masked.amax(dim=1)
+    per_channel = F.softplus(-(peak_logit - float(margin)))
+    mask_f = channel_has_pos.to(logits.dtype)
+    return (per_channel * mask_f).sum() / mask_f.sum().clamp(min=1.0)
+
+
 def augment_training_batch(
     people: torch.Tensor,
     people_mask: torch.Tensor,
@@ -557,6 +577,8 @@ def train_arm(
     peak_topk = int(arm.get("peak_topk", 3))
     peak_neg_boost = float(arm.get("peak_negative_scene_boost", 2.0))
     peak_margin = float(arm.get("peak_margin", 0.0))
+    pos_peak_loss_weight = float(arm.get("pos_peak_loss_weight", 0.0))
+    pos_peak_margin = float(arm.get("pos_peak_margin", 1.5))
     feature_jitter_std = float(arm.get("feature_jitter_std", 0.0))
     time_jitter_ms = float(arm.get("time_jitter_ms", 0.0))
     batch_size = int(arm.get("batch_size", 16))
@@ -611,6 +633,13 @@ def train_arm(
                     topk=peak_topk,
                     negative_scene_boost=peak_neg_boost,
                     margin=peak_margin,
+                )
+            if pos_peak_loss_weight > 0.0:
+                loss = loss + pos_peak_loss_weight * positive_event_peak_loss(
+                    logits,
+                    y,
+                    valid,
+                    margin=pos_peak_margin,
                 )
             if teacher is not None and bool(proc_mask.any()):
                 with torch.no_grad():

@@ -10,6 +10,7 @@ from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     build_bilateral_retreat_negatives,
     eligible,
     rank_key,
+    positive_event_peak_loss,
     zero_channel_peak_loss,
 )
 from pipeline.passage.scene_crossing import SceneCrossingPhysicalTimeDirectionalModel
@@ -80,3 +81,14 @@ def test_augment_training_batch_preserves_masked_slots_and_monotonic_time() -> N
     assert float(p2[~pm].abs().sum()) == 0.0
     assert float(p2[0, :8, 0, 0, :6].abs().sum()) > 0.0
     assert bool((ts2[:, 1:] >= ts2[:, :-1]).all())
+
+
+def test_positive_event_peak_loss_targets_only_positive_channels() -> None:
+    logits = torch.zeros((2, 10, 2, 2), requires_grad=True)
+    targets = torch.zeros((2, 10, 2, 2))
+    valid = torch.ones((2, 10), dtype=torch.bool)
+    targets[0, 4, 0, 0] = 1.0
+    loss = positive_event_peak_loss(logits, targets, valid, margin=1.5)
+    loss.backward()
+    assert float(logits.grad[0, 4, 0, 0]) < 0.0
+    assert float(logits.grad[1].abs().sum()) == 0.0
