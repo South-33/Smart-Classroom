@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from copy import deepcopy
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -249,91 +250,108 @@ def build_deep_retreat_negatives(
     fps_values: Sequence[float],
     base_seed: int,
 ) -> list[training.SceneCrossingExample]:
-    """Generate purely synthetic multi-FPS deep-threshold (+/-0.06..0.22m) retreat negatives."""
+    """Generate purely synthetic multi-FPS deep-threshold (+/-0.06..0.22m) retreat negatives with full domain randomization."""
     if count_per_fps < 1:
         return []
-    scene = Scene()
     examples: list[training.SceneCrossingExample] = []
     for fps_idx, fps in enumerate(fps_values):
+        spec = {
+            "schema_version": 2,
+            "mode": "passage-real-failure-reconstruction",
+            "case_id": f"synthetic-deep-retreat-passby-fps{int(round(float(fps)))}",
+            "real_evidence": {
+                "source": "synthetic_control",
+                "camera_role": "both",
+                "interval_ms": {"start": 0.0, "end": 11000.0},
+                "truth": "synthetic_no_crossing_control",
+                "failure_type": "matched_control",
+                "notes": "Purely synthetic deep-threshold simultaneous/staggered bilateral retreat + passby negative control.",
+            },
+            "observation_contract": {
+                "inspect": ["person bbox/confidence", "pose keypoints/confidence/missingness"],
+                "runtime_inputs_must_not_include": ["real truth label", "synthetic actor id"],
+            },
+            "synthetic_family": {
+                "status": "ready",
+                "mechanism": "deep-threshold outside hall_retreat and inside inside_retreat near doorway with passby distractors",
+                "generator": {
+                    "actors": [
+                        {
+                            "scenario": "hall_retreat",
+                            "x": [1.88, 2.82],
+                            "height_m": [1.38, 1.92],
+                            "start_ms": [200.0, 1500.0],
+                            "speed_m_s": [0.75, 1.45],
+                            "motion_style": ["normal", "wide_stride"],
+                        },
+                        {
+                            "scenario": "inside_retreat",
+                            "x": [1.88, 2.82],
+                            "height_m": [1.38, 1.92],
+                            "start_ms": [200.0, 1500.0],
+                            "speed_m_s": [0.75, 1.45],
+                            "motion_style": ["normal", "wide_stride"],
+                        },
+                        {
+                            "scenario": "hall_passby",
+                            "x": [1.5, 3.0],
+                            "height_m": [1.45, 1.90],
+                            "start_ms": [0.0, 2000.0],
+                            "speed_m_s": [0.8, 1.6],
+                            "motion_style": ["normal"],
+                        },
+                        {
+                            "scenario": "inside_passby",
+                            "x": [1.5, 3.0],
+                            "height_m": [1.45, 1.90],
+                            "start_ms": [0.0, 2000.0],
+                            "speed_m_s": [0.8, 1.6],
+                            "motion_style": ["normal"],
+                        },
+                    ],
+                    "pose": {},
+                    "cadence": {},
+                    "camera": {},
+                    "visibility": {},
+                    "detector_artifacts": {},
+                    "detector": {},
+                    "fps": float(fps),
+                },
+                "variation_axes": ["actor x", "start_ms", "speed", "height", "fps", "apex_y"],
+                "acceptance": ["zero crossing truth"],
+            },
+            "next_steps": ["train on synthetic train seeds only"],
+        }
         rng = random.Random(int(base_seed) + fps_idx * 9973 + int(round(float(fps) * 100)))
-        for idx in range(int(count_per_fps)):
-            seed = rng.randrange(1, 2**31 - 1)
-            mode = idx % 4  # 0,1: simultaneous bilateral; 2: staggered bilateral; 3: single-sided deep
-            actors: list[Actor] = []
-            dur_base = rng.uniform(5500.0, 9200.0)
-            start_base = rng.uniform(200.0, 1400.0)
+        for idx, base_item in enumerate(
+            generate_family(spec, count=int(count_per_fps), split="train", base_seed=int(base_seed) + fps_idx * 31)
+        ):
             apex_frac = rng.uniform(0.42, 0.58)
-            include_hall = mode != 3 or (idx % 8 == 3)
-            include_inside = mode != 3 or (idx % 8 == 7)
-            if include_hall:
-                hx = rng.uniform(1.88, 2.82)
-                hy_far = rng.uniform(-1.65, -1.25)
-                hy_apex = rng.uniform(-0.22, -0.06)
-                h_start = start_base + rng.uniform(-150.0, 150.0)
-                h_end = h_start + dur_base + rng.uniform(-250.0, 250.0)
-                h_pause = rng.uniform(0.01, 0.08)
-                h_dx = rng.uniform(-0.08, 0.08)
-                actors.append(
-                    Actor(
-                        actor_id="hall_deep_retreat",
-                        scenario="goal_walk",
-                        x=hx,
-                        height=rng.uniform(1.42, 1.92),
-                        start_ms=max(0.0, h_start),
-                        end_ms=max(h_start + 2500.0, h_end),
-                        floor_trajectory=_deep_retreat_trajectory(
-                            hx, hy_far, hy_apex, apex_frac=apex_frac, pause_frac=h_pause, dx=h_dx
-                        ),
+            new_actors: list[Actor] = []
+            for actor in base_item.world.actors:
+                if actor.scenario == "hall_retreat":
+                    y_far = rng.uniform(-1.60, -1.25)
+                    y_apex = rng.uniform(-0.22, -0.06)
+                    traj = _deep_retreat_trajectory(
+                        float(actor.x), y_far, y_apex,
+                        apex_frac=apex_frac,
+                        pause_frac=rng.uniform(0.01, 0.07),
+                        dx=rng.uniform(-0.07, 0.07),
                     )
-                )
-            if include_inside:
-                ix = rng.uniform(1.88, 2.82)
-                iy_far = rng.uniform(1.25, 1.65)
-                iy_apex = rng.uniform(0.06, 0.22)
-                offset = rng.uniform(-250.0, 250.0) if mode in (0, 1) else rng.uniform(350.0, 1150.0) * rng.choice((-1.0, 1.0))
-                i_start = max(0.0, start_base + offset)
-                i_end = i_start + dur_base + rng.uniform(-250.0, 250.0)
-                i_pause = rng.uniform(0.01, 0.08)
-                i_dx = rng.uniform(-0.08, 0.08)
-                actors.append(
-                    Actor(
-                        actor_id="inside_deep_retreat",
-                        scenario="goal_walk",
-                        x=ix,
-                        height=rng.uniform(1.42, 1.92),
-                        start_ms=i_start,
-                        end_ms=max(i_start + 2500.0, i_end),
-                        floor_trajectory=_deep_retreat_trajectory(
-                            ix, iy_far, iy_apex, apex_frac=apex_frac, pause_frac=i_pause, dx=i_dx
-                        ),
+                    new_actors.append(replace(actor, scenario="goal_walk", floor_trajectory=traj))
+                elif actor.scenario == "inside_retreat":
+                    y_far = rng.uniform(1.25, 1.60)
+                    y_apex = rng.uniform(0.06, 0.22)
+                    traj = _deep_retreat_trajectory(
+                        float(actor.x), y_far, y_apex,
+                        apex_frac=apex_frac,
+                        pause_frac=rng.uniform(0.01, 0.07),
+                        dx=rng.uniform(-0.07, 0.07),
                     )
-                )
-            for p_idx in range(rng.randint(1, 3)):
-                sc = "hall_passby" if (p_idx % 2 == 0) else "inside_passby"
-                p_start = rng.uniform(0.0, 2500.0)
-                actors.append(
-                    Actor(
-                        actor_id=f"{sc}_{p_idx}",
-                        scenario=sc,
-                        x=rng.uniform(1.50, 3.00),
-                        height=rng.uniform(1.45, 1.90),
-                        start_ms=p_start,
-                        end_ms=p_start + rng.uniform(3500.0, 7000.0),
-                    )
-                )
-            world = CrowdedWorld(
-                world_id=f"train:synthetic-deep-retreat-fps{int(round(float(fps)))}:{idx}:{seed}",
-                split="train",
-                seed=seed,
-                pattern="reconstruction",
-                actors=tuple(actors),
-                scene=scene,
-            )
-            item = CurriculumWorld(
-                family=f"reconstruction:synthetic-deep-retreat-fps{int(round(float(fps)))}",
-                world=world,
-                observation_options={"fps": float(fps)},
-            )
+                    new_actors.append(replace(actor, scenario="goal_walk", floor_trajectory=traj))
+                else:
+                    new_actors.append(actor)
+            item = replace(base_item, world=replace(base_item.world, actors=tuple(new_actors)))
             ex = training._example_for_item(
                 item,
                 supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
@@ -552,10 +570,11 @@ def score_single_direction(
     grid: Sequence[float],
     prominence: float,
     neg_max_prob: dict[str, dict[str, float]],
+    min_proc_tp: int = 0,
 ) -> dict[str, Any]:
     """Find the best synthetic-dev threshold and score for a single independent direction head."""
     best_row: dict[str, Any] | None = None
-    best_key: tuple[int, int, int, int, int, float] | None = None
+    best_key: tuple[int, int, int, int, int, int, float] | None = None
     worst_neg = max(float(v.get(direction, 1.0)) for v in neg_max_prob.values()) if neg_max_prob else 1.0
     for t in grid:
         tf = float(t)
@@ -570,6 +589,7 @@ def score_single_direction(
         )
         key = (
             1 if m_dev["negative_fp"] == 0 else 0,
+            1 if p_dev["tp"] >= int(min_proc_tp) else 0,
             -m_dev["negative_fp"],
             m_dev["tp"] - m_dev["fp"],
             p_dev["tp"] - p_dev["fp"],
@@ -847,11 +867,13 @@ def train_arm(
                     used_thresholds, mixed_dev, proc_dev_m = cal
             neg_max_p = negative_max_probabilities(rendered_dev, r_logits, rendered_dev_rates)
             if track_heads and cal_grid:
+                min_proc_by_dir = {"entry": int(arm.get("min_entry_proc_tp", 62)), "exit": int(arm.get("min_exit_proc_tp", 68))}
                 for direction in ("entry", "exit"):
                     d_score = score_single_direction(
                         rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
                         proc_dev, p_logits, proc_dev_frames, proc_dev_steps,
                         direction=direction, grid=cal_grid, prominence=prominence, neg_max_prob=neg_max_p,
+                        min_proc_tp=min_proc_by_dir[direction],
                     )
                     prev = best_heads[direction]
                     if prev is None or tuple(d_score["rank_key"]) > tuple(prev["rank_key"]):

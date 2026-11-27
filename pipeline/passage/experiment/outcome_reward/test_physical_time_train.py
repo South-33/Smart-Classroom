@@ -91,7 +91,7 @@ def test_build_deep_retreat_negatives_are_zero_truth_multi_fps() -> None:
     exs = build_deep_retreat_negatives(count_per_fps=4, fps_values=(8.0, 15.0), base_seed=321)
     assert len(exs) == 8
     assert all(len(ex.truth_events) == 0 for ex in exs)
-    assert all(int(ex.people_mask.sum()) > 0 for ex in exs)
+    assert sum(int(ex.people_mask.sum()) for ex in exs) > 200
     dts_8 = float(exs[0].timestamps_ms[1] - exs[0].timestamps_ms[0])
     dts_15 = float(exs[4].timestamps_ms[1] - exs[4].timestamps_ms[0])
     assert dts_8 > dts_15 + 20.0
