@@ -401,6 +401,122 @@ def build_deep_retreat_negatives(
     return examples
 
 
+def build_co_occurring_exit_positives(
+    *,
+    count_per_fps: int,
+    fps_values: Sequence[float],
+    base_seed: int,
+) -> list[training.SceneCrossingExample]:
+    """Generate purely synthetic multi-FPS positive exit crossings paired with simultaneous deep inside/hall retreats or counterflow entries."""
+    if count_per_fps < 1:
+        return []
+    examples: list[training.SceneCrossingExample] = []
+    for fps_idx, fps in enumerate(fps_values):
+        spec = {
+            "schema_version": 2,
+            "mode": "passage-real-failure-reconstruction",
+            "case_id": f"synthetic-cooccurring-exit-positive-fps{int(round(float(fps)))}",
+            "real_evidence": {
+                "source": "synthetic_control",
+                "camera_role": "both",
+                "interval_ms": {"start": 0.0, "end": 11000.0},
+                "truth": "exit_crossing",
+                "failure_type": "false_negative",
+                "notes": "Purely synthetic positive exit crossing paired with simultaneous deep retreat or counterflow entry.",
+            },
+            "observation_contract": {
+                "inspect": ["person bbox/confidence", "pose keypoints/confidence/missingness"],
+                "runtime_inputs_must_not_include": ["real truth label", "synthetic actor id"],
+            },
+            "synthetic_family": {
+                "status": "ready",
+                "mechanism": "true exit crossing paired with simultaneous deep inside/hall retreat or counterflow entry",
+                "generator": {
+                    "actors": [
+                        {
+                            "scenario": "exit",
+                            "x": [1.94, 2.78],
+                            "height_m": [1.38, 1.92],
+                            "start_ms": [400.0, 2200.0],
+                            "speed_m_s": [0.85, 1.50],
+                            "motion_style": ["normal", "wide_stride"],
+                        },
+                        {
+                            "scenario": "inside_retreat",
+                            "x": [1.94, 2.78],
+                            "height_m": [1.38, 1.92],
+                            "start_ms": [400.0, 2200.0],
+                            "speed_m_s": [0.85, 1.50],
+                            "motion_style": ["normal", "wide_stride"],
+                        },
+                        {
+                            "scenario": "hall_passby",
+                            "x": [1.5, 3.0],
+                            "height_m": [1.40, 1.90],
+                            "start_ms": [0.0, 2000.0],
+                            "speed_m_s": [0.8, 1.6],
+                            "motion_style": ["normal"],
+                        },
+                        {
+                            "scenario": "inside_passby",
+                            "x": [1.5, 3.0],
+                            "height_m": [1.40, 1.90],
+                            "start_ms": [0.0, 2000.0],
+                            "speed_m_s": [0.8, 1.6],
+                            "motion_style": ["normal"],
+                        },
+                    ],
+                    "pose": {},
+                    "cadence": {},
+                    "camera": {},
+                    "visibility": {},
+                    "detector_artifacts": {},
+                    "detector": {},
+                    "fps": float(fps),
+                },
+                "variation_axes": ["actor x", "start_ms", "speed", "height", "fps", "second_mode"],
+                "acceptance": ["at least one exit crossing truth"],
+            },
+            "next_steps": ["train on synthetic train seeds only"],
+        }
+        rng = random.Random(int(base_seed) + fps_idx * 7919 + int(round(float(fps) * 100)))
+        for idx, base_item in enumerate(
+            generate_family(spec, count=int(count_per_fps), split="train", base_seed=int(base_seed) + fps_idx * 43)
+        ):
+            apex_frac = rng.uniform(0.42, 0.58)
+            mode = idx % 3  # 0: deep inside retreat, 1: deep hall retreat, 2: counterflow entry
+            new_actors: list[Actor] = []
+            for actor in base_item.world.actors:
+                if actor.scenario == "inside_retreat":
+                    x2 = rng.uniform(1.96, 2.12) if float(actor.x) > 2.35 else rng.uniform(2.60, 2.76)
+                    if mode == 0:
+                        traj = _deep_retreat_trajectory(
+                            x2, rng.uniform(1.30, 1.65), rng.uniform(0.08, 0.20),
+                            apex_frac=apex_frac, pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                        )
+                        new_actors.append(replace(actor, x=x2, scenario="goal_walk", floor_trajectory=traj))
+                    elif mode == 1:
+                        traj = _deep_retreat_trajectory(
+                            x2, rng.uniform(-1.65, -1.30), rng.uniform(-0.20, -0.08),
+                            apex_frac=apex_frac, pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                        )
+                        new_actors.append(replace(actor, x=x2, scenario="goal_walk", floor_trajectory=traj))
+                    else:
+                        new_actors.append(replace(actor, x=x2, scenario="entry", floor_trajectory=None))
+                else:
+                    new_actors.append(actor)
+            item = replace(base_item, world=replace(base_item.world, actors=tuple(new_actors)))
+            ex = training._example_for_item(
+                item,
+                supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
+                retain_retired_tracklets=False,
+            )
+            if not any(t.direction == "exit" for t in ex.truth_events):
+                continue
+            examples.append(ex)
+    return examples
+
+
 def negative_max_probabilities(
     examples: Sequence[training.SceneCrossingExample],
     logits_rows: Sequence[torch.Tensor],
@@ -842,6 +958,15 @@ def train_arm(
                 base_seed=seed + 307,
             )
             pool.extend((ex, False) for ex in deep_examples)
+        coexit_per_fps = int(arm.get("co_occurring_exit_per_fps", 0))
+        if coexit_per_fps > 0:
+            coexit_fps = tuple(float(v) for v in arm.get("co_occurring_exit_fps", (8.0, 12.0, 15.0, 20.0, 30.0)))
+            coexit_examples = build_co_occurring_exit_positives(
+                count_per_fps=coexit_per_fps,
+                fps_values=coexit_fps,
+                base_seed=seed + 509,
+            )
+            pool.extend((ex, False) for ex in coexit_examples)
     else:
         pool = [(ex, False) for ex in rendered_balanced]
 

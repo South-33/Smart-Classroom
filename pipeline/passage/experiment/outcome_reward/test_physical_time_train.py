@@ -8,6 +8,7 @@ from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     apply_input_exclusions,
     augment_training_batch,
     build_bilateral_retreat_negatives,
+    build_co_occurring_exit_positives,
     build_deep_retreat_negatives,
     combine_direction_logits,
     eligible,
@@ -182,3 +183,10 @@ def test_slice_and_combine_direction_logits_roundtrip() -> None:
     for c, a, b in zip(combined, lg_a, lg_b, strict=True):
         assert torch.allclose(c[..., 0, :], a[..., 0, :])
         assert torch.allclose(c[..., 1, :], b[..., 1, :])
+
+
+def test_build_co_occurring_exit_positives_contain_exit_truths_across_fps() -> None:
+    exs = build_co_occurring_exit_positives(count_per_fps=3, fps_values=(8.0, 15.0), base_seed=555)
+    assert len(exs) == 6
+    assert all(any(t.direction == "exit" for t in ex.truth_events) for ex in exs)
+    assert any(any(t.direction == "entry" for t in ex.truth_events) for ex in exs)
