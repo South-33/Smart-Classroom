@@ -25,7 +25,11 @@ A better harness, a passed oracle and a rejected experiment are useful findings,
 
 ### Next experiment: learn from settled event rewards
 
-**Goal:** test whether evolution strategies (ES) can improve P065 by optimizing final crossing decisions directly. The current trainer uses focal loss; the deployed result also depends on discrete decoding and settlement. Objective mismatch is a hypothesis, not an established cause. Begin with P065 weights and unchanged perception, inputs and decoder to isolate this bet. Architecture and observation changes remain available after a decisive result.
+**Measured pilot:** [two passes](benchmark/receipts/outcome-reward-pilot-result-20261127.json) on 26 consumed synthetic scenes, split 13 fit / 13 diagnostic probe (20 truths each). `sigma=0.001` gave identical rewards for all 60 variants and no update. At `sigma=0.01`, ten updates / 300 variants improved fit from 7 TP / 1 FP / 13 FN to 16 / 1 / 4. The best probe parent, generation 8, scored **12 / 0 / 8 versus P065 11 / 0 / 9**: one counterflow entry recovered, none lost, below the frozen +2 TP target. The extra event timestamp is 1.064s late; a separate posthoc 500ms diagnostic improves 8 / 3 / 12 to 10 / 2 / 10. Neither is an independent accuracy result. The final ES parent added a probe FP, so retain the generation-8 artifact for diagnosis. Conventional focal training reached 20 / 0 / 0 on fit but best recorded probe stayed at baseline and final probe fell to 7 / 0 / 13. Search/control times were about 5.6/5.8s and 44.2/44.5s; setup and final parity checks are additional.
+
+**Next question:** can broader synthetic physical-family, cadence and hard-negative coverage turn the measured optimization signal into a substantial cross-family gain? Reserve fresh deciding families before selection. Keep optimizer/objective controls, give justified compute a fair run, and report dataset gains as dataset gains. Do not repeat the flat-noise setup or just fit these 13 scenes harder. `training/evolution.py` owns the small seeded update; its replay matches all 12 pilot updates exactly. The completed launcher is recoverable from `archive/passage-outcome-reward-pilot-20261127`; use it as a reference, not another active system. No model qualified for real transfer or deployment.
+
+**Research goal:** improve P065 by testing evolution strategies (ES) against final crossing decisions directly. The current trainer uses focal loss; the deployed result also depends on discrete decoding and settlement. Objective mismatch is a hypothesis, not an established cause. Begin with P065 weights and unchanged perception, inputs and decoder to isolate this bet. Architecture and observation changes remain available after a decisive result.
 
 #### What the paper actually does
 
@@ -64,7 +68,7 @@ Search other decisions with `receipt_search --query MECHANISM --limit 6`. Origin
 
 ### Real evidence and restart state
 
-No training job is active. When assigned Passage research, start the outcome-reward brief above; this harness update has not run it. Jetson availability does not block synthetic laptop work. Keep production P065 serving and recording.
+No training job is active. The two diagnostic pilot passes above are complete; when assigned Passage research, address their measured train/probe gap using the existing brief. Jetson availability does not block synthetic laptop work. Keep production P065 serving and recording.
 
 The Nov 10-13 primary, Nov 16-19 confirmation, Nov 20 diagnosis, Nov 23-24 diagnosis extension and Nov 26 confirmation are separate scopes. Consult their freezes and individual truth receipts for eligible coverage; do not combine quiet minutes into headline accuracy. The earlier Nov 16-19 review retained three crossings and about 256.31 bounded negative minutes, without qualified promotion exposure. Nov 20 is consumed diagnosis, not confirmation.
 

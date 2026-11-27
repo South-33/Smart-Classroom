@@ -1,0 +1,499 @@
+{
+  "kind": "passage_outcome_reward_pilot_decision",
+  "date": "2026-11-27",
+  "decision": "inconclusive_no_model_promotion",
+  "reason": "At sigma.001 all60 fit rewards tied and two ES updates correctly kept P065 unchanged. At sigma.01,300 candidates over10updates improved fit from7/1/13 to16/1/4, but best probe was12/0/8 versus P06511/0/9: only+1TP, below frozen+2TP target. Final ES parent added1probeFP. Matched-walltime focal control fit20/0/0 but best of two recorded probe checks stayed11/0/9 and final declined7/0/13. Direct reward has a measured optimization signal, but no robust cross-family winner or real improvement is established.",
+  "next_action": "Use the measured noise sensitivity, not unmodified LLM hyperparameters. Keep best safe parent generation8 as a diagnostic artifact. Before a longer ES run, increase synthetic physical-family and hard-negative coverage, reserve fresh deciding families, and compare against the unchanged P065 and a conventional control. Do not simply extend fit on the same13scenes or open real predictions. A+1TP consumed-probe result does not clear the research milestone. Retire the pilot launcher after integrating the small tested ES parameter update into training.",
+  "baseline": {
+    "fit": {
+      "tp": 7,
+      "fp": 1,
+      "fn": 13,
+      "reward": -15.0
+    },
+    "probe": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 9,
+      "reward": -9.0
+    }
+  },
+  "parameters": 418696,
+  "excluded_parameters": 3968,
+  "passes": [
+    {
+      "sigma": 0.001,
+      "alpha": 0.0005,
+      "generations": 2,
+      "candidates": 60,
+      "reward_std": [
+        0.0,
+        0.0
+      ],
+      "es_seconds": 5.578000000008615,
+      "adam_seconds": 5.76600000000326,
+      "adam_steps": 146
+    },
+    {
+      "sigma": 0.01,
+      "alpha": 0.005,
+      "generations": 10,
+      "candidates": 300,
+      "es_seconds": 44.187999999994645,
+      "adam_seconds": 44.45299999997951,
+      "adam_steps": 1123,
+      "curve": [
+        {
+          "generation": 1,
+          "reward_std": 1.9779338836669922,
+          "fit": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 13,
+            "reward": -15.0
+          },
+          "probe": {
+            "tp": 11,
+            "fp": 1,
+            "fn": 9,
+            "reward": -11.0
+          }
+        },
+        {
+          "generation": 2,
+          "reward_std": 1.406729817390442,
+          "fit": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 13,
+            "reward": -15.0
+          },
+          "probe": {
+            "tp": 11,
+            "fp": 1,
+            "fn": 9,
+            "reward": -11.0
+          }
+        },
+        {
+          "generation": 3,
+          "reward_std": 1.9405039548873901,
+          "fit": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 13,
+            "reward": -15.0
+          },
+          "probe": {
+            "tp": 11,
+            "fp": 0,
+            "fn": 9,
+            "reward": -9.0
+          }
+        },
+        {
+          "generation": 4,
+          "reward_std": 1.6719914674758911,
+          "fit": {
+            "tp": 9,
+            "fp": 1,
+            "fn": 11,
+            "reward": -13.0
+          },
+          "probe": {
+            "tp": 11,
+            "fp": 0,
+            "fn": 9,
+            "reward": -9.0
+          }
+        },
+        {
+          "generation": 5,
+          "reward_std": 2.5914390087127686,
+          "fit": {
+            "tp": 11,
+            "fp": 1,
+            "fn": 9,
+            "reward": -11.0
+          },
+          "probe": {
+            "tp": 11,
+            "fp": 0,
+            "fn": 9,
+            "reward": -9.0
+          }
+        },
+        {
+          "generation": 6,
+          "reward_std": 2.5882210731506348,
+          "fit": {
+            "tp": 12,
+            "fp": 1,
+            "fn": 8,
+            "reward": -10.0
+          },
+          "probe": {
+            "tp": 11,
+            "fp": 0,
+            "fn": 9,
+            "reward": -9.0
+          }
+        },
+        {
+          "generation": 7,
+          "reward_std": 2.8952066898345947,
+          "fit": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 5,
+            "reward": -7.0
+          },
+          "probe": {
+            "tp": 11,
+            "fp": 0,
+            "fn": 9,
+            "reward": -9.0
+          }
+        },
+        {
+          "generation": 8,
+          "reward_std": 2.841165542602539,
+          "fit": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 5,
+            "reward": -7.0
+          },
+          "probe": {
+            "tp": 12,
+            "fp": 0,
+            "fn": 8,
+            "reward": -8.0
+          }
+        },
+        {
+          "generation": 9,
+          "reward_std": 2.3151674270629883,
+          "fit": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 5,
+            "reward": -7.0
+          },
+          "probe": {
+            "tp": 12,
+            "fp": 0,
+            "fn": 8,
+            "reward": -8.0
+          }
+        },
+        {
+          "generation": 10,
+          "reward_std": 2.458771228790283,
+          "fit": {
+            "tp": 16,
+            "fp": 1,
+            "fn": 4,
+            "reward": -6.0
+          },
+          "probe": {
+            "tp": 12,
+            "fp": 1,
+            "fn": 8,
+            "reward": -10.0
+          }
+        }
+      ]
+    }
+  ],
+  "best_recorded_es": {
+    "generation": 8,
+    "fit": {
+      "tp": 15,
+      "fp": 1,
+      "fn": 5,
+      "duplicates": 0,
+      "wrong_direction": 0,
+      "reward": -7.0,
+      "by_family": {
+        "train-00": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "train-08": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1
+        },
+        "train-16": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1
+        },
+        "train-24": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1
+        },
+        "train-negative-00": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        }
+      }
+    },
+    "probe": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 8,
+      "duplicates": 0,
+      "wrong_direction": 0,
+      "reward": -8.0,
+      "by_family": {
+        "train-04": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "train-12": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "train-20": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 3
+        },
+        "train-28": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1
+        },
+        "train-negative-04": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "model": "pipeline/passage/experiment/outcome_reward/output/pilot-v2/es-probe-best.pt",
+    "sha256": "e8a5061c503895fffda10ccdeb8c87a8c205834818b03ea1d9113a44b94e8a1b"
+  },
+  "conventional_control": [
+    {
+      "step": 547,
+      "fit": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 0,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "reward": -0.0,
+        "by_family": {
+          "train-00": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "train-08": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "train-16": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "train-24": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "train-negative-00": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "probe": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 9,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "reward": -9.0,
+        "by_family": {
+          "train-04": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 2
+          },
+          "train-12": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 3
+          },
+          "train-20": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 2
+          },
+          "train-28": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 2
+          },
+          "train-negative-04": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "step": 1123,
+      "fit": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 0,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "reward": -0.0,
+        "by_family": {
+          "train-00": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "train-08": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "train-16": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "train-24": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "train-negative-00": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "probe": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 13,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "reward": -13.0,
+        "by_family": {
+          "train-04": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 4
+          },
+          "train-12": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 3
+          },
+          "train-20": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 2
+          },
+          "train-28": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 4
+          },
+          "train-negative-04": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    }
+  ],
+  "verification": {
+    "focused_tests_passed": 4,
+    "baseline_frozen_runtime_event_parity_scenes": 26,
+    "baseline_current_full_runtime_scenes_per_pass": 3,
+    "selected_current_full_runtime_event_parity_scenes": 26,
+    "selected_reconstruction_final_parameters_exact": true,
+    "excluded_field_exit_output_invariance_exact": true,
+    "production_unchanged": true,
+    "independent_synthetic_opened": false,
+    "real_predictions_opened": false
+  },
+  "comparison_limits": "Consumed source split only;13 fit and13 probe scenes,20truths each. ES checks the probe after each update, conventional control checks twice; no equal-exposure or algorithm-only superiority claim. Control uses existing focal loss with batch1 seeded cyclic/shuffled updates. Walltime includes scored search checkpoints but excludes common setup and final parity verification. ES resume is exact at generation boundaries; conventional walltime control reruns from baseline.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/outcome-reward-pilot-v1-freeze-20261127.json": "36f0859f847bc8cbac2258ad9c5587e64d8fb0a935fcf82a62357c49445dff43",
+    "pipeline/passage/benchmark/receipts/outcome-reward-pilot-v2-freeze-20261127.json": "3692e69787475b05f68abb970febd7e7f7c44d4baf078bcde56ab8740681027c",
+    "pipeline/passage/experiment/outcome_reward/output/pilot-v1/result.json": "695c490b3a2248e930cc3478f3a1469b77c704cab892077aca7d129a899bc0f4",
+    "pipeline/passage/experiment/outcome_reward/output/pilot-v2/result.json": "358bc9c3e0a3b274e9c68b2a0a471d45734c4190d3fdbb6acf29b8ecbcb84a20",
+    "pipeline/passage/experiment/outcome_reward/output/pilot-v2/best-parent-verification.json": "6b78d85e72f9fb7e73ffb9780497932589dfb86cabfd3b17eadf2651834ee15b",
+    "pipeline/passage/experiment/outcome_reward/output/pilot-v2/es-probe-best.pt": "e8a5061c503895fffda10ccdeb8c87a8c205834818b03ea1d9113a44b94e8a1b",
+    "pipeline/passage/experiment/outcome_reward/pilot.py": "fe92edac40e1387e2de14a9f43e94c710fd5e3ecaed123ea1da4ddc465af5d75",
+    "pipeline/passage/experiment/outcome_reward/test_pilot.py": "71c7567776f7380b0bd46ca1f5d8f851d3960252a68b7c8d7e2e04fcaee478cc",
+    "pipeline/passage/training/evolution.py": "404c1e6b273869fd1710ae13cfcb72f919bff04bd21bfa3ab50605f8c95047b0",
+    "pipeline/passage/test/test_evolution.py": "6d599a0e17330e27280e606dde3ca5f6a17b1d7be5be0ba551bb5a1918b6bed7",
+    "pipeline/passage/experiment/outcome_reward/output/pilot-v2/update-reuse-parity.json": "49112a790d16f4f2e73054819c352beae873a137f38c82f881901b9d88199062",
+    "pipeline/passage/experiment/outcome_reward/output/pilot-v2/selected-event-deltas.json": "4c792c5cfd94417b17440086db6eead6c7b96d366fbf968d173008bc20ba45bf"
+  },
+  "event_delta": {
+    "recovered_probe_truth": [
+      "train-12/counterflow",
+      "second",
+      "entry",
+      5860.71074
+    ],
+    "lost_probe_truths": 0,
+    "extra_entry_timestamp_error_ms": 1064.28926,
+    "tighter_500ms_probe_before": {
+      "tp": 8,
+      "fp": 3,
+      "fn": 12
+    },
+    "tighter_500ms_probe_after": {
+      "tp": 10,
+      "fp": 2,
+      "fn": 10
+    },
+    "limits": "Posthoc timing diagnostic on consumed scenes, not a revised acceptance gate."
+  },
+  "reusable_update": {
+    "owner": "pipeline/passage/training/evolution.py",
+    "qualification": "All12 recorded ES updates reproduce both final parameter vectors exactly;five focused tests pass.",
+    "pilot_launcher_retired": true
+  },
+  "environment": {
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/outcome-reward-pilot-v2-freeze-20261127.json",
+  "freeze_sha256": "3692e69787475b05f68abb970febd7e7f7c44d4baf078bcde56ab8740681027c",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/pilot-v2/result.json",
+  "result_sha256": "358bc9c3e0a3b274e9c68b2a0a471d45734c4190d3fdbb6acf29b8ecbcb84a20",
+  "helper_revision": "33ef191f07388c841571d15e54bc0386abc232a2",
+  "helper_sha256": "fe92edac40e1387e2de14a9f43e94c710fd5e3ecaed123ea1da4ddc465af5d75",
+  "scope": "All26 previously consumed synthetic P065 rendered-control tapes. Alternate physical families split 13 fit /13 probe. Neither group is a new independent holdout. No real data.",
+  "raw_decision": "no_pilot_winner",
+  "bound_files": 40,
+  "limits": "Ten ES updates at a second noise scale chosen after the fit-only flat-reward finding; source already consumed and artificially difficult. Selection probe is diagnostic. Adam time budget is measured after ES;report actualsteps/time and cap. Resume exact ES at generation boundaries; Adam reruns from baseline if interrupted. No real predictions, fresh synthetic gate, device work, or production changes."
+}
