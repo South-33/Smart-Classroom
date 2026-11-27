@@ -96,6 +96,8 @@ RETIRED_MEMORY_CHECKPOINT_VERSION = "scene-crossing-continuous-v56"
 HISTORY_SET_CHECKPOINT_VERSION = "scene-crossing-continuous-v57"
 HANDOFF_FIFO_CHECKPOINT_VERSION = "scene-crossing-continuous-v58"
 HANDOFF_AMBIGUITY_CHECKPOINT_VERSION = "scene-crossing-continuous-v59"
+PHYSICAL_TIME_CHECKPOINT_VERSION = "scene-crossing-continuous-v60"
+PHYSICAL_TIME_TEMPORAL_INDEXING = "physical_time_linear_v1"
 CHECKPOINT_VERSION = V46_CHECKPOINT_VERSION
 TEMPORAL_NORMALIZATION = "per_timestep_layernorm"
 OUTPUT_CONTRACT = "directional_reusable_two_lane_binary_logits"
@@ -578,6 +580,209 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
             )
         state.direction_state = (history, index)
         return logits
+
+
+def _physical_time_sample_batch(
+    hidden: torch.Tensor,
+    timestamps_ms: torch.Tensor,
+    lag_ms: float,
+) -> torch.Tensor:
+    """Causally sample ``hidden`` (B, T, C) at ``timestamps_ms - lag_ms`` via linear interpolation."""
+
+    batch, steps, _ = hidden.shape
+    target = timestamps_ms - float(lag_ms)
+    valid = target >= timestamps_ms[:, :1] - 1e-6
+    hi = torch.searchsorted(timestamps_ms, target, right=False).clamp(0, steps - 1)
+    lo = (hi - 1).clamp(min=0)
+    t_lo = timestamps_ms.gather(1, lo)
+    t_hi = timestamps_ms.gather(1, hi)
+    denom = (t_hi - t_lo).clamp(min=1e-6)
+    alpha = torch.where(
+        hi == lo,
+        torch.zeros_like(denom),
+        ((target - t_lo) / denom).clamp(0.0, 1.0),
+    )
+    batch_idx = torch.arange(batch, device=hidden.device).unsqueeze(1)
+    x_lo = hidden[batch_idx, lo]
+    x_hi = hidden[batch_idx, hi]
+    out = (1.0 - alpha).unsqueeze(-1) * x_lo + alpha.unsqueeze(-1) * x_hi
+    return torch.where(valid.unsqueeze(-1), out, torch.zeros_like(out))
+
+
+def _physical_time_sample_step(
+    history: deque[tuple[float, torch.Tensor]],
+    now_ms: float,
+    current: torch.Tensor,
+    lag_ms: float,
+    zero: torch.Tensor,
+) -> torch.Tensor:
+    """Exact streaming equivalent of ``_physical_time_sample_batch`` for one timestep."""
+
+    if not history:
+        return zero
+    target = now_ms - float(lag_ms)
+    if target < history[0][0] - 1e-6:
+        return zero
+    if target >= history[-1][0]:
+        t_lo, x_lo = history[-1]
+        if now_ms <= t_lo + 1e-6:
+            return x_lo
+        alpha = max(0.0, min(1.0, (target - t_lo) / (now_ms - t_lo)))
+        return (1.0 - alpha) * x_lo + alpha * current
+    lo_i, hi_i = 0, len(history) - 1
+    while lo_i < hi_i:
+        mid = (lo_i + hi_i) // 2
+        if history[mid][0] < target:
+            lo_i = mid + 1
+        else:
+            hi_i = mid
+    hi = lo_i
+    lo = max(0, hi - 1)
+    t_lo, x_lo = history[lo]
+    t_hi, x_hi = history[hi]
+    if hi == lo or t_hi <= t_lo + 1e-6:
+        return x_hi
+    alpha = max(0.0, min(1.0, (target - t_lo) / (t_hi - t_lo)))
+    return (1.0 - alpha) * x_lo + alpha * x_hi
+
+
+class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
+    """Directional V46 model whose causal dilated taps index physical time (ms) instead of steps."""
+
+    supports_timestamps = True
+
+    def __init__(self, *, base_period_ms: float = SAMPLE_PERIOD_MS) -> None:
+        super().__init__()
+        if not math.isfinite(float(base_period_ms)) or float(base_period_ms) <= 0.0:
+            raise ValueError("base_period_ms must be finite and positive")
+        self.base_period_ms = float(base_period_ms)
+
+    def _forward_branch_timed(
+        self,
+        branch: SceneCrossingModel,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        timestamps_ms: torch.Tensor,
+    ) -> torch.Tensor:
+        h = branch._pool_frame(branch.person(people), people_mask, camera_meta)
+        for block in branch.temporal:
+            weight = block.conv.weight
+            bias = block.conv.bias
+            x_far = _physical_time_sample_batch(
+                h, timestamps_ms, 2.0 * block.dilation * self.base_period_ms
+            )
+            x_mid = _physical_time_sample_batch(
+                h, timestamps_ms, 1.0 * block.dilation * self.base_period_ms
+            )
+            out = (
+                F.linear(x_far, weight[:, :, 0])
+                + F.linear(x_mid, weight[:, :, 1])
+                + F.linear(h, weight[:, :, 2], bias)
+            )
+            h = F.relu(block.norm(out) + h)
+        logits = branch.head(h)
+        return logits.reshape(*logits.shape[:-1], len(DIRECTIONS), len(EVENT_LANES))
+
+    def forward(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        lifecycle_events: torch.Tensor | None = None,
+        *,
+        timestamps_ms: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        del lifecycle_events
+        if timestamps_ms is None:
+            batch, steps = people.shape[:2]
+            timestamps_ms = (
+                torch.arange(steps, device=people.device, dtype=torch.float32)
+                * self.base_period_ms
+            ).unsqueeze(0).expand(batch, -1)
+        else:
+            timestamps_ms = timestamps_ms.to(device=people.device, dtype=torch.float32)
+        entry_mask = people_mask
+        if self.entry_excludes_retired_tracklets:
+            entry_mask = people_mask & (people[..., BASE_PERSON_DIM] != -2.0)
+        entry = self._forward_branch_timed(self, people, entry_mask, camera_meta, timestamps_ms)
+        exit_ = self._forward_branch_timed(
+            self.exit_expert, people, people_mask, camera_meta, timestamps_ms
+        )
+        return torch.stack((entry[..., 0, :], exit_[..., 1, :]), dim=-2)
+
+    def new_step_state(self) -> SceneCrossingStepState:
+        return SceneCrossingStepState(
+            block_inputs=(),
+            timed_block_inputs=tuple(
+                deque() for _ in range(2 * len(self.temporal))
+            ),
+        )
+
+    def _forward_branch_step_timed(
+        self,
+        branch: SceneCrossingModel,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        histories: Sequence[deque[tuple[float, torch.Tensor]]],
+        now_ms: float,
+    ) -> torch.Tensor:
+        h = branch._pool_frame(
+            branch.person(people).unsqueeze(0),
+            people_mask.unsqueeze(0),
+            camera_meta.unsqueeze(0),
+        )[0]
+        zero = h.new_zeros(h.shape)
+        for block, history in zip(branch.temporal, histories, strict=True):
+            weight = block.conv.weight
+            bias = block.conv.bias
+            max_lag = 2.0 * block.dilation * self.base_period_ms
+            x_far = _physical_time_sample_step(history, now_ms, h, max_lag, zero)
+            x_mid = _physical_time_sample_step(
+                history, now_ms, h, 1.0 * block.dilation * self.base_period_ms, zero
+            )
+            layer_in = h.detach()
+            out = (
+                F.linear(x_far, weight[:, :, 0])
+                + F.linear(x_mid, weight[:, :, 1])
+                + F.linear(h, weight[:, :, 2], bias)
+            )
+            h = F.relu(block.norm(out) + h)
+            history.append((now_ms, layer_in))
+            cutoff = now_ms - max_lag - 1e-6
+            while len(history) > 2 and history[1][0] <= cutoff:
+                history.popleft()
+        logits = branch.head(h)
+        return logits.reshape(len(DIRECTIONS), len(EVENT_LANES))
+
+    def forward_step(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        state: SceneCrossingStepState,
+        lifecycle_events: torch.Tensor | None = None,
+        *,
+        timestamp_ms: float | None = None,
+    ) -> torch.Tensor:
+        del lifecycle_events
+        if timestamp_ms is None:
+            raise ValueError("physical-time directional model requires timestamp_ms")
+        depth = len(self.temporal)
+        if len(state.timed_block_inputs) != 2 * depth:
+            raise ValueError("physical-time step state does not match model depth")
+        now_ms = float(timestamp_ms)
+        entry_mask = people_mask
+        if self.entry_excludes_retired_tracklets:
+            entry_mask = people_mask & (people[..., BASE_PERSON_DIM] != -2.0)
+        entry = self._forward_branch_step_timed(
+            self, people, entry_mask, camera_meta, state.timed_block_inputs[:depth], now_ms
+        )
+        exit_ = self._forward_branch_step_timed(
+            self.exit_expert, people, people_mask, camera_meta, state.timed_block_inputs[depth:], now_ms
+        )
+        return torch.stack((entry[0], exit_[1]))
 
 
 @dataclass(slots=True)
@@ -1980,6 +2185,14 @@ def _model_for_checkpoint(architecture: Mapping[str, Any], checkpoint_version: s
                 else None
             ),
         )
+    if checkpoint_version == PHYSICAL_TIME_CHECKPOINT_VERSION:
+        if type(experts) is not int or experts != 2:
+            raise ValueError("physical-time directional checkpoint requires two experts")
+        return SceneCrossingPhysicalTimeDirectionalModel(
+            base_period_ms=float(
+                architecture.get("temporal_base_period_ms", SAMPLE_PERIOD_MS)
+            ),
+        )
     if (
         type(experts) is not int
         or experts != 2
@@ -2031,6 +2244,7 @@ def load_scene_crossing_checkpoint(
     }
     if checkpoint_version in {
         V46_CHECKPOINT_VERSION,
+        PHYSICAL_TIME_CHECKPOINT_VERSION,
         HISTORY_SET_CHECKPOINT_VERSION,
         HANDOFF_FIFO_CHECKPOINT_VERSION,
         HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
@@ -2077,6 +2291,7 @@ def load_scene_crossing_checkpoint(
         }
     if checkpoint_version not in {
         V46_CHECKPOINT_VERSION,
+        PHYSICAL_TIME_CHECKPOINT_VERSION,
         RETIRED_MEMORY_CHECKPOINT_VERSION,
         HISTORY_SET_CHECKPOINT_VERSION,
         HANDOFF_FIFO_CHECKPOINT_VERSION,
@@ -2087,6 +2302,7 @@ def load_scene_crossing_checkpoint(
             "expected": [
                 LEGACY_CHECKPOINT_VERSION,
                 V46_CHECKPOINT_VERSION,
+                PHYSICAL_TIME_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
                 HISTORY_SET_CHECKPOINT_VERSION,
                 HANDOFF_FIFO_CHECKPOINT_VERSION,
@@ -2094,6 +2310,22 @@ def load_scene_crossing_checkpoint(
             ],
             "actual": checkpoint_version,
         }
+    if checkpoint_version == PHYSICAL_TIME_CHECKPOINT_VERSION:
+        if architecture.get("temporal_indexing") != PHYSICAL_TIME_TEMPORAL_INDEXING:
+            mismatches["temporal_indexing"] = {
+                "expected": PHYSICAL_TIME_TEMPORAL_INDEXING,
+                "actual": architecture.get("temporal_indexing"),
+            }
+        base_period = architecture.get("temporal_base_period_ms")
+        if (
+            not isinstance(base_period, (int, float))
+            or not math.isfinite(float(base_period))
+            or float(base_period) <= 0.0
+        ):
+            mismatches["temporal_base_period_ms"] = {
+                "expected": "positive finite float",
+                "actual": base_period,
+            }
     if checkpoint_version == HISTORY_SET_CHECKPOINT_VERSION:
         history_expected = {
             "history_set_policy": HISTORY_SET_POLICY,
@@ -2994,6 +3226,7 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
         self.features = SceneCrossingFeatureStream(
             retain_lost_tracklets=checkpoint_version in {
                 V46_CHECKPOINT_VERSION,
+                PHYSICAL_TIME_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
                 HISTORY_SET_CHECKPOINT_VERSION,
                 HANDOFF_FIFO_CHECKPOINT_VERSION,

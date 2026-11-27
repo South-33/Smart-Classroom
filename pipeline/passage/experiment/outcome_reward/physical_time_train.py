@@ -1,0 +1,549 @@
+"""Gradient-based mixed-cadence training comparing step-index vs physical-time causal taps."""
+
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import random
+import time
+from typing import Any, Sequence
+
+import torch
+import torch.nn.functional as F
+
+from pipeline.passage.benchmark.experiment_receipt import _check_inputs
+from pipeline.passage.experiment.outcome_reward import inputs as data
+from pipeline.passage.scene_crossing import (
+    DIRECTIONS,
+    EVENT_LANES,
+    PHYSICAL_TIME_CHECKPOINT_VERSION,
+    PHYSICAL_TIME_TEMPORAL_INDEXING,
+    SAMPLE_PERIOD_MS,
+    SceneCrossingDirectionalModel,
+    SceneCrossingPhysicalTimeDirectionalModel,
+    SceneCrossingRuntime,
+    V46_CHECKPOINT_VERSION,
+    load_scene_crossing_checkpoint,
+)
+from pipeline.passage.training import scene_crossing as training
+from pipeline.passage.training.failure_reconstruction import load_family_specs
+from pipeline.passage.training.runtime_replay import replay_runtime_tape, settled_events_from_snapshot
+from pipeline.passage.training.source_binding import sha256_file
+from pipeline.passage.training.train import TruthEvent, _match_events_to_truth
+
+
+def eligible(metrics: dict[str, Any], baseline: dict[str, Any]) -> bool:
+    return (
+        metrics["negative_fp"] == 0
+        and metrics["tp"] >= baseline["tp"]
+        and metrics["fp"] <= baseline["fp"]
+        and (metrics["tp"] >= baseline["tp"] + 3 or metrics["fp"] <= baseline["fp"] - 3)
+        and all(
+            metrics["cadence"][rate]["tp"] >= row["tp"]
+            and metrics["cadence"][rate]["fp"] <= row["fp"]
+            for rate, row in baseline["cadence"].items()
+        )
+    )
+
+
+def rank_key(mixed_dev: dict[str, Any], proc_dev: dict[str, Any]) -> tuple[int, int, int, int]:
+    return (
+        int(mixed_dev["tp"]) - 2 * int(mixed_dev["fp"]),
+        int(mixed_dev["tp"]),
+        -int(mixed_dev["fp"]),
+        int(proc_dev["tp"]) - 2 * int(proc_dev["fp"]),
+    )
+
+
+def apply_input_exclusions(model: torch.nn.Module, exclusions: dict[str, list[int]]) -> None:
+    params = dict(model.named_parameters())
+    with torch.no_grad():
+        for name, (start, end) in exclusions.items():
+            params[name][:, start:end].zero_()
+
+
+def collate_timed(
+    examples: Sequence[training.SceneCrossingExample],
+    neg_weight: float,
+    is_proc: Sequence[bool] | None = None,
+):
+    batch = len(examples)
+    max_steps = max(len(ex.timestamps_ms) for ex in examples)
+    sample = examples[0]
+    people = torch.zeros((batch, max_steps, *sample.people.shape[1:]), dtype=torch.float32)
+    people_mask = torch.zeros((batch, max_steps, *sample.people_mask.shape[1:]), dtype=torch.bool)
+    camera_meta = torch.zeros((batch, max_steps, *sample.camera_meta.shape[1:]), dtype=torch.float32)
+    labels = torch.zeros((batch, max_steps, len(DIRECTIONS), len(EVENT_LANES)), dtype=torch.float32)
+    sup_mask = torch.zeros((batch, max_steps, len(DIRECTIONS), len(EVENT_LANES)), dtype=torch.float32)
+    valid = torch.zeros((batch, max_steps), dtype=torch.bool)
+    weights = torch.ones((batch, max_steps), dtype=torch.float32)
+    timestamps = torch.zeros((batch, max_steps), dtype=torch.float32)
+    proc_mask = torch.zeros((batch, max_steps), dtype=torch.bool)
+
+    for i, ex in enumerate(examples):
+        length = len(ex.timestamps_ms)
+        people[i, :length] = ex.people
+        people_mask[i, :length] = ex.people_mask
+        camera_meta[i, :length] = ex.camera_meta
+        labels[i, :length] = ex.event_labels
+        sup_mask[i, :length] = ex.event_supervision_mask
+        valid[i, :length] = True
+        if not ex.truth_events:
+            weights[i, :length] = float(neg_weight)
+        ts = ex.timestamps_ms.to(dtype=torch.float32)
+        timestamps[i, :length] = ts
+        if length < max_steps:
+            pad = torch.arange(1, max_steps - length + 1, dtype=torch.float32) * 1000.0
+            timestamps[i, length:] = ts[-1] + pad
+        if is_proc is not None and is_proc[i] and bool(ex.truth_events):
+            proc_mask[i, :length] = True
+    return people, people_mask, camera_meta, labels, sup_mask, valid, weights, timestamps, proc_mask
+
+
+@torch.inference_mode()
+def score_examples(
+    model: torch.nn.Module,
+    examples: Sequence[training.SceneCrossingExample],
+    frames: Sequence[Any],
+    steps: Sequence[Any],
+    rates: Sequence[str] | None,
+    thresholds: tuple[tuple[float, ...], ...],
+    prominence: float,
+    device: torch.device,
+) -> dict[str, Any]:
+    model.eval()
+    supports_ts = bool(getattr(model, "supports_timestamps", False))
+    buckets: dict[int, list[int]] = defaultdict(list)
+    for i, ex in enumerate(examples):
+        buckets[len(ex.timestamps_ms)].append(i)
+    logits_map: dict[int, torch.Tensor] = {}
+    for indices in buckets.values():
+        for start in range(0, len(indices), 32):
+            chunk = indices[start : start + 32]
+            p = torch.stack([examples[i].people for i in chunk]).to(device)
+            pm = torch.stack([examples[i].people_mask for i in chunk]).to(device)
+            cm = torch.stack([examples[i].camera_meta for i in chunk]).to(device)
+            if supports_ts:
+                ts = torch.stack([examples[i].timestamps_ms for i in chunk]).to(device=device, dtype=torch.float32)
+                out = model(p, pm, cm, timestamps_ms=ts).cpu()
+            else:
+                out = model(p, pm, cm).cpu()
+            for i, row in zip(chunk, out.unbind(), strict=True):
+                logits_map[i] = row
+    if rates is None:
+        raw = training._evaluate_logits(
+            examples,
+            [logits_map[i] for i in range(len(examples))],
+            thresholds=thresholds,
+            peak_prominence=prominence,
+            frames_rows=frames,
+            support_steps_rows=steps,
+        )
+        c = raw["confusion"]
+        neg_fp = sum(v["fp"] for v in raw["by_family"].values() if v["tp"] + v["fn"] == 0)
+        return dict(tp=int(c["tp"]), fp=int(c["fp"]), fn=int(c["fn"]), negative_fp=int(neg_fp))
+    result: dict[str, Any] = dict(cadence={})
+    for rate in sorted(set(rates)):
+        sub = [i for i, r in enumerate(rates) if r == rate]
+        raw = training._evaluate_logits(
+            [examples[i] for i in sub],
+            [logits_map[i] for i in sub],
+            thresholds=thresholds,
+            peak_prominence=prominence,
+            frames_rows=[frames[i] for i in sub],
+            support_steps_rows=[steps[i] for i in sub],
+        )
+        c = raw["confusion"]
+        neg_fp = sum(v["fp"] for v in raw["by_family"].values() if v["tp"] + v["fn"] == 0)
+        result["cadence"][rate] = dict(
+            tp=int(c["tp"]), fp=int(c["fp"]), fn=int(c["fn"]), negative_fp=int(neg_fp)
+        )
+    for key in ("tp", "fp", "fn", "negative_fp"):
+        result[key] = sum(row[key] for row in result["cadence"].values())
+    return result
+
+
+def save_checkpoint(
+    path: Path,
+    base_metadata: dict[str, Any],
+    model: torch.nn.Module,
+    *,
+    physical_time: bool,
+    freeze_sha: str,
+    stage: dict[str, Any],
+) -> None:
+    payload = deepcopy(base_metadata)
+    if physical_time:
+        payload["checkpoint_version"] = PHYSICAL_TIME_CHECKPOINT_VERSION
+        payload["architecture"]["temporal_indexing"] = PHYSICAL_TIME_TEMPORAL_INDEXING
+        payload["architecture"]["temporal_base_period_ms"] = SAMPLE_PERIOD_MS
+    else:
+        payload["checkpoint_version"] = V46_CHECKPOINT_VERSION
+    payload["state_dict"] = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+    payload["training"] = {
+        "data_policy": "synthetic_only",
+        "window_policy": "production_joint_feature_clock",
+        "freeze_sha256": freeze_sha,
+        "stage": stage,
+    }
+    payload["training_data_policy"] = "synthetic_only"
+    training._atomic_torch_save(payload, path)
+
+
+def verify_runtime_parity(
+    ckpt_path: Path,
+    dev_cases: Sequence[dict[str, Any]],
+    expected_dev: dict[str, Any],
+) -> int:
+    totals = dict(tp=0, fp=0, fn=0)
+    for case in dev_cases:
+        family, arm = case["binding"]["key"]
+        stream = f"{family}/{arm}"
+        tape = data.read_tape(Path(case["tape_path"]), case["tape_sha256"])
+        runtime = SceneCrossingRuntime(checkpoint_path=ckpt_path, run_id=stream)
+        snapshot = replay_runtime_tape(runtime, tape)
+        events = settled_events_from_snapshot(snapshot, stream_id=stream)
+        targets = [
+            TruthEvent(stream, family, r["actor_id"], r["direction"], r["timestamp_ms"])
+            for r in case["truth"]
+        ]
+        pairs, _, matched = _match_events_to_truth(events, targets, event_association_ms=3000)
+        totals["tp"] += len(pairs)
+        totals["fp"] += len(events) - len(pairs)
+        totals["fn"] += len(targets) - len(matched)
+    if any(totals[k] != expected_dev[k] for k in ("tp", "fp", "fn")):
+        raise ValueError(f"runtime replay parity mismatch: runtime={totals} vs batch={expected_dev}")
+    return len(dev_cases)
+
+
+def train_arm(
+    arm: dict[str, Any],
+    f: dict[str, Any],
+    out: Path,
+    freeze_sha: str,
+    *,
+    rendered_fit: Sequence[training.SceneCrossingExample],
+    rendered_fit_rates: Sequence[str],
+    rendered_dev: Sequence[training.SceneCrossingExample],
+    rendered_dev_frames: Sequence[Any],
+    rendered_dev_steps: Sequence[Any],
+    rendered_dev_rates: Sequence[str],
+    proc_train: Sequence[training.SceneCrossingExample],
+    proc_dev: Sequence[training.SceneCrossingExample],
+    proc_dev_frames: Sequence[Any],
+    proc_dev_steps: Sequence[Any],
+    p065_model: SceneCrossingDirectionalModel,
+    base_metadata: dict[str, Any],
+    baseline_dev: dict[str, Any],
+    device: torch.device,
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    seed = int(arm["seed"])
+    torch.manual_seed(seed)
+    random.seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+    physical_time = bool(arm["physical_time"])
+    model: SceneCrossingDirectionalModel = (
+        SceneCrossingPhysicalTimeDirectionalModel(base_period_ms=SAMPLE_PERIOD_MS)
+        if physical_time
+        else SceneCrossingDirectionalModel()
+    )
+    if arm.get("init") == "p065":
+        model.load_state_dict(p065_model.state_dict())
+    apply_input_exclusions(model, f["input_exclusions"])
+    model = model.to(device)
+
+    # Build epoch pool: upsample 15 FPS rendered scenes so 8 FPS and 15 FPS have balanced weight
+    r8 = [ex for ex, r in zip(rendered_fit, rendered_fit_rates, strict=True) if r == "8.0"]
+    r15 = [ex for ex, r in zip(rendered_fit, rendered_fit_rates, strict=True) if r == "15.0"]
+    repeat_15 = max(1, round(len(r8) / max(1, len(r15))))
+    rendered_balanced = [*r8, *(r15 * repeat_15)]
+    if arm.get("include_procedural"):
+        pool: list[tuple[training.SceneCrossingExample, bool]] = [
+            *((ex, False) for ex in rendered_balanced),
+            *((ex, True) for ex in proc_train),
+        ]
+    else:
+        pool = [(ex, False) for ex in rendered_balanced]
+
+    pos_weights = training._event_positive_weights([ex for ex, _ in pool]).to(device)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=float(arm["lr"]),
+        weight_decay=float(arm.get("weight_decay", 1e-4)),
+    )
+    kl_weight = float(arm.get("kl_weight", 0.0))
+    teacher = None
+    if kl_weight > 0.0:
+        teacher = SceneCrossingPhysicalTimeDirectionalModel(base_period_ms=SAMPLE_PERIOD_MS)
+        teacher.load_state_dict(p065_model.state_dict())
+        teacher = teacher.to(device).eval()
+        teacher.requires_grad_(False)
+
+    thresholds = tuple(tuple(float(v) for v in row) for row in base_metadata["thresholds"])
+    prominence = float(base_metadata["architecture"]["peak_prominence"])
+    neg_weight = float(arm.get("negative_sequence_weight", 4.0))
+    batch_size = int(arm.get("batch_size", 16))
+    eval_every = int(arm.get("eval_every", 2))
+    epochs = int(arm["epochs"])
+
+    best: dict[str, Any] | None = None
+    history: list[dict[str, Any]] = []
+    rng = random.Random(seed)
+
+    for epoch in range(1, epochs + 1):
+        model.train()
+        order = list(range(len(pool)))
+        rng.shuffle(order)
+        total_loss = 0.0
+        batches = 0
+        for start in range(0, len(order), batch_size):
+            chunk = [pool[idx] for idx in order[start : start + batch_size]]
+            ex_chunk = [item[0] for item in chunk]
+            proc_flags = [item[1] for item in chunk]
+            p, pm, cm, y, sm, valid, w, ts, proc_mask = collate_timed(ex_chunk, neg_weight, proc_flags)
+            p = p.to(device)
+            pm = pm.to(device)
+            cm = cm.to(device)
+            y = y.to(device)
+            sm = sm.to(device)
+            valid = valid.to(device)
+            w = w.to(device)
+            ts = ts.to(device)
+            proc_mask = proc_mask.to(device)
+
+            optimizer.zero_grad(set_to_none=True)
+            logits = model(p, pm, cm, timestamps_ms=ts) if physical_time else model(p, pm, cm)
+            loss = training._event_focal_loss(
+                logits,
+                y,
+                positive_weights=pos_weights,
+                sample_weights=(w * valid.to(logits.dtype)).unsqueeze(-1).unsqueeze(-1),
+                supervision_mask=sm * valid.unsqueeze(-1).unsqueeze(-1).to(logits.dtype),
+            )
+            if teacher is not None and bool(proc_mask.any()):
+                with torch.no_grad():
+                    t_logits = teacher(p, pm, cm, timestamps_ms=ts)
+                t_prob = torch.sigmoid(t_logits)
+                kl = F.binary_cross_entropy_with_logits(logits, t_prob, reduction="none") - F.binary_cross_entropy_with_logits(t_logits, t_prob, reduction="none")
+                pm_mask = proc_mask.unsqueeze(-1).unsqueeze(-1).to(logits.dtype)
+                loss = loss + kl_weight * (kl * pm_mask).sum() / pm_mask.sum().clamp(min=1.0)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+            optimizer.step()
+            apply_input_exclusions(model, f["input_exclusions"])
+            total_loss += float(loss.item())
+            batches += 1
+
+        if epoch % eval_every == 0 or epoch == epochs:
+            mixed_dev = score_examples(
+                model, rendered_dev, rendered_dev_frames, rendered_dev_steps,
+                rendered_dev_rates, thresholds, prominence, device,
+            )
+            proc_dev_m = score_examples(
+                model, proc_dev, proc_dev_frames, proc_dev_steps,
+                None, thresholds, prominence, device,
+            )
+            row = dict(
+                epoch=epoch,
+                mean_loss=round(total_loss / max(1, batches), 6),
+                mixed_dev=mixed_dev,
+                proc_dev=proc_dev_m,
+            )
+            history.append(row)
+            is_elig = eligible(mixed_dev, baseline_dev)
+            if is_elig and (
+                best is None
+                or rank_key(mixed_dev, proc_dev_m) > rank_key(best["mixed_dev"], best["proc_dev"])
+            ):
+                ckpt_path = out / f"{arm['name']}-best.pt"
+                data.input_mask(model, f["input_exclusions"])
+                save_checkpoint(
+                    ckpt_path, base_metadata, model,
+                    physical_time=physical_time, freeze_sha=freeze_sha,
+                    stage=dict(arm=arm["name"], epoch=epoch),
+                )
+                best = dict(
+                    arm=arm["name"],
+                    epoch=epoch,
+                    physical_time=physical_time,
+                    mixed_dev=mixed_dev,
+                    proc_dev=proc_dev_m,
+                    model_path=ckpt_path.as_posix(),
+                    model_sha256=sha256_file(ckpt_path),
+                )
+            print(
+                json.dumps(dict(phase="epoch", arm=arm["name"], eligible=is_elig, **row)),
+                flush=True,
+            )
+
+    return dict(
+        arm=arm,
+        seconds=round(time.perf_counter() - started, 2),
+        best=best,
+        history=history,
+    )
+
+
+def run(freeze_path: Path) -> None:
+    f = json.loads(freeze_path.read_bytes())
+    freeze_sha = sha256_file(freeze_path)
+    _check_inputs(Path.cwd(), f)
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+    torch.set_num_threads(2)
+    torch.use_deterministic_algorithms(True)
+    torch.backends.cudnn.benchmark = False
+    device, hardware = data.laptop_device(f["compute"])
+    out = Path(f["result_path"]).parent
+    out.mkdir(parents=True, exist_ok=True)
+    if Path(f["result_path"]).exists():
+        raise FileExistsError(f["result_path"])
+
+    plan = json.loads(Path(f["source_plan"]).read_bytes())
+    role_audit = data.audit_roles(
+        plan["rows"], json.loads(Path(f["final_plan"]).read_bytes())["rows"]
+    )
+    cases = json.loads(Path(f["prepared"]).read_bytes())["rows"]
+    examples, frames, steps = data.prepare_examples(cases)
+    fit_idx = [i for i, c in enumerate(cases) if c["role"] == "fit"]
+    dev_idx = [i for i, c in enumerate(cases) if c["role"] == "development"]
+    rendered_fit = [examples[i] for i in fit_idx]
+    rendered_fit_rates = [str(cases[i]["fps"]) for i in fit_idx]
+    rendered_dev = [examples[i] for i in dev_idx]
+    rendered_dev_frames = [frames[i] for i in dev_idx]
+    rendered_dev_steps = [steps[i] for i in dev_idx]
+    rendered_dev_rates = [str(cases[i]["fps"]) for i in dev_idx]
+    dev_cases = [cases[i] for i in dev_idx]
+
+    # Procedural multi-FPS train & dev splits (cached by training.build_examples)
+    pc = f["procedural"]
+    specs = load_family_specs(sorted(Path("pipeline/passage/training/reconstructions").glob("*.json")))
+    proc_train = training.build_examples(
+        split="train",
+        scale=float(pc["train_scale"]),
+        seed=int(pc["train_seed"]),
+        multi_crossing=int(pc["train_multi_crossing"]),
+        continuous_stream=int(pc["train_continuous_stream"]),
+        local_multiplicity=int(pc["train_local_multiplicity"]),
+        handoff_robustness=int(pc["train_handoff_robustness"]),
+        dense_crowd=int(pc["train_dense_crowd"]),
+        dataset_workers=int(pc.get("workers", 4)),
+        source_fps_values=tuple(float(v) for v in pc["source_fps_values"]),
+        family_specs=specs,
+        family_count=int(pc["train_family_count"]),
+    )
+    proc_dev = training.build_examples(
+        split="dev",
+        scale=float(pc["dev_scale"]),
+        seed=int(pc["dev_seed"]),
+        multi_crossing=int(pc["dev_multi_crossing"]),
+        continuous_stream=int(pc["dev_continuous_stream"]),
+        local_multiplicity=int(pc["dev_local_multiplicity"]),
+        handoff_robustness=int(pc["dev_handoff_robustness"]),
+        dense_crowd=int(pc["dev_dense_crowd"]),
+        dataset_workers=int(pc.get("workers", 4)),
+        source_fps_values=tuple(float(v) for v in pc["source_fps_values"]),
+        family_specs=specs,
+        family_count=int(pc["dev_family_count"]),
+    )
+    proc_dev_frames = [training._calibration_frames(ex) for ex in proc_dev]
+    proc_dev_steps = [
+        training._calibration_support_steps(ex, ff)
+        for ex, ff in zip(proc_dev, proc_dev_frames, strict=True)
+    ]
+
+    p065_model, base_metadata, _ = load_scene_crossing_checkpoint(f["control"])
+    p065_model = p065_model.to(device).eval()
+    thresholds = tuple(tuple(float(v) for v in row) for row in base_metadata["thresholds"])
+    prominence = float(base_metadata["architecture"]["peak_prominence"])
+
+    baseline = dict(
+        p065=dict(
+            mixed_dev=score_examples(
+                p065_model, rendered_dev, rendered_dev_frames, rendered_dev_steps,
+                rendered_dev_rates, thresholds, prominence, device,
+            ),
+            proc_dev=score_examples(
+                p065_model, proc_dev, proc_dev_frames, proc_dev_steps,
+                None, thresholds, prominence, device,
+            ),
+        )
+    )
+    print(
+        json.dumps(
+            dict(
+                phase="baseline",
+                baseline=baseline,
+                proc_train_count=len(proc_train),
+                proc_dev_count=len(proc_dev),
+                compute=hardware,
+            )
+        ),
+        flush=True,
+    )
+
+    arms = [
+        train_arm(
+            arm, f, out, freeze_sha,
+            rendered_fit=rendered_fit,
+            rendered_fit_rates=rendered_fit_rates,
+            rendered_dev=rendered_dev,
+            rendered_dev_frames=rendered_dev_frames,
+            rendered_dev_steps=rendered_dev_steps,
+            rendered_dev_rates=rendered_dev_rates,
+            proc_train=proc_train,
+            proc_dev=proc_dev,
+            proc_dev_frames=proc_dev_frames,
+            proc_dev_steps=proc_dev_steps,
+            p065_model=p065_model,
+            base_metadata=base_metadata,
+            baseline_dev=baseline["p065"]["mixed_dev"],
+            device=device,
+        )
+        for arm in f["arms"]
+    ]
+    choices = [a["best"] for a in arms if a["best"]]
+    selected = (
+        max(choices, key=lambda r: rank_key(r["mixed_dev"], r["proc_dev"]))
+        if choices
+        else None
+    )
+    runtime_parity_scenes = 0
+    if selected:
+        runtime_parity_scenes = verify_runtime_parity(
+            Path(selected["model_path"]), dev_cases, selected["mixed_dev"]
+        )
+    result = dict(
+        freeze_sha256=freeze_sha,
+        bindings=f["bindings"],
+        baseline=baseline,
+        arms=arms,
+        selected=selected,
+        decision="development_gate_passed" if selected else "no_development_winner",
+        compute=hardware,
+        model_device=str(device),
+        gpu_peak_allocated_bytes=torch.cuda.max_memory_allocated(device),
+        runtime_parity_scenes=runtime_parity_scenes,
+        role_audit=role_audit,
+        limits=f["limits"],
+    )
+    data.publish(Path(f["result_path"]), result)
+    print(
+        json.dumps(dict(phase="complete", decision=result["decision"], selected=selected)),
+        flush=True,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--freeze", type=Path, required=True)
+    run(parser.parse_args().freeze)
+
+
+if __name__ == "__main__":
+    main()
