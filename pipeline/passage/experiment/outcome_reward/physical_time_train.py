@@ -269,16 +269,46 @@ def _deep_retreat_trajectory(
     apex_frac: float = 0.50,
     pause_frac: float = 0.04,
     dx: float = 0.0,
+    stand_prefix_frac: float = 0.0,
+    stand_suffix_frac: float = 0.0,
 ) -> tuple[tuple[float, float, float], ...]:
-    f1 = max(0.22, min(0.74, apex_frac - pause_frac * 0.5))
-    f2 = max(f1 + 0.01, min(0.78, apex_frac + pause_frac * 0.5))
-    return (
-        (0.0, x, y_far),
-        (f1 * 0.5, x + dx * 0.5, (y_far + y_apex) * 0.5),
+    f0 = max(0.0, min(0.45, float(stand_prefix_frac)))
+    f3 = max(0.55, min(1.0, 1.0 - float(stand_suffix_frac)))
+    f1 = max(f0 + 0.08, min(f3 - 0.09, apex_frac - pause_frac * 0.5))
+    f2 = max(f1 + 0.01, min(f3 - 0.06, apex_frac + pause_frac * 0.5))
+    pts: list[tuple[float, float, float]] = [(0.0, x, y_far)]
+    if f0 > 0.0:
+        pts.append((f0, x, y_far))
+    pts.extend([
+        ((f0 + f1) * 0.5, x + dx * 0.5, (y_far + y_apex) * 0.5),
         (f1, x + dx, y_apex),
         (f2, x + dx, y_apex),
-        (f2 + (1.0 - f2) * 0.5, x + dx * 0.5, (y_far + y_apex) * 0.5),
-        (1.0, x, y_far),
+        ((f2 + f3) * 0.5, x + dx * 0.5, (y_far + y_apex) * 0.5),
+    ])
+    if f3 < 1.0:
+        pts.append((f3, x, y_far))
+    pts.append((1.0, x, y_far))
+    return tuple(pts)
+
+
+def _crossing_trajectory(
+    x: float,
+    y_start: float,
+    y_end: float,
+    *,
+    cross_frac: float = 0.62,
+    walk_span_frac: float = 0.28,
+    dx: float = 0.0,
+) -> tuple[tuple[float, float, float], ...]:
+    f0 = max(0.08, min(0.74, cross_frac - walk_span_frac * 0.5))
+    fc = max(f0 + 0.04, min(0.86, cross_frac))
+    f1 = max(fc + 0.04, min(0.95, cross_frac + walk_span_frac * 0.5))
+    return (
+        (0.0, x, y_start),
+        (f0, x, y_start),
+        (fc, x + dx * 0.5, 0.0),
+        (f1, x + dx, y_end),
+        (1.0, x + dx, y_end),
     )
 
 
@@ -483,26 +513,82 @@ def build_co_occurring_exit_positives(
         for idx, base_item in enumerate(
             generate_family(spec, count=int(count_per_fps), split="train", base_seed=int(base_seed) + fps_idx * 43)
         ):
-            apex_frac = rng.uniform(0.42, 0.58)
-            mode = idx % 3  # 0: deep inside retreat, 1: deep hall retreat, 2: counterflow entry
+            apex_frac = rng.uniform(0.54, 0.66)
+            mode = idx % 4  # 0: exit+deep inside retreat, 1: entry+deep hall retreat, 2: counterflow exit+entry, 3: staggered 2-person same-dir
+            x1 = rng.uniform(1.96, 2.12)
+            x2 = rng.uniform(2.60, 2.76)
+            if rng.random() < 0.5:
+                x1, x2 = x2, x1
+            y_in = rng.uniform(1.85, 2.42)
+            y_out = rng.uniform(-1.45, -1.24)
+            walk_span = rng.uniform(0.24, 0.34)
+            gap_frac = rng.uniform(0.05, 0.12)
             new_actors: list[Actor] = []
             for actor in base_item.world.actors:
-                if actor.scenario == "inside_retreat":
-                    x2 = rng.uniform(1.96, 2.12) if float(actor.x) > 2.35 else rng.uniform(2.60, 2.76)
+                if actor.scenario == "exit":
                     if mode == 0:
-                        traj = _deep_retreat_trajectory(
-                            x2, rng.uniform(1.30, 1.65), rng.uniform(0.08, 0.20),
-                            apex_frac=apex_frac, pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                        t0 = _crossing_trajectory(
+                            x1, y_in, y_out,
+                            cross_frac=min(0.80, apex_frac + gap_frac),
+                            walk_span_frac=walk_span,
+                            dx=rng.uniform(-0.04, 0.04),
                         )
-                        new_actors.append(replace(actor, x=x2, scenario="goal_walk", floor_trajectory=traj))
                     elif mode == 1:
-                        traj = _deep_retreat_trajectory(
-                            x2, rng.uniform(-1.65, -1.30), rng.uniform(-0.20, -0.08),
-                            apex_frac=apex_frac, pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                        t0 = _crossing_trajectory(
+                            x1, y_out, y_in,
+                            cross_frac=min(0.80, apex_frac + gap_frac),
+                            walk_span_frac=walk_span,
+                            dx=rng.uniform(-0.04, 0.04),
                         )
-                        new_actors.append(replace(actor, x=x2, scenario="goal_walk", floor_trajectory=traj))
+                    elif mode == 2:
+                        exit_first = ((idx // 4) % 2 == 0)
+                        t0 = _crossing_trajectory(
+                            x1, y_in, y_out,
+                            cross_frac=apex_frac if exit_first else min(0.80, apex_frac + gap_frac),
+                            walk_span_frac=walk_span,
+                            dx=rng.uniform(-0.04, 0.04),
+                        )
                     else:
-                        new_actors.append(replace(actor, x=x2, scenario="entry", floor_trajectory=None))
+                        both_exit = ((idx // 4) % 2 == 0)
+                        ys, ye = (y_in, y_out) if both_exit else (y_out, y_in)
+                        t0 = _crossing_trajectory(
+                            x1, ys, ye,
+                            cross_frac=apex_frac,
+                            walk_span_frac=walk_span,
+                            dx=rng.uniform(-0.04, 0.04),
+                        )
+                    new_actors.append(replace(actor, x=x1, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=t0))
+                elif actor.scenario == "inside_retreat":
+                    if mode == 0:
+                        t1 = _deep_retreat_trajectory(
+                            x2, y_in, rng.uniform(0.08, 0.20),
+                            apex_frac=apex_frac, pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                            stand_prefix_frac=rng.uniform(0.24, 0.36), stand_suffix_frac=rng.uniform(0.08, 0.16),
+                        )
+                    elif mode == 1:
+                        t1 = _deep_retreat_trajectory(
+                            x2, y_out, rng.uniform(-0.20, -0.08),
+                            apex_frac=apex_frac, pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                            stand_prefix_frac=rng.uniform(0.24, 0.36), stand_suffix_frac=rng.uniform(0.08, 0.16),
+                        )
+                    elif mode == 2:
+                        exit_first = ((idx // 4) % 2 == 0)
+                        t1 = _crossing_trajectory(
+                            x2, y_out, y_in,
+                            cross_frac=min(0.80, apex_frac + gap_frac) if exit_first else apex_frac,
+                            walk_span_frac=walk_span,
+                            dx=rng.uniform(-0.04, 0.04),
+                        )
+                    else:
+                        both_exit = ((idx // 4) % 2 == 0)
+                        ys, ye = (y_in, y_out) if both_exit else (y_out, y_in)
+                        t1 = _crossing_trajectory(
+                            x2, ys, ye,
+                            cross_frac=min(0.80, apex_frac + gap_frac),
+                            walk_span_frac=walk_span,
+                            dx=rng.uniform(-0.04, 0.04),
+                        )
+                    new_actors.append(replace(actor, x=x2, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=t1))
                 else:
                     new_actors.append(actor)
             item = replace(base_item, world=replace(base_item.world, actors=tuple(new_actors)))
@@ -511,7 +597,7 @@ def build_co_occurring_exit_positives(
                 supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
                 retain_retired_tracklets=False,
             )
-            if not any(t.direction == "exit" for t in ex.truth_events):
+            if not ex.truth_events:
                 continue
             examples.append(ex)
     return examples
@@ -812,7 +898,12 @@ def score_single_direction(
     worst_neg = max(float(v.get(direction, 1.0)) for v in neg_max_prob.values()) if neg_max_prob else 1.0
     for t in grid:
         tf = float(t)
-        th = ((tf, 1.01), (tf, 1.01)) if direction == "entry" else ((1.01, tf), (1.01, tf))
+        if direction == "entry":
+            te1 = round(max(0.40, min(tf, tf - 0.15)), 4)
+            th = ((tf, 1.01), (te1, 1.01))
+        else:
+            tx1 = round(max(0.35, min(tf, tf - 0.20)), 4)
+            th = ((1.01, tf), (1.01, tx1))
         m_dev = score_logits(
             rendered_dev, rendered_logits, rendered_frames, rendered_steps,
             rendered_rates, th, prominence,
