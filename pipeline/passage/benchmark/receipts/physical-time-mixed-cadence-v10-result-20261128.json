@@ -1,0 +1,3717 @@
+{
+  "kind": "passage_experiment_decision",
+  "date": "2026-11-28",
+  "decision": "no_development_winner",
+  "reason": "Composing independent direction heads (entry from Arm 2 ep 4 @ 0.40 + exit from Arm 3 ep 5 @ 0.45) achieved the strongest rendered mixed-cadence dev score to date: mixed_dev 46/0/28 (neg_fp=0: 8 FPS 36/0/24 vs P065 31/4/29, 15 FPS 10/0/4 vs P065 8/4/6), beating P065 by +7 TP and -8 FP with zero standalone negative FP across both cadences. However, proc_dev at that early-epoch composed checkpoint was 78/0/108 (vs P065 132/27/54), because build_deep_retreat_negatives placed passbys at x=1.5..3.0 (blocking the doorway x=2.03..2.70) instead of the rendered scenes' actual geometry (first at x~2.03, second at x~2.70, passbys walking laterally across x in [-2.7, 1.0] at y in {-1.10, -0.45, 1.20, 2.20} over 0..11000ms).",
+  "next_action": "Match build_deep_retreat_negatives to the exact physical geometry of the bilateral-retreat + lateral-passby negative family (first at x~2.03, second at x~2.70, y_outside=-1.27->-0.12->-1.27, y_inside=2.40->+0.12->2.40, plus 2-4 lateral goal_walk passbys across x in [-2.7, 1.0] at y in {-1.10, -0.45, 1.20, 2.20}), add positive crossing+retreat and counterflow+passby pairs at the same geometry so the model separates true crossings from retreats without suppressing proc_dev recall, and launch physical-time-mixed-cadence-v11.",
+  "production_action": "none_keep_p065",
+  "reserved_final_opened": false,
+  "real_predictions_opened": false,
+  "freeze_path": "pipeline/passage/benchmark/receipts/physical-time-mixed-cadence-v10-freeze-20261128.json",
+  "freeze_sha256": "b191e1cedfb03fdab6880de20353cb4d40e38d16d2405d7d05d063a64226351e",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/physical-time-v10/result.json",
+  "result_sha256": "8bf8fcfff66c5fb2d340e8d4c16ca42ab89548d482d1d02ddca9aa737f44ebb7",
+  "helper_revision": "388a4073a87328a6da9427a8e60e94e5d3e8d8d9",
+  "helper_sha256": "d05bc294a331f786460ce22dd46e9ec66e0f91efe691d9012d88f05ab89eb29d",
+  "scope": "Three-arm physical-time (v60) joint procedural+rendered AdamW experiment combining V6's high-recall loss scale (peak_loss_weight=0.05-0.09, neg_upsample=1, neg_weight=4.0, max_pos_weight=18.0, kl_weight=0.05) with domain-randomized deep-threshold (+/-0.06..0.22m) retreat negatives via generate_family, tracker-assoc [58:68] exclusion on entry, and per-direction head composition with baseline proc_dev recall floors (entry>=62, exit>=68). Reserved 20-scene / 28-truth 15 FPS final scope remains unopened.",
+  "raw_decision": "no_development_winner",
+  "bound_files": 522,
+  "baseline": {
+    "p065": {
+      "mixed_dev": {
+        "cadence": {
+          "15.0": {
+            "tp": 8,
+            "fp": 4,
+            "fn": 6,
+            "negative_fp": 4
+          },
+          "8.0": {
+            "tp": 31,
+            "fp": 4,
+            "fn": 29,
+            "negative_fp": 4
+          }
+        },
+        "tp": 39,
+        "fp": 8,
+        "fn": 35,
+        "negative_fp": 8
+      },
+      "proc_dev": {
+        "tp": 132,
+        "fp": 27,
+        "fn": 54,
+        "negative_fp": 10
+      }
+    }
+  },
+  "arms": [
+    {
+      "arm": {
+        "name": "pt-v10-noassoc-p065-m14",
+        "physical_time": true,
+        "warm_start_p065": true,
+        "include_procedural": true,
+        "repeat_15fps": 2,
+        "negative_upsample": 1,
+        "negative_sequence_weight": 4.0,
+        "max_pos_weight": 18.0,
+        "bilateral_retreat_per_fps": 8,
+        "bilateral_retreat_fps": [
+          8.0,
+          12.0,
+          15.0,
+          20.0,
+          30.0
+        ],
+        "deep_retreat_per_fps": 10,
+        "deep_retreat_fps": [
+          8.0,
+          12.0,
+          15.0,
+          20.0,
+          30.0
+        ],
+        "peak_loss_weight": 0.06,
+        "peak_topk": 3,
+        "peak_negative_scene_boost": 3.0,
+        "peak_margin": 1.4,
+        "kl_weight": 0.05,
+        "kl_positive_channels_only": true,
+        "feature_jitter_std": 0.015,
+        "time_jitter_ms": 8.0,
+        "lr": 0.0002,
+        "weight_decay": 0.015,
+        "cosine_lr": true,
+        "batch_size": 16,
+        "epochs": 20,
+        "eval_every": 1,
+        "seed": 20261134,
+        "input_exclusions": {
+          "person.0.weight": [
+            58,
+            68
+          ],
+          "exit_expert.person.0.weight": [
+            6,
+            68
+          ]
+        },
+        "threshold_grid": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75
+        ],
+        "track_direction_heads": true,
+        "min_entry_proc_tp": 62,
+        "min_exit_proc_tp": 68
+      },
+      "seconds": 352.67,
+      "best": null,
+      "best_heads": {
+        "entry": {
+          "arm": "pt-v10-noassoc-p065-m14",
+          "epoch": 12,
+          "direction": "entry",
+          "exclusions": {
+            "person.0.weight": [
+              58,
+              68
+            ],
+            "exit_expert.person.0.weight": [
+              6,
+              68
+            ]
+          },
+          "threshold": 0.6,
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 3,
+                "fp": 0,
+                "fn": 11,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 10,
+                "fp": 0,
+                "fn": 50,
+                "negative_fp": 0
+              }
+            },
+            "tp": 13,
+            "fp": 0,
+            "fn": 61,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 27,
+            "fp": 1,
+            "fn": 159,
+            "negative_fp": 1
+          },
+          "worst_neg_prob": 0.5825,
+          "rank_key": [
+            1,
+            0,
+            0,
+            13,
+            26,
+            40,
+            -0.5825
+          ]
+        },
+        "exit": {
+          "arm": "pt-v10-noassoc-p065-m14",
+          "epoch": 3,
+          "direction": "exit",
+          "exclusions": {
+            "person.0.weight": [
+              58,
+              68
+            ],
+            "exit_expert.person.0.weight": [
+              6,
+              68
+            ]
+          },
+          "threshold": 0.5,
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 5,
+                "fp": 0,
+                "fn": 9,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 18,
+                "fp": 0,
+                "fn": 42,
+                "negative_fp": 0
+              }
+            },
+            "tp": 23,
+            "fp": 0,
+            "fn": 51,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 40,
+            "fp": 0,
+            "fn": 146,
+            "negative_fp": 0
+          },
+          "worst_neg_prob": 0.4974,
+          "rank_key": [
+            1,
+            0,
+            0,
+            23,
+            40,
+            63,
+            -0.4974
+          ]
+        }
+      },
+      "history": [
+        {
+          "epoch": 1,
+          "mean_loss": 0.069064,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.1547,
+              "exit": 0.1796
+            },
+            "15.0": {
+              "entry": 0.1571,
+              "exit": 0.1599
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 14,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 60,
+                "negative_fp": 0
+              }
+            },
+            "tp": 0,
+            "fp": 0,
+            "fn": 74,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 186,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 2,
+          "mean_loss": 0.03879,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.4955,
+              "exit": 0.4369
+            },
+            "15.0": {
+              "entry": 0.5002,
+              "exit": 0.4827
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 3,
+                "fn": 5,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 33,
+                "fp": 1,
+                "fn": 27,
+                "negative_fp": 1
+              }
+            },
+            "tp": 42,
+            "fp": 4,
+            "fn": 32,
+            "negative_fp": 4
+          },
+          "proc_dev": {
+            "tp": 76,
+            "fp": 0,
+            "fn": 110,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 3,
+          "mean_loss": 0.032147,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5549,
+              "exit": 0.4839
+            },
+            "15.0": {
+              "entry": 0.4765,
+              "exit": 0.4974
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 37,
+                "fp": 2,
+                "fn": 23,
+                "negative_fp": 2
+              }
+            },
+            "tp": 47,
+            "fp": 6,
+            "fn": 27,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 88,
+            "fp": 0,
+            "fn": 98,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 4,
+          "mean_loss": 0.029012,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.532,
+              "exit": 0.3281
+            },
+            "15.0": {
+              "entry": 0.4541,
+              "exit": 0.5281
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 2,
+                "fn": 5,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 34,
+                "fp": 1,
+                "fn": 26,
+                "negative_fp": 1
+              }
+            },
+            "tp": 43,
+            "fp": 3,
+            "fn": 31,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 82,
+            "fp": 0,
+            "fn": 104,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 5,
+          "mean_loss": 0.027012,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5065,
+              "exit": 0.3232
+            },
+            "15.0": {
+              "entry": 0.4547,
+              "exit": 0.5378
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 7,
+                "fp": 2,
+                "fn": 7,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 31,
+                "fp": 1,
+                "fn": 29,
+                "negative_fp": 1
+              }
+            },
+            "tp": 38,
+            "fp": 3,
+            "fn": 36,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 85,
+            "fp": 0,
+            "fn": 101,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 6,
+          "mean_loss": 0.025667,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5762,
+              "exit": 0.3225
+            },
+            "15.0": {
+              "entry": 0.4996,
+              "exit": 0.4583
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 3,
+                "fn": 5,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 32,
+                "fp": 2,
+                "fn": 28,
+                "negative_fp": 2
+              }
+            },
+            "tp": 41,
+            "fp": 5,
+            "fn": 33,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 87,
+            "fp": 2,
+            "fn": 99,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 7,
+          "mean_loss": 0.024264,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5842,
+              "exit": 0.3053
+            },
+            "15.0": {
+              "entry": 0.55,
+              "exit": 0.4543
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 6,
+                "fp": 2,
+                "fn": 8,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 31,
+                "fp": 1,
+                "fn": 29,
+                "negative_fp": 1
+              }
+            },
+            "tp": 37,
+            "fp": 3,
+            "fn": 37,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 86,
+            "fp": 2,
+            "fn": 100,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 8,
+          "mean_loss": 0.022998,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5554,
+              "exit": 0.3145
+            },
+            "15.0": {
+              "entry": 0.5059,
+              "exit": 0.3887
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 7,
+                "fp": 2,
+                "fn": 7,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 28,
+                "fp": 2,
+                "fn": 32,
+                "negative_fp": 2
+              }
+            },
+            "tp": 35,
+            "fp": 4,
+            "fn": 39,
+            "negative_fp": 4
+          },
+          "proc_dev": {
+            "tp": 82,
+            "fp": 2,
+            "fn": 104,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 9,
+          "mean_loss": 0.021978,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5013,
+              "exit": 0.4877
+            },
+            "15.0": {
+              "entry": 0.5246,
+              "exit": 0.545
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 8,
+                "fp": 3,
+                "fn": 6,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 33,
+                "fp": 2,
+                "fn": 27,
+                "negative_fp": 2
+              }
+            },
+            "tp": 41,
+            "fp": 5,
+            "fn": 33,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 83,
+            "fp": 0,
+            "fn": 103,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 10,
+          "mean_loss": 0.020651,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.6175,
+              "exit": 0.4324
+            },
+            "15.0": {
+              "entry": 0.5934,
+              "exit": 0.514
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 37,
+                "fp": 2,
+                "fn": 23,
+                "negative_fp": 2
+              }
+            },
+            "tp": 47,
+            "fp": 6,
+            "fn": 27,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 101,
+            "fp": 2,
+            "fn": 85,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 11,
+          "mean_loss": 0.019251,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5488,
+              "exit": 0.5271
+            },
+            "15.0": {
+              "entry": 0.5763,
+              "exit": 0.5589
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 36,
+                "fp": 3,
+                "fn": 24,
+                "negative_fp": 3
+              }
+            },
+            "tp": 46,
+            "fp": 7,
+            "fn": 28,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 107,
+            "fp": 2,
+            "fn": 79,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 12,
+          "mean_loss": 0.018315,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5572,
+              "exit": 0.5147
+            },
+            "15.0": {
+              "entry": 0.5825,
+              "exit": 0.5835
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 39,
+                "fp": 3,
+                "fn": 21,
+                "negative_fp": 3
+              }
+            },
+            "tp": 49,
+            "fp": 7,
+            "fn": 25,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 113,
+            "fp": 2,
+            "fn": 73,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 13,
+          "mean_loss": 0.017619,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.6225,
+              "exit": 0.5965
+            },
+            "15.0": {
+              "entry": 0.6134,
+              "exit": 0.5982
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 44,
+                "fp": 4,
+                "fn": 16,
+                "negative_fp": 3
+              }
+            },
+            "tp": 54,
+            "fp": 8,
+            "fn": 20,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 118,
+            "fp": 3,
+            "fn": 68,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 14,
+          "mean_loss": 0.016494,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5567,
+              "exit": 0.4978
+            },
+            "15.0": {
+              "entry": 0.6118,
+              "exit": 0.5443
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 3,
+                "fn": 4,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 37,
+                "fp": 3,
+                "fn": 23,
+                "negative_fp": 3
+              }
+            },
+            "tp": 47,
+            "fp": 6,
+            "fn": 27,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 115,
+            "fp": 2,
+            "fn": 71,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 15,
+          "mean_loss": 0.015909,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.619,
+              "exit": 0.5959
+            },
+            "15.0": {
+              "entry": 0.6629,
+              "exit": 0.6314
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 11,
+                "fp": 4,
+                "fn": 3,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 42,
+                "fp": 3,
+                "fn": 18,
+                "negative_fp": 3
+              }
+            },
+            "tp": 53,
+            "fp": 7,
+            "fn": 21,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 126,
+            "fp": 6,
+            "fn": 60,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 16,
+          "mean_loss": 0.015436,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5649,
+              "exit": 0.5892
+            },
+            "15.0": {
+              "entry": 0.6421,
+              "exit": 0.6269
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 41,
+                "fp": 3,
+                "fn": 19,
+                "negative_fp": 3
+              }
+            },
+            "tp": 51,
+            "fp": 7,
+            "fn": 23,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 119,
+            "fp": 2,
+            "fn": 67,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 17,
+          "mean_loss": 0.014957,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5527,
+              "exit": 0.662
+            },
+            "15.0": {
+              "entry": 0.6317,
+              "exit": 0.6529
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 4,
+                "fn": 5,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 39,
+                "fp": 3,
+                "fn": 21,
+                "negative_fp": 3
+              }
+            },
+            "tp": 48,
+            "fp": 7,
+            "fn": 26,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 118,
+            "fp": 3,
+            "fn": 68,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 18,
+          "mean_loss": 0.01435,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5444,
+              "exit": 0.5859
+            },
+            "15.0": {
+              "entry": 0.6509,
+              "exit": 0.6341
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 41,
+                "fp": 3,
+                "fn": 19,
+                "negative_fp": 3
+              }
+            },
+            "tp": 51,
+            "fp": 7,
+            "fn": 23,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 121,
+            "fp": 4,
+            "fn": 65,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 19,
+          "mean_loss": 0.014123,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5756,
+              "exit": 0.6266
+            },
+            "15.0": {
+              "entry": 0.7052,
+              "exit": 0.6592
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 41,
+                "fp": 3,
+                "fn": 19,
+                "negative_fp": 3
+              }
+            },
+            "tp": 51,
+            "fp": 7,
+            "fn": 23,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 124,
+            "fp": 7,
+            "fn": 62,
+            "negative_fp": 4
+          }
+        },
+        {
+          "epoch": 20,
+          "mean_loss": 0.01379,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5438,
+              "exit": 0.5756
+            },
+            "15.0": {
+              "entry": 0.6661,
+              "exit": 0.606
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 3,
+                "fn": 5,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 40,
+                "fp": 3,
+                "fn": 20,
+                "negative_fp": 3
+              }
+            },
+            "tp": 49,
+            "fp": 6,
+            "fn": 25,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 113,
+            "fp": 3,
+            "fn": 73,
+            "negative_fp": 1
+          }
+        }
+      ]
+    },
+    {
+      "arm": {
+        "name": "pt-v10-noassoc-p065-m18",
+        "physical_time": true,
+        "warm_start_p065": true,
+        "include_procedural": true,
+        "repeat_15fps": 2,
+        "negative_upsample": 1,
+        "negative_sequence_weight": 4.0,
+        "max_pos_weight": 18.0,
+        "bilateral_retreat_per_fps": 8,
+        "bilateral_retreat_fps": [
+          8.0,
+          12.0,
+          15.0,
+          20.0,
+          30.0
+        ],
+        "deep_retreat_per_fps": 12,
+        "deep_retreat_fps": [
+          8.0,
+          12.0,
+          15.0,
+          20.0,
+          30.0
+        ],
+        "peak_loss_weight": 0.09,
+        "peak_topk": 3,
+        "peak_negative_scene_boost": 3.5,
+        "peak_margin": 1.8,
+        "kl_weight": 0.05,
+        "kl_positive_channels_only": true,
+        "feature_jitter_std": 0.015,
+        "time_jitter_ms": 8.0,
+        "lr": 0.0002,
+        "weight_decay": 0.02,
+        "cosine_lr": true,
+        "batch_size": 16,
+        "epochs": 20,
+        "eval_every": 1,
+        "seed": 20261135,
+        "input_exclusions": {
+          "person.0.weight": [
+            58,
+            68
+          ],
+          "exit_expert.person.0.weight": [
+            6,
+            68
+          ]
+        },
+        "threshold_grid": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75
+        ],
+        "track_direction_heads": true,
+        "min_entry_proc_tp": 62,
+        "min_exit_proc_tp": 68
+      },
+      "seconds": 350.63,
+      "best": null,
+      "best_heads": {
+        "entry": {
+          "arm": "pt-v10-noassoc-p065-m18",
+          "epoch": 4,
+          "direction": "entry",
+          "exclusions": {
+            "person.0.weight": [
+              58,
+              68
+            ],
+            "exit_expert.person.0.weight": [
+              6,
+              68
+            ]
+          },
+          "threshold": 0.4,
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 5,
+                "fp": 0,
+                "fn": 9,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 17,
+                "fp": 0,
+                "fn": 43,
+                "negative_fp": 0
+              }
+            },
+            "tp": 22,
+            "fp": 0,
+            "fn": 52,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 29,
+            "fp": 0,
+            "fn": 157,
+            "negative_fp": 0
+          },
+          "worst_neg_prob": 0.3972,
+          "rank_key": [
+            1,
+            0,
+            0,
+            22,
+            29,
+            51,
+            -0.3972
+          ]
+        },
+        "exit": {
+          "arm": "pt-v10-noassoc-p065-m18",
+          "epoch": 7,
+          "direction": "exit",
+          "exclusions": {
+            "person.0.weight": [
+              58,
+              68
+            ],
+            "exit_expert.person.0.weight": [
+              6,
+              68
+            ]
+          },
+          "threshold": 0.5,
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 4,
+                "fp": 0,
+                "fn": 10,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 14,
+                "fp": 0,
+                "fn": 46,
+                "negative_fp": 0
+              }
+            },
+            "tp": 18,
+            "fp": 0,
+            "fn": 56,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 34,
+            "fp": 0,
+            "fn": 152,
+            "negative_fp": 0
+          },
+          "worst_neg_prob": 0.4974,
+          "rank_key": [
+            1,
+            0,
+            0,
+            18,
+            34,
+            52,
+            -0.4974
+          ]
+        }
+      },
+      "history": [
+        {
+          "epoch": 1,
+          "mean_loss": 0.128569,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.1164,
+              "exit": 0.1082
+            },
+            "15.0": {
+              "entry": 0.1181,
+              "exit": 0.1041
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 14,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 60,
+                "negative_fp": 0
+              }
+            },
+            "tp": 0,
+            "fp": 0,
+            "fn": 74,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 186,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 2,
+          "mean_loss": 0.061495,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.284,
+              "exit": 0.3221
+            },
+            "15.0": {
+              "entry": 0.2414,
+              "exit": 0.3581
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 14,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 58,
+                "negative_fp": 0
+              }
+            },
+            "tp": 2,
+            "fp": 0,
+            "fn": 72,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 7,
+            "fp": 0,
+            "fn": 179,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 3,
+          "mean_loss": 0.043438,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.2792,
+              "exit": 0.4106
+            },
+            "15.0": {
+              "entry": 0.2782,
+              "exit": 0.4241
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 6,
+                "fp": 0,
+                "fn": 8,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 21,
+                "fp": 0,
+                "fn": 39,
+                "negative_fp": 0
+              }
+            },
+            "tp": 27,
+            "fp": 0,
+            "fn": 47,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 44,
+            "fp": 0,
+            "fn": 142,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 4,
+          "mean_loss": 0.040268,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.3834,
+              "exit": 0.5488
+            },
+            "15.0": {
+              "entry": 0.3972,
+              "exit": 0.5646
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 1,
+                "fn": 5,
+                "negative_fp": 1
+              },
+              "8.0": {
+                "tp": 35,
+                "fp": 2,
+                "fn": 25,
+                "negative_fp": 2
+              }
+            },
+            "tp": 44,
+            "fp": 3,
+            "fn": 30,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 70,
+            "fp": 0,
+            "fn": 116,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 5,
+          "mean_loss": 0.036826,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5049,
+              "exit": 0.5121
+            },
+            "15.0": {
+              "entry": 0.5478,
+              "exit": 0.4196
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 1,
+                "fn": 4,
+                "negative_fp": 1
+              },
+              "8.0": {
+                "tp": 37,
+                "fp": 2,
+                "fn": 23,
+                "negative_fp": 2
+              }
+            },
+            "tp": 47,
+            "fp": 3,
+            "fn": 27,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 82,
+            "fp": 1,
+            "fn": 104,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 6,
+          "mean_loss": 0.03476,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.472,
+              "exit": 0.4584
+            },
+            "15.0": {
+              "entry": 0.5513,
+              "exit": 0.4028
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 7,
+                "fp": 1,
+                "fn": 7,
+                "negative_fp": 1
+              },
+              "8.0": {
+                "tp": 32,
+                "fp": 2,
+                "fn": 28,
+                "negative_fp": 2
+              }
+            },
+            "tp": 39,
+            "fp": 3,
+            "fn": 35,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 71,
+            "fp": 0,
+            "fn": 115,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 7,
+          "mean_loss": 0.032211,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.3698,
+              "exit": 0.4974
+            },
+            "15.0": {
+              "entry": 0.4048,
+              "exit": 0.3911
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 7,
+                "fp": 0,
+                "fn": 7,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 28,
+                "fp": 1,
+                "fn": 32,
+                "negative_fp": 1
+              }
+            },
+            "tp": 35,
+            "fp": 1,
+            "fn": 39,
+            "negative_fp": 1
+          },
+          "proc_dev": {
+            "tp": 75,
+            "fp": 0,
+            "fn": 111,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 8,
+          "mean_loss": 0.030251,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5953,
+              "exit": 0.5036
+            },
+            "15.0": {
+              "entry": 0.6224,
+              "exit": 0.3121
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 2,
+                "fn": 4,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 38,
+                "fp": 3,
+                "fn": 22,
+                "negative_fp": 3
+              }
+            },
+            "tp": 48,
+            "fp": 5,
+            "fn": 26,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 100,
+            "fp": 1,
+            "fn": 86,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 9,
+          "mean_loss": 0.028877,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.4685,
+              "exit": 0.5373
+            },
+            "15.0": {
+              "entry": 0.5491,
+              "exit": 0.5066
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 8,
+                "fp": 2,
+                "fn": 6,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 31,
+                "fp": 3,
+                "fn": 29,
+                "negative_fp": 3
+              }
+            },
+            "tp": 39,
+            "fp": 5,
+            "fn": 35,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 82,
+            "fp": 0,
+            "fn": 104,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 10,
+          "mean_loss": 0.028117,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.4672,
+              "exit": 0.5213
+            },
+            "15.0": {
+              "entry": 0.5055,
+              "exit": 0.513
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 7,
+                "fp": 3,
+                "fn": 7,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 32,
+                "fp": 3,
+                "fn": 28,
+                "negative_fp": 3
+              }
+            },
+            "tp": 39,
+            "fp": 6,
+            "fn": 35,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 86,
+            "fp": 0,
+            "fn": 100,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 11,
+          "mean_loss": 0.027998,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5717,
+              "exit": 0.5187
+            },
+            "15.0": {
+              "entry": 0.6148,
+              "exit": 0.4875
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 2,
+                "fn": 5,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 32,
+                "fp": 3,
+                "fn": 28,
+                "negative_fp": 3
+              }
+            },
+            "tp": 41,
+            "fp": 5,
+            "fn": 33,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 96,
+            "fp": 0,
+            "fn": 90,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 12,
+          "mean_loss": 0.025643,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5358,
+              "exit": 0.5415
+            },
+            "15.0": {
+              "entry": 0.5288,
+              "exit": 0.4932
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 2,
+                "fn": 4,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 34,
+                "fp": 3,
+                "fn": 26,
+                "negative_fp": 3
+              }
+            },
+            "tp": 44,
+            "fp": 5,
+            "fn": 30,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 89,
+            "fp": 0,
+            "fn": 97,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 13,
+          "mean_loss": 0.023353,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5927,
+              "exit": 0.5243
+            },
+            "15.0": {
+              "entry": 0.6047,
+              "exit": 0.465
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 11,
+                "fp": 3,
+                "fn": 3,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 40,
+                "fp": 3,
+                "fn": 20,
+                "negative_fp": 3
+              }
+            },
+            "tp": 51,
+            "fp": 6,
+            "fn": 23,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 102,
+            "fp": 1,
+            "fn": 84,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 14,
+          "mean_loss": 0.023097,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5134,
+              "exit": 0.5285
+            },
+            "15.0": {
+              "entry": 0.6063,
+              "exit": 0.498
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 2,
+                "fn": 5,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 34,
+                "fp": 3,
+                "fn": 26,
+                "negative_fp": 3
+              }
+            },
+            "tp": 43,
+            "fp": 5,
+            "fn": 31,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 97,
+            "fp": 0,
+            "fn": 89,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 15,
+          "mean_loss": 0.021971,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5795,
+              "exit": 0.5567
+            },
+            "15.0": {
+              "entry": 0.6371,
+              "exit": 0.5225
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 3,
+                "fn": 4,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 37,
+                "fp": 3,
+                "fn": 23,
+                "negative_fp": 3
+              }
+            },
+            "tp": 47,
+            "fp": 6,
+            "fn": 27,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 110,
+            "fp": 3,
+            "fn": 76,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 16,
+          "mean_loss": 0.021562,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5373,
+              "exit": 0.5579
+            },
+            "15.0": {
+              "entry": 0.6215,
+              "exit": 0.485
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 2,
+                "fn": 5,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 36,
+                "fp": 3,
+                "fn": 24,
+                "negative_fp": 3
+              }
+            },
+            "tp": 45,
+            "fp": 5,
+            "fn": 29,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 102,
+            "fp": 1,
+            "fn": 84,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 17,
+          "mean_loss": 0.020409,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5923,
+              "exit": 0.5804
+            },
+            "15.0": {
+              "entry": 0.6642,
+              "exit": 0.5205
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 3,
+                "fn": 4,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 38,
+                "fp": 3,
+                "fn": 22,
+                "negative_fp": 3
+              }
+            },
+            "tp": 48,
+            "fp": 6,
+            "fn": 26,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 110,
+            "fp": 3,
+            "fn": 76,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 18,
+          "mean_loss": 0.020473,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5687,
+              "exit": 0.5453
+            },
+            "15.0": {
+              "entry": 0.6454,
+              "exit": 0.4413
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 1,
+                "fn": 5,
+                "negative_fp": 1
+              },
+              "8.0": {
+                "tp": 37,
+                "fp": 3,
+                "fn": 23,
+                "negative_fp": 3
+              }
+            },
+            "tp": 46,
+            "fp": 4,
+            "fn": 28,
+            "negative_fp": 4
+          },
+          "proc_dev": {
+            "tp": 105,
+            "fp": 2,
+            "fn": 81,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 19,
+          "mean_loss": 0.019928,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5146,
+              "exit": 0.5802
+            },
+            "15.0": {
+              "entry": 0.6258,
+              "exit": 0.519
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 8,
+                "fp": 3,
+                "fn": 6,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 35,
+                "fp": 3,
+                "fn": 25,
+                "negative_fp": 3
+              }
+            },
+            "tp": 43,
+            "fp": 6,
+            "fn": 31,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 101,
+            "fp": 2,
+            "fn": 85,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 20,
+          "mean_loss": 0.019874,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.578,
+              "exit": 0.5517
+            },
+            "15.0": {
+              "entry": 0.6671,
+              "exit": 0.4633
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 2,
+                "fn": 5,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 37,
+                "fp": 3,
+                "fn": 23,
+                "negative_fp": 3
+              }
+            },
+            "tp": 46,
+            "fp": 5,
+            "fn": 28,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 103,
+            "fp": 3,
+            "fn": 83,
+            "negative_fp": 1
+          }
+        }
+      ]
+    },
+    {
+      "arm": {
+        "name": "pt-v10-noassoc-p065-m12-gentle",
+        "physical_time": true,
+        "warm_start_p065": true,
+        "include_procedural": true,
+        "repeat_15fps": 2,
+        "negative_upsample": 1,
+        "negative_sequence_weight": 3.5,
+        "max_pos_weight": 18.0,
+        "bilateral_retreat_per_fps": 8,
+        "bilateral_retreat_fps": [
+          8.0,
+          12.0,
+          15.0,
+          20.0,
+          30.0
+        ],
+        "deep_retreat_per_fps": 8,
+        "deep_retreat_fps": [
+          8.0,
+          12.0,
+          15.0,
+          20.0,
+          30.0
+        ],
+        "peak_loss_weight": 0.045,
+        "peak_topk": 3,
+        "peak_negative_scene_boost": 2.5,
+        "peak_margin": 1.2,
+        "kl_weight": 0.06,
+        "kl_positive_channels_only": true,
+        "feature_jitter_std": 0.012,
+        "time_jitter_ms": 6.0,
+        "lr": 0.0002,
+        "weight_decay": 0.015,
+        "cosine_lr": true,
+        "batch_size": 16,
+        "epochs": 20,
+        "eval_every": 1,
+        "seed": 20261136,
+        "input_exclusions": {
+          "person.0.weight": [
+            58,
+            68
+          ],
+          "exit_expert.person.0.weight": [
+            6,
+            68
+          ]
+        },
+        "threshold_grid": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75
+        ],
+        "track_direction_heads": true,
+        "min_entry_proc_tp": 62,
+        "min_exit_proc_tp": 68
+      },
+      "seconds": 344.93,
+      "best": null,
+      "best_heads": {
+        "entry": {
+          "arm": "pt-v10-noassoc-p065-m12-gentle",
+          "epoch": 4,
+          "direction": "entry",
+          "exclusions": {
+            "person.0.weight": [
+              58,
+              68
+            ],
+            "exit_expert.person.0.weight": [
+              6,
+              68
+            ]
+          },
+          "threshold": 0.4,
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 5,
+                "fp": 0,
+                "fn": 9,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 15,
+                "fp": 0,
+                "fn": 45,
+                "negative_fp": 0
+              }
+            },
+            "tp": 20,
+            "fp": 0,
+            "fn": 54,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 38,
+            "fp": 1,
+            "fn": 148,
+            "negative_fp": 1
+          },
+          "worst_neg_prob": 0.3901,
+          "rank_key": [
+            1,
+            0,
+            0,
+            20,
+            37,
+            58,
+            -0.3901
+          ]
+        },
+        "exit": {
+          "arm": "pt-v10-noassoc-p065-m12-gentle",
+          "epoch": 5,
+          "direction": "exit",
+          "exclusions": {
+            "person.0.weight": [
+              58,
+              68
+            ],
+            "exit_expert.person.0.weight": [
+              6,
+              68
+            ]
+          },
+          "threshold": 0.45,
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 5,
+                "fp": 0,
+                "fn": 9,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 19,
+                "fp": 0,
+                "fn": 41,
+                "negative_fp": 0
+              }
+            },
+            "tp": 24,
+            "fp": 0,
+            "fn": 50,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 49,
+            "fp": 0,
+            "fn": 137,
+            "negative_fp": 0
+          },
+          "worst_neg_prob": 0.4422,
+          "rank_key": [
+            1,
+            0,
+            0,
+            24,
+            49,
+            73,
+            -0.4422
+          ]
+        }
+      },
+      "history": [
+        {
+          "epoch": 1,
+          "mean_loss": 0.107023,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.1529,
+              "exit": 0.1466
+            },
+            "15.0": {
+              "entry": 0.1527,
+              "exit": 0.148
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 14,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 60,
+                "negative_fp": 0
+              }
+            },
+            "tp": 0,
+            "fp": 0,
+            "fn": 74,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 186,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 2,
+          "mean_loss": 0.042192,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.379,
+              "exit": 0.3855
+            },
+            "15.0": {
+              "entry": 0.3393,
+              "exit": 0.4043
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 3,
+                "fp": 0,
+                "fn": 11,
+                "negative_fp": 0
+              },
+              "8.0": {
+                "tp": 6,
+                "fp": 0,
+                "fn": 54,
+                "negative_fp": 0
+              }
+            },
+            "tp": 9,
+            "fp": 0,
+            "fn": 65,
+            "negative_fp": 0
+          },
+          "proc_dev": {
+            "tp": 23,
+            "fp": 0,
+            "fn": 163,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 3,
+          "mean_loss": 0.029598,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.4242,
+              "exit": 0.4554
+            },
+            "15.0": {
+              "entry": 0.381,
+              "exit": 0.4748
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 1,
+                "fn": 5,
+                "negative_fp": 1
+              },
+              "8.0": {
+                "tp": 28,
+                "fp": 1,
+                "fn": 32,
+                "negative_fp": 1
+              }
+            },
+            "tp": 37,
+            "fp": 2,
+            "fn": 37,
+            "negative_fp": 2
+          },
+          "proc_dev": {
+            "tp": 71,
+            "fp": 0,
+            "fn": 115,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 4,
+          "mean_loss": 0.026511,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.3901,
+              "exit": 0.4916
+            },
+            "15.0": {
+              "entry": 0.3701,
+              "exit": 0.4924
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 1,
+                "fn": 5,
+                "negative_fp": 1
+              },
+              "8.0": {
+                "tp": 34,
+                "fp": 2,
+                "fn": 26,
+                "negative_fp": 2
+              }
+            },
+            "tp": 43,
+            "fp": 3,
+            "fn": 31,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 80,
+            "fp": 0,
+            "fn": 106,
+            "negative_fp": 0
+          }
+        },
+        {
+          "epoch": 5,
+          "mean_loss": 0.023998,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.4984,
+              "exit": 0.4418
+            },
+            "15.0": {
+              "entry": 0.565,
+              "exit": 0.4422
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 2,
+                "fn": 4,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 35,
+                "fp": 3,
+                "fn": 25,
+                "negative_fp": 3
+              }
+            },
+            "tp": 45,
+            "fp": 5,
+            "fn": 29,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 93,
+            "fp": 1,
+            "fn": 93,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 6,
+          "mean_loss": 0.021724,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.4597,
+              "exit": 0.5419
+            },
+            "15.0": {
+              "entry": 0.5632,
+              "exit": 0.5261
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 8,
+                "fp": 3,
+                "fn": 6,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 38,
+                "fp": 3,
+                "fn": 22,
+                "negative_fp": 3
+              }
+            },
+            "tp": 46,
+            "fp": 6,
+            "fn": 28,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 97,
+            "fp": 1,
+            "fn": 89,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 7,
+          "mean_loss": 0.020583,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.4604,
+              "exit": 0.539
+            },
+            "15.0": {
+              "entry": 0.5906,
+              "exit": 0.4204
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 8,
+                "fp": 1,
+                "fn": 6,
+                "negative_fp": 1
+              },
+              "8.0": {
+                "tp": 38,
+                "fp": 2,
+                "fn": 22,
+                "negative_fp": 2
+              }
+            },
+            "tp": 46,
+            "fp": 3,
+            "fn": 28,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 90,
+            "fp": 1,
+            "fn": 96,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 8,
+          "mean_loss": 0.019624,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.512,
+              "exit": 0.5485
+            },
+            "15.0": {
+              "entry": 0.5881,
+              "exit": 0.4323
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 1,
+                "fn": 4,
+                "negative_fp": 1
+              },
+              "8.0": {
+                "tp": 37,
+                "fp": 2,
+                "fn": 23,
+                "negative_fp": 2
+              }
+            },
+            "tp": 47,
+            "fp": 3,
+            "fn": 27,
+            "negative_fp": 3
+          },
+          "proc_dev": {
+            "tp": 97,
+            "fp": 1,
+            "fn": 89,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 9,
+          "mean_loss": 0.018655,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.6145,
+              "exit": 0.4293
+            },
+            "15.0": {
+              "entry": 0.6293,
+              "exit": 0.3219
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 2,
+                "fn": 5,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 30,
+                "fp": 3,
+                "fn": 30,
+                "negative_fp": 3
+              }
+            },
+            "tp": 39,
+            "fp": 5,
+            "fn": 35,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 95,
+            "fp": 12,
+            "fn": 91,
+            "negative_fp": 4
+          }
+        },
+        {
+          "epoch": 10,
+          "mean_loss": 0.018118,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.6243,
+              "exit": 0.5794
+            },
+            "15.0": {
+              "entry": 0.6387,
+              "exit": 0.5549
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 42,
+                "fp": 5,
+                "fn": 18,
+                "negative_fp": 5
+              }
+            },
+            "tp": 52,
+            "fp": 9,
+            "fn": 22,
+            "negative_fp": 9
+          },
+          "proc_dev": {
+            "tp": 114,
+            "fp": 3,
+            "fn": 72,
+            "negative_fp": 3
+          }
+        },
+        {
+          "epoch": 11,
+          "mean_loss": 0.017899,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5677,
+              "exit": 0.5662
+            },
+            "15.0": {
+              "entry": 0.6306,
+              "exit": 0.512
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 41,
+                "fp": 3,
+                "fn": 19,
+                "negative_fp": 3
+              }
+            },
+            "tp": 51,
+            "fp": 7,
+            "fn": 23,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 112,
+            "fp": 4,
+            "fn": 74,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 12,
+          "mean_loss": 0.016437,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.3746,
+              "exit": 0.5876
+            },
+            "15.0": {
+              "entry": 0.3931,
+              "exit": 0.5098
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 8,
+                "fp": 2,
+                "fn": 6,
+                "negative_fp": 2
+              },
+              "8.0": {
+                "tp": 35,
+                "fp": 2,
+                "fn": 25,
+                "negative_fp": 2
+              }
+            },
+            "tp": 43,
+            "fp": 4,
+            "fn": 31,
+            "negative_fp": 4
+          },
+          "proc_dev": {
+            "tp": 103,
+            "fp": 2,
+            "fn": 83,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 13,
+          "mean_loss": 0.015853,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5548,
+              "exit": 0.6149
+            },
+            "15.0": {
+              "entry": 0.5849,
+              "exit": 0.4829
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 3,
+                "fn": 4,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 40,
+                "fp": 3,
+                "fn": 20,
+                "negative_fp": 2
+              }
+            },
+            "tp": 50,
+            "fp": 6,
+            "fn": 24,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 115,
+            "fp": 3,
+            "fn": 71,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 14,
+          "mean_loss": 0.015116,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.4786,
+              "exit": 0.593
+            },
+            "15.0": {
+              "entry": 0.4616,
+              "exit": 0.494
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 9,
+                "fp": 3,
+                "fn": 5,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 36,
+                "fp": 3,
+                "fn": 24,
+                "negative_fp": 2
+              }
+            },
+            "tp": 45,
+            "fp": 6,
+            "fn": 29,
+            "negative_fp": 5
+          },
+          "proc_dev": {
+            "tp": 98,
+            "fp": 1,
+            "fn": 88,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 15,
+          "mean_loss": 0.014461,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5621,
+              "exit": 0.597
+            },
+            "15.0": {
+              "entry": 0.5227,
+              "exit": 0.5179
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 39,
+                "fp": 3,
+                "fn": 21,
+                "negative_fp": 2
+              }
+            },
+            "tp": 49,
+            "fp": 7,
+            "fn": 25,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 107,
+            "fp": 2,
+            "fn": 79,
+            "negative_fp": 1
+          }
+        },
+        {
+          "epoch": 16,
+          "mean_loss": 0.014056,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.6115,
+              "exit": 0.621
+            },
+            "15.0": {
+              "entry": 0.5999,
+              "exit": 0.5048
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 42,
+                "fp": 3,
+                "fn": 18,
+                "negative_fp": 3
+              }
+            },
+            "tp": 52,
+            "fp": 7,
+            "fn": 22,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 120,
+            "fp": 3,
+            "fn": 66,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 17,
+          "mean_loss": 0.013682,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.6027,
+              "exit": 0.6011
+            },
+            "15.0": {
+              "entry": 0.5743,
+              "exit": 0.4814
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 3,
+                "fn": 4,
+                "negative_fp": 3
+              },
+              "8.0": {
+                "tp": 40,
+                "fp": 3,
+                "fn": 20,
+                "negative_fp": 3
+              }
+            },
+            "tp": 50,
+            "fp": 6,
+            "fn": 24,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 119,
+            "fp": 3,
+            "fn": 67,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 18,
+          "mean_loss": 0.013384,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5853,
+              "exit": 0.6446
+            },
+            "15.0": {
+              "entry": 0.5766,
+              "exit": 0.5336
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 41,
+                "fp": 3,
+                "fn": 19,
+                "negative_fp": 3
+              }
+            },
+            "tp": 51,
+            "fp": 7,
+            "fn": 23,
+            "negative_fp": 7
+          },
+          "proc_dev": {
+            "tp": 114,
+            "fp": 3,
+            "fn": 72,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 19,
+          "mean_loss": 0.013069,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.5829,
+              "exit": 0.6307
+            },
+            "15.0": {
+              "entry": 0.5663,
+              "exit": 0.5203
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 41,
+                "fp": 3,
+                "fn": 19,
+                "negative_fp": 2
+              }
+            },
+            "tp": 51,
+            "fp": 7,
+            "fn": 23,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 113,
+            "fp": 2,
+            "fn": 73,
+            "negative_fp": 2
+          }
+        },
+        {
+          "epoch": 20,
+          "mean_loss": 0.01299,
+          "thresholds": [
+            [
+              0.45,
+              0.45
+            ],
+            [
+              0.55,
+              0.35
+            ]
+          ],
+          "neg_max_prob": {
+            "8.0": {
+              "entry": 0.606,
+              "exit": 0.6269
+            },
+            "15.0": {
+              "entry": 0.5927,
+              "exit": 0.539
+            }
+          },
+          "mixed_dev": {
+            "cadence": {
+              "15.0": {
+                "tp": 10,
+                "fp": 4,
+                "fn": 4,
+                "negative_fp": 4
+              },
+              "8.0": {
+                "tp": 43,
+                "fp": 3,
+                "fn": 17,
+                "negative_fp": 2
+              }
+            },
+            "tp": 53,
+            "fp": 7,
+            "fn": 21,
+            "negative_fp": 6
+          },
+          "proc_dev": {
+            "tp": 123,
+            "fp": 3,
+            "fn": 63,
+            "negative_fp": 2
+          }
+        }
+      ]
+    }
+  ],
+  "composed": {
+    "eligible": false,
+    "entry_source": {
+      "arm": "pt-v10-noassoc-p065-m18",
+      "epoch": 4,
+      "threshold": 0.4,
+      "mixed_dev": {
+        "cadence": {
+          "15.0": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 9,
+            "negative_fp": 0
+          },
+          "8.0": {
+            "tp": 17,
+            "fp": 0,
+            "fn": 43,
+            "negative_fp": 0
+          }
+        },
+        "tp": 22,
+        "fp": 0,
+        "fn": 52,
+        "negative_fp": 0
+      },
+      "proc_dev": {
+        "tp": 29,
+        "fp": 0,
+        "fn": 157,
+        "negative_fp": 0
+      }
+    },
+    "exit_source": {
+      "arm": "pt-v10-noassoc-p065-m12-gentle",
+      "epoch": 5,
+      "threshold": 0.45,
+      "mixed_dev": {
+        "cadence": {
+          "15.0": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 9,
+            "negative_fp": 0
+          },
+          "8.0": {
+            "tp": 19,
+            "fp": 0,
+            "fn": 41,
+            "negative_fp": 0
+          }
+        },
+        "tp": 24,
+        "fp": 0,
+        "fn": 50,
+        "negative_fp": 0
+      },
+      "proc_dev": {
+        "tp": 49,
+        "fp": 0,
+        "fn": 137,
+        "negative_fp": 0
+      }
+    },
+    "thresholds": [
+      [
+        0.4,
+        0.45
+      ],
+      [
+        0.4,
+        0.45
+      ]
+    ],
+    "neg_max_prob": {
+      "8.0": {
+        "entry": 0.3834,
+        "exit": 0.4418
+      },
+      "15.0": {
+        "entry": 0.3972,
+        "exit": 0.4422
+      }
+    },
+    "mixed_dev": {
+      "cadence": {
+        "15.0": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 4,
+          "negative_fp": 0
+        },
+        "8.0": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 24,
+          "negative_fp": 0
+        }
+      },
+      "tp": 46,
+      "fp": 0,
+      "fn": 28,
+      "negative_fp": 0
+    },
+    "proc_dev": {
+      "tp": 78,
+      "fp": 0,
+      "fn": 108,
+      "negative_fp": 0
+    }
+  },
+  "selected": null,
+  "compute": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "vram_bytes": 8585216000,
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "model_device": "cuda:0",
+  "gpu_peak_allocated_bytes": 677302784,
+  "runtime_parity_scenes": 0,
+  "role_audit": {
+    "layout": 77,
+    "physical": 198,
+    "spec": 201
+  },
+  "limits": "Thresholds and checkpoints are chosen strictly on consumed synthetic dev; reserved 20-scene 15 FPS final scope and real footage remain unopened during training and selection."
+}
