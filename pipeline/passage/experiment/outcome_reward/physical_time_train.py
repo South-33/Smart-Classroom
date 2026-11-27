@@ -494,7 +494,8 @@ def train_arm(
     )
     if arm.get("init") == "p065":
         model.load_state_dict(p065_model.state_dict())
-    apply_input_exclusions(model, f["input_exclusions"])
+    exclusions = arm.get("input_exclusions", f["input_exclusions"])
+    apply_input_exclusions(model, exclusions)
     model = model.to(device)
 
     # Build epoch pool: upsample 15 FPS rendered scenes so 8 FPS and 15 FPS have balanced weight
@@ -624,7 +625,7 @@ def train_arm(
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
             optimizer.step()
-            apply_input_exclusions(model, f["input_exclusions"])
+            apply_input_exclusions(model, exclusions)
             total_loss += float(loss.item())
             batches += 1
         if scheduler is not None:
@@ -669,7 +670,7 @@ def train_arm(
                 or rank_key(mixed_dev, proc_dev_m) > rank_key(best["mixed_dev"], best["proc_dev"])
             ):
                 ckpt_path = out / f"{arm['name']}-best.pt"
-                data.input_mask(model, f["input_exclusions"])
+                data.input_mask(model, exclusions)
                 save_checkpoint(
                     ckpt_path, base_metadata, model,
                     physical_time=physical_time, freeze_sha=freeze_sha,
