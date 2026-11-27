@@ -71,3 +71,13 @@ def test_batch_binds_inputs_and_reuses_verified_receipt(tmp_path,monkeypatch):
     with pytest.raises(ValueError,match='cached review output changed'):
         review.batch(manifest,output)
     assert len(calls)==1
+
+
+def test_oversized_video_rejected_before_review_folder_created(tmp_path):
+    source = tmp_path / 'source.mp4'
+    with source.open('wb') as f:
+        f.truncate(100_000_001)
+    case = dict(id='clip', video=dict(path=str(source), sha256=sha256_file(source)))
+    with pytest.raises(ValueError, match='exceeds 100 MB'):
+        review.run_case(tmp_path, case, {}, '', None)
+    assert not (tmp_path / 'clip').exists()

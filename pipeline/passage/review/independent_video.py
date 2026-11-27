@@ -97,6 +97,9 @@ def run_case(output, case, manifest, digest, schema):
     if folder.exists():
         return verify_case(folder,case,digest,manifest['schema']['sha256']), True
     source = _bound(case['video'])
+    # The native video reader rejects files over its 100 MB limit.
+    if source.stat().st_size > 100_000_000:
+        raise ValueError('review video exceeds 100 MB; prepare smaller source-bound clips')
     folder.mkdir()
     with tempfile.TemporaryDirectory(prefix='passage-independent-video-') as temp:
         workspace = Path(temp); video = workspace/'review.mp4'; local_schema = workspace/'schema.json'

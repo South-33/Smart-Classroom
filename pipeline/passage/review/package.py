@@ -1289,9 +1289,15 @@ def inspect_source_frames(package_path: Path, *, start_frame: int, end_frame: in
     Original single-clip packages only. Do not substitute sampled or refined
     frames for an exact interval; the source clock must cover each frame.
     """
-    if (type(start_frame) is not int or type(end_frame) is not int
-            or not 0 <= start_frame <= end_frame or end_frame - start_frame >= 24):
-        raise ValueError("exact inspection requires 1..24 consecutive source frames")
+    return inspect_source_windows(package_path, windows=[(start_frame, end_frame)], media=media)[0]
+
+
+def inspect_source_windows(package_path: Path, *, windows: Sequence[tuple[int, int]],
+                           media: str | None = None) -> list[dict[str, Any]]:
+    """Verify one original clip and clock once for a batch of exact intervals."""
+    if not windows or any(type(a) is not int or type(b) is not int or not 0 <= a <= b
+                          or b-a >= 24 for a,b in windows):
+        raise ValueError("exact inspection requires 1..24 consecutive source frames per window")
     package_file, package = _load_package(package_path)
     clips = package.get("clips") or []
     if len(clips) != 1 or (media is not None and media != clips[0]["path"]):
@@ -1309,58 +1315,65 @@ def inspect_source_frames(package_path: Path, *, start_frame: int, end_frame: in
             or indices != sorted(set(indices)) or len(indices) != clip["frame_count"]
             or (indices[0], indices[-1]) != (clip["source_start_frame"], clip["source_end_frame"])):
         raise ValueError("source clock does not map one-to-one to original clip frames")
-    wanted = list(range(start_frame, end_frame + 1))
-    try:
-        first = indices.index(start_frame)
-    except ValueError:
-        raise ValueError("source frame interval is outside retained media") from None
-    if indices[first:first + len(wanted)] != wanted:
-        raise ValueError("source frame interval contains an omitted frame or is outside retained media")
+    positions = {i: pos for pos, i in enumerate(indices)}
+    requests = []
+    for start_frame, end_frame in windows:
+        wanted = list(range(start_frame, end_frame + 1))
+        if start_frame not in positions:
+            raise ValueError("source frame interval is outside retained media")
+        first = positions[start_frame]
+        if indices[first:first + len(wanted)] != wanted:
+            raise ValueError("source frame interval contains an omitted frame or is outside retained media")
+        requests.append((first, wanted))
 
     path = package_file.parent / media
     root = package_file.parent / "images" / "source-frames"
     root.mkdir(parents=True, exist_ok=True)
-    pages, frames, cells = [], [], []
+    results = []
     capture = cv2.VideoCapture(str(path))
     try:
-        if (not capture.isOpened() or int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) != len(indices)
-                or not capture.set(cv2.CAP_PROP_POS_FRAMES, first)):
+        if not capture.isOpened() or int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) != len(indices):
             raise ValueError("could not seek verified original clip")
-        for pos, source_frame in enumerate(wanted, first):
-            ok, frame = capture.read()
-            if not ok or capture.get(cv2.CAP_PROP_POS_FRAMES) != pos + 1:
-                raise RuntimeError(f"could not decode exact source frame {source_frame}")
-            frames.append({"source_frame": source_frame, "clip_frame": pos,
-                           "pixel_sha256": hashlib.sha256(frame.tobytes()).hexdigest()})
-            cell = cv2.copyMakeBorder(frame, 26, 0, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0))
-            cv2.putText(cell, f"F{source_frame}", (6, 20), cv2.FONT_HERSHEY_SIMPLEX,
-                        .6, (255, 255, 255), 1)
-            cells.append(cell)
-            if len(cells) == 6 or source_frame == end_frame:
-                ok, encoded = cv2.imencode(".jpg", cv2.vconcat(cells), [cv2.IMWRITE_JPEG_QUALITY, 96])
-                if not ok:
-                    raise RuntimeError("could not encode exact source-frame sheet")
-                data = encoded.tobytes()
-                digest = hashlib.sha256(data).hexdigest()
-                page_start = source_frame - len(cells) + 1
-                sheet = root / f"F{page_start}-F{source_frame}-{digest}.jpg"
-                if sheet.exists():
-                    if _sha256(sheet) != digest:
-                        raise ValueError("cached exact-frame sheet changed")
-                else:
-                    with sheet.open("xb") as stream:
-                        stream.write(data)
-                pages.append({"sheet": str(sheet), "sha256": digest,
-                              "start_frame": page_start, "end_frame": source_frame})
-                cells.clear()
+        for first, wanted in requests:
+            if capture.get(cv2.CAP_PROP_POS_FRAMES) != first and not capture.set(cv2.CAP_PROP_POS_FRAMES, first):
+                raise ValueError("could not seek verified original clip")
+            pages, frames, cells = [], [], []
+            for pos, source_frame in enumerate(wanted, first):
+                ok, frame = capture.read()
+                if not ok or capture.get(cv2.CAP_PROP_POS_FRAMES) != pos + 1:
+                    raise RuntimeError(f"could not decode exact source frame {source_frame}")
+                frames.append({"source_frame": source_frame, "clip_frame": pos,
+                               "pixel_sha256": hashlib.sha256(frame.tobytes()).hexdigest()})
+                cell = cv2.copyMakeBorder(frame, 26, 0, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+                cv2.putText(cell, f"F{source_frame}", (6, 20), cv2.FONT_HERSHEY_SIMPLEX,
+                            .6, (255, 255, 255), 1)
+                cells.append(cell)
+                if len(cells) == 6 or source_frame == wanted[-1]:
+                    ok, encoded = cv2.imencode(".jpg", cv2.vconcat(cells), [cv2.IMWRITE_JPEG_QUALITY, 96])
+                    if not ok:
+                        raise RuntimeError("could not encode exact source-frame sheet")
+                    data = encoded.tobytes()
+                    digest = hashlib.sha256(data).hexdigest()
+                    page_start = source_frame - len(cells) + 1
+                    sheet = root / f"F{page_start}-F{source_frame}-{digest}.jpg"
+                    if sheet.exists():
+                        if _sha256(sheet) != digest:
+                            raise ValueError("cached exact-frame sheet changed")
+                    else:
+                        with sheet.open("xb") as stream:
+                            stream.write(data)
+                    pages.append({"sheet": str(sheet), "sha256": digest,
+                                  "start_frame": page_start, "end_frame": source_frame})
+                    cells.clear()
+            results.append({"session_id": package["session_id"], "media_type": "exact_source_frames", "media": media,
+                            "video": str(path), "media_sha256": clip["sha256"], "source_clock_sha256": clock_digest,
+                            "bounds": {"start_frame": wanted[0], "end_frame": wanted[-1]}, "frames": frames,
+                            "pages": pages, "label_hint": "Every requested retained source frame is present. Review pixels; this is not a truth decision or proof of optical coverage."})
     finally:
         capture.release()
     if _sha256(path) != clip["sha256"] or _sha256(package_file.parent / timing["source_clock"]) != clock_digest:
         raise ValueError("review media or clock changed during inspection")
-    return {"session_id": package["session_id"], "media_type": "exact_source_frames", "media": media,
-            "video": str(path), "media_sha256": clip["sha256"], "source_clock_sha256": clock_digest,
-            "bounds": {"start_frame": start_frame, "end_frame": end_frame}, "frames": frames,
-            "pages": pages, "label_hint": "Every requested retained source frame is present. Review pixels; this is not a truth decision or proof of optical coverage."}
+    return results
 
 
 def package_inventory(root: Path) -> dict[str, Any]:

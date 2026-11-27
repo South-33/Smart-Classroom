@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.passage.benchmark.receipt_search import search
+from pipeline.passage.benchmark.receipt_search import search, search_many
 
 
 def write(directory: Path, name: str, **fields) -> None:
@@ -42,3 +42,30 @@ def test_reports_invalid_receipts_without_losing_valid_results(tmp_path: Path) -
 def test_invalid_search_arguments(tmp_path: Path, query: str, limit: int) -> None:
     with pytest.raises(ValueError):
         search(tmp_path, query, limit=limit)
+
+
+def test_batch_matches_single_searches_and_reads_each_file_once(tmp_path: Path, monkeypatch) -> None:
+    write(tmp_path, "mask-result.json", decision="reject", reason="mask continuity failed")
+    write(tmp_path, "flow-result.json", decision="pass", reason="flow continuity passed")
+    (tmp_path / "bad.json").write_text("{", encoding="utf-8")
+    queries = ["mask continuity", "flow", "missing", "flow"]
+    expected = [search(tmp_path, q, limit=1) for q in queries]
+    reads = []
+    original = Path.read_text
+
+    def counted(path, *args, **kwargs):
+        reads.append(path)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", counted)
+    actual = search_many(tmp_path, queries, limit=1)
+    assert len(reads) == len(set(reads)) == 3
+    for query, found, prior in zip(queries, actual["queries"], expected, strict=True):
+        assert found == {"query": query, "matches": prior["matches"], "results": prior["results"]}
+        assert actual["errors"] == prior["errors"]
+
+
+def test_batch_rejects_empty_queries(tmp_path: Path) -> None:
+    for queries in ([], ["flow", "---"]):
+        with pytest.raises(ValueError):
+            search_many(tmp_path, queries)

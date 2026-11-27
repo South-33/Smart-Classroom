@@ -15,7 +15,7 @@ import pytest
 from pipeline.passage.review.package import (
     clean_packages,
     inspect_images,
-    inspect_source_frames,
+    inspect_source_frames, inspect_source_windows,
     map_refinement_time,
     map_review_decisions,
     map_saved_session,
@@ -887,6 +887,12 @@ def test_exact_source_frames_preserve_order_pixels_and_omitted_gaps(tmp_path: Pa
     for page in result["pages"]:
         assert hashlib.sha256(Path(page["sheet"]).read_bytes()).hexdigest() == page["sha256"]
     assert inspect_source_frames(directory, start_frame=21, end_frame=28) == result
+    windows = [(21, 28), (5, 9), (10, 14), (21, 28)]
+    assert inspect_source_windows(directory, windows=windows) == [
+        inspect_source_frames(directory, start_frame=a, end_frame=b) for a,b in windows
+    ]
+    with pytest.raises(ValueError, match="omitted frame"):
+        inspect_source_windows(directory, windows=[(21, 28), (14, 20)])
     with pytest.raises(ValueError, match="omitted frame"):
         inspect_source_frames(directory, start_frame=14, end_frame=20)
     with pytest.raises(ValueError, match="outside retained media"):

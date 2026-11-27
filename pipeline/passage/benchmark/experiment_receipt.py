@@ -6,6 +6,7 @@ This tool does not score, select models, infer dependencies or publish commits.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -126,7 +127,8 @@ def seal(root: Path, draft_path: Path, freeze_path: Path, tests: Sequence[Path])
                 bound_files=len(bindings["files"]), preflight=check)
 
 
-def verify(root: Path, freeze_path: Path, *, expected_sha256: str | None = None) -> dict:
+def _verify(root: Path, freeze_path: Path, *, expected_sha256: str | None = None,
+            legacy: bool = False) -> dict:
     """Verify the exact freeze, full file bindings and raw scientific result."""
     root = root.resolve()
     freeze_path = freeze_path.resolve()
@@ -150,9 +152,14 @@ def verify(root: Path, freeze_path: Path, *, expected_sha256: str | None = None)
     return dict(kind="passage_experiment_verification", valid=True,
                 freeze_path=freeze_name, freeze_sha256=freeze_sha,
                 result_path=frozen["result_path"], result_sha256=result_sha,
-                helper_revision=frozen["revision"], helper_sha256=frozen["bindings"]["helper_sha256"],
+                helper_revision=frozen.get("revision") if legacy else frozen["revision"],
+                helper_sha256=frozen["bindings"]["helper_sha256"],
                 scope=frozen["scope"], raw_decision=raw["decision"],
                 bound_files=len(frozen["bindings"]["files"]), summary=raw.get("summary"))
+
+
+def verify(root: Path, freeze_path: Path, *, expected_sha256: str | None = None) -> dict:
+    return _verify(root, freeze_path, expected_sha256=expected_sha256)
 
 
 _RECEIPT_FIELDS = (
@@ -185,23 +192,38 @@ def _checked_result(root: Path, verified: dict) -> dict:
     return raw
 
 
-def derive(root: Path, parent_path: Path, draft_path: Path, output_path: Path,
-           *, case_path: str | None = None) -> dict:
-    """Derive a draft from a verified completed parent and explicit additions.
-
-    Never silently refresh or drop inherited bindings. If old code has
-    changed, use an explicitly authored draft with historical provenance.
-    """
-    root = root.resolve()
+def _parent_files(root: Path, parent_path: Path, *, case_path: str | None,
+                  legacy: bool = False) -> dict:
     parent_name = _relative(root, parent_path)
     parent_sha = sha256_file(parent_path)
     parent = _read(parent_path)
     freeze = _path(root, parent["freeze_path"])
-    verified = verify(root, freeze, expected_sha256=parent["freeze_sha256"])
+    if not _digest(parent["freeze_sha256"]):
+        raise ValueError("parent must bind an exact freeze digest")
+    verified = _verify(root, freeze, expected_sha256=parent["freeze_sha256"], legacy=legacy)
+    frozen = _read(freeze)
+    # Legacy receipts predate the standardized header. Require the original
+    # freeze/result/helper digests and scope; never fabricate missing metadata.
+    optional = {"helper_revision", "raw_decision", "bound_files"} if legacy else set()
     for key in _RECEIPT_FIELDS:
+        if key in optional and key not in parent:
+            continue
+        if legacy and key == "helper_revision" and verified[key] is None:
+            revision = parent[key]
+            if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+                raise ValueError("invalid historical helper revision")
+            blob = subprocess.check_output(
+                ["git", "-C", str(root), "show", f"{revision}:{frozen['helper_path']}"])
+            if hashlib.sha256(blob).hexdigest() != verified["helper_sha256"]:
+                raise ValueError("historical helper revision differs")
+            continue
         if parent.get(key) != verified[key]:
             raise ValueError(f"parent receipt differs: {key}")
-    frozen = _read(freeze)
+    if legacy:
+        verification = parent.get("verification")
+        if isinstance(verification, dict) and "bound_files" in verification:
+            if verification["bound_files"] != verified["bound_files"]:
+                raise ValueError("parent receipt differs: verification.bound_files")
     raw = _checked_result(root, verified)
     files = dict(frozen["bindings"]["files"])
     sources = {
@@ -211,26 +233,52 @@ def derive(root: Path, parent_path: Path, draft_path: Path, output_path: Path,
         frozen["helper_path"]: verified["helper_sha256"],
     }
     case_files = _case_files(root, raw, case_path)
+    for name, digest in [*sources.items(), *case_files.items()]:
+        if name in files and digest != files[name]:
+            raise ValueError(f"cannot change inherited binding: {name}")
+        files[name] = digest
+    return files
+
+
+def derive(root: Path, parent_path: Path | Sequence[Path], draft_path: Path, output_path: Path,
+           *, case_path: str | None = None, legacy_parents: Sequence[Path] = ()) -> dict:
+    """Merge verified completed parents and explicit additions without refreshing hashes."""
+    root = root.resolve()
+    parents = [parent_path] if isinstance(parent_path, Path) else list(parent_path)
+    selected = [(p, False) for p in parents] + [(p, True) for p in legacy_parents]
+    if not selected:
+        raise ValueError("at least one parent receipt is required")
+    names = [_relative(root, p) for p, _ in selected]
+    if len(set(names)) != len(names):
+        raise ValueError("duplicate parent receipt")
+    files = {}
+    for p, legacy in selected:
+        for name, digest in _parent_files(root, p, case_path=case_path, legacy=legacy).items():
+            if name in files and files[name] != digest:
+                raise ValueError(f"conflicting parent binding: {name}")
+            files[name] = digest
     draft = _read(draft_path)
     additions = draft.get("bindings", {"files": {}})
     if set(additions) != {"files"} or not isinstance(additions["files"], dict):
         raise ValueError("draft bindings must contain only files")
-    for name, digest in [*sources.items(), *case_files.items(), *additions["files"].items()]:
+    for name, digest in additions["files"].items():
         if name in files and digest not in (None, files[name]):
             raise ValueError(f"cannot change inherited binding: {name}")
         if name not in files:
             files[name] = digest
-    if sha256_file(parent_path) != parent_sha or sha256_file(freeze) != verified["freeze_sha256"]:
-        raise ValueError("parent changed during derivation")
     # Check all final bytes, including explicit additions, before writing.
     files = _file_hashes(root, files, draft=True)
     output_name = _relative(root, output_path)
     if output_name in files:
         raise ValueError("derived draft collides with input")
     _write_new(output_path, dict(draft, bindings={"files": files}))
-    return dict(kind="passage_experiment_derivation", valid=True, draft_path=output_name,
-                bound_files=len(files), parent_path=parent_name,
-                parent_sha256=parent_sha)
+    result = dict(kind="passage_experiment_derivation", valid=True, draft_path=output_name,
+                  bound_files=len(files), parents=[
+                      dict(path=name, sha256=files[name], legacy=legacy)
+                      for name, (_, legacy) in zip(names, selected, strict=True)])
+    if len(names) == 1:
+        result.update(parent_path=names[0], parent_sha256=files[names[0]])
+    return result
 
 
 def record(root: Path, freeze_path: Path, expected_sha256: str, draft_path: Path,
@@ -317,8 +365,10 @@ def main() -> None:
     run = actions.add_parser("run", help="run a sealed --freeze module or verify its existing result")
     run.add_argument("--freeze", type=Path, required=True)
     run.add_argument("--freeze-sha256", required=True)
-    child = actions.add_parser("derive", help="derive a new draft from an unchanged verified parent receipt")
-    child.add_argument("--parent", type=Path, required=True)
+    child = actions.add_parser("derive", help="derive a draft from unchanged verified parent receipts")
+    child.add_argument("--parent", type=Path, action="append", default=[])
+    child.add_argument("--legacy-parent", type=Path, action="append", default=[],
+                       help="explicit historical receipt with exact hashes but missing standardized header fields")
     child.add_argument("--draft", type=Path, required=True)
     child.add_argument("--output", type=Path, required=True)
     child.add_argument("--case-path", help="explicit cases[].path field paired with sha256")
@@ -335,7 +385,8 @@ def main() -> None:
     elif args.action == "run":
         result = run_or_verify(ROOT, args.freeze, expected_sha256=args.freeze_sha256)
     elif args.action == "derive":
-        result = derive(ROOT, args.parent, args.draft, args.output, case_path=args.case_path)
+        result = derive(ROOT, args.parent, args.draft, args.output, case_path=args.case_path,
+                        legacy_parents=args.legacy_parent)
     elif args.action == "record":
         result = record(ROOT, args.freeze, args.freeze_sha256, args.draft, args.output,
                         copy_fields=args.copy_fields, case_path=args.case_path)

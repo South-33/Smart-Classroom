@@ -40,6 +40,7 @@ def main():
     p.add_argument('--spec', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--actor', required=True)
+    p.add_argument('--fixed-world', action='store_true')
     args = p.parse_args(sys.argv[sys.argv.index('--')+1:])
     if args.output.exists():
         raise FileExistsError(args.output)
@@ -66,11 +67,12 @@ def main():
     calls = 0
     camera = None
     ground = None
+    grid = None
     other_meshes = []
     original_render = bpy.ops.render.render
 
     def inspect(**_kw):
-        nonlocal calls, camera, ground, other_meshes
+        nonlocal calls, camera, ground, grid, other_meshes
         t, role = divmod(calls, len(spec['cameras']))
         calls += 1
         if role:
@@ -96,6 +98,33 @@ def main():
             mat = bpy.data.materials.new('InspectionOnlyFloor')
             mat.diffuse_color = (.45,.45,.45,1)
             ground.data.materials.append(mat)
+            if args.fixed_world:
+                samples = spec['actors'][target]['trajectory']['samples']
+                path = np.asarray([row['position_m'][:2] for row in samples])
+                lo, hi = path.min(0), path.max(0)
+                delta = Vector((*list(path[-1]-path[0]),0.0))
+                if delta.length < 1e-6:
+                    raise ValueError('fixed side inspection requires a moving path')
+                lateral = Vector((-delta.y,delta.x,0)).normalized()
+                center = (lo+hi)/2
+                aim = Vector((center[0],center[1],.9))
+                camera.location = aim + lateral*6 + Vector((0,0,1.2))
+                camera.rotation_euler = (aim-camera.location).to_track_quat('-Z','Y').to_euler()
+                data.ortho_scale = max(3.2,float(np.linalg.norm(hi-lo))+1.8)
+                # Thin stationary floor markings, not collision geometry.
+                verts=[]; faces=[]
+                for axis in (0,1):
+                    for q in np.arange(np.floor((lo[axis]-2)*4)/4,hi[axis]+2.25,.25):
+                        low,high=lo[1-axis]-2,hi[1-axis]+2
+                        strip=[(q-.004,low),(q+.004,low),(q+.004,high),(q-.004,high)]
+                        start=len(verts)
+                        verts.extend((x,y,.0001) if axis==0 else (y,x,.0001) for x,y in strip)
+                        faces.append(tuple(range(start,start+4)))
+                mesh=bpy.data.meshes.new('InspectionGroundMarks');mesh.from_pydata(verts,[],faces);mesh.update()
+                grid=bpy.data.objects.new('InspectionGroundMarks',mesh);scene.collection.objects.link(grid)
+                ink=bpy.data.materials.new('InspectionMarks');ink.diffuse_color=(.12,.12,.12,1)
+                grid.data.materials.append(ink)
+
         previous = [(o,o.hide_render) for o in other_meshes]
         previous_camera, previous_path = scene.camera, scene.render.filepath
         previous_resolution = scene.render.resolution_x, scene.render.resolution_y
@@ -103,13 +132,15 @@ def main():
             for o,_ in previous:
                 o.hide_render=True
             ground.hide_render=False
+            if grid is not None:grid.hide_render=False
             # Fixed world-aligned side/oblique view tracks XY but never adjusts z.
             root = r._root_position(arm,bone)
-            aim = Vector((root.x,root.y,0.95))
-            camera.location = aim+Vector((4.0,-2.6,1.25))
-            camera.rotation_euler = (aim-camera.location).to_track_quat('-Z','Y').to_euler()
+            if not args.fixed_world:
+                aim = Vector((root.x,root.y,0.95))
+                camera.location = aim+Vector((4.0,-2.6,1.25))
+                camera.rotation_euler = (aim-camera.location).to_track_quat('-Z','Y').to_euler()
             scene.camera=camera
-            scene.render.resolution_x=scene.render.resolution_y=480
+            scene.render.resolution_x=scene.render.resolution_y=640 if args.fixed_world else 480
             bpy.context.view_layer.update()
             projected = np.asarray([tuple(world_to_camera_view(scene,camera,Vector(v))) for v in before])
             margins = np.minimum(projected[:,:2],1-projected[:,:2]).min(axis=0)
@@ -128,6 +159,7 @@ def main():
             scene.render.filepath=previous_path
             scene.render.resolution_x,scene.render.resolution_y=previous_resolution
             ground.hide_render=True
+            if grid is not None:grid.hide_render=True
             for o,hidden in previous:
                 o.hide_render=hidden
         return {'FINISHED'}
@@ -138,7 +170,8 @@ def main():
     for row,sample in zip(rows,manifest['samples'],strict=True):
         assert np.max(np.abs(np.asarray(row['root_m'])-sample['actors'][target]['root_m']))<1e-7
     (args.output/'geometry.json').write_text(json.dumps(dict(actor=args.actor,rows=rows,
-        source_spec_sha256=hashlib.sha256(raw).hexdigest(),blender=bpy.app.version_string)),encoding='utf-8')
+        source_spec_sha256=hashlib.sha256(raw).hexdigest(),blender=bpy.app.version_string,
+        **({'fixed_world':True,'floor_grid_m':.25,'camera_world_matrix':[list(row) for row in camera.matrix_world]} if args.fixed_world else {}))),encoding='utf-8')
 
 
 if __name__=='__main__':

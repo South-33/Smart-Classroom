@@ -192,6 +192,89 @@ def test_derive_rejects_parent_drift_and_binding_override(completed):
     assert not derived.exists()
 
 
+def test_derive_merges_standard_and_explicit_legacy_parents(completed):
+    root, freeze, digest, authored = completed
+    decision = root / "decision.json"
+    receipt.record(root, freeze, digest, authored, decision, case_path="source")
+    legacy_freeze = root / "legacy-freeze.json"
+    legacy_result = root / "legacy-result.json"
+    legacy = root / "legacy-receipt.json"
+    payload = json.loads(freeze.read_bytes())
+    payload.pop("revision")
+    extra = root / "legacy-input.json"
+    write(extra, {"legacy": 1})
+    payload["bindings"]["files"][extra.name] = sha256_file(extra)
+    payload["result_path"] = legacy_result.name
+    write(legacy_freeze, payload)
+    write(legacy_result, dict(freeze_sha256=sha256_file(legacy_freeze),
+                              bindings=payload["bindings"], decision="old_result"))
+    write(legacy, dict(freeze_path=legacy_freeze.name, freeze_sha256=sha256_file(legacy_freeze),
+                       result_path=legacy_result.name, result_sha256=sha256_file(legacy_result),
+                       helper_sha256=payload["bindings"]["helper_sha256"], scope=payload["scope"],
+                       verification={"bound_files": len(payload["bindings"]["files"])}))
+    draft, output = root / "child.json", root / "derived.json"
+    write(draft, {})
+    result = receipt.derive(root, [decision], draft, output, legacy_parents=[legacy])
+    assert [p["legacy"] for p in result["parents"]] == [False, True]
+    files = json.loads(output.read_bytes())["bindings"]["files"]
+    assert set(files) == {"source.json", "test_probe.py", "probe.py",
+                          "freeze.json", "result.json", "decision.json",
+                          "legacy-freeze.json", "legacy-result.json",
+                          "legacy-receipt.json", "legacy-input.json"}
+    assert all(sha256_file(root / name) == digest for name, digest in files.items())
+    # A missing historical revision is not a standardized sealed receipt.
+    with pytest.raises(KeyError, match="revision"):
+        receipt.derive(root, legacy, draft, root / "strict.json")
+    parent = json.loads(legacy.read_bytes())
+    write(legacy, dict(parent, result_sha256="0" * 64))
+    with pytest.raises(ValueError, match="parent receipt differs: result_sha256"):
+        receipt.derive(root, [decision], draft, root / "bad.json", legacy_parents=[legacy])
+    write(legacy, parent)
+    write(extra, {"legacy": 2})
+    with pytest.raises(ValueError, match="bound input changed"):
+        receipt.derive(root, [decision], draft, root / "bad.json", legacy_parents=[legacy])
+    assert not (root / "bad.json").exists()
+
+
+def test_derive_rejects_duplicate_and_conflicting_parents(completed, monkeypatch):
+    root, freeze, digest, authored = completed
+    decision = root / "decision.json"
+    receipt.record(root, freeze, digest, authored, decision)
+    draft, output = root / "child.json", root / "derived.json"
+    write(draft, {})
+    with pytest.raises(ValueError, match="duplicate parent"):
+        receipt.derive(root, [decision, decision], draft, output)
+    # Model two parent checks succeeding at different moments while a shared
+    # dependency changes. Never silently choose either expected digest.
+    other = root / "other.json"
+    monkeypatch.setattr(receipt, "_parent_files",
+                        lambda root, path, **kw: {"source.json": "a" * 64 if path == decision else "b" * 64})
+    with pytest.raises(ValueError, match="conflicting parent binding"):
+        receipt.derive(root, [decision, other], draft, output)
+    assert not output.exists()
+
+
+def test_legacy_claimed_revision_must_match_committed_helper(completed, monkeypatch):
+    root, freeze, digest, authored = completed
+    decision = root / "decision.json"
+    receipt.record(root, freeze, digest, authored, decision)
+    payload = json.loads(freeze.read_bytes())
+    payload.pop("revision")
+    write(freeze, payload)
+    raw = json.loads((root / "result.json").read_bytes())
+    write(root / "result.json", dict(raw, freeze_sha256=sha256_file(freeze)))
+    parent = json.loads(decision.read_bytes())
+    write(decision, dict(parent, freeze_sha256=sha256_file(freeze),
+                         result_sha256=sha256_file(root / "result.json")))
+    draft = root / "child.json"
+    write(draft, {})
+    monkeypatch.setattr(receipt.subprocess, "check_output", lambda *a, **k: b"wrong helper bytes")
+    with pytest.raises(ValueError, match="historical helper revision differs"):
+        receipt.derive(root, [], draft, root / "bad.json", legacy_parents=[decision])
+    monkeypatch.setattr(receipt.subprocess, "check_output", lambda *a, **k: (root / "probe.py").read_bytes())
+    assert receipt.derive(root, [], draft, root / "derived.json", legacy_parents=[decision])["valid"]
+
+
 def test_existing_result_and_path_collision_refused(experiment):
     root, draft, test = experiment
     write(root / "result.json", {"decision": "done"})
