@@ -560,16 +560,48 @@ def calibrate_synthetic_dev_thresholds(
     baseline_proc: dict[str, Any],
     enforce_proc_tp_floor: bool = False,
 ) -> tuple[tuple[tuple[float, float], tuple[float, float]], dict[str, Any], dict[str, Any]] | None:
-    """Sweep primary and overflow lane thresholds strictly on synthetic dev logits."""
+    """Two-stage synthetic dev threshold calibration: primary lane first, then overflow offsets on eligible pairs."""
     best_choice = None
     best_key = None
+    eligible_primary: list[tuple[float, float]] = []
     for t_entry in grid:
         for t_exit in grid:
             te, tx = float(t_entry), float(t_exit)
-            for de in overflow_deltas:
-                for dx in overflow_deltas:
-                    te1 = round(max(0.25, min(0.85, te + float(de))), 4)
-                    tx1 = round(max(0.25, min(0.85, tx + float(dx))), 4)
+            th0 = ((te, tx), (te, tx))
+            m_dev = score_logits(
+                rendered_dev, rendered_logits, rendered_frames, rendered_steps,
+                rendered_rates, th0, prominence,
+            )
+            if not eligible(m_dev, baseline_mixed):
+                continue
+            eligible_primary.append((te, tx))
+            p_dev = score_logits(
+                proc_dev, proc_logits, proc_frames, proc_steps,
+                None, th0, prominence,
+            )
+            if p_dev["fp"] > baseline_proc["fp"]:
+                continue
+            if enforce_proc_tp_floor and p_dev["tp"] < baseline_proc["tp"]:
+                continue
+            key = (
+                1 if p_dev["tp"] >= baseline_proc["tp"] else 0,
+                m_dev["tp"] - m_dev["fp"] - m_dev["negative_fp"] * 4,
+                p_dev["tp"] - p_dev["fp"] * 2,
+                m_dev["tp"] + p_dev["tp"],
+                -m_dev["fp"] - p_dev["fp"],
+            )
+            if best_key is None or key > best_key:
+                best_key = key
+                best_choice = (th0, m_dev, p_dev)
+    non_zero_deltas = [float(d) for d in overflow_deltas]
+    if eligible_primary and any(d != 0.0 for d in non_zero_deltas):
+        for te, tx in eligible_primary:
+            for de in non_zero_deltas:
+                for dx in non_zero_deltas:
+                    if de == 0.0 and dx == 0.0:
+                        continue
+                    te1 = round(max(0.25, min(0.85, te + de)), 4)
+                    tx1 = round(max(0.25, min(0.85, tx + dx)), 4)
                     th = ((te, tx), (te1, tx1))
                     m_dev = score_logits(
                         rendered_dev, rendered_logits, rendered_frames, rendered_steps,
