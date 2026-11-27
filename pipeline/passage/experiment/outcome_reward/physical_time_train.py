@@ -716,8 +716,8 @@ def calibrate_synthetic_dev_thresholds(
                 for dx in non_zero_deltas:
                     if de == 0.0 and dx == 0.0:
                         continue
-                    te1 = round(max(0.25, min(0.85, te + de)), 4)
-                    tx1 = round(max(0.25, min(0.85, tx + dx)), 4)
+                    te1 = round(max(0.40, min(0.85, te + de)), 4)
+                    tx1 = round(max(0.35, min(0.85, tx + dx)), 4)
                     th = ((te, tx), (te1, tx1))
                     m_dev = score_logits(
                         rendered_dev, rendered_logits, rendered_frames, rendered_steps,
