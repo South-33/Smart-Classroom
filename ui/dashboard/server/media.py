@@ -26,8 +26,8 @@ from ui.terminal.power import REMOTE_DISPLAY_PREVIEW_FPS
 
 DEFAULT_PREVIEW_FPS = PreviewPolicy().fps
 DEFAULT_VIDEO_BITRATE_KBPS = PreviewPolicy().video_bitrate_kbps
-LCD_MAX_WIDTH = 540
-LCD_JPEG_QUALITY = 75
+LCD_MAX_WIDTH = 1080
+LCD_JPEG_QUALITY = 85
 logger = logging.getLogger(__name__)
 
 

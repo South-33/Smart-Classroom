@@ -57,7 +57,7 @@ def _server_thread(server: RemoteServer) -> threading.Thread:
     )
 
 
-def test_lcd_metrics_keep_native_capture_size_before_thumbnail(monkeypatch, tmp_path):
+def test_lcd_stream_keeps_native_qualified_display_resolution(monkeypatch, tmp_path):
     from PIL import Image
     from ui.dashboard.server import media as owner
     encoder = owner.RemotePreviewEncoder(ipc_dir=tmp_path)
@@ -81,7 +81,7 @@ def test_lcd_metrics_keep_native_capture_size_before_thumbnail(monkeypatch, tmp_
             item = reader.read()
             assert item is not None
             with Image.open(BytesIO(item.jpeg)) as image:
-                assert image.size == (540, 960)
+                assert image.size == (1080, 1920)
         finally:
             reader.close()
     finally:

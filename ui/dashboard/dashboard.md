@@ -186,15 +186,20 @@ window appeared in the remote stream.
 The physical terminal and the remote display preview have different jobs and
 cadences. The terminal continues to redraw at its configured 30 FPS while the
 remote whole-screen X11 capture is intentionally sampled at 4 FPS to bound
-screenshot/JPEG cost. The browser decodes each incoming JPEG and draws it into
-one persistent canvas. Existing pixels remain visible until the replacement is
-ready, so the viewer does not alternate or hide DOM image elements between
-frames. Remote 4 FPS therefore looks less fluid than the physical LCD without a
-blank frame-swap interval.
+screenshot/JPEG cost. The qualified 1080x1920 display is streamed at native
+resolution rather than downscaled; JPEG quality 85 keeps text and small UI
+details useful for comparing the X11 scanout source with the physical panel.
+The browser decodes each incoming JPEG and draws it into one persistent canvas.
+Existing pixels remain visible until the replacement is ready, so the viewer
+does not alternate or hide DOM image elements between frames. Remote 4 FPS
+therefore looks less fluid than the physical LCD without a blank frame-swap
+interval.
 
-Transport metrics expose the last successful LCD capture's native `source_size`,
-before thumbnail scaling. Fullscreen uses the actual screen geometry; launch
-width/height are requests and must not stand in for the measured render size.
+Transport metrics expose the last successful LCD capture's native `source_size`.
+Fullscreen uses the actual screen geometry; launch width/height are requests and
+must not stand in for the measured render size. This X11 capture verifies the
+pixels presented to the display stack, but it cannot reveal corruption introduced
+after scanout by the DP/TMDS link, adapter/controller, cable, or LCD panel.
 
 Keep Pillow capture. The [MSS/XShm trial](../../jetson/receipts/lcd-xshm-rejected-20261018.json)
 matched tested pixels/JPEG bytes and saved about 7.34 ms of combined client/Xorg
