@@ -1,0 +1,101 @@
+{
+  "kind": "passage_research_data_boundary_audit",
+  "date": "2026-11-27",
+  "decision": "qualified_for_limited_synthetic_research_and_real_diagnosis",
+  "reason": "Source byte/root/mask checks completed for161 training/development scenes;exact role separation passed. The old real suite has intact independently saved labels and native-rate traces,but historical model selection and partial review coverage prevent an untouched confirmation claim.",
+  "synthetic": {
+    "source_plan": {
+      "path": "pipeline/passage/experiment/outcome_reward/output/pretrain-v1/sources.json",
+      "sha256": "2bc046e68440c1cf7b2d2a25161e8526cee946833dd81d3b55f97e934407ea27"
+    },
+    "final_plan": {
+      "path": "pipeline/passage/experiment/outcome_reward/output/pretrain-v1/final-plan.json",
+      "sha256": "2942bc3a74be2847ade0ffce81d70bd10f58d4d050ac6c032297222c7525b915"
+    },
+    "fit": {
+      "scenes": 121,
+      "truths": 188,
+      "families": 45,
+      "fps": 8
+    },
+    "development": {
+      "scenes": 40,
+      "truths": 60,
+      "families": 16,
+      "fps": 8
+    },
+    "reserved_final": {
+      "scenes": 20,
+      "truths": 28,
+      "families": 8,
+      "fps": 15,
+      "pixel_qualification": "pending_render"
+    },
+    "role_separation": {
+      "layout": 69,
+      "physical": 178,
+      "spec": 181
+    },
+    "weight_updates": "fit only;development chooses checkpoints;final specs used only for role audit;final pixels and predictions remain unopened at this audit"
+  },
+  "p065": {
+    "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "history_path": "pipeline/passage/benchmark/receipts/passage-box-streams-20261005.json",
+    "history_sha256": "b23483690049645b12cde68a5dc0a8a31413da655f53b2033f1368ba0d7539bb",
+    "finding": "Weights declared and source code recorded as synthetic-only;real development selected the entry/exit composition. Full historical minibatch census was not independently reconstructed. Clean starts reuse frozen perception and reset Passage weights,not benchmark exposure history."
+  },
+  "real_diagnostic": {
+    "manifest_sha256": "352aa988599be734dede9ccba534652775d6d6a87d40ce60c45cc893b21a8598",
+    "sessions": 275,
+    "aggregate_sessions": 245,
+    "aggregate_truths": 267,
+    "provenance_audit": {
+      "path": "pipeline/passage/experiment/outcome_reward/output/real-v1/audit.json",
+      "sha256": "c0b3dc03e9facc00868e5ceff474cc85b6b6eb9e87e10038608a4ac6a9c7fdb4"
+    },
+    "capture_cadence_audit": {
+      "path": "pipeline/passage/experiment/outcome_reward/output/real-v1/capture-cadence-audit.json",
+      "sha256": "65ee414ef0679881b0be9363b99767f2f99684313ce49cc6bfe27dc2a906b6ee"
+    },
+    "cadence": {
+      "aggregate_sessions": 245,
+      "camera_traces": 490,
+      "truth_camera_windows": 534,
+      "whole_clip_camera_traces_below10Hz": 0,
+      "event_plus2s_prefix_windows_below10Hz": 0,
+      "event_windows_with_gap_over300ms": 0,
+      "event_windows_with_clipped_prefix": 107,
+      "camera_traces_with_duplicate_source_keys": 0,
+      "observed_clip_hz_median": 14.827437157574224
+    },
+    "context": {
+      "truth_events_with_any_clipped_prefix": 54,
+      "baseline_total_fn": 35,
+      "baseline_fn_with_clipped_prefix": 8,
+      "baseline_fn_with_complete_prefix": 27,
+      "interpretation": "Association only,not proof that clipping caused a miss. No labels,eligibility or original scores changed. Archived-clip replay resets model state;continuous production can have earlier context."
+    },
+    "limits": "Scores apply to explicitly reviewed spans;the historical baseline had67 unlabelled emitted events. No whole-stream accuracy or promotion exposure is established. No new candidate real predictions were opened.",
+    "cross_session_overlap_audit": {
+      "path": "pipeline/passage/experiment/outcome_reward/output/real-v1/cross-session-overlap-audit.json",
+      "sha256": "4a9ae8f6f3af4ac3002edbb26fa14244353d2e39f8d951948264ff222b109a95",
+      "identical_video_pairs": 0,
+      "absolute_review_intervals": 267,
+      "intervals_with_local_membership": 252,
+      "potential_duplicate_pairs": 0
+    }
+  },
+  "matcher_audit": {
+    "path": "pipeline/passage/experiment/outcome_reward/output/fresh-v1/matcher-audit.json",
+    "sha256": "cdd14108f6bb897ef1aa0227f77d2da6f96473088dda6613afbd69fa25023bff",
+    "checks": 172,
+    "differences": 0
+  },
+  "next_action": "Complete the frozen pretraining comparison and test at most one selected checkpoint on the reserved final source. Keep all future real fitting prohibited. Consumed synthetic tests can enter a later fit set only with a newly reserved final scope.",
+  "limits": [
+    "Exact source/path/layout separation does not prove statistical independence.",
+    "Shared mannequin,room and animation assets;physical root/mask consistency does not establish real optical calibration or natural gait/contact.",
+    "Correct native clocks do not certify every visual label;metadata/hashes and semantic review quality are different claims.",
+    "Clip-prefix association is descriptive and did not change truth,eligibility or scores."
+  ]
+}

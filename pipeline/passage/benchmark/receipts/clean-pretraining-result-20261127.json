@@ -1,0 +1,448 @@
+{
+  "kind": "passage_clean_pretraining_decision",
+  "date": "2026-11-27",
+  "decision": "rejected_at_new15fps_source_gate",
+  "reason": "Broader8FPS fitting produced a clean random-initialized directional epoch40 checkpoint with38TP/0FP/22FN on consumed development versus P06531/4/29. P065 warm start and smaller shared model did not qualify.20population100 ES generations from the clean checkpoint improved counts but violated standalone-negative safety. The selected pre-ES checkpoint failed the new-layout15FPS final test:0TP/0FP/14FN versus P06513/0/1 across8/20 scenes. Remaining truths could not satisfy the frozen gain,so evaluation stopped. No candidate real predictions or deployment.",
+  "next_action": "Run sustained evolution with both8FPS and15FPS fit/development sources. Explicitly consume and reassign this former test scope,freeze a new final source before fitting,and preserve per-cadence recall/FP floors. Compare reward-weighted updates with best-mutant selection over hundreds of rounds;do not infer that a larger model alone fixes the measured transfer failure.",
+  "pretraining": {
+    "freeze_path": "pipeline/passage/benchmark/receipts/rendered-clean-pretraining-v1-freeze-20261127.json",
+    "freeze_sha256": "061026ed022abb3e3459c091dda1bca38bddaf3db3c2f859e5cf1322f4c10b6e",
+    "result_path": "pipeline/passage/experiment/outcome_reward/output/pretrain-v1/result.json",
+    "result_sha256": "761c022ac9fb37411a1707d52196030df75bab6b7c4daf27a7c7b91b20952c30",
+    "arms": [
+      {
+        "arm": {
+          "name": "p065-warm",
+          "kind": "warm",
+          "seed": 270121
+        },
+        "parameters": 418696,
+        "epochs": 60,
+        "seconds": 42.4380000000001,
+        "best": null
+      },
+      {
+        "arm": {
+          "name": "clean-directional",
+          "kind": "clean_directional",
+          "seed": 270121
+        },
+        "parameters": 418696,
+        "epochs": 60,
+        "seconds": 42.0619999999999,
+        "best": {
+          "epoch": 40,
+          "development": {
+            "tp": 38,
+            "fp": 0,
+            "fn": 22
+          }
+        }
+      },
+      {
+        "arm": {
+          "name": "clean-shared-boxes",
+          "kind": "clean_shared_boxes",
+          "seed": 270121
+        },
+        "parameters": 209348,
+        "epochs": 60,
+        "seconds": 30.28099999999995,
+        "best": null
+      }
+    ],
+    "es_generations": 20,
+    "es_candidates": 2000,
+    "es_seconds": 164.625,
+    "compute": {
+      "system": "Windows",
+      "machine": "AMD64",
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "vram_bytes": 8585216000,
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0"
+    },
+    "model_device": "cuda:0",
+    "gpu_peak_allocated_bytes": 277454848
+  },
+  "selected": {
+    "epoch": 40,
+    "mean_batch_loss": 0.0016169809714483563,
+    "fit": {
+      "tp": 172,
+      "fp": 2,
+      "fn": 16,
+      "duplicates": 2,
+      "wrong_direction": 0,
+      "reward": -20.0,
+      "by_family": {
+        "es-fresh-00": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 0
+        },
+        "es-fresh-01": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 0
+        },
+        "es-fresh-02": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 0
+        },
+        "es-fresh-03": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 1
+        },
+        "es-fresh-negative-00": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-00": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-01": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-02": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-03": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 3
+        },
+        "train-04": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-05": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-06": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-07": {
+          "tp": 4,
+          "fp": 1,
+          "fn": 1
+        },
+        "train-08": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-09": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "train-10": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-11": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        },
+        "train-12": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-13": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-14": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-15": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-16": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-17": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-18": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-19": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1
+        },
+        "train-20": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-21": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-22": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-23": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-24": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-25": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-26": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-27": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "train-28": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-29": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-30": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-31": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "train-negative-00": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-negative-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-negative-02": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-negative-03": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-negative-04": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-negative-05": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-negative-06": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "train-negative-07": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "development": {
+      "tp": 38,
+      "fp": 0,
+      "fn": 22,
+      "duplicates": 0,
+      "wrong_direction": 0,
+      "reward": -22.0,
+      "by_family": {
+        "validation-00": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1
+        },
+        "validation-01": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "validation-02": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1
+        },
+        "validation-03": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 3
+        },
+        "validation-04": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "validation-05": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "validation-06": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1
+        },
+        "validation-07": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "validation-08": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "validation-09": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "validation-10": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "validation-11": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "validation-negative-00": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "validation-negative-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "validation-negative-02": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "validation-negative-03": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "model_path": "pipeline/passage/experiment/outcome_reward/output/pretrain-v1/clean-directional-best.pt",
+    "model_sha256": "a1a918eb903ccda0297e92e7a9f452ec92b0c22a50561857bc3179489928401f"
+  },
+  "runtime_verification": {
+    "path": "pipeline/passage/experiment/outcome_reward/output/pretrain-v1/runtime-verification.json",
+    "sha256": "ddae96dcf37f2cb4a82d329bf12e42f14f2647a6c35ab03dbb6a4db102020bd4",
+    "scene_checks": 80
+  },
+  "production_action": "none_P065_retained",
+  "freeze_path": "pipeline/passage/benchmark/receipts/clean-pretraining-final-v1-freeze-20261127.json",
+  "freeze_sha256": "d7bc78cd61f4b3c238a12566d77f3e35815df45bc09522a9acc990c3eb53a403",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/pretrain-final-v1/result.json",
+  "result_sha256": "bf6998550384a4f909084be1faf20c7963f9149c3b6dac5947148a78f3237223",
+  "helper_revision": "1e8528cd3bd3cc5431bc0361b6b3d655f74dc01b",
+  "helper_sha256": "dc70360f8a14c5928a48923475d74e6ed85d2c58d323f62a17d65ee485b23c41",
+  "scope": "One clean synthetic-pretrained directional checkpoint versus unchanged P065 on20 previously reserved rendered scenes,28 physical crossings,8 new camera layouts at15FPS. No real footage.",
+  "raw_decision": "unseen_synthetic_gate_failed",
+  "bound_files": 239,
+  "totals": {
+    "p065": {
+      "canonical": {
+        "tp": 13,
+        "fp": 0,
+        "fn": 1
+      },
+      "tight500": {
+        "tp": 8,
+        "fp": 5,
+        "fn": 6
+      }
+    },
+    "candidate": {
+      "canonical": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 14
+      },
+      "tight500": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 14
+      }
+    }
+  },
+  "completed_scenes": 8,
+  "planned_scenes": 20,
+  "stop_reason": "insufficient remaining truths for the minimum gain or ceiling",
+  "return_tp": {
+    "p065": 4,
+    "candidate": 0
+  },
+  "limits": "Controlled shared generator/mannequin/animation and synthetic reference optical envelope,not real-school accuracy,natural gait/contact qualification or calibrated school geometry. Eight final camera-layout families and28 crossing instances are not28 statistically independent mechanisms. New final15FPS tests cadence transfer jointly with new scene draws;fit/development8FPS. Entire final scope is consumed once opened. This candidate inherits no P065 Passage weights;frozen shared perception and architecture/decoder contract remain common. Historical real suite remains diagnostic. No Jetson capacity or promotion claim."
+}

@@ -1,4 +1,4 @@
-from pipeline.passage.experiment.outcome_reward.fresh import gate_impossible, metrics, qualifies
+from pipeline.passage.experiment.outcome_reward.evaluate import gate_impossible, metrics, qualifies
 
 
 def test_fresh_gate_requires_gain_precision_negatives_and_returns():

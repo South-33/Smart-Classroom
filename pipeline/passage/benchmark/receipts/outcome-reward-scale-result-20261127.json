@@ -1,0 +1,181 @@
+{
+  "kind": "passage_outcome_reward_scaled_search_decision",
+  "date": "2026-11-27",
+  "decision": "rejected_at_new_family_negative_gate",
+  "reason": "40000 ES variants produced a consumed-development checkpoint14TP/0FP/6FN versus P06511/0/9. On the subsequently rendered new-family stress test,the fixed checkpoint recovered22/28 crossings versus14/28,but emitted1FP on a standalone negative versus P0650. The preregistered no-added-FP/zero-negative-FP gate failed;stop after17/18 scenes with all28 planned truths already evaluated. At500ms the candidate has7TP/16FP/21FN versus5/9/23:count recovery includes weak event timing. No real candidate scores opened and no production change.",
+  "next_action": "Close this scaled-search candidate. Train on a larger source-audited rendered synthetic fit set with more standalone negatives. Compare a deterministic random directional start,a smaller shared boxes-only model,and P065 warm start;reserve new final scene families before fitting. Use synthetic development only for all checkpoints. P065 real-guided historical composition makes its existing real suite diagnostic,not untouched confirmation.",
+  "scale": {
+    "freeze_path": "pipeline/passage/benchmark/receipts/outcome-reward-scale-v1-freeze-20261127.json",
+    "freeze_sha256": "2f34594abc71475edb4ee9f1023b40b398d23399a12aa05946be2223e949d0f5",
+    "result_path": "pipeline/passage/experiment/outcome_reward/output/scale-v1/result.json",
+    "result_sha256": "a530b817d6c43ee4cf8993815b079c9264b932ad7944d3da918014e78b0a3f31",
+    "candidate_evaluations": 40000,
+    "arms": [
+      {
+        "parameters": {
+          "name": "full-sigma-0.01-fp2",
+          "population": 100,
+          "generations": 100,
+          "sigma": 0.01,
+          "alpha": 0.005,
+          "fp_cost": 2
+        },
+        "best_generation": 15,
+        "best_fit": {
+          "tp": 18,
+          "fp": 1,
+          "fn": 2
+        },
+        "best_development": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 7
+        },
+        "seconds": 212.43799999999464
+      },
+      {
+        "parameters": {
+          "name": "full-sigma-0.02-fp2",
+          "population": 100,
+          "generations": 100,
+          "sigma": 0.02,
+          "alpha": 0.01,
+          "fp_cost": 2
+        },
+        "best_generation": 5,
+        "best_fit": {
+          "tp": 16,
+          "fp": 1,
+          "fn": 4
+        },
+        "best_development": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 6
+        },
+        "seconds": 209.5
+      },
+      {
+        "parameters": {
+          "name": "full-sigma-0.04-fp2",
+          "population": 100,
+          "generations": 100,
+          "sigma": 0.04,
+          "alpha": 0.02,
+          "fp_cost": 2
+        },
+        "best_generation": 5,
+        "best_fit": {
+          "tp": 16,
+          "fp": 1,
+          "fn": 4
+        },
+        "best_development": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 6
+        },
+        "seconds": 204.92199999999139
+      },
+      {
+        "parameters": {
+          "name": "full-sigma-0.02-fp5",
+          "population": 100,
+          "generations": 100,
+          "sigma": 0.02,
+          "alpha": 0.01,
+          "fp_cost": 5
+        },
+        "best_generation": 10,
+        "best_fit": {
+          "tp": 17,
+          "fp": 1,
+          "fn": 3
+        },
+        "best_development": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 7
+        },
+        "seconds": 204.5
+      }
+    ],
+    "conventional": {
+      "seconds": 212.75,
+      "steps": 7008,
+      "fit": 20,
+      "final_development": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 15
+      }
+    },
+    "gpu_peak_allocated_bytes": 106143744,
+    "batched_sequential_scene_checks": 1131
+  },
+  "candidate": {
+    "path": "pipeline/passage/experiment/outcome_reward/output/scale-v1/full-sigma-0.02-fp2-best.pt",
+    "sha256": "826b3f957a11fa0efcf1e38af31e0655b21fefa6f8794db08dde07cda57028dc",
+    "full_runtime_scene_checks": 26,
+    "excluded_input_weights_zero": true
+  },
+  "data_audit": {
+    "path": "pipeline/passage/experiment/outcome_reward/output/fresh-v1/data-audit.json",
+    "sha256": "5d8da3189127e5530b15bb9454232e644a7e24ffa4b64c1921e59e307ec7170f",
+    "real_provenance_audit": "pipeline/passage/experiment/outcome_reward/output/real-v1/audit.json",
+    "real_provenance_audit_sha256": "c0b3dc03e9facc00868e5ceff474cc85b6b6eb9e87e10038608a4ac6a9c7fdb4"
+  },
+  "production_action": "none_P065_retained",
+  "freeze_path": "pipeline/passage/benchmark/receipts/outcome-reward-fresh-v1-freeze-20261127.json",
+  "freeze_sha256": "7ba39b944fba9ed89e0b28d1fc5c2c212d6a16ca9ff1de1db3ebf6b15650070d",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/fresh-v1/result.json",
+  "result_sha256": "2086ff1d392a9ff08152c9a28279cd1f099a8abae596af3a3797769ca1b586a3",
+  "helper_revision": "a32e6229fca6d9d5941ec6311dea51d44d29d57f",
+  "helper_sha256": "dc70360f8a14c5928a48923475d74e6ed85d2c58d323f62a17d65ee485b23c41",
+  "scope": "One selected ES checkpoint versus unchanged P065 on 18 preselected new physical rendered scenes,28 crossings,6 layouts;4 paired traffic families include positive,retreat,counterflow,return and2 standalone negative layouts. No real footage.",
+  "raw_decision": "unseen_synthetic_gate_failed",
+  "bound_files": 232,
+  "totals": {
+    "p065": {
+      "canonical": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 14
+      },
+      "tight500": {
+        "tp": 5,
+        "fp": 9,
+        "fn": 23
+      }
+    },
+    "candidate": {
+      "canonical": {
+        "tp": 22,
+        "fp": 1,
+        "fn": 6
+      },
+      "tight500": {
+        "tp": 7,
+        "fp": 16,
+        "fn": 21
+      }
+    }
+  },
+  "return_tp": {
+    "p065": 3,
+    "candidate": 6
+  },
+  "negative_candidate_fp": 1,
+  "completed_scenes": 17,
+  "planned_scenes": 18,
+  "stop_reason": "standalone negative false-positive gate failed",
+  "compute": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "vram_bytes": 8585216000,
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "limits": "Controlled procedural source,not real-school accuracy. New seeds,layouts and trajectories share the generator and walking animation. Root/clearance/mask properties are qualified;natural gait/contact and real optical calibration are not.8FPS and320x240 may miss motion and alter perception.3second association is loose;500ms is diagnostic only. Exact layout separation is not statistical independence. No Jetson inference capacity or deployment claim."
+}

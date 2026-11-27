@@ -1,0 +1,55 @@
+{
+  "kind": "passage_mixed_cadence_source_preparation_decision",
+  "date": "2026-11-27",
+  "decision": "accepted",
+  "reason": "All181 rendered source scenes passed source-byte,root-clock,physical-truth,visible-mask and anonymous-tape checks. Complete physical families remain separated between fit,development and a new unopened final scope. This qualifies cached inputs for the next experiment;it is not a model accuracy result.",
+  "next_action": "Launch the sealed long-evolution mixed-cadence experiment from the clean pretrained checkpoint. Compare300generations of100mutants under reward-weighted and best-mutant updates. Use fit batches for mutations,full fit for accepted elite changes,and full development for checkpoint retention. Keep the new final scope unopened until one candidate is frozen.",
+  "counts": {
+    "fit": {
+      "8.0": {
+        "scenes": 121,
+        "truths": 188
+      },
+      "15.0": {
+        "scenes": 10,
+        "truths": 14
+      }
+    },
+    "development": {
+      "8.0": {
+        "scenes": 40,
+        "truths": 60
+      },
+      "15.0": {
+        "scenes": 10,
+        "truths": 14
+      }
+    }
+  },
+  "final_plan": {
+    "path": "pipeline/passage/experiment/outcome_reward/output/long-v1/final-plan.json",
+    "sha256": "eacff6aef633f6d4a449ba3f56ad1a75044d5f22fb5f56fbf2610eda199ed8ba",
+    "scenes": 20,
+    "truths": 28,
+    "fps": 15,
+    "rendered": false,
+    "predictions_opened": false
+  },
+  "training_started": false,
+  "production_action": "none_P065_retained",
+  "freeze_path": "pipeline/passage/benchmark/receipts/mixed-cadence-source-preparation-v1-freeze-20261127.json",
+  "freeze_sha256": "548e6dce33a94029ac3443a4f1cecf9fffd0c334cb108ecd5b8102dc7ce44956",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/long-v1/prepare/result.json",
+  "result_sha256": "6f61c4f348f4bb01a8731f98476d6e320a8ed4619af0f67185fcaba30d83eda3",
+  "helper_revision": "b9e0af09cc3f56543302c5ff5a6a67ca00775519",
+  "helper_sha256": "fc4036067070b0aea168c38dde031ffdf2003ea469968bb29c92e6043bc873ca",
+  "scope": "181 synthetic source scenes:131 fit/202 truths and50 development/74 truths at8 and15FPS.20 new final scenes/28 truths are reserved and never acquired here.",
+  "raw_decision": "sources_prepared",
+  "bound_files": 755,
+  "role_audit": {
+    "layout": 77,
+    "physical": 198,
+    "spec": 201
+  },
+  "limits": "Former test is explicitly consumed for this new experiment. Geometry and mask consistency do not prove real optical calibration,natural gait/contact or independent real-school accuracy. Shared procedural assets and reference room remain. Source preparation is a prerequisite,not model progress. No Jetson,real-label fitting or deployment."
+}
