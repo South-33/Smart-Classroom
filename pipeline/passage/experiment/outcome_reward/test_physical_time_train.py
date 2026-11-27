@@ -6,6 +6,7 @@ import torch
 
 from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     apply_input_exclusions,
+    build_bilateral_retreat_negatives,
     eligible,
     rank_key,
     zero_channel_peak_loss,
@@ -58,3 +59,11 @@ def test_zero_channel_peak_loss_targets_only_zero_truth_valid_peaks() -> None:
     assert float(logits.grad[0, :, 0, 0].abs().sum()) == 0.0
     assert float(logits.grad[0, 8, 1, 0].abs()) == 0.0
     assert float(logits.grad[1, 4, 0, 0]) > 0.0
+
+
+def test_build_bilateral_retreat_negatives_are_zero_truth_multi_fps() -> None:
+    exs = build_bilateral_retreat_negatives(count_per_fps=1, fps_values=(8.0, 15.0), base_seed=123)
+    assert len(exs) == 2
+    assert all(len(ex.truth_events) == 0 for ex in exs)
+    dts = [float(ex.timestamps_ms[1] - ex.timestamps_ms[0]) for ex in exs]
+    assert dts[0] > dts[1] + 20.0

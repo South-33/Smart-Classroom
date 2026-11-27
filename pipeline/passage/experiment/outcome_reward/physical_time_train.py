@@ -30,7 +30,7 @@ from pipeline.passage.scene_crossing import (
     load_scene_crossing_checkpoint,
 )
 from pipeline.passage.training import scene_crossing as training
-from pipeline.passage.training.failure_reconstruction import load_family_specs
+from pipeline.passage.training.failure_reconstruction import generate_family, load_family_specs
 from pipeline.passage.training.runtime_replay import replay_runtime_tape, settled_events_from_snapshot
 from pipeline.passage.training.source_binding import sha256_file
 from pipeline.passage.training.train import TruthEvent, _match_events_to_truth
@@ -94,6 +94,110 @@ def zero_channel_peak_loss(
         torch.ones_like(per_channel),
     ) * zero_channel.to(logits.dtype)
     return (per_channel * ch_weight).sum() / ch_weight.sum().clamp(min=1.0)
+
+
+def build_bilateral_retreat_negatives(
+    *,
+    count_per_fps: int,
+    fps_values: Sequence[float],
+    base_seed: int,
+) -> list[training.SceneCrossingExample]:
+    """Generate purely synthetic multi-FPS simultaneous bilateral-retreat + passby negative worlds."""
+    if count_per_fps < 1:
+        return []
+    examples: list[training.SceneCrossingExample] = []
+    for fps in fps_values:
+        spec = {
+            "schema_version": 2,
+            "mode": "passage-real-failure-reconstruction",
+            "case_id": f"synthetic-bilateral-retreat-passby-fps{int(round(float(fps)))}",
+            "real_evidence": {
+                "source": "synthetic_control",
+                "camera_role": "both",
+                "interval_ms": {"start": 0.0, "end": 11000.0},
+                "truth": "synthetic_no_crossing_control",
+                "failure_type": "matched_control",
+                "notes": "Purely synthetic simultaneous bilateral retreat + passby negative control.",
+            },
+            "observation_contract": {
+                "inspect": ["person bbox/confidence", "pose keypoints/confidence/missingness"],
+                "runtime_inputs_must_not_include": ["real truth label", "synthetic actor id"],
+            },
+            "synthetic_family": {
+                "status": "ready",
+                "mechanism": "simultaneous outside hall_retreat and inside inside_retreat near doorway with passby distractors",
+                "generator": {
+                    "actors": [
+                        {
+                            "scenario": "hall_retreat",
+                            "x": [1.95, 2.75],
+                            "height_m": [1.38, 1.92],
+                            "start_ms": [200.0, 1500.0],
+                            "speed_m_s": [0.75, 1.45],
+                            "motion_style": ["normal", "wide_stride"],
+                        },
+                        {
+                            "scenario": "inside_retreat",
+                            "x": [1.95, 2.75],
+                            "height_m": [1.38, 1.92],
+                            "start_ms": [200.0, 1500.0],
+                            "speed_m_s": [0.75, 1.45],
+                            "motion_style": ["normal", "wide_stride"],
+                        },
+                        {
+                            "scenario": "hall_passby",
+                            "x": [1.5, 3.0],
+                            "height_m": [1.45, 1.90],
+                            "start_ms": [0.0, 2000.0],
+                            "speed_m_s": [0.8, 1.6],
+                            "motion_style": ["normal"],
+                        },
+                        {
+                            "scenario": "inside_passby",
+                            "x": [1.5, 3.0],
+                            "height_m": [1.45, 1.90],
+                            "start_ms": [0.0, 2000.0],
+                            "speed_m_s": [0.8, 1.6],
+                            "motion_style": ["normal"],
+                        },
+                    ],
+                    "pose": {},
+                    "cadence": {},
+                    "camera": {},
+                    "visibility": {},
+                    "detector_artifacts": {},
+                    "detector": {},
+                    "fps": float(fps),
+                },
+                "variation_axes": ["actor x", "start_ms", "speed", "height", "fps"],
+                "acceptance": ["zero crossing truth"],
+            },
+            "next_steps": ["train on synthetic train seeds only"],
+        }
+        for item in generate_family(spec, count=int(count_per_fps), split="train", base_seed=int(base_seed)):
+            ex = training._example_for_item(
+                item,
+                supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
+                retain_retired_tracklets=False,
+            )
+            if ex.truth_events:
+                raise ValueError(f"bilateral retreat negative produced truth events: {ex.world_id}")
+            examples.append(ex)
+    return examples
+
+
+def negative_max_probabilities(
+    examples: Sequence[training.SceneCrossingExample],
+    logits_rows: Sequence[torch.Tensor],
+    rates: Sequence[str],
+) -> dict[str, float]:
+    by_rate: dict[str, float] = {}
+    for ex, lg, rate in zip(examples, logits_rows, rates, strict=True):
+        if ex.truth_events:
+            continue
+        p = float(torch.sigmoid(lg).max().item()) if lg.numel() else 0.0
+        by_rate[rate] = round(max(by_rate.get(rate, 0.0), p), 4)
+    return by_rate
 
 
 def collate_timed(
@@ -373,6 +477,15 @@ def train_arm(
             *((ex, False) for ex in rendered_balanced),
             *((ex, True) for ex in proc_train),
         ]
+        bilat_per_fps = int(arm.get("bilateral_retreat_per_fps", 0))
+        if bilat_per_fps > 0:
+            bilat_fps = tuple(float(v) for v in arm.get("bilateral_retreat_fps", (8.0, 12.0, 15.0, 20.0, 30.0)))
+            bilat_examples = build_bilateral_retreat_negatives(
+                count_per_fps=bilat_per_fps,
+                fps_values=bilat_fps,
+                base_seed=seed + 101,
+            )
+            pool.extend((ex, False) for ex in bilat_examples)
     else:
         pool = [(ex, False) for ex in rendered_balanced]
 
@@ -495,6 +608,7 @@ def train_arm(
                 epoch=epoch,
                 mean_loss=round(total_loss / max(1, batches), 6),
                 thresholds=[list(r) for r in used_thresholds],
+                neg_max_prob=negative_max_probabilities(rendered_dev, r_logits, rendered_dev_rates),
                 mixed_dev=mixed_dev,
                 proc_dev=proc_dev_m,
             )
