@@ -14,7 +14,10 @@ from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     rank_key,
     zero_channel_peak_loss,
 )
-from pipeline.passage.scene_crossing import SceneCrossingPhysicalTimeDirectionalModel
+from pipeline.passage.scene_crossing import (
+    SceneCrossingDecoder,
+    SceneCrossingPhysicalTimeDirectionalModel,
+)
 
 
 def test_apply_input_exclusions_zeros_target_columns() -> None:
@@ -115,3 +118,14 @@ def test_extract_direction_state_composes_disjoint_heads_identically() -> None:
         out_b = m_b(p, pm, cm, timestamps_ms=ts)
     assert torch.allclose(out_c[:, :, 0, :], out_a[:, :, 0, :], atol=1e-6)
     assert torch.allclose(out_c[:, :, 1, :], out_b[:, :, 1, :], atol=1e-6)
+
+
+def test_decoder_per_lane_thresholds_separate_entry_and_exit() -> None:
+    # Primary lane threshold tuple is (t_entry, t_exit)
+    dec_entry_only = SceneCrossingDecoder((0.40, 1.01), peak_prominence=0.05)
+    dec_exit_only = SceneCrossingDecoder((1.01, 0.40), peak_prominence=0.05)
+    frames = [(0.0, (0.05, 0.05)), (100.0, (0.60, 0.60)), (200.0, (0.05, 0.05))]
+    e_ev = [ev for ts, probs in frames for ev in dec_entry_only.observe_probabilities(ts, probs)]
+    x_ev = [ev for ts, probs in frames for ev in dec_exit_only.observe_probabilities(ts, probs)]
+    assert [ev.direction for ev in e_ev] == ["entry"]
+    assert [ev.direction for ev in x_ev] == ["exit"]

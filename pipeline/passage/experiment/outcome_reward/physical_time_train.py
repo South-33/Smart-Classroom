@@ -507,7 +507,8 @@ def calibrate_synthetic_dev_thresholds(
     best_key = None
     for t_entry in grid:
         for t_exit in grid:
-            th = ((float(t_entry), float(t_entry)), (float(t_exit), float(t_exit)))
+            te, tx = float(t_entry), float(t_exit)
+            th = ((te, tx), (te, tx))
             m_dev = score_logits(
                 rendered_dev, rendered_logits, rendered_frames, rendered_steps,
                 rendered_rates, th, prominence,
@@ -558,7 +559,7 @@ def score_single_direction(
     worst_neg = max(float(v.get(direction, 1.0)) for v in neg_max_prob.values()) if neg_max_prob else 1.0
     for t in grid:
         tf = float(t)
-        th = ((tf, tf), (1.01, 1.01)) if direction == "entry" else ((1.01, 1.01), (tf, tf))
+        th = ((tf, 1.01), (tf, 1.01)) if direction == "entry" else ((1.01, tf), (1.01, tf))
         m_dev = score_logits(
             rendered_dev, rendered_logits, rendered_frames, rendered_steps,
             rendered_rates, th, prominence,
@@ -1079,7 +1080,8 @@ def run(freeze_path: Path) -> None:
                 choices.append(composed_choice)
                 composed_summary = dict(eligible=True, **composed_choice)
             else:
-                c_th = ((best_entry["threshold"], best_entry["threshold"]), (best_exit["threshold"], best_exit["threshold"]))
+                te, tx = float(best_entry["threshold"]), float(best_exit["threshold"])
+                c_th = ((te, tx), (te, tx))
                 composed_summary = dict(
                     eligible=False,
                     entry_source=dict(arm=best_entry["arm"], epoch=best_entry["epoch"], threshold=best_entry["threshold"], mixed_dev=best_entry["mixed_dev"], proc_dev=best_entry["proc_dev"]),
