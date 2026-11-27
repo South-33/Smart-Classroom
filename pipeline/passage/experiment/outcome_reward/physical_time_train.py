@@ -66,6 +66,36 @@ def apply_input_exclusions(model: torch.nn.Module, exclusions: dict[str, list[in
             params[name][:, start:end].zero_()
 
 
+def zero_channel_peak_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    valid: torch.Tensor,
+    *,
+    topk: int = 3,
+    negative_scene_boost: float = 2.0,
+) -> torch.Tensor:
+    """Undiluted sequence-max BCE loss on every (batch, direction, lane) channel with zero truth."""
+    valid_4d = valid.unsqueeze(-1).unsqueeze(-1)
+    channel_has_pos = ((targets >= 0.5) & valid_4d).any(dim=1)
+    zero_channel = ~channel_has_pos
+    if not bool(zero_channel.any()):
+        return logits.new_zeros(())
+    masked = logits.masked_fill(~valid_4d, -1e4)
+    k = max(1, min(int(topk), int(logits.shape[1])))
+    if k == 1:
+        per_channel = F.softplus(masked.amax(dim=1))
+    else:
+        top_vals = masked.topk(k, dim=1).values
+        per_channel = F.softplus(top_vals).mean(dim=1)
+    pure_negative_scene = zero_channel.all(dim=(-1, -2)).unsqueeze(-1).unsqueeze(-1)
+    ch_weight = torch.where(
+        pure_negative_scene,
+        torch.full_like(per_channel, float(negative_scene_boost)),
+        torch.ones_like(per_channel),
+    ) * zero_channel.to(logits.dtype)
+    return (per_channel * ch_weight).sum() / ch_weight.sum().clamp(min=1.0)
+
+
 def collate_timed(
     examples: Sequence[training.SceneCrossingExample],
     neg_weight: float,
@@ -371,6 +401,9 @@ def train_arm(
     thresholds = tuple(tuple(float(v) for v in row) for row in base_metadata["thresholds"])
     prominence = float(base_metadata["architecture"]["peak_prominence"])
     neg_weight = float(arm.get("negative_sequence_weight", 4.0))
+    peak_loss_weight = float(arm.get("peak_loss_weight", 0.0))
+    peak_topk = int(arm.get("peak_topk", 3))
+    peak_neg_boost = float(arm.get("peak_negative_scene_boost", 2.0))
     batch_size = int(arm.get("batch_size", 16))
     eval_every = int(arm.get("eval_every", 2))
     epochs = int(arm["epochs"])
@@ -409,12 +442,23 @@ def train_arm(
                 sample_weights=(w * valid.to(logits.dtype)).unsqueeze(-1).unsqueeze(-1),
                 supervision_mask=sm * valid.unsqueeze(-1).unsqueeze(-1).to(logits.dtype),
             )
+            if peak_loss_weight > 0.0:
+                loss = loss + peak_loss_weight * zero_channel_peak_loss(
+                    logits,
+                    y,
+                    valid,
+                    topk=peak_topk,
+                    negative_scene_boost=peak_neg_boost,
+                )
             if teacher is not None and bool(proc_mask.any()):
                 with torch.no_grad():
                     t_logits = teacher(p, pm, cm, timestamps_ms=ts)
                 t_prob = torch.sigmoid(t_logits)
                 kl = F.binary_cross_entropy_with_logits(logits, t_prob, reduction="none") - F.binary_cross_entropy_with_logits(t_logits, t_prob, reduction="none")
                 pm_mask = proc_mask.unsqueeze(-1).unsqueeze(-1).to(logits.dtype)
+                if arm.get("kl_positive_channels_only", False):
+                    pos_ch = ((y >= 0.5) & valid.unsqueeze(-1).unsqueeze(-1)).any(dim=1, keepdim=True)
+                    pm_mask = pm_mask * pos_ch.to(logits.dtype)
                 loss = loss + kl_weight * (kl * pm_mask).sum() / pm_mask.sum().clamp(min=1.0)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)

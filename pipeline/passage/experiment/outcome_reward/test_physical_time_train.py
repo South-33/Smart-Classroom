@@ -8,6 +8,7 @@ from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     apply_input_exclusions,
     eligible,
     rank_key,
+    zero_channel_peak_loss,
 )
 from pipeline.passage.scene_crossing import SceneCrossingPhysicalTimeDirectionalModel
 
@@ -38,3 +39,22 @@ def test_eligible_enforces_per_cadence_and_negative_gates() -> None:
     assert not eligible(bad_neg, base)
     assert not eligible(bad_15, base)
     assert rank_key(good, dict(tp=50, fp=2)) > rank_key(good, dict(tp=40, fp=2))
+
+
+def test_zero_channel_peak_loss_targets_only_zero_truth_valid_peaks() -> None:
+    logits = torch.full((2, 10, 2, 2), -5.0, requires_grad=True)
+    targets = torch.zeros((2, 10, 2, 2))
+    valid = torch.ones((2, 10), dtype=torch.bool)
+    valid[0, 6:] = False
+    # Batch 0, entry/primary has a positive target -> must receive zero gradient from peak loss
+    targets[0, 3, 0, 0] = 1.0
+    # Padded timestep has huge logit -> must be ignored
+    with torch.no_grad():
+        logits[0, 8, 1, 0] = 10.0
+        # Valid false-positive peak on pure negative batch 1
+        logits[1, 4, 0, 0] = 3.0
+    loss = zero_channel_peak_loss(logits, targets, valid, topk=2, negative_scene_boost=2.0)
+    loss.backward()
+    assert float(logits.grad[0, :, 0, 0].abs().sum()) == 0.0
+    assert float(logits.grad[0, 8, 1, 0].abs()) == 0.0
+    assert float(logits.grad[1, 4, 0, 0]) > 0.0
