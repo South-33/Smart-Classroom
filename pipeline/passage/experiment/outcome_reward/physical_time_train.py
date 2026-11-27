@@ -105,16 +105,11 @@ def collate_timed(
 
 
 @torch.inference_mode()
-def score_examples(
+def compute_logits(
     model: torch.nn.Module,
     examples: Sequence[training.SceneCrossingExample],
-    frames: Sequence[Any],
-    steps: Sequence[Any],
-    rates: Sequence[str] | None,
-    thresholds: tuple[tuple[float, ...], ...],
-    prominence: float,
     device: torch.device,
-) -> dict[str, Any]:
+) -> list[torch.Tensor]:
     model.eval()
     supports_ts = bool(getattr(model, "supports_timestamps", False))
     buckets: dict[int, list[int]] = defaultdict(list)
@@ -134,10 +129,22 @@ def score_examples(
                 out = model(p, pm, cm).cpu()
             for i, row in zip(chunk, out.unbind(), strict=True):
                 logits_map[i] = row
+    return [logits_map[i] for i in range(len(examples))]
+
+
+def score_logits(
+    examples: Sequence[training.SceneCrossingExample],
+    logits_rows: Sequence[torch.Tensor],
+    frames: Sequence[Any],
+    steps: Sequence[Any],
+    rates: Sequence[str] | None,
+    thresholds: tuple[tuple[float, ...], ...],
+    prominence: float,
+) -> dict[str, Any]:
     if rates is None:
         raw = training._evaluate_logits(
             examples,
-            [logits_map[i] for i in range(len(examples))],
+            logits_rows,
             thresholds=thresholds,
             peak_prominence=prominence,
             frames_rows=frames,
@@ -151,7 +158,7 @@ def score_examples(
         sub = [i for i, r in enumerate(rates) if r == rate]
         raw = training._evaluate_logits(
             [examples[i] for i in sub],
-            [logits_map[i] for i in sub],
+            [logits_rows[i] for i in sub],
             thresholds=thresholds,
             peak_prominence=prominence,
             frames_rows=[frames[i] for i in sub],
@@ -167,6 +174,62 @@ def score_examples(
     return result
 
 
+@torch.inference_mode()
+def score_examples(
+    model: torch.nn.Module,
+    examples: Sequence[training.SceneCrossingExample],
+    frames: Sequence[Any],
+    steps: Sequence[Any],
+    rates: Sequence[str] | None,
+    thresholds: tuple[tuple[float, ...], ...],
+    prominence: float,
+    device: torch.device,
+) -> dict[str, Any]:
+    logits_rows = compute_logits(model, examples, device)
+    return score_logits(examples, logits_rows, frames, steps, rates, thresholds, prominence)
+
+
+def calibrate_synthetic_dev_thresholds(
+    rendered_dev: Sequence[training.SceneCrossingExample],
+    rendered_logits: Sequence[torch.Tensor],
+    rendered_frames: Sequence[Any],
+    rendered_steps: Sequence[Any],
+    rendered_rates: Sequence[str],
+    proc_dev: Sequence[training.SceneCrossingExample],
+    proc_logits: Sequence[torch.Tensor],
+    proc_frames: Sequence[Any],
+    proc_steps: Sequence[Any],
+    *,
+    grid: Sequence[float],
+    prominence: float,
+    baseline_mixed: dict[str, Any],
+    baseline_proc: dict[str, Any],
+) -> tuple[tuple[tuple[float, float], tuple[float, float]], dict[str, Any], dict[str, Any]] | None:
+    """Sweep thresholds strictly on synthetic dev logits to satisfy both mixed and procedural precision gates."""
+    best_choice = None
+    best_key = None
+    for t_entry in grid:
+        for t_exit in grid:
+            th = ((float(t_entry), float(t_entry)), (float(t_exit), float(t_exit)))
+            m_dev = score_logits(
+                rendered_dev, rendered_logits, rendered_frames, rendered_steps,
+                rendered_rates, th, prominence,
+            )
+            if not eligible(m_dev, baseline_mixed):
+                continue
+            p_dev = score_logits(
+                proc_dev, proc_logits, proc_frames, proc_steps,
+                None, th, prominence,
+            )
+            if p_dev["fp"] > baseline_proc["fp"] or p_dev["tp"] < baseline_proc["tp"]:
+                continue
+            key = rank_key(m_dev, p_dev)
+            if best_key is None or key > best_key:
+                best_key = key
+                best_choice = (th, m_dev, p_dev)
+    return best_choice
+
+
 def save_checkpoint(
     path: Path,
     base_metadata: dict[str, Any],
@@ -175,8 +238,11 @@ def save_checkpoint(
     physical_time: bool,
     freeze_sha: str,
     stage: dict[str, Any],
+    thresholds: tuple[tuple[float, ...], ...] | None = None,
 ) -> None:
     payload = deepcopy(base_metadata)
+    if thresholds is not None:
+        payload["thresholds"] = [[float(v) for v in row] for row in thresholds]
     if physical_time:
         payload["checkpoint_version"] = PHYSICAL_TIME_CHECKPOINT_VERSION
         payload["architecture"]["temporal_indexing"] = PHYSICAL_TIME_TEMPORAL_INDEXING
@@ -239,6 +305,7 @@ def train_arm(
     p065_model: SceneCrossingDirectionalModel,
     base_metadata: dict[str, Any],
     baseline_dev: dict[str, Any],
+    baseline_proc: dict[str, Any],
     device: torch.device,
 ) -> dict[str, Any]:
     started = time.perf_counter()
@@ -262,7 +329,15 @@ def train_arm(
     r8 = [ex for ex, r in zip(rendered_fit, rendered_fit_rates, strict=True) if r == "8.0"]
     r15 = [ex for ex, r in zip(rendered_fit, rendered_fit_rates, strict=True) if r == "15.0"]
     repeat_15 = max(1, round(len(r8) / max(1, len(r15))))
-    rendered_balanced = [*r8, *(r15 * repeat_15)]
+    neg_upsample = int(arm.get("rendered_negative_upsample", 1))
+    r8_neg = [ex for ex in r8 if not ex.truth_events]
+    r15_neg = [ex for ex in r15 if not ex.truth_events]
+    rendered_balanced = [
+        *r8,
+        *(r8_neg * max(0, neg_upsample - 1)),
+        *(r15 * repeat_15),
+        *(r15_neg * repeat_15 * max(0, neg_upsample - 1)),
+    ]
     if arm.get("include_procedural"):
         pool: list[tuple[training.SceneCrossingExample, bool]] = [
             *((ex, False) for ex in rendered_balanced),
@@ -271,11 +346,19 @@ def train_arm(
     else:
         pool = [(ex, False) for ex in rendered_balanced]
 
-    pos_weights = training._event_positive_weights([ex for ex, _ in pool]).to(device)
+    max_pw = float(arm.get("max_pos_weight", 18.0))
+    pos_weights = training._event_positive_weights([ex for ex, _ in pool]).clamp(max=max_pw).to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=float(arm["lr"]),
         weight_decay=float(arm.get("weight_decay", 1e-4)),
+    )
+    scheduler = (
+        torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=int(arm["epochs"]), eta_min=float(arm["lr"]) * 0.1
+        )
+        if arm.get("cosine_lr", False)
+        else None
     )
     kl_weight = float(arm.get("kl_weight", 0.0))
     teacher = None
@@ -339,24 +422,42 @@ def train_arm(
             apply_input_exclusions(model, f["input_exclusions"])
             total_loss += float(loss.item())
             batches += 1
+        if scheduler is not None:
+            scheduler.step()
 
         if epoch % eval_every == 0 or epoch == epochs:
-            mixed_dev = score_examples(
-                model, rendered_dev, rendered_dev_frames, rendered_dev_steps,
-                rendered_dev_rates, thresholds, prominence, device,
+            r_logits = compute_logits(model, rendered_dev, device)
+            p_logits = compute_logits(model, proc_dev, device)
+            mixed_dev = score_logits(
+                rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps,
+                rendered_dev_rates, thresholds, prominence,
             )
-            proc_dev_m = score_examples(
-                model, proc_dev, proc_dev_frames, proc_dev_steps,
-                None, thresholds, prominence, device,
+            proc_dev_m = score_logits(
+                proc_dev, p_logits, proc_dev_frames, proc_dev_steps,
+                None, thresholds, prominence,
             )
+            used_thresholds = thresholds
+            cal_grid = arm.get("threshold_grid")
+            if cal_grid:
+                cal = calibrate_synthetic_dev_thresholds(
+                    rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
+                    proc_dev, p_logits, proc_dev_frames, proc_dev_steps,
+                    grid=cal_grid, prominence=prominence,
+                    baseline_mixed=baseline_dev, baseline_proc=baseline_proc,
+                )
+                if cal is not None:
+                    used_thresholds, mixed_dev, proc_dev_m = cal
             row = dict(
                 epoch=epoch,
                 mean_loss=round(total_loss / max(1, batches), 6),
+                thresholds=[list(r) for r in used_thresholds],
                 mixed_dev=mixed_dev,
                 proc_dev=proc_dev_m,
             )
             history.append(row)
-            is_elig = eligible(mixed_dev, baseline_dev)
+            is_elig = eligible(mixed_dev, baseline_dev) and (
+                not cal_grid or (proc_dev_m["fp"] <= baseline_proc["fp"] and proc_dev_m["tp"] >= baseline_proc["tp"])
+            )
             if is_elig and (
                 best is None
                 or rank_key(mixed_dev, proc_dev_m) > rank_key(best["mixed_dev"], best["proc_dev"])
@@ -367,11 +468,13 @@ def train_arm(
                     ckpt_path, base_metadata, model,
                     physical_time=physical_time, freeze_sha=freeze_sha,
                     stage=dict(arm=arm["name"], epoch=epoch),
+                    thresholds=used_thresholds,
                 )
                 best = dict(
                     arm=arm["name"],
                     epoch=epoch,
                     physical_time=physical_time,
+                    thresholds=[list(r) for r in used_thresholds],
                     mixed_dev=mixed_dev,
                     proc_dev=proc_dev_m,
                     model_path=ckpt_path.as_posix(),
@@ -503,6 +606,7 @@ def run(freeze_path: Path) -> None:
             p065_model=p065_model,
             base_metadata=base_metadata,
             baseline_dev=baseline["p065"]["mixed_dev"],
+            baseline_proc=baseline["p065"]["proc_dev"],
             device=device,
         )
         for arm in f["arms"]

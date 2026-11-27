@@ -1,0 +1,67 @@
+{
+  "kind": "passage_physical_time_mixed_cadence_v1_decision",
+  "date": "2026-11-27",
+  "decision": "rejected_fixed_threshold_negative_fp_gate",
+  "reason": "All four AdamW arms completed on RTX 4060 CUDA (total ~650s across 4 arms). Physical-time causal taps (scene-crossing-continuous-v60) doubled 15 FPS dev recall over the step-index control (pt-rendered-mixed 12/1/2 vs step-rendered-mixed 6/0/8), and joint procedural+rendered training strongly outperformed P065 on both mixed-cadence rendered dev (pt-joint-proc-rendered ep 40: 65 TP / 7 FP / 9 FN vs P065 39/8/35; 15 FPS 12/4/2, 8 FPS 53/3/7) and multi-FPS procedural dev (149/18/37 vs P065 132/27/54). However, no arm cleared the strict negative_fp==0 gate under P065 fixed thresholds [[0.45,0.45],[0.55,0.35]] and negative sequence weight 4.0 (minimum 1-4 standalone-negative FPs on mixed_dev). Reserved 20-scene 15 FPS final scope and real footage remain unopened.",
+  "next_action": "Run physical-time-mixed-cadence-v2 on the same cached fit/dev data with (1) stronger standalone-negative and retreat supervision weighting (negative_sequence_weight 12-20, plus hard-negative upsampling of rendered negatives) and (2) synthetic-dev decoder threshold calibration (standard P065 practice, strictly on synthetic dev, never final or real) to achieve negative_fp==0 across both cadences while preserving the +20 TP gain.",
+  "production_action": "none_P065_retained",
+  "reserved_final_opened": false,
+  "real_predictions_opened": false,
+  "freeze_path": "pipeline/passage/benchmark/receipts/physical-time-mixed-cadence-v1-freeze-20261127.json",
+  "freeze_sha256": "c66c5eeae2de2a360bab5cefb7e0e8e631471dc6a5e151dd70ba0acb861e7d2f",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/physical-time-v1/result.json",
+  "result_sha256": "b608a6f6931fa75aa651746d737ba6a2abeaedf678f5e4fb989783d6ef450fdb",
+  "helper_revision": "e1315f22c9c1aa361715e301b837c1d3a39416dc",
+  "helper_sha256": "5d0d9ca4d5ff437185c430aa5a650fb09b100055c2d1d6c703662917e7e7d77d",
+  "scope": "Four-arm synthetic AdamW comparison on 131 mixed-cadence rendered fit scenes (8 and 15 FPS) plus multi-FPS procedural synthetic worlds (8/12/15/20/30 FPS), selected on 50 consumed mixed-cadence rendered development scenes and procedural multi-FPS dev. Reserved 20-scene / 28-truth 15 FPS final scope remains unopened.",
+  "raw_decision": "no_development_winner",
+  "bound_files": 522,
+  "baseline": {
+    "p065": {
+      "mixed_dev": {
+        "cadence": {
+          "15.0": {
+            "tp": 8,
+            "fp": 4,
+            "fn": 6,
+            "negative_fp": 4
+          },
+          "8.0": {
+            "tp": 31,
+            "fp": 4,
+            "fn": 29,
+            "negative_fp": 4
+          }
+        },
+        "tp": 39,
+        "fp": 8,
+        "fn": 35,
+        "negative_fp": 8
+      },
+      "proc_dev": {
+        "tp": 132,
+        "fp": 27,
+        "fn": 54,
+        "negative_fp": 10
+      }
+    }
+  },
+  "selected": null,
+  "compute": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "vram_bytes": 8585216000,
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "model_device": "cuda:0",
+  "gpu_peak_allocated_bytes": 680371712,
+  "runtime_parity_scenes": 0,
+  "role_audit": {
+    "layout": 77,
+    "physical": 198,
+    "spec": 201
+  },
+  "limits": "Consumed mixed-cadence development split selects checkpoints; reserved 20-scene / 28-truth 15 FPS final scope and real footage remain unopened during training and selection. Procedural worlds use box-stream physics rather than calibrated real optics. Any synthetic winner still requires the frozen final 15 FPS test and frozen real diagnostic comparison."
+}
