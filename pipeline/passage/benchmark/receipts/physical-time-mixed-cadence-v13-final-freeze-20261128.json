@@ -1,0 +1,138 @@
+{
+  "kind": "passage_physical_time_mixed_cadence_v13_final_freeze",
+  "date": "2026-11-28",
+  "experiment": "physical-time-mixed-cadence-v13-final-eval",
+  "helper_path": "pipeline/passage/experiment/outcome_reward/evaluate.py",
+  "helper_revision": "120abe51279e535c28ed456c1e757820d2d01807",
+  "helper_sha256": "dc70360f8a14c5928a48923475d74e6ed85d2c58d323f62a17d65ee485b23c41",
+  "revision": "120abe51279e535c28ed456c1e757820d2d01807",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/physical-time-v13-final/result.json",
+  "plan": "pipeline/passage/experiment/outcome_reward/output/long-v1/final-plan.json",
+  "models": {
+    "p065": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "candidate": "pipeline/passage/experiment/outcome_reward/output/physical-time-v13/composed-direction-heads-best.pt"
+  },
+  "compute": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "vram_bytes": 8585216000,
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "scope": "One-shot reserved 15 FPS synthetic final evaluation of the frozen V13 physical-time (v60) composed-direction-heads winner versus unchanged production P065 across 20 previously unopened rendered scenes (28 physical crossings, 4 matched traffic groups, 4 return scenes, 4 standalone occupied-negative scenes at 15 FPS). No real footage.",
+  "target": "Verify whether the physical-time causal tap architecture (v60, physical_time_linear_v1) with tracker-association exclusion [58:68], deep-threshold retreat negatives, pure-negative-only primary-lane peak filtering, and composed direction heads transfers its mixed-cadence development gains (44/0/30 neg_fp=0 vs P065 39/8/35 neg_fp=8) to unseen 15 FPS camera/scene draws.",
+  "method": "Execute pipeline/passage/experiment/outcome_reward/evaluate.py on pipeline/passage/experiment/outcome_reward/output/long-v1/final-plan.json. Render fresh 15 FPS Blender scenes, validate physical trajectories and visible actor masks, run production perception to produce immutable runtime tapes, and replay both P065 and the frozen candidate through SceneCrossingRuntime with 3000ms canonical and 500ms tight truth association. Stop early via gate_impossible if any standalone negative emits a candidate FP or remaining truths cannot clear the minimum TP gain or return-TP preservation gate.",
+  "gate": "On all 20 reserved 15 FPS scenes (28 truths): require candidate TP >= P065 TP + 3 (or candidate TP >= 27 with 0 FP and no TP regression), candidate FP <= P065 FP, zero candidate FP on standalone negative scenes (negative_candidate_fp == 0), and candidate return TP >= P065 return TP. Only a passed unseen synthetic gate may advance this checkpoint to the one-shot paired real diagnostic benchmark.",
+  "limits": "Controlled shared synthetic generator and reference optical envelope at 15 FPS. The 20-scene reserved final plan is consumed once opened. Historical real benchmark remains unopened during this evaluation. No Jetson production change.",
+  "selection": {
+    "source_experiment": "physical-time-mixed-cadence-v13",
+    "source_receipt": "pipeline/passage/benchmark/receipts/physical-time-mixed-cadence-v13-result-20261128.json",
+    "entry_source": {
+      "arm": "pt-v13-randinit-noassoc-m12-gentle",
+      "epoch": 4,
+      "threshold": 0.35
+    },
+    "exit_source": {
+      "arm": "pt-v13-p065warm-negonly-m15-pw006",
+      "epoch": 9,
+      "threshold": 0.6
+    },
+    "thresholds": [
+      [
+        0.35,
+        0.6
+      ],
+      [
+        0.35,
+        0.6
+      ]
+    ],
+    "model_sha256": "f09f9b8d5c23b30a49fc22e1d5d8c01924180bd470794996c9c8ae84731289a6",
+    "mixed_dev": {
+      "tp": 44,
+      "fp": 0,
+      "fn": 30,
+      "negative_fp": 0,
+      "cadence": {
+        "8.0": {
+          "tp": 34,
+          "fp": 0,
+          "fn": 26,
+          "negative_fp": 0
+        },
+        "15.0": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 4,
+          "negative_fp": 0
+        }
+      }
+    },
+    "p065_mixed_dev": {
+      "tp": 39,
+      "fp": 8,
+      "fn": 35,
+      "negative_fp": 8,
+      "cadence": {
+        "8.0": {
+          "tp": 31,
+          "fp": 4,
+          "fn": 29,
+          "negative_fp": 4
+        },
+        "15.0": {
+          "tp": 8,
+          "fp": 4,
+          "fn": 6,
+          "negative_fp": 4
+        }
+      }
+    },
+    "proc_dev": {
+      "tp": 96,
+      "fp": 1,
+      "fn": 90,
+      "negative_fp": 1
+    },
+    "p065_proc_dev": {
+      "tp": 132,
+      "fp": 27,
+      "fn": 54,
+      "negative_fp": 10
+    },
+    "runtime_parity_scenes": 50
+  },
+  "bindings": {
+    "helper_sha256": "dc70360f8a14c5928a48923475d74e6ed85d2c58d323f62a17d65ee485b23c41",
+    "files": {
+      "pipeline/passage/experiment/outcome_reward/evaluate.py": "dc70360f8a14c5928a48923475d74e6ed85d2c58d323f62a17d65ee485b23c41",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-plan.json": "eacff6aef633f6d4a449ba3f56ad1a75044d5f22fb5f56fbf2610eda199ed8ba",
+      "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "pipeline/passage/experiment/outcome_reward/output/physical-time-v13/composed-direction-heads-best.pt": "f09f9b8d5c23b30a49fc22e1d5d8c01924180bd470794996c9c8ae84731289a6",
+      "pipeline/passage/benchmark/receipts/physical-time-mixed-cadence-v13-freeze-20261128.json": "14d722144ed98a41a93e2f82a9b319efb1276717730da24ebedf087283e3831e",
+      "pipeline/passage/benchmark/receipts/physical-time-mixed-cadence-v13-result-20261128.json": "4d3565caa2fa362735215ec53d8a75939b3e4dcafa66c2cad1f77790936018f5",
+      "pipeline/passage/scene_crossing.py": "f3737c7110e33ecb676f29b839ef0b747e7b6e6edd7c7fb6a7d902201ae5c6e6",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-08/positive/render-spec.json": "a67c146b3262dcf9d817f4de5768fa391a8a5954fdabc3265e46a1c79903c3e7",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-08/retreat/render-spec.json": "44509bda18628f4a9cb6bb92161184d2908b5156b9a479b4de1307cda3b138e6",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-08/counterflow/render-spec.json": "c0a39b8a9707ae260e1d38378ad60bacd1a904858fddc04599997cd6b6e4c6fd",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-08/return/render-spec.json": "634bf2ecf30ae4428db1c1f83d76006d96fb66ea89642673ba0c1992c90d0064",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-09/positive/render-spec.json": "dd6a72414b815f6805376250fb3a2538bcb2d5c63fcccfc0ed5a56769dad779c",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-09/retreat/render-spec.json": "5ddd85ad12010db9a96b254695c9892e17c4b1354db45d237e7573c66d0de06c",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-09/counterflow/render-spec.json": "aa4e86bffab74450d6eeb076ab255ab63d478a2395e58532bd0ed31b01b345ac",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-09/return/render-spec.json": "e8306cda7a6d0598f2ffc10920e968a3b568fc5b29664cb204a7272799043de4",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-10/positive/render-spec.json": "245a74005aa3f4e50824277eff1445919607bde3b6d57e1f7c6a6a0944e06f1c",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-10/retreat/render-spec.json": "18cdaa418cafee3941c56d837f2c12827317678bf42eab0fa9acb5382b15c8b0",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-10/counterflow/render-spec.json": "db64cbebd1d1edcf38478878ba0097b15795126ea7b2256cfb834a9b3273daae",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-10/return/render-spec.json": "3fa0f67802be56e9a117165959598f2cc091b14ba7fec42a9c5ccb81b63fa218",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-11/positive/render-spec.json": "c3b87ca1d436a4ab09837b693ea62e8de2469374ca7efd108c3e4cc9d87ec9d4",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-11/retreat/render-spec.json": "fd25a682fdb3b2bb01300b150a2270e5990cc808c1b5a885fc76a19805d85d13",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-11/counterflow/render-spec.json": "15de66799b692a0ba9923ea9b84234f47c12c986418635a0ea797fcba4f9b2fe",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-11/return/render-spec.json": "bf4a49cc3ed7ffc32f1c9853f12a975503b57824c88f5767bc4d90123e5b3359",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-negative-00/negative/render-spec.json": "aefb246af3a86a105bac91f0a2d325e61a380f19f77af085a37d602d7dc88291",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-negative-01/negative/render-spec.json": "293251349e9dd7c816fa9a1f70f7ef339c1c264ad1fb2178aad8d879b7fa9991",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-negative-02/negative/render-spec.json": "9120d96b4f296353a0eb8997f8a9223cd6dd12d74481d88f18f30140b9526d0c",
+      "pipeline/passage/experiment/outcome_reward/output/long-v1/final-specs/long-final-negative-03/negative/render-spec.json": "ca0c0f0a17d9081983e22e04f68d635efa9e1ed4608b5a5318ceb297c6afadbe"
+    }
+  }
+}
