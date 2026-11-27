@@ -763,7 +763,7 @@ def train_arm(
         if physical_time
         else SceneCrossingDirectionalModel()
     )
-    if arm.get("init") == "p065":
+    if arm.get("init") == "p065" or arm.get("warm_start_p065", False):
         model.load_state_dict(p065_model.state_dict())
     exclusions = arm.get("input_exclusions", f["input_exclusions"])
     apply_input_exclusions(model, exclusions)
