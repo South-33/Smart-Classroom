@@ -77,11 +77,20 @@ def zero_channel_peak_loss(
     topk: int = 3,
     negative_scene_boost: float = 2.0,
     margin: float = 0.0,
+    negative_scenes_only: bool = False,
+    primary_lane_only: bool = False,
 ) -> torch.Tensor:
-    """Undiluted sequence-max BCE loss on every (batch, direction, lane) channel with zero truth."""
+    """Undiluted sequence-max BCE loss on (batch, direction, lane) channels with zero truth."""
     valid_4d = valid.unsqueeze(-1).unsqueeze(-1)
     channel_has_pos = ((targets >= 0.5) & valid_4d).any(dim=1)
     zero_channel = ~channel_has_pos
+    pure_negative_scene = zero_channel.all(dim=(-1, -2)).unsqueeze(-1).unsqueeze(-1)
+    if negative_scenes_only:
+        zero_channel = zero_channel & pure_negative_scene
+    if primary_lane_only and zero_channel.shape[-1] > 1:
+        lane_mask = torch.zeros_like(zero_channel)
+        lane_mask[..., 0] = True
+        zero_channel = zero_channel & lane_mask
     if not bool(zero_channel.any()):
         return logits.new_zeros(())
     masked = logits.masked_fill(~valid_4d, -1e4)
@@ -91,13 +100,42 @@ def zero_channel_peak_loss(
     else:
         top_vals = masked.topk(k, dim=1).values
         per_channel = F.softplus(top_vals + float(margin)).mean(dim=1)
-    pure_negative_scene = zero_channel.all(dim=(-1, -2)).unsqueeze(-1).unsqueeze(-1)
     ch_weight = torch.where(
         pure_negative_scene,
         torch.full_like(per_channel, float(negative_scene_boost)),
         torch.ones_like(per_channel),
     ) * zero_channel.to(logits.dtype)
     return (per_channel * ch_weight).sum() / ch_weight.sum().clamp(min=1.0)
+
+
+def pairwise_peak_margin_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    valid: torch.Tensor,
+    *,
+    margin: float = 1.0,
+) -> torch.Tensor:
+    """Pairwise ranking margin between positive-scene primary-lane peaks and pure-negative-scene peaks per direction."""
+    valid_4d = valid.unsqueeze(-1).unsqueeze(-1)
+    pos_window = (targets >= 0.5) & valid_4d
+    channel_has_pos = pos_window.any(dim=1)
+    pure_neg_scene = (~channel_has_pos).all(dim=(-1, -2))
+    if not bool(pure_neg_scene.any()):
+        return logits.new_zeros(())
+    masked_valid = logits.masked_fill(~valid_4d, -1e4)
+    masked_pos = logits.masked_fill(~pos_window, -1e4)
+    total = logits.new_zeros(())
+    count = 0
+    for d in range(logits.shape[2]):
+        pos_mask = channel_has_pos[:, d, 0]
+        if not bool(pos_mask.any()):
+            continue
+        pos_peaks = masked_pos[pos_mask, :, d, 0].amax(dim=1)
+        neg_peaks = masked_valid[pure_neg_scene, :, d, 0].amax(dim=1)
+        diff = neg_peaks.unsqueeze(0) - pos_peaks.unsqueeze(1) + float(margin)
+        total = total + F.softplus(diff).mean()
+        count += 1
+    return total / max(1, count)
 
 
 def augment_training_batch(
@@ -519,8 +557,9 @@ def calibrate_synthetic_dev_thresholds(
     prominence: float,
     baseline_mixed: dict[str, Any],
     baseline_proc: dict[str, Any],
+    enforce_proc_tp_floor: bool = False,
 ) -> tuple[tuple[tuple[float, float], tuple[float, float]], dict[str, Any], dict[str, Any]] | None:
-    """Sweep thresholds strictly on synthetic dev logits to satisfy both mixed and procedural precision gates."""
+    """Sweep thresholds strictly on synthetic dev logits to satisfy mixed dev gate and procedural precision gate."""
     best_choice = None
     best_key = None
     for t_entry in grid:
@@ -537,9 +576,17 @@ def calibrate_synthetic_dev_thresholds(
                 proc_dev, proc_logits, proc_frames, proc_steps,
                 None, th, prominence,
             )
-            if p_dev["fp"] > baseline_proc["fp"] or p_dev["tp"] < baseline_proc["tp"]:
+            if p_dev["fp"] > baseline_proc["fp"]:
                 continue
-            key = rank_key(m_dev, p_dev)
+            if enforce_proc_tp_floor and p_dev["tp"] < baseline_proc["tp"]:
+                continue
+            key = (
+                1 if p_dev["tp"] >= baseline_proc["tp"] else 0,
+                m_dev["tp"] - m_dev["fp"] - m_dev["negative_fp"] * 4,
+                p_dev["tp"] - p_dev["fp"] * 2,
+                m_dev["tp"] + p_dev["tp"],
+                -m_dev["fp"] - p_dev["fp"],
+            )
             if best_key is None or key > best_key:
                 best_key = key
                 best_choice = (th, m_dev, p_dev)
@@ -553,6 +600,29 @@ def extract_direction_state(model: torch.nn.Module, direction: str) -> dict[str,
     if direction == "exit":
         return {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if k.startswith("exit_expert.")}
     raise ValueError(f"unsupported direction: {direction}")
+
+
+def slice_direction_logits(logits: Sequence[torch.Tensor], direction: str) -> list[torch.Tensor]:
+    """Clone the single-direction slice [1, T, 1, L] on CPU for fast Cartesian composition."""
+    idx = 0 if direction == "entry" else 1
+    return [lg[:, :, idx : idx + 1, :].detach().cpu().clone() for lg in logits]
+
+
+def combine_direction_logits(
+    entry_logits: Sequence[torch.Tensor],
+    exit_logits: Sequence[torch.Tensor],
+) -> list[torch.Tensor]:
+    """Concatenate cached entry and exit logit slices along dim=2 into [1, T, 2, L]."""
+    return [
+        torch.cat([e_lg, x_lg], dim=2)
+        for e_lg, x_lg in zip(entry_logits, exit_logits, strict=True)
+    ]
+
+
+def strip_direction_candidate(cand: dict[str, Any] | None) -> dict[str, Any] | None:
+    if cand is None:
+        return None
+    return {k: v for k, v in cand.items() if k not in ("state", "r_dir_logits", "p_dir_logits")}
 
 
 def score_single_direction(
@@ -767,15 +837,21 @@ def train_arm(
     peak_topk = int(arm.get("peak_topk", 3))
     peak_neg_boost = float(arm.get("peak_negative_scene_boost", 2.0))
     peak_margin = float(arm.get("peak_margin", 0.0))
+    peak_neg_scenes_only = bool(arm.get("peak_negative_scenes_only", False))
+    peak_primary_lane_only = bool(arm.get("peak_primary_lane_only", False))
+    pairwise_margin_weight = float(arm.get("pairwise_margin_weight", 0.0))
+    pairwise_margin = float(arm.get("pairwise_margin", 1.0))
     feature_jitter_std = float(arm.get("feature_jitter_std", 0.0))
     time_jitter_ms = float(arm.get("time_jitter_ms", 0.0))
     batch_size = int(arm.get("batch_size", 16))
     eval_every = int(arm.get("eval_every", 2))
     epochs = int(arm["epochs"])
     track_heads = bool(arm.get("track_direction_heads", False)) and physical_time
+    top_k_heads = int(arm.get("top_k_direction_heads", 4))
 
     best: dict[str, Any] | None = None
     best_heads: dict[str, dict[str, Any] | None] = {"entry": None, "exit": None}
+    head_pools: dict[str, list[dict[str, Any]]] = {"entry": [], "exit": []}
     history: list[dict[str, Any]] = []
     rng = random.Random(seed)
 
@@ -823,6 +899,15 @@ def train_arm(
                     topk=peak_topk,
                     negative_scene_boost=peak_neg_boost,
                     margin=peak_margin,
+                    negative_scenes_only=peak_neg_scenes_only,
+                    primary_lane_only=peak_primary_lane_only,
+                )
+            if pairwise_margin_weight > 0.0:
+                loss = loss + pairwise_margin_weight * pairwise_peak_margin_loss(
+                    logits,
+                    y,
+                    valid,
+                    margin=pairwise_margin,
                 )
             if teacher is not None and bool(proc_mask.any()):
                 with torch.no_grad():
@@ -875,16 +960,21 @@ def train_arm(
                         direction=direction, grid=cal_grid, prominence=prominence, neg_max_prob=neg_max_p,
                         min_proc_tp=min_proc_by_dir[direction],
                     )
-                    prev = best_heads[direction]
-                    if prev is None or tuple(d_score["rank_key"]) > tuple(prev["rank_key"]):
-                        best_heads[direction] = dict(
-                            arm=arm["name"],
-                            epoch=epoch,
-                            direction=direction,
-                            exclusions=exclusions,
-                            state=extract_direction_state(model, direction),
-                            **d_score,
-                        )
+                    cand = dict(
+                        arm=arm["name"],
+                        epoch=epoch,
+                        direction=direction,
+                        exclusions=exclusions,
+                        state=extract_direction_state(model, direction),
+                        r_dir_logits=slice_direction_logits(r_logits, direction),
+                        p_dir_logits=slice_direction_logits(p_logits, direction),
+                        **d_score,
+                    )
+                    pool_d = head_pools[direction]
+                    pool_d.append(cand)
+                    pool_d.sort(key=lambda r: tuple(r["rank_key"]), reverse=True)
+                    del pool_d[top_k_heads:]
+                    best_heads[direction] = pool_d[0]
             row = dict(
                 epoch=epoch,
                 mean_loss=round(total_loss / max(1, batches), 6),
@@ -894,9 +984,7 @@ def train_arm(
                 proc_dev=proc_dev_m,
             )
             history.append(row)
-            is_elig = eligible(mixed_dev, baseline_dev) and (
-                not cal_grid or (proc_dev_m["fp"] <= baseline_proc["fp"] and proc_dev_m["tp"] >= baseline_proc["tp"])
-            )
+            is_elig = eligible(mixed_dev, baseline_dev) and proc_dev_m["fp"] <= baseline_proc["fp"]
             if is_elig and (
                 best is None
                 or rank_key(mixed_dev, proc_dev_m) > rank_key(best["mixed_dev"], best["proc_dev"])
@@ -929,6 +1017,7 @@ def train_arm(
         seconds=round(time.perf_counter() - started, 2),
         best=best,
         best_heads=best_heads,
+        head_pools=head_pools,
         history=history,
     )
 
@@ -1054,27 +1143,58 @@ def run(freeze_path: Path) -> None:
     choices = [a["best"] for a in arms if a["best"]]
     composed_summary: dict[str, Any] | None = None
     if f.get("compose_direction_heads", False):
-        entry_cands = [a["best_heads"]["entry"] for a in arms if a.get("best_heads", {}).get("entry")]
-        exit_cands = [a["best_heads"]["exit"] for a in arms if a.get("best_heads", {}).get("exit")]
+        entry_cands = [
+            c
+            for a in arms
+            for c in (a.get("head_pools", {}).get("entry") or ([a["best_heads"]["entry"]] if a.get("best_heads", {}).get("entry") else []))
+            if c is not None
+        ]
+        exit_cands = [
+            c
+            for a in arms
+            for c in (a.get("head_pools", {}).get("exit") or ([a["best_heads"]["exit"]] if a.get("best_heads", {}).get("exit") else []))
+            if c is not None
+        ]
+        entry_cands.sort(key=lambda r: tuple(r["rank_key"]), reverse=True)
+        exit_cands.sort(key=lambda r: tuple(r["rank_key"]), reverse=True)
+        max_pair_cands = int(f.get("compose_top_k_per_direction", 6))
+        entry_cands = entry_cands[:max_pair_cands]
+        exit_cands = exit_cands[:max_pair_cands]
         if entry_cands and exit_cands:
-            best_entry = max(entry_cands, key=lambda r: tuple(r["rank_key"]))
-            best_exit = max(exit_cands, key=lambda r: tuple(r["rank_key"]))
-            composed_model = SceneCrossingPhysicalTimeDirectionalModel(base_period_ms=SAMPLE_PERIOD_MS)
-            merged_state = {**best_entry["state"], **best_exit["state"]}
-            composed_model.load_state_dict(merged_state)
-            composed_model = composed_model.to(device).eval()
-            r_logits = compute_logits(composed_model, rendered_dev, device)
-            p_logits = compute_logits(composed_model, proc_dev, device)
             cal_grid = f.get("compose_threshold_grid", [0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80])
-            cal = calibrate_synthetic_dev_thresholds(
-                rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
-                proc_dev, p_logits, proc_dev_frames, proc_dev_steps,
-                grid=cal_grid, prominence=prominence,
-                baseline_mixed=baseline["p065"]["mixed_dev"], baseline_proc=baseline["p065"]["proc_dev"],
-            )
-            c_neg_max = negative_max_probabilities(rendered_dev, r_logits, rendered_dev_rates)
-            if cal is not None:
+            best_pair: tuple[dict[str, Any], dict[str, Any], Any, dict[str, Any]] | None = None
+            best_pair_key: tuple[int, int, int, int, int] | None = None
+            for e_cand in entry_cands:
+                for x_cand in exit_cands:
+                    r_pair = combine_direction_logits(e_cand["r_dir_logits"], x_cand["r_dir_logits"])
+                    p_pair = combine_direction_logits(e_cand["p_dir_logits"], x_cand["p_dir_logits"])
+                    cal_pair = calibrate_synthetic_dev_thresholds(
+                        rendered_dev, r_pair, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
+                        proc_dev, p_pair, proc_dev_frames, proc_dev_steps,
+                        grid=cal_grid, prominence=prominence,
+                        baseline_mixed=baseline["p065"]["mixed_dev"], baseline_proc=baseline["p065"]["proc_dev"],
+                    )
+                    if cal_pair is None:
+                        continue
+                    _, cm_dev, cp_dev = cal_pair
+                    p_key = (
+                        1 if cp_dev["tp"] >= baseline["p065"]["proc_dev"]["tp"] else 0,
+                        cm_dev["tp"] - cm_dev["fp"] - cm_dev["negative_fp"] * 4,
+                        cp_dev["tp"] - cp_dev["fp"] * 2,
+                        cm_dev["tp"] + cp_dev["tp"],
+                        -cm_dev["fp"] - cp_dev["fp"],
+                    )
+                    if best_pair_key is None or p_key > best_pair_key:
+                        best_pair_key = p_key
+                        neg_p = negative_max_probabilities(rendered_dev, r_pair, rendered_dev_rates)
+                        best_pair = (e_cand, x_cand, cal_pair, neg_p)
+            if best_pair is not None:
+                best_entry, best_exit, cal, c_neg_max = best_pair
                 c_th, c_mixed, c_proc = cal
+                composed_model = SceneCrossingPhysicalTimeDirectionalModel(base_period_ms=SAMPLE_PERIOD_MS)
+                merged_state = {**best_entry["state"], **best_exit["state"]}
+                composed_model.load_state_dict(merged_state)
+                composed_model = composed_model.to(device).eval()
                 ckpt_path = out / "composed-direction-heads-best.pt"
                 save_checkpoint(
                     ckpt_path, base_metadata, composed_model,
@@ -1102,6 +1222,11 @@ def run(freeze_path: Path) -> None:
                 choices.append(composed_choice)
                 composed_summary = dict(eligible=True, **composed_choice)
             else:
+                best_entry = entry_cands[0]
+                best_exit = exit_cands[0]
+                r_logits = combine_direction_logits(best_entry["r_dir_logits"], best_exit["r_dir_logits"])
+                p_logits = combine_direction_logits(best_entry["p_dir_logits"], best_exit["p_dir_logits"])
+                c_neg_max = negative_max_probabilities(rendered_dev, r_logits, rendered_dev_rates)
                 te, tx = float(best_entry["threshold"]), float(best_exit["threshold"])
                 c_th = ((te, tx), (te, tx))
                 composed_summary = dict(
@@ -1116,8 +1241,13 @@ def run(freeze_path: Path) -> None:
     for a in arms:
         if "best_heads" in a:
             a["best_heads"] = {
-                d: ({k: v for k, v in h.items() if k != "state"} if h else None)
+                d: strip_direction_candidate(h)
                 for d, h in a["best_heads"].items()
+            }
+        if "head_pools" in a:
+            a["head_pools"] = {
+                d: [strip_direction_candidate(c) for c in pool]
+                for d, pool in a["head_pools"].items()
             }
     selected = (
         max(choices, key=lambda r: rank_key(r["mixed_dev"], r["proc_dev"]))

@@ -9,9 +9,12 @@ from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     augment_training_batch,
     build_bilateral_retreat_negatives,
     build_deep_retreat_negatives,
+    combine_direction_logits,
     eligible,
     extract_direction_state,
+    pairwise_peak_margin_loss,
     rank_key,
+    slice_direction_logits,
     zero_channel_peak_loss,
 )
 from pipeline.passage.scene_crossing import (
@@ -129,3 +132,53 @@ def test_decoder_per_lane_thresholds_separate_entry_and_exit() -> None:
     x_ev = [ev for ts, probs in frames for ev in dec_exit_only.observe_probabilities(ts, probs)]
     assert [ev.direction for ev in e_ev] == ["entry"]
     assert [ev.direction for ev in x_ev] == ["exit"]
+
+
+def test_zero_channel_peak_loss_negative_scenes_only_spares_positive_scene_overflow_lane() -> None:
+    logits = torch.full((2, 8, 2, 2), -2.0, requires_grad=True)
+    targets = torch.zeros((2, 8, 2, 2))
+    valid = torch.ones((2, 8), dtype=torch.bool)
+    # Scene 0 has a positive entry on primary lane 0 -> overflow lane 1 and exit lane 0 have zero truth
+    targets[0, 3, 0, 0] = 1.0
+    with torch.no_grad():
+        logits[0, 3, 0, 1] = 2.5
+        logits[0, 3, 1, 0] = 2.5
+        # Scene 1 is pure negative
+        logits[1, 4, 0, 0] = 2.5
+        logits[1, 4, 0, 1] = 2.5
+    loss = zero_channel_peak_loss(
+        logits, targets, valid,
+        topk=2, negative_scenes_only=True, primary_lane_only=True,
+    )
+    loss.backward()
+    # Positive scene 0 receives zero gradient across all channels/lanes
+    assert float(logits.grad[0].abs().sum()) == 0.0
+    # Pure negative scene 1 receives gradient on primary lane 0, but zero on overflow lane 1
+    assert float(logits.grad[1, 4, 0, 0]) > 0.0
+    assert float(logits.grad[1, :, :, 1].abs().sum()) == 0.0
+
+
+def test_pairwise_peak_margin_loss_separates_pos_from_pure_neg_peaks() -> None:
+    logits = torch.full((2, 6, 2, 2), -3.0, requires_grad=True)
+    targets = torch.zeros((2, 6, 2, 2))
+    valid = torch.ones((2, 6), dtype=torch.bool)
+    targets[0, 2, 0, 0] = 1.0
+    with torch.no_grad():
+        logits[0, 2, 0, 0] = 0.2
+        logits[1, 3, 0, 0] = 0.5
+    loss = pairwise_peak_margin_loss(logits, targets, valid, margin=1.0)
+    loss.backward()
+    # Positive peak should be pushed up (negative gradient) and negative peak pushed down (positive gradient)
+    assert float(logits.grad[0, 2, 0, 0]) < 0.0
+    assert float(logits.grad[1, 3, 0, 0]) > 0.0
+
+
+def test_slice_and_combine_direction_logits_roundtrip() -> None:
+    lg_a = [torch.randn((1, 5, 2, 2)), torch.randn((1, 7, 2, 2))]
+    lg_b = [torch.randn((1, 5, 2, 2)), torch.randn((1, 7, 2, 2))]
+    e_slice = slice_direction_logits(lg_a, "entry")
+    x_slice = slice_direction_logits(lg_b, "exit")
+    combined = combine_direction_logits(e_slice, x_slice)
+    for c, a, b in zip(combined, lg_a, lg_b, strict=True):
+        assert torch.allclose(c[:, :, 0, :], a[:, :, 0, :])
+        assert torch.allclose(c[:, :, 1, :], b[:, :, 1, :])
