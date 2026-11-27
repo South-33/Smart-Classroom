@@ -8,9 +8,10 @@ from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     apply_input_exclusions,
     augment_training_batch,
     build_bilateral_retreat_negatives,
+    build_deep_retreat_negatives,
     eligible,
+    extract_direction_state,
     rank_key,
-    positive_event_peak_loss,
     zero_channel_peak_loss,
 )
 from pipeline.passage.scene_crossing import SceneCrossingPhysicalTimeDirectionalModel
@@ -83,12 +84,34 @@ def test_augment_training_batch_preserves_masked_slots_and_monotonic_time() -> N
     assert bool((ts2[:, 1:] >= ts2[:, :-1]).all())
 
 
-def test_positive_event_peak_loss_targets_only_positive_channels() -> None:
-    logits = torch.zeros((2, 10, 2, 2), requires_grad=True)
-    targets = torch.zeros((2, 10, 2, 2))
-    valid = torch.ones((2, 10), dtype=torch.bool)
-    targets[0, 4, 0, 0] = 1.0
-    loss = positive_event_peak_loss(logits, targets, valid, margin=1.5)
-    loss.backward()
-    assert float(logits.grad[0, 4, 0, 0]) < 0.0
-    assert float(logits.grad[1].abs().sum()) == 0.0
+def test_build_deep_retreat_negatives_are_zero_truth_multi_fps() -> None:
+    exs = build_deep_retreat_negatives(count_per_fps=4, fps_values=(8.0, 15.0), base_seed=321)
+    assert len(exs) == 8
+    assert all(len(ex.truth_events) == 0 for ex in exs)
+    assert all(int(ex.people_mask.sum()) > 0 for ex in exs)
+    dts_8 = float(exs[0].timestamps_ms[1] - exs[0].timestamps_ms[0])
+    dts_15 = float(exs[4].timestamps_ms[1] - exs[4].timestamps_ms[0])
+    assert dts_8 > dts_15 + 20.0
+
+
+def test_extract_direction_state_composes_disjoint_heads_identically() -> None:
+    m_a = SceneCrossingPhysicalTimeDirectionalModel()
+    m_b = SceneCrossingPhysicalTimeDirectionalModel()
+    with torch.no_grad():
+        for p in m_b.parameters():
+            p.add_(0.25)
+    e_state = extract_direction_state(m_a, "entry")
+    x_state = extract_direction_state(m_b, "exit")
+    assert set(e_state).isdisjoint(set(x_state))
+    composed = SceneCrossingPhysicalTimeDirectionalModel()
+    composed.load_state_dict({**e_state, **x_state})
+    p = torch.randn((1, 8, 2, 4, composed.person[0].in_features))
+    pm = torch.ones((1, 8, 2, 4), dtype=torch.bool)
+    cm = torch.ones((1, 8, 2, 4), dtype=torch.float32)
+    ts = torch.arange(8, dtype=torch.float32).unsqueeze(0) * 125.0
+    with torch.no_grad():
+        out_c = composed(p, pm, cm, timestamps_ms=ts)
+        out_a = m_a(p, pm, cm, timestamps_ms=ts)
+        out_b = m_b(p, pm, cm, timestamps_ms=ts)
+    assert torch.allclose(out_c[:, :, 0, :], out_a[:, :, 0, :], atol=1e-6)
+    assert torch.allclose(out_c[:, :, 1, :], out_b[:, :, 1, :], atol=1e-6)

@@ -30,10 +30,12 @@ from pipeline.passage.scene_crossing import (
     load_scene_crossing_checkpoint,
 )
 from pipeline.passage.training import scene_crossing as training
+from pipeline.passage.training.curriculum import CurriculumWorld
 from pipeline.passage.training.failure_reconstruction import generate_family, load_family_specs
 from pipeline.passage.training.runtime_replay import replay_runtime_tape, settled_events_from_snapshot
 from pipeline.passage.training.source_binding import sha256_file
 from pipeline.passage.training.train import TruthEvent, _match_events_to_truth
+from pipeline.passage.training.worlds import Actor, CrowdedWorld, Scene
 
 
 def eligible(metrics: dict[str, Any], baseline: dict[str, Any]) -> bool:
@@ -95,26 +97,6 @@ def zero_channel_peak_loss(
         torch.ones_like(per_channel),
     ) * zero_channel.to(logits.dtype)
     return (per_channel * ch_weight).sum() / ch_weight.sum().clamp(min=1.0)
-
-
-def positive_event_peak_loss(
-    logits: torch.Tensor,
-    targets: torch.Tensor,
-    valid: torch.Tensor,
-    *,
-    margin: float = 1.5,
-) -> torch.Tensor:
-    """Undiluted sequence-level positive peak margin loss on channels containing a truth event."""
-    valid_4d = valid.unsqueeze(-1).unsqueeze(-1)
-    pos_window = (targets >= 0.5) & valid_4d
-    channel_has_pos = pos_window.any(dim=1)
-    if not bool(channel_has_pos.any()):
-        return logits.new_zeros(())
-    masked = logits.masked_fill(~pos_window, -1e4)
-    peak_logit = masked.amax(dim=1)
-    per_channel = F.softplus(-(peak_logit - float(margin)))
-    mask_f = channel_has_pos.to(logits.dtype)
-    return (per_channel * mask_f).sum() / mask_f.sum().clamp(min=1.0)
 
 
 def augment_training_batch(
@@ -236,6 +218,129 @@ def build_bilateral_retreat_negatives(
             )
             if ex.truth_events:
                 raise ValueError(f"bilateral retreat negative produced truth events: {ex.world_id}")
+            examples.append(ex)
+    return examples
+
+
+def _deep_retreat_trajectory(
+    x: float,
+    y_far: float,
+    y_apex: float,
+    *,
+    apex_frac: float = 0.50,
+    pause_frac: float = 0.04,
+    dx: float = 0.0,
+) -> tuple[tuple[float, float, float], ...]:
+    f1 = max(0.22, min(0.74, apex_frac - pause_frac * 0.5))
+    f2 = max(f1 + 0.01, min(0.78, apex_frac + pause_frac * 0.5))
+    return (
+        (0.0, x, y_far),
+        (f1 * 0.5, x + dx * 0.5, (y_far + y_apex) * 0.5),
+        (f1, x + dx, y_apex),
+        (f2, x + dx, y_apex),
+        (f2 + (1.0 - f2) * 0.5, x + dx * 0.5, (y_far + y_apex) * 0.5),
+        (1.0, x, y_far),
+    )
+
+
+def build_deep_retreat_negatives(
+    *,
+    count_per_fps: int,
+    fps_values: Sequence[float],
+    base_seed: int,
+) -> list[training.SceneCrossingExample]:
+    """Generate purely synthetic multi-FPS deep-threshold (+/-0.06..0.22m) retreat negatives."""
+    if count_per_fps < 1:
+        return []
+    scene = Scene()
+    examples: list[training.SceneCrossingExample] = []
+    for fps_idx, fps in enumerate(fps_values):
+        rng = random.Random(int(base_seed) + fps_idx * 9973 + int(round(float(fps) * 100)))
+        for idx in range(int(count_per_fps)):
+            seed = rng.randrange(1, 2**31 - 1)
+            mode = idx % 4  # 0,1: simultaneous bilateral; 2: staggered bilateral; 3: single-sided deep
+            actors: list[Actor] = []
+            dur_base = rng.uniform(5500.0, 9200.0)
+            start_base = rng.uniform(200.0, 1400.0)
+            apex_frac = rng.uniform(0.42, 0.58)
+            include_hall = mode != 3 or (idx % 8 == 3)
+            include_inside = mode != 3 or (idx % 8 == 7)
+            if include_hall:
+                hx = rng.uniform(1.88, 2.82)
+                hy_far = rng.uniform(-1.65, -1.25)
+                hy_apex = rng.uniform(-0.22, -0.06)
+                h_start = start_base + rng.uniform(-150.0, 150.0)
+                h_end = h_start + dur_base + rng.uniform(-250.0, 250.0)
+                h_pause = rng.uniform(0.01, 0.08)
+                h_dx = rng.uniform(-0.08, 0.08)
+                actors.append(
+                    Actor(
+                        actor_id="hall_deep_retreat",
+                        scenario="goal_walk",
+                        x=hx,
+                        height=rng.uniform(1.42, 1.92),
+                        start_ms=max(0.0, h_start),
+                        end_ms=max(h_start + 2500.0, h_end),
+                        floor_trajectory=_deep_retreat_trajectory(
+                            hx, hy_far, hy_apex, apex_frac=apex_frac, pause_frac=h_pause, dx=h_dx
+                        ),
+                    )
+                )
+            if include_inside:
+                ix = rng.uniform(1.88, 2.82)
+                iy_far = rng.uniform(1.25, 1.65)
+                iy_apex = rng.uniform(0.06, 0.22)
+                offset = rng.uniform(-250.0, 250.0) if mode in (0, 1) else rng.uniform(350.0, 1150.0) * rng.choice((-1.0, 1.0))
+                i_start = max(0.0, start_base + offset)
+                i_end = i_start + dur_base + rng.uniform(-250.0, 250.0)
+                i_pause = rng.uniform(0.01, 0.08)
+                i_dx = rng.uniform(-0.08, 0.08)
+                actors.append(
+                    Actor(
+                        actor_id="inside_deep_retreat",
+                        scenario="goal_walk",
+                        x=ix,
+                        height=rng.uniform(1.42, 1.92),
+                        start_ms=i_start,
+                        end_ms=max(i_start + 2500.0, i_end),
+                        floor_trajectory=_deep_retreat_trajectory(
+                            ix, iy_far, iy_apex, apex_frac=apex_frac, pause_frac=i_pause, dx=i_dx
+                        ),
+                    )
+                )
+            for p_idx in range(rng.randint(1, 3)):
+                sc = "hall_passby" if (p_idx % 2 == 0) else "inside_passby"
+                p_start = rng.uniform(0.0, 2500.0)
+                actors.append(
+                    Actor(
+                        actor_id=f"{sc}_{p_idx}",
+                        scenario=sc,
+                        x=rng.uniform(1.50, 3.00),
+                        height=rng.uniform(1.45, 1.90),
+                        start_ms=p_start,
+                        end_ms=p_start + rng.uniform(3500.0, 7000.0),
+                    )
+                )
+            world = CrowdedWorld(
+                world_id=f"train:synthetic-deep-retreat-fps{int(round(float(fps)))}:{idx}:{seed}",
+                split="train",
+                seed=seed,
+                pattern="reconstruction",
+                actors=tuple(actors),
+                scene=scene,
+            )
+            item = CurriculumWorld(
+                family=f"reconstruction:synthetic-deep-retreat-fps{int(round(float(fps)))}",
+                world=world,
+                observation_options={"fps": float(fps)},
+            )
+            ex = training._example_for_item(
+                item,
+                supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
+                retain_retired_tracklets=False,
+            )
+            if ex.truth_events:
+                raise ValueError(f"deep retreat negative produced truth events: {ex.world_id}")
             examples.append(ex)
     return examples
 
@@ -422,6 +527,61 @@ def calibrate_synthetic_dev_thresholds(
     return best_choice
 
 
+def extract_direction_state(model: torch.nn.Module, direction: str) -> dict[str, torch.Tensor]:
+    """Clone the disjoint parameter subset belonging to entry or exit."""
+    if direction == "entry":
+        return {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if not k.startswith("exit_expert.")}
+    if direction == "exit":
+        return {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if k.startswith("exit_expert.")}
+    raise ValueError(f"unsupported direction: {direction}")
+
+
+def score_single_direction(
+    rendered_dev: Sequence[training.SceneCrossingExample],
+    rendered_logits: Sequence[torch.Tensor],
+    rendered_frames: Sequence[Any],
+    rendered_steps: Sequence[Any],
+    rendered_rates: Sequence[str],
+    proc_dev: Sequence[training.SceneCrossingExample],
+    proc_logits: Sequence[torch.Tensor],
+    proc_frames: Sequence[Any],
+    proc_steps: Sequence[Any],
+    *,
+    direction: str,
+    grid: Sequence[float],
+    prominence: float,
+    neg_max_prob: dict[str, dict[str, float]],
+) -> dict[str, Any]:
+    """Find the best synthetic-dev threshold and score for a single independent direction head."""
+    best_row: dict[str, Any] | None = None
+    best_key: tuple[int, int, int, int, int, float] | None = None
+    worst_neg = max(float(v.get(direction, 1.0)) for v in neg_max_prob.values()) if neg_max_prob else 1.0
+    for t in grid:
+        tf = float(t)
+        th = ((tf, tf), (1.01, 1.01)) if direction == "entry" else ((1.01, 1.01), (tf, tf))
+        m_dev = score_logits(
+            rendered_dev, rendered_logits, rendered_frames, rendered_steps,
+            rendered_rates, th, prominence,
+        )
+        p_dev = score_logits(
+            proc_dev, proc_logits, proc_frames, proc_steps,
+            None, th, prominence,
+        )
+        key = (
+            1 if m_dev["negative_fp"] == 0 else 0,
+            -m_dev["negative_fp"],
+            m_dev["tp"] - m_dev["fp"],
+            p_dev["tp"] - p_dev["fp"],
+            m_dev["tp"] + p_dev["tp"],
+            -worst_neg,
+        )
+        if best_key is None or key > best_key:
+            best_key = key
+            best_row = dict(threshold=tf, mixed_dev=m_dev, proc_dev=p_dev, worst_neg_prob=round(worst_neg, 4), rank_key=list(key))
+    assert best_row is not None
+    return best_row
+
+
 def save_checkpoint(
     path: Path,
     base_metadata: dict[str, Any],
@@ -545,6 +705,15 @@ def train_arm(
                 base_seed=seed + 101,
             )
             pool.extend((ex, False) for ex in bilat_examples)
+        deep_per_fps = int(arm.get("deep_retreat_per_fps", 0))
+        if deep_per_fps > 0:
+            deep_fps = tuple(float(v) for v in arm.get("deep_retreat_fps", (8.0, 12.0, 15.0, 20.0, 30.0)))
+            deep_examples = build_deep_retreat_negatives(
+                count_per_fps=deep_per_fps,
+                fps_values=deep_fps,
+                base_seed=seed + 307,
+            )
+            pool.extend((ex, False) for ex in deep_examples)
     else:
         pool = [(ex, False) for ex in rendered_balanced]
 
@@ -577,15 +746,15 @@ def train_arm(
     peak_topk = int(arm.get("peak_topk", 3))
     peak_neg_boost = float(arm.get("peak_negative_scene_boost", 2.0))
     peak_margin = float(arm.get("peak_margin", 0.0))
-    pos_peak_loss_weight = float(arm.get("pos_peak_loss_weight", 0.0))
-    pos_peak_margin = float(arm.get("pos_peak_margin", 1.5))
     feature_jitter_std = float(arm.get("feature_jitter_std", 0.0))
     time_jitter_ms = float(arm.get("time_jitter_ms", 0.0))
     batch_size = int(arm.get("batch_size", 16))
     eval_every = int(arm.get("eval_every", 2))
     epochs = int(arm["epochs"])
+    track_heads = bool(arm.get("track_direction_heads", False)) and physical_time
 
     best: dict[str, Any] | None = None
+    best_heads: dict[str, dict[str, Any] | None] = {"entry": None, "exit": None}
     history: list[dict[str, Any]] = []
     rng = random.Random(seed)
 
@@ -634,13 +803,6 @@ def train_arm(
                     negative_scene_boost=peak_neg_boost,
                     margin=peak_margin,
                 )
-            if pos_peak_loss_weight > 0.0:
-                loss = loss + pos_peak_loss_weight * positive_event_peak_loss(
-                    logits,
-                    y,
-                    valid,
-                    margin=pos_peak_margin,
-                )
             if teacher is not None and bool(proc_mask.any()):
                 with torch.no_grad():
                     t_logits = teacher(p, pm, cm, timestamps_ms=ts)
@@ -682,11 +844,29 @@ def train_arm(
                 )
                 if cal is not None:
                     used_thresholds, mixed_dev, proc_dev_m = cal
+            neg_max_p = negative_max_probabilities(rendered_dev, r_logits, rendered_dev_rates)
+            if track_heads and cal_grid:
+                for direction in ("entry", "exit"):
+                    d_score = score_single_direction(
+                        rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
+                        proc_dev, p_logits, proc_dev_frames, proc_dev_steps,
+                        direction=direction, grid=cal_grid, prominence=prominence, neg_max_prob=neg_max_p,
+                    )
+                    prev = best_heads[direction]
+                    if prev is None or tuple(d_score["rank_key"]) > tuple(prev["rank_key"]):
+                        best_heads[direction] = dict(
+                            arm=arm["name"],
+                            epoch=epoch,
+                            direction=direction,
+                            exclusions=exclusions,
+                            state=extract_direction_state(model, direction),
+                            **d_score,
+                        )
             row = dict(
                 epoch=epoch,
                 mean_loss=round(total_loss / max(1, batches), 6),
                 thresholds=[list(r) for r in used_thresholds],
-                neg_max_prob=negative_max_probabilities(rendered_dev, r_logits, rendered_dev_rates),
+                neg_max_prob=neg_max_p,
                 mixed_dev=mixed_dev,
                 proc_dev=proc_dev_m,
             )
@@ -725,6 +905,7 @@ def train_arm(
         arm=arm,
         seconds=round(time.perf_counter() - started, 2),
         best=best,
+        best_heads=best_heads,
         history=history,
     )
 
@@ -848,6 +1029,72 @@ def run(freeze_path: Path) -> None:
         for arm in f["arms"]
     ]
     choices = [a["best"] for a in arms if a["best"]]
+    composed_summary: dict[str, Any] | None = None
+    if f.get("compose_direction_heads", False):
+        entry_cands = [a["best_heads"]["entry"] for a in arms if a.get("best_heads", {}).get("entry")]
+        exit_cands = [a["best_heads"]["exit"] for a in arms if a.get("best_heads", {}).get("exit")]
+        if entry_cands and exit_cands:
+            best_entry = max(entry_cands, key=lambda r: tuple(r["rank_key"]))
+            best_exit = max(exit_cands, key=lambda r: tuple(r["rank_key"]))
+            composed_model = SceneCrossingPhysicalTimeDirectionalModel(base_period_ms=SAMPLE_PERIOD_MS)
+            merged_state = {**best_entry["state"], **best_exit["state"]}
+            composed_model.load_state_dict(merged_state)
+            composed_model = composed_model.to(device).eval()
+            r_logits = compute_logits(composed_model, rendered_dev, device)
+            p_logits = compute_logits(composed_model, proc_dev, device)
+            cal_grid = f.get("compose_threshold_grid", [0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80])
+            cal = calibrate_synthetic_dev_thresholds(
+                rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates,
+                proc_dev, p_logits, proc_dev_frames, proc_dev_steps,
+                grid=cal_grid, prominence=prominence,
+                baseline_mixed=baseline["p065"]["mixed_dev"], baseline_proc=baseline["p065"]["proc_dev"],
+            )
+            c_neg_max = negative_max_probabilities(rendered_dev, r_logits, rendered_dev_rates)
+            if cal is not None:
+                c_th, c_mixed, c_proc = cal
+                ckpt_path = out / "composed-direction-heads-best.pt"
+                save_checkpoint(
+                    ckpt_path, base_metadata, composed_model,
+                    physical_time=True, freeze_sha=freeze_sha,
+                    stage=dict(
+                        arm="composed-direction-heads",
+                        entry_source=f"{best_entry['arm']}@ep{best_entry['epoch']}",
+                        exit_source=f"{best_exit['arm']}@ep{best_exit['epoch']}",
+                    ),
+                    thresholds=c_th,
+                )
+                composed_choice = dict(
+                    arm="composed-direction-heads",
+                    epoch=0,
+                    entry_source=dict(arm=best_entry["arm"], epoch=best_entry["epoch"], threshold=best_entry["threshold"]),
+                    exit_source=dict(arm=best_exit["arm"], epoch=best_exit["epoch"], threshold=best_exit["threshold"]),
+                    physical_time=True,
+                    thresholds=[list(r) for r in c_th],
+                    neg_max_prob=c_neg_max,
+                    mixed_dev=c_mixed,
+                    proc_dev=c_proc,
+                    model_path=ckpt_path.as_posix(),
+                    model_sha256=sha256_file(ckpt_path),
+                )
+                choices.append(composed_choice)
+                composed_summary = dict(eligible=True, **composed_choice)
+            else:
+                c_th = ((best_entry["threshold"], best_entry["threshold"]), (best_exit["threshold"], best_exit["threshold"]))
+                composed_summary = dict(
+                    eligible=False,
+                    entry_source=dict(arm=best_entry["arm"], epoch=best_entry["epoch"], threshold=best_entry["threshold"], mixed_dev=best_entry["mixed_dev"], proc_dev=best_entry["proc_dev"]),
+                    exit_source=dict(arm=best_exit["arm"], epoch=best_exit["epoch"], threshold=best_exit["threshold"], mixed_dev=best_exit["mixed_dev"], proc_dev=best_exit["proc_dev"]),
+                    thresholds=[list(r) for r in c_th],
+                    neg_max_prob=c_neg_max,
+                    mixed_dev=score_logits(rendered_dev, r_logits, rendered_dev_frames, rendered_dev_steps, rendered_dev_rates, c_th, prominence),
+                    proc_dev=score_logits(proc_dev, p_logits, proc_dev_frames, proc_dev_steps, None, c_th, prominence),
+                )
+    for a in arms:
+        if "best_heads" in a:
+            a["best_heads"] = {
+                d: ({k: v for k, v in h.items() if k != "state"} if h else None)
+                for d, h in a["best_heads"].items()
+            }
     selected = (
         max(choices, key=lambda r: rank_key(r["mixed_dev"], r["proc_dev"]))
         if choices
@@ -863,6 +1110,7 @@ def run(freeze_path: Path) -> None:
         bindings=f["bindings"],
         baseline=baseline,
         arms=arms,
+        composed=composed_summary,
         selected=selected,
         decision="development_gate_passed" if selected else "no_development_winner",
         compute=hardware,
