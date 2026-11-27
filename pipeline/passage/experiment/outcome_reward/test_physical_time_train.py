@@ -6,6 +6,7 @@ import torch
 
 from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     apply_input_exclusions,
+    augment_training_batch,
     build_bilateral_retreat_negatives,
     eligible,
     rank_key,
@@ -67,3 +68,15 @@ def test_build_bilateral_retreat_negatives_are_zero_truth_multi_fps() -> None:
     assert all(len(ex.truth_events) == 0 for ex in exs)
     dts = [float(ex.timestamps_ms[1] - ex.timestamps_ms[0]) for ex in exs]
     assert dts[0] > dts[1] + 20.0
+
+
+def test_augment_training_batch_preserves_masked_slots_and_monotonic_time() -> None:
+    p = torch.zeros((2, 12, 2, 4, 68))
+    pm = torch.zeros((2, 12, 2, 4), dtype=torch.bool)
+    pm[0, :8, 0, 0] = True
+    ts = torch.arange(12, dtype=torch.float32).unsqueeze(0).repeat(2, 1) * 100.0
+    v = torch.ones((2, 12), dtype=torch.bool)
+    p2, ts2 = augment_training_batch(p, pm, ts, v, feature_jitter_std=0.02, time_jitter_ms=10.0)
+    assert float(p2[~pm].abs().sum()) == 0.0
+    assert float(p2[0, :8, 0, 0, :6].abs().sum()) > 0.0
+    assert bool((ts2[:, 1:] >= ts2[:, :-1]).all())

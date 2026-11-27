@@ -73,6 +73,7 @@ def zero_channel_peak_loss(
     *,
     topk: int = 3,
     negative_scene_boost: float = 2.0,
+    margin: float = 0.0,
 ) -> torch.Tensor:
     """Undiluted sequence-max BCE loss on every (batch, direction, lane) channel with zero truth."""
     valid_4d = valid.unsqueeze(-1).unsqueeze(-1)
@@ -83,10 +84,10 @@ def zero_channel_peak_loss(
     masked = logits.masked_fill(~valid_4d, -1e4)
     k = max(1, min(int(topk), int(logits.shape[1])))
     if k == 1:
-        per_channel = F.softplus(masked.amax(dim=1))
+        per_channel = F.softplus(masked.amax(dim=1) + float(margin))
     else:
         top_vals = masked.topk(k, dim=1).values
-        per_channel = F.softplus(top_vals).mean(dim=1)
+        per_channel = F.softplus(top_vals + float(margin)).mean(dim=1)
     pure_negative_scene = zero_channel.all(dim=(-1, -2)).unsqueeze(-1).unsqueeze(-1)
     ch_weight = torch.where(
         pure_negative_scene,
@@ -94,6 +95,39 @@ def zero_channel_peak_loss(
         torch.ones_like(per_channel),
     ) * zero_channel.to(logits.dtype)
     return (per_channel * ch_weight).sum() / ch_weight.sum().clamp(min=1.0)
+
+
+def augment_training_batch(
+    people: torch.Tensor,
+    people_mask: torch.Tensor,
+    timestamps_ms: torch.Tensor,
+    valid: torch.Tensor,
+    *,
+    feature_jitter_std: float = 0.0,
+    time_jitter_ms: float = 0.0,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Apply lightweight, physically faithful box/pose jitter and monotonic timestamp jitter."""
+    p_out = people
+    ts_out = timestamps_ms
+    if feature_jitter_std > 0.0:
+        p_out = people.clone()
+        mask = people_mask.unsqueeze(-1)
+        # Jitter bbox spatial dims [0:6] on active person slots
+        bbox_noise = torch.randn_like(p_out[..., :6]) * float(feature_jitter_std)
+        p_out[..., :6] = p_out[..., :6] + bbox_noise * mask.to(p_out.dtype)
+        # Jitter visible pose x/y coords [7:58] (every 3rd entry is confidence, leave conf untouched)
+        pose = p_out[..., 7:58].view(*p_out.shape[:-1], 17, 3)
+        vis = (pose[..., 2:3] > 0.0) & mask.unsqueeze(-1)
+        xy_noise = torch.randn_like(pose[..., :2]) * float(feature_jitter_std)
+        pose[..., :2] = pose[..., :2] + xy_noise * vis.to(p_out.dtype)
+        p_out[..., 7:58] = pose.reshape(*p_out.shape[:-1], 51)
+    if time_jitter_ms > 0.0 and ts_out.shape[1] > 1:
+        noise = (torch.rand_like(ts_out) * 2.0 - 1.0) * float(time_jitter_ms)
+        noise[:, 0] = 0.0
+        jittered = (ts_out + noise * valid.to(ts_out.dtype)).clamp(min=0.0)
+        # Enforce strict monotonicity on valid steps
+        ts_out = torch.cummax(jittered, dim=1).values
+    return p_out, ts_out
 
 
 def build_bilateral_retreat_negatives(
@@ -190,13 +224,17 @@ def negative_max_probabilities(
     examples: Sequence[training.SceneCrossingExample],
     logits_rows: Sequence[torch.Tensor],
     rates: Sequence[str],
-) -> dict[str, float]:
-    by_rate: dict[str, float] = {}
+) -> dict[str, dict[str, float]]:
+    by_rate: dict[str, dict[str, float]] = {}
     for ex, lg, rate in zip(examples, logits_rows, rates, strict=True):
         if ex.truth_events:
             continue
-        p = float(torch.sigmoid(lg).max().item()) if lg.numel() else 0.0
-        by_rate[rate] = round(max(by_rate.get(rate, 0.0), p), 4)
+        probs = torch.sigmoid(lg)
+        entry_p = float(probs[:, 0, :].max().item()) if lg.numel() else 0.0
+        exit_p = float(probs[:, 1, :].max().item()) if lg.numel() else 0.0
+        cur = by_rate.setdefault(rate, {"entry": 0.0, "exit": 0.0})
+        cur["entry"] = round(max(cur["entry"], entry_p), 4)
+        cur["exit"] = round(max(cur["exit"], exit_p), 4)
     return by_rate
 
 
@@ -517,6 +555,9 @@ def train_arm(
     peak_loss_weight = float(arm.get("peak_loss_weight", 0.0))
     peak_topk = int(arm.get("peak_topk", 3))
     peak_neg_boost = float(arm.get("peak_negative_scene_boost", 2.0))
+    peak_margin = float(arm.get("peak_margin", 0.0))
+    feature_jitter_std = float(arm.get("feature_jitter_std", 0.0))
+    time_jitter_ms = float(arm.get("time_jitter_ms", 0.0))
     batch_size = int(arm.get("batch_size", 16))
     eval_every = int(arm.get("eval_every", 2))
     epochs = int(arm["epochs"])
@@ -545,6 +586,12 @@ def train_arm(
             w = w.to(device)
             ts = ts.to(device)
             proc_mask = proc_mask.to(device)
+            if feature_jitter_std > 0.0 or time_jitter_ms > 0.0:
+                p, ts = augment_training_batch(
+                    p, pm, ts, valid,
+                    feature_jitter_std=feature_jitter_std,
+                    time_jitter_ms=time_jitter_ms,
+                )
 
             optimizer.zero_grad(set_to_none=True)
             logits = model(p, pm, cm, timestamps_ms=ts) if physical_time else model(p, pm, cm)
@@ -562,6 +609,7 @@ def train_arm(
                     valid,
                     topk=peak_topk,
                     negative_scene_boost=peak_neg_boost,
+                    margin=peak_margin,
                 )
             if teacher is not None and bool(proc_mask.any()):
                 with torch.no_grad():
