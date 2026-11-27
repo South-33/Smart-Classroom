@@ -272,7 +272,7 @@
   "limits": "Thresholds and checkpoints are chosen strictly on consumed synthetic dev; reserved 20-scene 15 FPS final scope and real footage remain unopened during training and selection.",
   "experiment": "physical-time-mixed-cadence-v12",
   "bindings": {
-    "helper_sha256": "968224541c09fbbd2cf968e95f4bf0d0314bea13eb53530a1bc2b9b6db093023",
+    "helper_sha256": "f1f98ceb44eff87c4b61b1c227173b7126571248f72cd02640658fd2cbdce73a",
     "files": {
       "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
@@ -777,7 +777,7 @@
       "pipeline/passage/experiment/outcome_reward/test_inputs.py": "df6b9f50300b92e31fc8b9316ff58b0fa786ca82cf4761fd218d3592336dd46e",
       "pipeline/passage/experiment/outcome_reward/test_evaluate.py": "ea8b2a5b7d884331374fda17ba55d1bc65037e65966c727e4d62842bd13a2e0e",
       "pipeline/passage/test_physical_time_model.py": "ada5c2a1fd2ecf5fd1252f334fb664432059606c838dd4306a20952cf57ae628",
-      "pipeline/passage/experiment/outcome_reward/test_physical_time_train.py": "979bc7c6db03010576e8f5e302a0c93e6f37d265d1ee800080044f46543253a8",
+      "pipeline/passage/experiment/outcome_reward/test_physical_time_train.py": "53c9499936676b8ae0a7bfcefaf72072b8a9234688fd808db0bebb6d39fcb435",
       "pipeline/passage/training/reconstructions/p003_sep18_entry_inside_replacement.json": "45a9612342b2c54e2eb869e78c63eab3ac25d84e1d0df0938073e0f57050e6a7",
       "pipeline/passage/training/reconstructions/p019_long_blind_retreat_control.json": "612745e2316bbaab306141dd1a96c8f80fc7f28553f460ad33b6f3785628b6a5",
       "pipeline/passage/training/reconstructions/p019_long_blind_unrelated_control.json": "8c2a336f0539c2f4f80c4b7ba3186a25835ebfdd77738fd6fb9ff2d783b3b6a0",
@@ -798,9 +798,9 @@
       "pipeline/passage/training/reconstructions/persistent_outside_real_entry_positive.json": "8f6c44314a4dc169f7d810f1b3027b8add2ac8b3e20080e9d8da94ed67b335a9"
     }
   },
-  "revision": "a0302ed4646f2e55d5ef9014d6c4f30acae6afbf",
-  "helper_revision": "a0302ed4646f2e55d5ef9014d6c4f30acae6afbf",
-  "helper_sha256": "968224541c09fbbd2cf968e95f4bf0d0314bea13eb53530a1bc2b9b6db093023",
+  "revision": "26262eafea9bd5b606f5f3d3bf4eff3862324f6f",
+  "helper_revision": "26262eafea9bd5b606f5f3d3bf4eff3862324f6f",
+  "helper_sha256": "f1f98ceb44eff87c4b61b1c227173b7126571248f72cd02640658fd2cbdce73a",
   "compose_direction_heads": true,
   "compose_threshold_grid": [
     0.3,
