@@ -1,0 +1,64 @@
+{
+  "kind": "passage_native_quality_ownership_audit",
+  "date": "2026-11-26",
+  "decision": "change_decoder_mechanism",
+  "control_audit": "pipeline/passage/experiment/transfer_feasibility/output/native-ownership-audit-v1/audit-qualified.json",
+  "control_audit_sha256": "c9713708f03f4638b2d6c6dcb3537f714edb308124ca0b7bbd9645101d7411c0",
+  "quality_receipt": "pipeline/passage/benchmark/receipts/transfer-pixel-set-quality-v1-result-20261126.json",
+  "quality_receipt_sha256": "b8d1d43744dfc88c981679da800a4bddca5738a55e256838123e5a41edee7054",
+  "quality_audit": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-quality-v1/native-audit.json",
+  "quality_audit_sha256": "d8d7005dab4248087258943303e126f8605202c0b1d7633ffdde6c8e93589f16",
+  "helper_sha256": "059afb9334a2af4624ff2a385f4228cd8a9ffc34b285ed4b5d2aee6d0d985d51",
+  "comparison": {
+    "verified_rows": 1036,
+    "frames": 35,
+    "target_slots": 56,
+    "control_slots": 14,
+    "count_correct_misses": [
+      27,
+      27
+    ],
+    "purity_only": [
+      25,
+      22
+    ],
+    "coverage_only": [
+      0,
+      1
+    ],
+    "both_or_empty": [
+      2,
+      4
+    ],
+    "competing_fp": [
+      5080,
+      3570
+    ],
+    "background_fp": [
+      621,
+      564
+    ],
+    "rescue_competing_only": [
+      19,
+      17
+    ],
+    "rescue_background_only": [
+      3,
+      5
+    ],
+    "rescue_all_fp": [
+      25,
+      22
+    ],
+    "qualified_targets": [
+      28,
+      28
+    ],
+    "qualified_controls": [
+      13,
+      13
+    ]
+  },
+  "reason": "Exact score-row replay confirms the quality objective reduces target-associated contamination but trades away coverage and does not recover additional targets. Change decoder/context mechanism instead of tuning loss weights. Compare paired native outcomes, not the aggregate contamination alone.",
+  "limits": "Two consumed development folds; best-group error sums may repeat pixels across owners and failure sets differ between models. Counterfactuals use truth; no causal proof of representation insufficiency or real improvement."
+}

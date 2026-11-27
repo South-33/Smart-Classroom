@@ -1,0 +1,39 @@
+{
+  "kind": "passage_oblique_full_clock_v1_plan_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/oblique_full_clock.py",
+  "layout_indexes": [
+    "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json"
+  ],
+  "plan_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/plan.json",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/plan-result.json",
+  "scope": "Five geometry-designed families at 0/125/250/375/500ms close gaps; 20 matched arms, 25 physical event truths. Exact optical layouts not in two consumed indexes. No scores or real inputs.",
+  "target": "Restore full-clock exit and counterflow comparison for 12 reviewed close FN and 17 duplicate/wrong-direction FP, actual recoverability unknown. Prior straight extension failed because of corridor walls; alternative is diagonal constant velocity within existing geometry.",
+  "method": "Synthetic floor-only exploratory grid selected exit paths at .65..1.2m/s using exact segment clearance .20m and swept pair clearance .40m. Fixed designs authored before prediction and independent of real event samples. First crossing 1500ms, last plus3062.5ms tail, matched positive/mixed/counterflow/negative; same first actor and phase across crossing arms, same second pass-by across mixed/negative; no stops, turns or duplicated ticks. 16Hz and new optical seeds. Existing full-clock preflight and physical event function. No render/inference.",
+  "gate": "All20 plans,25 truths, five exact-new optical layouts, all paired clocks equal, all full support tails; all exact swept center clearance bounds and event direction/times pass. If fails, rebuild paths; if passes, qualify first simultaneous matched family before rendering remaining families. Need P065 same-case failure-pool coverage before any fit.",
+  "limits": "Authored geometry only. New exact layouts are not independent generalization evidence; source selected by geometry. Relatively slow leftward diagonal exits, no genuine return, noncrossing controls straight not retreat. Rendered body/contact and visibility not established. No accuracy or promotion claim.",
+  "bindings": {
+    "helper_sha256": "eda27f9b72851dd98aedea9751fe71be59e6462e65b3505ef9c1c6075b0e6b2b",
+    "files": {
+      "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/benchmark/receipts/source-clock-preflight-workflow-20261127.json": "519ca36a87cca6b22daa7aed2214cb8ecb752c9e1856b5daced30720ead58831",
+      "pipeline/passage/benchmark/receipts/transfer-straight-tail-bound-v1-result-20261127.json": "d44a6b391b6cd2ee311b6f45852e27afbafbb190a73c0a3d56c2a66d78679590",
+      "pipeline/passage/experiment/transfer_feasibility/test_oblique_full_clock.py": "74b3bbda3e7a4dca4c29ba635a13716ce56901653b570f5b7ae543fadb9f3be5",
+      "pipeline/passage/experiment/transfer_feasibility/continuation_training_source.py": "fb491dda5baf07ea665a56da5473eaea871910a85c7ef29768d54f6db2dbd545",
+      "pipeline/passage/experiment/joint_diverse_curriculum/plan.py": "8cc2e7750204f98aff4186e6aacc44431fd4d4790807f52b8119a7161b3657b2",
+      "pipeline/passage/benchmark/source_clock_preflight.py": "4529f4af581b2a94ac2d20ba0f1d33ab8cf5b1a9a5348cd8a26ef2614361eb40",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/scene_crossing.py": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b"
+    }
+  }
+}

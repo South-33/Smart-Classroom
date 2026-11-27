@@ -1,0 +1,881 @@
+{
+  "kind": "passage_contact_anchor_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_contact_only_physical_anchors",
+  "reason": "Exact historical full-height geometry and fixed certified event records replay on six scenes. Both near-floor arms select41358 pixels across1267 canonical observations,791 supported. Exact-height780 nonempty/764 root-covered/780 definite; coarse band790/766/790; both zero wrong definite sides and3/0/5 at both tolerances, zero events on negative scenes. Every missed crossing path has at most one definite side (including one path with none); five misses do not result from insufficient height precision among selected pixels. Neither geometry coverage nor event gate qualifies. Reject contact-only anchor strategy before a foot detector fit; do not adjust band or support threshold on these consumed scenes. The surface cache contains privileged human validity and XYZ; no inference or real performance claim.",
+  "next_action": "Prioritize episode-level relative transfer evidence. Use the fixed certified paths, contact-only measurements and existing cached motion evidence to distinguish missing absolute side anchors from missing relative-motion observability. First test the feasible absolute offset interval with privileged exact relative root displacements and sparse contact constraints; require all eight crossing and both retreat scenes to have unambiguous event readout, distinguish insufficient offset anchors from motion errors. If this bound qualifies, substitute observable motion with unknown shared scale and conservative residual constraints; if not, use episode-level observable transfer cues or different anatomical measurements rather than another foot-band sweep. Canonical admission and paths remain privileged; independent genuine returns, continuous negatives and settled P065 comparison remain required.",
+  "verification": {
+    "focused_tests": 2,
+    "bindings": 481,
+    "scenes": 6,
+    "rows": 1267,
+    "selected_pixels": 41358,
+    "supported": 791,
+    "exact_nonempty": 780,
+    "exact_covered": 764,
+    "exact_definite": 780,
+    "band_nonempty": 790,
+    "band_covered": 766,
+    "band_definite": 790,
+    "wrong_definite": 0,
+    "contact_tp": 3,
+    "contact_fp": 0,
+    "contact_fn": 5
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-contact-anchor-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "a933dbb3d753dc56f5fee9219a638d64429f3b17ccce3b815f7dd88033209272",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/contact-anchor-capacity-v1/result.json",
+  "result_sha256": "ee375a789953443e1b93bea325828619d3f3185ce6782e877f33815b5ce6f12c",
+  "helper_revision": "cdfd31c97a4a388e17ef5c9fd0caf6ce2922aa6e",
+  "helper_sha256": "52d9e5378fc828a067856ea4cc7c0b6d2f6da4e9888249c705279a23e95abed7",
+  "scope": "Six original consumed dense development scenes, all1267 canonical stock observations and previously certified paths. No new detector inference, rendering, fitting, external or real data.",
+  "raw_decision": "contact_anchor_not_qualified",
+  "bound_files": 481,
+  "summary": {
+    "exact_height": {
+      "rows": 1267,
+      "contact_pixels": 41358,
+      "supported": 791,
+      "nonempty": 780,
+      "covered": 764,
+      "definite": 780,
+      "wrong": 0,
+      "scores": {
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 5
+        },
+        "midpoint500": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 5
+        }
+      },
+      "gate": false
+    },
+    "band": {
+      "rows": 1267,
+      "contact_pixels": 41358,
+      "supported": 791,
+      "nonempty": 790,
+      "covered": 766,
+      "definite": 790,
+      "wrong": 0,
+      "scores": {
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 5
+        },
+        "midpoint500": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 5
+        }
+      },
+      "gate": false
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "control": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "arms": {
+        "exact_height": {
+          "summary": {
+            "rows": 267,
+            "contact_pixels": 11845,
+            "supported": 237,
+            "nonempty": 231,
+            "covered": 229,
+            "definite": 231,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 122,
+              "inside": 116,
+              "outside": 0
+            },
+            {
+              "rows": 115,
+              "inside": 115,
+              "outside": 0
+            },
+            {
+              "rows": 30,
+              "inside": 0,
+              "outside": 0
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "band": {
+          "summary": {
+            "rows": 267,
+            "contact_pixels": 11845,
+            "supported": 237,
+            "nonempty": 237,
+            "covered": 231,
+            "definite": 237,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 122,
+              "inside": 122,
+              "outside": 0
+            },
+            {
+              "rows": 115,
+              "inside": 115,
+              "outside": 0
+            },
+            {
+              "rows": 30,
+              "inside": 0,
+              "outside": 0
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-anchor-capacity-v1/continuation-00-negative.json",
+      "sha256": "34e7e218913ed3b48d8a363a1c336cfc4690aacd854a25d4db5e360cf886c9e8"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "control": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "arms": {
+        "exact_height": {
+          "summary": {
+            "rows": 325,
+            "contact_pixels": 15249,
+            "supported": 259,
+            "nonempty": 255,
+            "covered": 255,
+            "definite": 255,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 105,
+              "inside": 93,
+              "outside": 0
+            },
+            {
+              "rows": 116,
+              "inside": 112,
+              "outside": 0
+            },
+            {
+              "rows": 104,
+              "inside": 0,
+              "outside": 50
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "band": {
+          "summary": {
+            "rows": 325,
+            "contact_pixels": 15249,
+            "supported": 259,
+            "nonempty": 259,
+            "covered": 255,
+            "definite": 259,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 105,
+              "inside": 93,
+              "outside": 0
+            },
+            {
+              "rows": 116,
+              "inside": 116,
+              "outside": 0
+            },
+            {
+              "rows": 104,
+              "inside": 0,
+              "outside": 50
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-anchor-capacity-v1/continuation-02-negative.json",
+      "sha256": "819a3163a8afc9c2c1707c82bcf44aa9d323fd72c68d71bb19f67af3cb4435d6"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "control": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              41,
+              133
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "exact_height": {
+          "summary": {
+            "rows": 154,
+            "contact_pixels": 4347,
+            "supported": 71,
+            "nonempty": 71,
+            "covered": 68,
+            "definite": 71,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 61,
+              "inside": 0,
+              "outside": 11
+            },
+            {
+              "rows": 46,
+              "inside": 45,
+              "outside": 0
+            },
+            {
+              "rows": 47,
+              "inside": 3,
+              "outside": 12
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 687.5,
+                "hi_ms": 3875.0,
+                "timestamp_ms": 2281.25,
+                "anchors": [
+                  109,
+                  94
+                ]
+              }
+            ]
+          }
+        },
+        "band": {
+          "summary": {
+            "rows": 154,
+            "contact_pixels": 4347,
+            "supported": 71,
+            "nonempty": 71,
+            "covered": 68,
+            "definite": 71,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 61,
+              "inside": 0,
+              "outside": 11
+            },
+            {
+              "rows": 46,
+              "inside": 45,
+              "outside": 0
+            },
+            {
+              "rows": 47,
+              "inside": 3,
+              "outside": 12
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 687.5,
+                "hi_ms": 3875.0,
+                "timestamp_ms": 2281.25,
+                "anchors": [
+                  109,
+                  94
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-anchor-capacity-v1/continuation-00-counterflow.json",
+      "sha256": "b0867ff14c2876a2a4f7075825ee8625e317b6e5089e101e20f98e7e0ae2b2e6"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "control": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 2250.0,
+            "timestamp_ms": 1750.0,
+            "anchors": [
+              131,
+              65
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1375.0,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 2000.0,
+            "anchors": [
+              39,
+              157
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "exact_height": {
+          "summary": {
+            "rows": 172,
+            "contact_pixels": 1324,
+            "supported": 52,
+            "nonempty": 51,
+            "covered": 50,
+            "definite": 51,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 64,
+              "inside": 0,
+              "outside": 0
+            },
+            {
+              "rows": 45,
+              "inside": 42,
+              "outside": 0
+            },
+            {
+              "rows": 63,
+              "inside": 2,
+              "outside": 7
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 375.0,
+                "hi_ms": 3812.5,
+                "timestamp_ms": 2093.75,
+                "anchors": [
+                  117,
+                  107
+                ]
+              }
+            ]
+          }
+        },
+        "band": {
+          "summary": {
+            "rows": 172,
+            "contact_pixels": 1324,
+            "supported": 52,
+            "nonempty": 51,
+            "covered": 50,
+            "definite": 51,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 64,
+              "inside": 0,
+              "outside": 0
+            },
+            {
+              "rows": 45,
+              "inside": 42,
+              "outside": 0
+            },
+            {
+              "rows": 63,
+              "inside": 2,
+              "outside": 7
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 375.0,
+                "hi_ms": 3812.5,
+                "timestamp_ms": 2093.75,
+                "anchors": [
+                  117,
+                  107
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-anchor-capacity-v1/continuation-02-counterflow.json",
+      "sha256": "0b855f9affddb44e9ec1da4a9ac3988b109608295f15c19f79728dd0496bdfa1"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "control": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 937.5,
+            "anchors": [
+              163,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "exact_height": {
+          "summary": {
+            "rows": 172,
+            "contact_pixels": 4514,
+            "supported": 81,
+            "nonempty": 81,
+            "covered": 80,
+            "definite": 81,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 57,
+              "inside": 48,
+              "outside": 0
+            },
+            {
+              "rows": 52,
+              "inside": 19,
+              "outside": 1
+            },
+            {
+              "rows": 63,
+              "inside": 13,
+              "outside": 0
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 62.5,
+                "hi_ms": 2500.0,
+                "timestamp_ms": 1281.25,
+                "anchors": [
+                  147,
+                  70
+                ]
+              }
+            ]
+          }
+        },
+        "band": {
+          "summary": {
+            "rows": 172,
+            "contact_pixels": 4514,
+            "supported": 81,
+            "nonempty": 81,
+            "covered": 80,
+            "definite": 81,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 57,
+              "inside": 48,
+              "outside": 0
+            },
+            {
+              "rows": 52,
+              "inside": 19,
+              "outside": 1
+            },
+            {
+              "rows": 63,
+              "inside": 13,
+              "outside": 0
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 62.5,
+                "hi_ms": 2500.0,
+                "timestamp_ms": 1281.25,
+                "anchors": [
+                  147,
+                  70
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-anchor-capacity-v1/continuation-00-positive.json",
+      "sha256": "8772655bee473718750cdb7079447565bdd68f7037c9418c8638836305e4cba7"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "control": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 500.0,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 843.75,
+            "anchors": [
+              159,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 750.0,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1156.25,
+            "anchors": [
+              168,
+              34
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "exact_height": {
+          "summary": {
+            "rows": 177,
+            "contact_pixels": 4079,
+            "supported": 91,
+            "nonempty": 91,
+            "covered": 82,
+            "definite": 91,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 51,
+              "inside": 48,
+              "outside": 0
+            },
+            {
+              "rows": 63,
+              "inside": 19,
+              "outside": 0
+            },
+            {
+              "rows": 63,
+              "inside": 24,
+              "outside": 0
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "band": {
+          "summary": {
+            "rows": 177,
+            "contact_pixels": 4079,
+            "supported": 91,
+            "nonempty": 91,
+            "covered": 82,
+            "definite": 91,
+            "wrong": 0
+          },
+          "path_support": [
+            {
+              "rows": 51,
+              "inside": 48,
+              "outside": 0
+            },
+            {
+              "rows": 63,
+              "inside": 19,
+              "outside": 0
+            },
+            {
+              "rows": 63,
+              "inside": 24,
+              "outside": 0
+            }
+          ],
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-anchor-capacity-v1/continuation-02-positive.json",
+      "sha256": "08afac7d05898b1ee91debe374cfc9c0729205aa2037ef6028befc6562a0401b"
+    }
+  ],
+  "limits": "Privileged human-pixel validity and band selection, exact height in one arm, canonical admission and certified paths. Empirical diagnostic on consumed synthetic data, not deployable performance. No real score or production change."
+}

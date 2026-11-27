@@ -1,0 +1,103 @@
+{
+  "kind": "passage_100style_euclidean_support_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_euclidean_support.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-euclidean-support-v1/result.json",
+  "crops": [
+    {
+      "key": "turn-Neutral_TR1",
+      "start": 3744,
+      "end": 3924,
+      "idle": false,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-skeleton.glb"
+    },
+    {
+      "key": "turn-Neutral_FW",
+      "start": 5301,
+      "end": 5481,
+      "idle": false,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb"
+    },
+    {
+      "key": "walk-first",
+      "start": 420,
+      "end": 600,
+      "idle": false,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb"
+    },
+    {
+      "key": "walk-second",
+      "start": 750,
+      "end": 930,
+      "idle": false,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb"
+    },
+    {
+      "key": "idle",
+      "start": 0,
+      "end": 600,
+      "idle": true,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_ID-skeleton.glb"
+    }
+  ],
+  "scale": 1.0207070664403968,
+  "bounds": {
+    "Ankle": [
+      [
+        -0.075,
+        -0.15,
+        -0.09
+      ],
+      [
+        0.075,
+        0.06,
+        0.27
+      ]
+    ],
+    "Toe": [
+      [
+        -0.075,
+        -0.06,
+        -0.04
+      ],
+      [
+        0.075,
+        0.06,
+        0.12
+      ]
+    ]
+  },
+  "scope": "All five previously consumed fixed Neutral development crops. No reserved takes opened. Shared floor-safe regions constrained by all five; this is development capacity and a fixed finite point set, not generalization.",
+  "target": "Determine whether true Euclidean native support capacity survives the strict floor constraint. Target reviewed pool 17 duplicate/wrong-direction FP and 12 close FN, recoverability unknown. Competing explanation: prior pass depends on per-axis speed relaxation or dense material choice that cannot transfer.",
+  "method": "Construct four common native convex regions with 1um tightened floor limit. Clip each region to near-floor constraints at adjacent timestamps. Project vertices into 2D XY velocity hull, recover closest material via edge or triangle convex combination. Collect all region extrema and all qualifying interval witnesses as one fixed material point set per segment. Re-evaluate complete native crops using original Euclidean contact_metrics; no threshold sweep, no per-tick geometry changes.",
+  "gate": "All five crops pass original >=90% support and continuity, <=6 consecutive missing ticks/intervals, floor minimum >=-10mm. Failure closes this fixed region witness branch pending numerical attribution. Success freezes point set before reserved motion checks, but does not qualify connected anatomical surface or body.",
+  "limits": "Convex combinations may be interior points, not necessarily exterior material; optimistic volume-point witness. Separate source segments and sides not a connected anatomical foot. Source scale known, no measured force, gait, collisions, installed visibility or count score. No production change.",
+  "bindings": {
+    "helper_sha256": "42492a216d33a5197bd3e9bdd702279fc6d9814e9babb999ccd5b81b33ccb5ba",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-100style-material-contact-v1-freeze-20261126.json": "345eb6a6a6366ffd690bc1ea83a5afbbeda4edcff11880fea1cb1673704aba39",
+      "pipeline/passage/benchmark/receipts/transfer-100style-source-v2-freeze-20261126.json": "e980ea3a50692a5d68620c6e5da8745e5caec93f90227f74d240590fe2b5ec1a",
+      "pipeline/passage/benchmark/receipts/transfer-100style-vertical-bound-v1-result-20261126.json": "00d0cbae94702e476535b798d670fbdfa572576edc6da640281aae48f4fb2167",
+      "pipeline/passage/benchmark/receipts/transfer-100style-landmark-v1-result-20261126.json": "6c8dca822456de221f78de296bec9d6bd8031afa1909b1f78e920d8bb175de70",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-skeleton.glb": "04d47069830e9c8d3414f2ed86cd23c79d438faabb6831e3e51bd8cd6e8a8e10",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb": "2b224973d59f6a9df456c4722cba238db26837e6d66b1ab6e95f906355ffdd81",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_ID-skeleton.glb": "d9e1f51f4e8f9ca471d018005eb8144abaf0439402b4a3e1fcd92f75415828fe",
+      "pipeline/passage/experiment/contact_stepping/style_landmark_audit.py": "611f3c6181b4eb6a91381b4700fa88f483f263f3ed48adbaabafbe066e5356cd",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/experiment/contact_stepping/notre_dame_shape_bound.py": "7142fc19bf787c99ce28848c4fa9b31d358efb24fc040b3daa0ba52ef83db181",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_style_native_support.py": "619708188c20190fd0f6ad3af622c6ac22d55ef3ed584b8171c2aa27d9df8094",
+      "pipeline/passage/benchmark/receipts/transfer-100style-native-support-v1-freeze-20261126.json": "c974f791b175ae31a1f8977a5e6e61f7383454e736c0f8cae9fd028fcc6d816c",
+      "pipeline/passage/benchmark/receipts/transfer-100style-native-support-v1-result-20261126.json": "9f94d2a05acff504045383fdf68fe3a926fd09786f61f1902127ab334a38d0c1",
+      "pipeline/passage/experiment/contact_stepping/style_native_support.py": "9dc74742ab8e8aec0845a134da6381f28418f45931ea7159c3e760b84c4f3f09",
+      "pipeline/passage/experiment/contact_stepping/test_style_native_surface.py": "ea23795b1ae5a40f3e1397b09e3e1c711ee82d7fdf86bfae0c7d2170b5ac4d92",
+      "pipeline/passage/benchmark/receipts/transfer-100style-native-surface-v1-freeze-20261126.json": "6d6da145221dcfeae46ada495888516f061b94ffe939c22e12c7a69436a38b1c",
+      "pipeline/passage/benchmark/receipts/transfer-100style-native-surface-v1-result-20261126.json": "37a174a996eb8dcc95fe906fcf3e5bf7bf49a7b6a1c82ea7def9b68ca00a7cf7",
+      "pipeline/passage/experiment/contact_stepping/style_native_surface.py": "3034dcea94089f621efbefb0f246b354ee7e44c330af4fd339dea8f996d11dd0",
+      "pipeline/passage/experiment/contact_stepping/test_style_euclidean_support.py": "b637f3b3eb57564bbe8f8f15669f38e10becb6e75651e780984f052e21bacc17"
+    }
+  },
+  "revision": "572872e7539757b74126626340ad251100c0322d"
+}

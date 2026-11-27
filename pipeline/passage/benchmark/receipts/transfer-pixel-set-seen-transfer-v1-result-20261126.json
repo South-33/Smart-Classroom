@@ -1,0 +1,294 @@
+{
+  "kind": "passage_pixel_set_seen_transfer_v1_result",
+  "date": "2026-11-26",
+  "decision": "prioritize_spatial_decoder_conditioning",
+  "reason": "Four exact held-model replays on complete reciprocal folds, then evaluate the opposite model on the same frames included in its training. Balanced held/seen targets28/26, controls13/14; quality28/30 targets,13/13 controls. Balanced recovered0,regressed2,neither28 targets; quality recovered3,regressed1,neither25. Neither approaches the predeclared50/56 seen target and13/14 control criterion. Weak recovery persists on training contexts at fixed budget; additional layout diversity alone is not the strongest next bet. Does not prove architecture impossibility or rule out optimization/sampling.",
+  "next_action": "Change from global slot-conditioned affine mask coefficients to spatially explicit local instance prediction. Use fixed native-cell positions and native query pixel positions already in the observable context/evidence caches. Build local context and spatially anchored competition with explicit background/null; use permutation-invariant matched supervision, fixed reciprocal folds and full35 native gate. Compare balanced v1 and quality controls; no more global coefficient loss/count sweeps. If poor seen/held recovery persists change source/measurement or non-neural geometry rather than repeat the same mechanism.",
+  "verification": {
+    "focused_tests": 2,
+    "bindings": 559,
+    "models": 4,
+    "held_rows_reproduced": 2072,
+    "target_slots": 56,
+    "controls": 14,
+    "balanced_held": 28,
+    "balanced_seen": 26,
+    "quality_held": 28,
+    "quality_seen": 30
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-pixel-set-seen-transfer-v1-freeze-20261126.json",
+  "freeze_sha256": "725addb466323fefd4d33edce6949b0c8f7392dbbf77489a49430f82b13f31a4",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-seen-transfer-v1/result.json",
+  "result_sha256": "155761ca19d873b7496cd9954931c7ab53b3de4aa8b78cd64f07861223b83c0a",
+  "helper_revision": "6912eeeafa7b78f9f95e57f0354dc7230384bfb9",
+  "helper_sha256": "0b01517de580cdcff7918fd0420004f0071c7651facb238a3cc5eeb50f100670",
+  "scope": "Same original reciprocal development folds, full35 native deciding frames and56 omitted/14 represented slots. Saved balanced and native quality prototype+XY models. No new fit, detector inference, external12 or real footage.",
+  "raw_decision": "prioritize_decoder_conditioning",
+  "bound_files": 559,
+  "summary": {
+    "balanced": {
+      "targets": {
+        "slots": 56,
+        "held": 28,
+        "seen": 26,
+        "recovered": 0,
+        "regressed": 2,
+        "neither": 28
+      },
+      "controls": {
+        "slots": 14,
+        "held": 13,
+        "seen": 14,
+        "recovered": 1,
+        "regressed": 0,
+        "neither": 0
+      }
+    },
+    "quality": {
+      "targets": {
+        "slots": 56,
+        "held": 28,
+        "seen": 30,
+        "recovered": 3,
+        "regressed": 1,
+        "neither": 25
+      },
+      "controls": {
+        "slots": 14,
+        "held": 13,
+        "seen": 13,
+        "recovered": 0,
+        "regressed": 0,
+        "neither": 1
+      }
+    }
+  },
+  "cases": [
+    {
+      "model": "balanced",
+      "layout": "continuation-00",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-seen-transfer-v1/balanced-continuation-00.json",
+      "sha256": "0add7c640851caf20d6bb21803e5c93992bb8029b894ef2f849f68d742e27c49",
+      "summary": {
+        "targets": {
+          "slots": 17,
+          "held": 7,
+          "seen": 6,
+          "recovered": 0,
+          "regressed": 1,
+          "neither": 10
+        },
+        "controls": {
+          "slots": 3,
+          "held": 3,
+          "seen": 3,
+          "recovered": 0,
+          "regressed": 0,
+          "neither": 0
+        }
+      },
+      "held": {
+        "frames": 518,
+        "target": 17,
+        "target_qualified": 7,
+        "controls": 3,
+        "control_qualified": 3,
+        "active_count_exact": 465,
+        "group_count_exact": 466,
+        "true_detected": 635,
+        "sample_matches": 508,
+        "unmatched_groups": 117,
+        "background": 19847,
+        "background_assigned": 2725,
+        "empty_frames": 146,
+        "empty_false": 0
+      },
+      "seen": {
+        "frames": 518,
+        "target": 17,
+        "target_qualified": 6,
+        "controls": 3,
+        "control_qualified": 3,
+        "active_count_exact": 493,
+        "group_count_exact": 493,
+        "true_detected": 635,
+        "sample_matches": 511,
+        "unmatched_groups": 103,
+        "background": 19847,
+        "background_assigned": 3344,
+        "empty_frames": 146,
+        "empty_false": 0
+      }
+    },
+    {
+      "model": "balanced",
+      "layout": "continuation-02",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-seen-transfer-v1/balanced-continuation-02.json",
+      "sha256": "9363dff0cf7b965b5ddadcdc72e9e9708c597e991b675a7a4f030778c9a12c9c",
+      "summary": {
+        "targets": {
+          "slots": 39,
+          "held": 21,
+          "seen": 20,
+          "recovered": 0,
+          "regressed": 1,
+          "neither": 18
+        },
+        "controls": {
+          "slots": 11,
+          "held": 10,
+          "seen": 11,
+          "recovered": 1,
+          "regressed": 0,
+          "neither": 0
+        }
+      },
+      "held": {
+        "frames": 518,
+        "target": 39,
+        "target_qualified": 21,
+        "controls": 11,
+        "control_qualified": 10,
+        "active_count_exact": 448,
+        "group_count_exact": 448,
+        "true_detected": 736,
+        "sample_matches": 511,
+        "unmatched_groups": 207,
+        "background": 25010,
+        "background_assigned": 5321,
+        "empty_frames": 67,
+        "empty_false": 0
+      },
+      "seen": {
+        "frames": 518,
+        "target": 39,
+        "target_qualified": 20,
+        "controls": 11,
+        "control_qualified": 11,
+        "active_count_exact": 504,
+        "group_count_exact": 504,
+        "true_detected": 736,
+        "sample_matches": 624,
+        "unmatched_groups": 112,
+        "background": 25010,
+        "background_assigned": 4075,
+        "empty_frames": 67,
+        "empty_false": 0
+      }
+    },
+    {
+      "model": "quality",
+      "layout": "continuation-00",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-seen-transfer-v1/quality-continuation-00.json",
+      "sha256": "c77846a78c62a970a93e18be893c7fd13e3a9ca2b9229ba8e3d6306f966e0daa",
+      "summary": {
+        "targets": {
+          "slots": 17,
+          "held": 8,
+          "seen": 7,
+          "recovered": 0,
+          "regressed": 1,
+          "neither": 9
+        },
+        "controls": {
+          "slots": 3,
+          "held": 3,
+          "seen": 3,
+          "recovered": 0,
+          "regressed": 0,
+          "neither": 0
+        }
+      },
+      "held": {
+        "frames": 518,
+        "target": 17,
+        "target_qualified": 8,
+        "controls": 3,
+        "control_qualified": 3,
+        "active_count_exact": 475,
+        "group_count_exact": 475,
+        "true_detected": 635,
+        "sample_matches": 502,
+        "unmatched_groups": 116,
+        "background": 19847,
+        "background_assigned": 4263,
+        "empty_frames": 146,
+        "empty_false": 0
+      },
+      "seen": {
+        "frames": 518,
+        "target": 17,
+        "target_qualified": 7,
+        "controls": 3,
+        "control_qualified": 3,
+        "active_count_exact": 494,
+        "group_count_exact": 494,
+        "true_detected": 635,
+        "sample_matches": 542,
+        "unmatched_groups": 73,
+        "background": 19847,
+        "background_assigned": 2868,
+        "empty_frames": 146,
+        "empty_false": 0
+      }
+    },
+    {
+      "model": "quality",
+      "layout": "continuation-02",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-seen-transfer-v1/quality-continuation-02.json",
+      "sha256": "3629e85756ebbcb0f8bf4abab2c23cf29fc55bed1eda49830a3ba2cccd0ff2cf",
+      "summary": {
+        "targets": {
+          "slots": 39,
+          "held": 20,
+          "seen": 23,
+          "recovered": 3,
+          "regressed": 0,
+          "neither": 16
+        },
+        "controls": {
+          "slots": 11,
+          "held": 10,
+          "seen": 10,
+          "recovered": 0,
+          "regressed": 0,
+          "neither": 1
+        }
+      },
+      "held": {
+        "frames": 518,
+        "target": 39,
+        "target_qualified": 20,
+        "controls": 11,
+        "control_qualified": 10,
+        "active_count_exact": 445,
+        "group_count_exact": 446,
+        "true_detected": 736,
+        "sample_matches": 541,
+        "unmatched_groups": 179,
+        "background": 25010,
+        "background_assigned": 4874,
+        "empty_frames": 67,
+        "empty_false": 0
+      },
+      "seen": {
+        "frames": 518,
+        "target": 39,
+        "target_qualified": 23,
+        "controls": 11,
+        "control_qualified": 10,
+        "active_count_exact": 501,
+        "group_count_exact": 501,
+        "true_detected": 736,
+        "sample_matches": 584,
+        "unmatched_groups": 135,
+        "background": 25010,
+        "background_assigned": 6074,
+        "empty_frames": 67,
+        "empty_false": 0
+      }
+    }
+  ],
+  "strong_seen": [],
+  "limits": "Training-context score is not independent, and reciprocal models have different other training layouts. Does not causally isolate architecture capacity from optimization or sampling. No event or real score."
+}

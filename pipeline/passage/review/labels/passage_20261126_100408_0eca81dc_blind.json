@@ -1,0 +1,76 @@
+{
+  "audit_capture": {
+    "manifest_declared": true,
+    "marker_present": true,
+    "source_cadence": {
+      "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+      "cameras": {
+        "A": {
+          "distinct_source_frames": 3629,
+          "max_source_gap_ms": 236.78800000000047,
+          "measured_fps": 15.203595759353396,
+          "repeated_samples": 0,
+          "trailing_source_gap_ms": 0.0,
+          "verified": true
+        },
+        "B": {
+          "distinct_source_frames": 3629,
+          "max_source_gap_ms": 224.0329999999958,
+          "measured_fps": 15.203595759353396,
+          "repeated_samples": 0,
+          "trailing_source_gap_ms": 0.0,
+          "verified": true
+        }
+      },
+      "elapsed_seconds": 238.62776,
+      "verified": true
+    },
+    "timing_index_sha256": "52d4f450a69ce49cfe5064e4e375c12e0dcf246563e6b6a8b9c2c23540d1d866"
+  },
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Two independent raw reviews overlap and report usable views, no crossings. Coordinator raw context corroborates outside group lingering and two settled pass-bys; retain bounded negative interval.",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-b82e25841731f94e.mp4",
+          "recorded_end_at": "2026-11-26T10:07:59.573+07:00",
+          "recorded_start_at": "2026-11-26T10:04:03.520+07:00",
+          "source_end_frame": 3530,
+          "source_start_frame": 1
+        }
+      },
+      "end_seconds": 235.4,
+      "start_seconds": 0.066667
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/pipeline/passage/review/data/reviews/20261126_100408_0eca81dc/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261126_100408_0eca81dc",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 3629,
+      "sha256": "e0db79f1b4d51b05585d6a4d30278cf111c33ca8256e16b5caa13a5135d8c377"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 3629,
+      "sha256": "ebce98037d7b95b8f82439c4fb636ac2601c29f9bd2312fe5a0c822f245fb02d"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

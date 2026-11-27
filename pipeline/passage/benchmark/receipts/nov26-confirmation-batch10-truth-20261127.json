@@ -1,0 +1,187 @@
+{
+  "kind": "passage_blind_confirmation_truth_batch",
+  "date": "2026-11-27",
+  "decision": "saved_and_verified_bounded_negative_interval",
+  "selection": "Chronological frozen Nov26 audit index17, source-ready and geometry checks passed, three trace-verified overlapping independent raw reviews and 33 exact context frames; no predictions opened.",
+  "activity": {
+    "reported_passbys": [
+      [
+        2834,
+        2871
+      ],
+      [
+        3600,
+        3638
+      ]
+    ],
+    "coordinator_context_bounds": [
+      [
+        2820,
+        2900
+      ],
+      [
+        3580,
+        3660
+      ]
+    ],
+    "first_visible_by": 2830,
+    "clear_after": [
+      2885,
+      3650
+    ],
+    "promotion_exposure_seconds": 0
+  },
+  "limits": "Two complete outside pass-bys, zero crossings. Exterior highlights clipped but pedestrian trajectories visible; no fine-detail or per-frame perception proof. Exclude unreported endpoints. No attended day or promotion qualification claimed. Original diagnostic manifest unchanged.",
+  "bindings": {
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_142204_4df49319/camera_a.mp4": "3f18a29dcd9146c2e331ecdea689957e0cdc4c5c1660045aa271686a269eb42e",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_142204_4df49319/camera_b.mp4": "e99d4b80f6e18e97874345a65e63e3ac15d8b26290c7d1b39524e5402dac19d2",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_142204_4df49319/manifest.json": "72cd00ca9d51ff361a7c2f0a88813c5de9a5fd679196aaed291bedf6aaf27fff",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_142204_4df49319/remote-sha256.txt": "aac3a2a9e77e59044875f7536a35aefa61b2f5eb953dd89391405552a59fe4b0",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_142204_4df49319/timing.jsonl": "01be72e1695836e615b14d4cd90a3cbc5e11c2b7e6a07055dcdf6167566a1e58",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/source-clock.json": "451fb16bd4b1128f8a72bf188bf2f57fc136ff7ec47b858bb7fd8de59e32ad97",
+    "pipeline/passage/benchmark/receipts/nov26-confirmation-geometry-preflight-20261127.json": "9e1326b893c4df24b017439b90504be27f5e1f7e3aef6d934c2470973973be47",
+    "pipeline/passage/benchmark/receipts/nov26-clock-confirmation-freeze-20261127.json": "2fbefa5fb8cea2a3ec845a0b1dc069db25011f8203293ed3a7d55ad6cec4c38f",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_142204_4df49319.jpg": "182d8b04548b9fe42d16cb03f3181653665462a25547f5df99135d4b309b9a28",
+    "pipeline/passage/review/labels/passage_current_real_benchmark.json": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review-manifest.json": "9b65d2ab85b26182a25b885b9063243838a755b17989ba2f8624bcbb160e25c6",
+    "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_164736_5f0c831f/schema.json": "42ec4d2c0a62e0769d2b9f13d92312187cd75fe74f51551178500227c1f433e9",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/source.json": "f27739429a134dbea6ff0d710ec37915a65cf21e980966e997174afee808f0c3",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/manifest.json": "4668061ea117e3816dbce82baea401f2de14ac210b5b872c233af18b29ef22f0",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/F0-1559.mp4": "dce47713a1139a7d2bdbb8b0eaa30920f3403d19fda756d53c145dc55a63ab01",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F0-1559/receipt.json": "a8cc7290b6f45de2e5eba86bb6de7d12b68b632fb2dcc0b1e309d3852216ed6a",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F0-1559/invocation.json": "b6c55e1f5c62c8f9dc41912fe294c9d31477078e797166140864e2a3da3b3829",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F0-1559/events.ndjson": "b2536bf3a4590c2836432ad0d868601c5005873b7e56798bad3ccc7b12b79803",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F0-1559/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/F1460-3019.mp4": "0eb4b1366bf2ef9f599a224b34ea5898a365f571df43eca4c6eec78370351992",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F1460-3019/receipt.json": "fbe57d4d80336632b13839f456b22bb00dd04dab23cd268df7d671b105a087ab",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F1460-3019/invocation.json": "46a0fa4c4c240707cb89cfffffe0b7819153d54b86e9c049c222538c0d47b40c",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F1460-3019/events.ndjson": "dffad8e0f95515a287a90160506e8641754984569003fb464d625319f72cf0eb",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F1460-3019/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/F2920-4480.mp4": "ee63c9960796948947c2e212cf4f5e7acb560dcac9f6a349b70296b08569cd2c",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F2920-4480/receipt.json": "d16c6325f2a52cabdc0b93b96ed1461ec74f30761ccc7e955b067c67ebc8a56a",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F2920-4480/invocation.json": "132be9246a9380dc1422f4140850453acea8f854694747d2bd0db42bdf7b5ab5",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F2920-4480/events.ndjson": "fc77d98cc596768df88827ec9adc76be2976290e984e39c8dc04e0b4c8d4f7e9",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-independent/20261126_142204_4df49319-F2920-4480/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/boundary-context.json": "07b0d2fcd31bc9920bdd42d6411532a1d369e4feb90b052b2ccc73c155782e7a",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/end-context.png": "99c95ea54acab8c64120b3dc2cfda5a415319302248fc51b36712432eb62fea7",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/overlap1-context.png": "a9a9fc915d3d86fef37ea21915be914942adeb9fd4a37928d7f84a3c52e3c518",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/overlap2-context.png": "dcc530e493dd3421284fa87d5f435777fd7aaa10a831921ce1ac8f95d9765f79",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/passby1-context.png": "78e777c287248d0c3aaca77721608ac5d29be37bc2bcad347cc218dd3276705b",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/passby2-context.png": "7c389100df92a0120038857bdd3b6bba8215ab46f48e83940ca6ecc848eda539",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-raw/start-context.png": "e7e5e46623c85a6e637102c0b3d9e67141ecffb500219007ef4417ee1ab9f16a",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch10-save-decisions.json": "5fbb1356432126264ea3f5c4d5a9d7bd87ce16c8aac8965065982863f083eda0",
+    "pipeline/passage/review/labels/passage_nov26_confirmation_batch10_20261127.json": "57a7ae9ec6f2637769748bdf9d8d168678f3b19eaa99325d09f68a509ab22f2c",
+    "pipeline/passage/review/labels/passage_20261126_142204_4df49319_blind.json": "25c0157386e48a9e0fd6c8ad7fd189a3f824b18e737ca3bac3e271b2c3bf9ad1",
+    "pipeline/passage/review/data/reviews/20261126_142204_4df49319/frozen_truth.json": "25c0157386e48a9e0fd6c8ad7fd189a3f824b18e737ca3bac3e271b2c3bf9ad1",
+    "pipeline/passage/review/data/reviews/20261126_142204_4df49319/review.json": "cf6547f71531257326c94afd7d3e90656b844645d95cef3b7d187c070cf685a4",
+    "pipeline/passage/review/data/reviews/20261126_142204_4df49319/observations/camera_A.samples.jsonl.gz": "523c7f9d52c91ff83fafc94e21bb3fdb6a35ef1a98dc75d4450fe61d32afa781",
+    "pipeline/passage/review/data/reviews/20261126_142204_4df49319/observations/camera_B.samples.jsonl.gz": "3e383c1af0c05c13a2946afae2ee1208ef376299b4f5546fa39c84b885d202d1",
+    "pipeline/passage/review/data/reviews/20261126_142204_4df49319/observations/report.json": "0f2033110421e6c499f17e909487483f0bbd4074ac7522f010676e281eb731c3",
+    "pipeline/passage/review/raw_context.py": "3eb7273f0c1dcac28f81b9a7f8b17fbce59a0f613d0a0c09a90fdee8613d1546",
+    "pipeline/passage/review/raw_negative_batch.py": "d969d90dc042814e66c79c5e2d8bd238111c9842fbd122b6769c77e70b4e00fc"
+  },
+  "manifest_path": "pipeline/passage/review/labels/passage_nov26_confirmation_batch10_20261127.json",
+  "manifest_sha256": "57a7ae9ec6f2637769748bdf9d8d168678f3b19eaa99325d09f68a509ab22f2c",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "session": "20261126_142204_4df49319",
+  "source_frames": 4481,
+  "source_elapsed_seconds": 299.833066,
+  "source_timestamp_span_seconds": 299.944,
+  "source_cadence": {
+    "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+    "cameras": {
+      "A": {
+        "distinct_source_frames": 4481,
+        "max_source_gap_ms": 168.00500000000466,
+        "measured_fps": 14.941647563314449,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      },
+      "B": {
+        "distinct_source_frames": 4481,
+        "max_source_gap_ms": 191.09500000000116,
+        "measured_fps": 14.941647563314449,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      }
+    },
+    "elapsed_seconds": 299.833066,
+    "verified": true
+  },
+  "truth_path": "pipeline/passage/review/labels/passage_20261126_142204_4df49319_blind.json",
+  "truth_sha256": "25c0157386e48a9e0fd6c8ad7fd189a3f824b18e737ca3bac3e271b2c3bf9ad1",
+  "observation_sha256": {
+    "camera_A.samples.jsonl.gz": "523c7f9d52c91ff83fafc94e21bb3fdb6a35ef1a98dc75d4450fe61d32afa781",
+    "camera_B.samples.jsonl.gz": "3e383c1af0c05c13a2946afae2ee1208ef376299b4f5546fa39c84b885d202d1",
+    "report.json": "0f2033110421e6c499f17e909487483f0bbd4074ac7522f010676e281eb731c3"
+  },
+  "source_hashes": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4481,
+      "sha256": "3f18a29dcd9146c2e331ecdea689957e0cdc4c5c1660045aa271686a269eb42e"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4481,
+      "sha256": "e99d4b80f6e18e97874345a65e63e3ac15d8b26290c7d1b39524e5402dac19d2"
+    }
+  },
+  "intervals": [
+    {
+      "bounds": [
+        1,
+        4478
+      ],
+      "canonical_media_seconds": 298.53333333333336,
+      "endpoint_media_span_seconds": 298.46666666666664,
+      "recorded_timestamp_span_seconds": 299.744,
+      "max_timestamp_gap_ms": 192.0
+    }
+  ],
+  "deferred_bounds": [
+    [
+      0,
+      0
+    ],
+    [
+      4479,
+      4480
+    ]
+  ],
+  "review": {
+    "manifest_sha256": "4668061ea117e3816dbce82baea401f2de14ac210b5b872c233af18b29ef22f0",
+    "reported_ranges": [
+      [
+        1,
+        1558
+      ],
+      [
+        1461,
+        3018
+      ],
+      [
+        2921,
+        4478
+      ]
+    ],
+    "native_video_calls": [
+      1,
+      1,
+      1
+    ],
+    "zero_forbidden_calls": true,
+    "reviewed_all_reported": true
+  },
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "confirmed_attended_days": 0,
+    "promotion_hard_negative_seconds": 0,
+    "labeled_media_seconds": 298.53333333333336,
+    "endpoint_media_span_seconds": 298.46666666666664,
+    "recorded_timestamp_span_seconds": 299.744
+  }
+}

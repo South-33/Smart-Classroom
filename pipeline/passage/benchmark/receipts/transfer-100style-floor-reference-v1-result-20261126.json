@@ -1,0 +1,77 @@
+{
+  "kind": "passage_100style_floor_reference_v1_result",
+  "date": "2026-11-26",
+  "decision": "constant_translation_impossible",
+  "reason": "Exact cached contact and floor replay. Minimum permissible rigid lift .052546610832214354m; at this best-case offset all181 ticks remain supported but only158/180 intervals retain a common low-speed material point (87.78%, requires162); longest unsupported/discontinuous0/6. All higher lifts only remove near-ground memberships and preserve XY speeds. Thus no constant vertical translation meets unchanged penetration and continuity gates on this crop. No applied correction, no other crops opened.",
+  "next_action": "Stop constant floor offset and morphology/threshold sweeps. Before considering source correction, compare original skeletal foot/ankle motion with delivered retarget on the consumed TR1 crop to attribute the pose-specific error; do not infer true load-bearing contact from landmarks. Prefer an independent articulated motion source if evidence cannot justify a distinct transferable mechanism. Keep reserved HandsInPockets unopened; body clearance, independent gait and installed-view/continuous occupied-negative, counterflow and settled synthetic P065 gates remain open.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 9,
+    "native_ticks": 181,
+    "exact_parent_replay": true,
+    "constant_translation_candidates_evaluated": 1
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-floor-reference-v1-freeze-20261126.json",
+  "freeze_sha256": "6b373d1670d0766c4f62e20fb183817ec22c55daf95971b21e6fe6df4d91af31",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-floor-reference-v1/result.json",
+  "result_sha256": "783c48189242e646ce575b2a116e98a27ba7c18d193eb509e61504763cd16e75",
+  "helper_revision": "836e4dfa1eb8c1fce37c4a0700d8195ba2bc8bde",
+  "helper_sha256": "bc0cb5d796e259fb1e565aee02ccb83e82bd823f98ab4f6053a6a8b7ec0241eb",
+  "scope": "Consumed first fixed Neutral_TR1 crop only, exact cached native mesh/foot material evidence, no new render or fit.",
+  "raw_decision": "constant_translation_impossible",
+  "bound_files": 9,
+  "original": {
+    "feet": {
+      "l": {
+        "vertices": 400,
+        "support_ticks": 181,
+        "continuous_intervals": 93,
+        "min_z_m": -0.06030585616827011,
+        "max_lowest_z_m": 0.007698038127273321
+      },
+      "r": {
+        "vertices": 400,
+        "support_ticks": 181,
+        "continuous_intervals": 93,
+        "min_z_m": -0.06254661083221436,
+        "max_lowest_z_m": 0.008337417617440224
+      }
+    },
+    "ticks": 181,
+    "supported_ticks": 181,
+    "continuous_intervals": 167,
+    "longest_unsupported_ticks": 0,
+    "longest_discontinuous_intervals": 5,
+    "passed": true
+  },
+  "bound": {
+    "min_mesh_z_m": -0.06254661083221436,
+    "minimum_translation_m": 0.052546610832214354,
+    "best_contact": {
+      "feet": {
+        "l": {
+          "vertices": 400,
+          "support_ticks": 148,
+          "continuous_intervals": 80,
+          "min_z_m": -0.0077592453360557576,
+          "max_lowest_z_m": 0.060244648959487675
+        },
+        "r": {
+          "vertices": 400,
+          "support_ticks": 140,
+          "continuous_intervals": 84,
+          "min_z_m": -0.010000000000000002,
+          "max_lowest_z_m": 0.06088402844965458
+        }
+      },
+      "ticks": 181,
+      "supported_ticks": 181,
+      "continuous_intervals": 158,
+      "longest_unsupported_ticks": 0,
+      "longest_discontinuous_intervals": 6,
+      "passed": false
+    },
+    "feasible": false
+  },
+  "limits": "No contact pressure truth, actual applied offset, root modification, body clearance or visual review. No source fitting, real accuracy, or production change."
+}

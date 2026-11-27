@@ -1,0 +1,320 @@
+{
+  "kind": "passage_alias_p065_control_v1_result",
+  "date": "2026-11-27",
+  "decision": "retain_rgb_information_hypothesis_reject_same_tape_settlement_as_established_solution",
+  "reason": "Both consumed matched rendered histories produce one entry at6675ms, emitted7500ms, with identical slot-local endpoint evidence after relabeling. Two-entry arm canonical1/0/1, same-side arm1/0/0, repeated original1/0/1. Strict500ms scores0/1/2,0/1/1,0/1/2. Repeated control exact full semantic parity. Pair differs in46 of108 observations on native ticks0..45; bbox1px in one, detection confidence max .016143, pose max component1.102234 (mixed units incl confidence), association45. Same camera samples, lifecycle, birth censoring and local bijection. Complete89 score frames differ, max probability delta .00154606; event confidence delta .000072, otherwise normalized emissions exact. This is not an exact tape alias; no reliable RGB cue, causal feature or real robustness established.",
+  "next_action": "Do not fit or threshold on the tiny residual in this consumed held-pose pair. Preserve as a source-specific counterexample for candidate regression: one counted event in both histories despite a one-event truth difference. Seek independent matched observable histories with visible approach/departure or explicitly model observation uncertainty, rather than another contact offset or anonymous hard-veto sweep. Continue independent chronological blind evidence separately. No fresh real scoring until synthetic comparison earns transfer.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-freeze-20261127.json",
+  "freeze_sha256": "e52666c22e94cb49cff0827b32407a5a326a8fa8d43f480f7ec0b4a0196b880a",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/result.json",
+  "result_sha256": "724a26108f8c56a161801bb9dcbbb59574782e461744e3a4d9c410c24242880e",
+  "helper_revision": "c52ff2a5074a6c4dabde3d302586aa25d0361697",
+  "helper_sha256": "0791e6effa96e6ae775327bd9b0b028a3de386cbba8282ff57d289a4ac916981",
+  "summary": {
+    "changed_observations": 46,
+    "changed_frame_bounds": [
+      0,
+      45
+    ],
+    "changed_fields": {
+      "detection_confidence": 46,
+      "pose_keypoints": 46,
+      "association": 45,
+      "bbox": 1
+    },
+    "max_numeric_field_deltas": {
+      "detection_confidence": 0.016142547130584717,
+      "pose_keypoints": 1.10223388671875,
+      "bbox": 1.0
+    },
+    "probability_max_delta": 0.0015460550785064697,
+    "probability_frames_differing": 89,
+    "event_confidence_delta": 7.2000000000072e-05,
+    "events_equal_except_confidence_and_local_ids": true
+  },
+  "cases": [
+    {
+      "key": "base",
+      "source_sha256": "ecd097797d2964aa975e3e209bc8963609265da23dde95927b6a5aeac7e25030",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 5707.205757
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 6157.205757
+        }
+      ],
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/base-tape.json",
+      "tape_sha256": "328409ab5bfb7cacc14e4e961d7418ae234e132bf4bd982bb964ba47af9cbe7d",
+      "events": [
+        {
+          "event_id": "passage:emergence-alias:0",
+          "revision": 1,
+          "direction": "entry",
+          "status": "confirmed",
+          "timestamp_ms": 6675.0,
+          "emitted_at_ms": 7500.0,
+          "identity_label": null,
+          "confidence": 0.534106,
+          "reason": "joint_scene_crossing",
+          "settlement": "joint_scene",
+          "corroborating_evidence_ids": [],
+          "source": {
+            "camera_role": "outside",
+            "evidence_timestamp_ms": 5750.0,
+            "slot_id": "B",
+            "track_id": 1
+          },
+          "arrival": {
+            "camera_role": "inside",
+            "evidence_timestamp_ms": 6625.0,
+            "slot_id": "A",
+            "track_id": 3
+          },
+          "evidence_ids": [
+            "emergence-alias:joint-scene:primary:0:0"
+          ]
+        }
+      ],
+      "scores": {
+        "canonical": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "midpoint500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 2
+        },
+        "pairs": [
+          [
+            0,
+            1
+          ]
+        ],
+        "matched_truth": [
+          1
+        ]
+      },
+      "seconds": 9.540231199993286,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/base.json",
+      "checkpoint_sha256": "00d26267c67d696f2b462332c1c2f940b0757f3b19056dfc9cdc68b25b22534d"
+    },
+    {
+      "key": "same-side",
+      "source_sha256": "39aee1f8e1a2902cf13b1eb33b356f47f0de24b9ac74eafa71ce86ee275badd0",
+      "truth": [
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 6157.205757
+        }
+      ],
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/same-side-tape.json",
+      "tape_sha256": "a693c32afbf34e1c2c145842325da25f6625d20877d82c94f1c4f7a55c5ed863",
+      "events": [
+        {
+          "event_id": "passage:emergence-alias:0",
+          "revision": 1,
+          "direction": "entry",
+          "status": "confirmed",
+          "timestamp_ms": 6675.0,
+          "emitted_at_ms": 7500.0,
+          "identity_label": null,
+          "confidence": 0.534178,
+          "reason": "joint_scene_crossing",
+          "settlement": "joint_scene",
+          "corroborating_evidence_ids": [],
+          "source": {
+            "camera_role": "outside",
+            "evidence_timestamp_ms": 5750.0,
+            "slot_id": "B",
+            "track_id": 5
+          },
+          "arrival": {
+            "camera_role": "inside",
+            "evidence_timestamp_ms": 6625.0,
+            "slot_id": "A",
+            "track_id": 7
+          },
+          "evidence_ids": [
+            "emergence-alias:joint-scene:primary:0:0"
+          ]
+        }
+      ],
+      "scores": {
+        "canonical": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        "pairs": [
+          [
+            0,
+            0
+          ]
+        ],
+        "matched_truth": [
+          0
+        ]
+      },
+      "seconds": 5.753839200013317,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/same-side.json",
+      "checkpoint_sha256": "0324e684b0da795994c9ba662aa6e420ac05041786649fc432cfe14f76c8748a"
+    },
+    {
+      "key": "repeat-base",
+      "source_sha256": "ecd097797d2964aa975e3e209bc8963609265da23dde95927b6a5aeac7e25030",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 5707.205757
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 6157.205757
+        }
+      ],
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/repeat-base-tape.json",
+      "tape_sha256": "172c615ce5a5b84f98a807848fdae763d00fb628f0160d2851dbe2100a990d83",
+      "events": [
+        {
+          "event_id": "passage:emergence-alias:0",
+          "revision": 1,
+          "direction": "entry",
+          "status": "confirmed",
+          "timestamp_ms": 6675.0,
+          "emitted_at_ms": 7500.0,
+          "identity_label": null,
+          "confidence": 0.534106,
+          "reason": "joint_scene_crossing",
+          "settlement": "joint_scene",
+          "corroborating_evidence_ids": [],
+          "source": {
+            "camera_role": "outside",
+            "evidence_timestamp_ms": 5750.0,
+            "slot_id": "B",
+            "track_id": 9
+          },
+          "arrival": {
+            "camera_role": "inside",
+            "evidence_timestamp_ms": 6625.0,
+            "slot_id": "A",
+            "track_id": 11
+          },
+          "evidence_ids": [
+            "emergence-alias:joint-scene:primary:0:0"
+          ]
+        }
+      ],
+      "scores": {
+        "canonical": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "midpoint500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 2
+        },
+        "pairs": [
+          [
+            0,
+            1
+          ]
+        ],
+        "matched_truth": [
+          1
+        ]
+      },
+      "seconds": 6.764055599982385,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/repeat-base.json",
+      "checkpoint_sha256": "d902297d6ed1904d90f56218006535941fd0750b2a2567365dc656fd3a75b294"
+    }
+  ],
+  "repeat": {
+    "equal": true,
+    "difference": null,
+    "exact_tape_hash": false,
+    "exact_events": false,
+    "observations": 108,
+    "boundaries": 3,
+    "camera_samples": 178,
+    "events": 1,
+    "track_mapping": [
+      {
+        "slot_id": "A",
+        "candidate_id": 11,
+        "reference_id": 3
+      },
+      {
+        "slot_id": "A",
+        "candidate_id": 12,
+        "reference_id": 4
+      },
+      {
+        "slot_id": "B",
+        "candidate_id": 9,
+        "reference_id": 1
+      }
+    ]
+  },
+  "paired": {
+    "equal": false,
+    "difference": "observations[0]",
+    "exact_tape_hash": false,
+    "exact_events": false,
+    "observations": 108,
+    "boundaries": 3,
+    "camera_samples": 178,
+    "events": 1,
+    "track_mapping": []
+  },
+  "verification": {
+    "bound_files": 23,
+    "focused_tests": 4,
+    "actual_adapter_smoke": 1,
+    "paired_ticks_per_replay": 89,
+    "replays": 3,
+    "source_digests_reverified": true
+  },
+  "limits": "Consumed synthetic pair; counterfactual held pose not independently qualified natural movement. Renderer-owned masks identical but RGB prefix differs; no real optical noise proof. Current runtime source hash frozen separately from historical control; artifact digests identical to historical P065. Four focused tests and two-pair actual adapter smoke passed, scores discarded. No fresh real footage, training, or deployment. Paired residual audit post-result descriptive only. Exact repeat not a general determinism certificate. No pixel perturbation, causal attribution, independent motion qualification or new accuracy claim.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-emergence-alias-v1-result-20261126.json": "3bd9854f5210a66ce671aa5bb59df4d8a9d0c7fb9b09b6e4ab2979d67e34ecd6",
+    "pipeline/passage/benchmark/receipts/transfer-emergence-alias-v1-freeze-20261126.json": "9a70e4d7dc584745baaab8280eefd344048d1c1bb4c6c1caa0509158c14d8890",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/result.json": "1959ce9e477276b848744a2ccc57a3c2fcb6f7feac6325c80998c9d81c292bfb",
+    "pipeline/passage/benchmark/receipts/transfer-p065-rendered-control-v1-freeze-20261126.json": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+    "pipeline/passage/experiment/transfer_feasibility/p065_rendered_control.py": "a1ae977cfdab193f90497f839f595249ed34c77c3f0f212f693831a259bd80dc",
+    "pipeline/passage/benchmark/settlement_trace.py": "77dcc991998e667c3f80b77eaf4bfcec7a3966778f8dac269d193ed3b20b7422",
+    "pipeline/passage/benchmark/test/test_settlement_trace.py": "d45598ee78746a400ac0a373090243ff4702952e296d25aecb8ff12498a30e4e",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/control/render/render-manifest.json": "725d454e3bb3a58320cf7aa647d4a57d5f9d723a8fe066a3771989bf2d48edb9",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/control/spec.json": "6bde1518f1a0b7a873bc01bb65a789b2e9e4c3a8ba8135062cbb5328cdbadbf4",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/render/render-manifest.json": "68a9ab123e34bb4f6ecf457e451c5d3f88aa2967ee9ff9b50532585186bf349d",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/spec.json": "1154e5118031937407faa50034a9ab4a0bc2b442d1a28bcfac70a6d1a259e24b",
+    "pipeline/passage/experiment/transfer_feasibility/alias_p065_control.py": "0791e6effa96e6ae775327bd9b0b028a3de386cbba8282ff57d289a4ac916981",
+    "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-freeze-20261127.json": "e52666c22e94cb49cff0827b32407a5a326a8fa8d43f480f7ec0b4a0196b880a",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/result.json": "724a26108f8c56a161801bb9dcbbb59574782e461744e3a4d9c410c24242880e",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/base-tape.json": "328409ab5bfb7cacc14e4e961d7418ae234e132bf4bd982bb964ba47af9cbe7d",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/base.json": "00d26267c67d696f2b462332c1c2f940b0757f3b19056dfc9cdc68b25b22534d",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/same-side-tape.json": "a693c32afbf34e1c2c145842325da25f6625d20877d82c94f1c4f7a55c5ed863",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/same-side.json": "0324e684b0da795994c9ba662aa6e420ac05041786649fc432cfe14f76c8748a",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/repeat-base-tape.json": "172c615ce5a5b84f98a807848fdae763d00fb628f0160d2851dbe2100a990d83",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/repeat-base.json": "d902297d6ed1904d90f56218006535941fd0750b2a2567365dc656fd3a75b294"
+  }
+}

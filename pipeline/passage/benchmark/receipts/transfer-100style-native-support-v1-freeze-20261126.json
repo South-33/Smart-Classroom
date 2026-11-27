@@ -1,0 +1,95 @@
+{
+  "kind": "passage_100style_native_support_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_native_support.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-native-support-v1/result.json",
+  "crops": [
+    {
+      "key": "turn-Neutral_TR1",
+      "start": 3744,
+      "end": 3924,
+      "idle": false,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-skeleton.glb"
+    },
+    {
+      "key": "turn-Neutral_FW",
+      "start": 5301,
+      "end": 5481,
+      "idle": false,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb"
+    },
+    {
+      "key": "walk-first",
+      "start": 420,
+      "end": 600,
+      "idle": false,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb"
+    },
+    {
+      "key": "walk-second",
+      "start": 750,
+      "end": 930,
+      "idle": false,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb"
+    },
+    {
+      "key": "idle",
+      "start": 0,
+      "end": 600,
+      "idle": true,
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_ID-skeleton.glb"
+    }
+  ],
+  "scale": 1.0207070664403968,
+  "bounds": {
+    "Ankle": [
+      [
+        -0.075,
+        -0.15,
+        -0.09
+      ],
+      [
+        0.075,
+        0.06,
+        0.27
+      ]
+    ],
+    "Toe": [
+      [
+        -0.075,
+        -0.06,
+        -0.04
+      ],
+      [
+        0.075,
+        0.06,
+        0.12
+      ]
+    ]
+  },
+  "scope": "All five previously fixed Neutral development crops; source skeleton native ankle and toe rigid segment frames, same original time and fixed source scale. No reserve take opened.",
+  "target": "Determine if native articulated source has sufficient rigid material support capacity at all five fixed controls before changing retarget geometry. Real reviewed pool 17 duplicate/wrong-direction FP and 12 close FN; recoverability unknown. Competing explanation: captured skeleton itself lacks stable fixed material contacts.",
+  "method": "Native FK landmark and quaternion-chain axes, verify local child rigidity. Generous fixed ankle and toe local boxes in metres (source GLTF local XYZ), no fitted dimensions or root translation. Intersect all native floor half-spaces across five crops for each segment; use existing convex clipping. A tick is supported if any region point is within 20mm of floor. For each consecutive interval clip the same region by both endpoint near-floor constraints and +/- .2m/s per-axis horizontal velocity inequalities. Any foot for motion, both for idle. Independent points per interval and L-infinity relaxation optimistic; explicit 1 micrometre floor/band and 1 micrometre/s speed tolerance. No model or surface fitting.",
+  "gate": "All five crops >=90% supported ticks and intervals, <=6 consecutive missing ticks/intervals. Failure rejects this bounded source-segment capacity (numerical convex clipping, not rigorous exact arithmetic) rather than fit on consumed turn. Success is capacity only; next construct one fixed anatomically reasonable surface from separate calibration and test other crops and reserved takes using unchanged Euclidean material gate. No real score.",
+  "limits": "Generous convex regions may include nonanatomical points; interval witnesses may change, regions may be different per side, not a connected shoe or skinned body. No measured contact forces, gait, collision or visibility. Not an upper bound for deformable/more articulated feet or other floor origins. No production change.",
+  "bindings": {
+    "helper_sha256": "9dc74742ab8e8aec0845a134da6381f28418f45931ea7159c3e760b84c4f3f09",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-100style-material-contact-v1-freeze-20261126.json": "345eb6a6a6366ffd690bc1ea83a5afbbeda4edcff11880fea1cb1673704aba39",
+      "pipeline/passage/benchmark/receipts/transfer-100style-source-v2-freeze-20261126.json": "e980ea3a50692a5d68620c6e5da8745e5caec93f90227f74d240590fe2b5ec1a",
+      "pipeline/passage/benchmark/receipts/transfer-100style-vertical-bound-v1-result-20261126.json": "00d0cbae94702e476535b798d670fbdfa572576edc6da640281aae48f4fb2167",
+      "pipeline/passage/benchmark/receipts/transfer-100style-landmark-v1-result-20261126.json": "6c8dca822456de221f78de296bec9d6bd8031afa1909b1f78e920d8bb175de70",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-skeleton.glb": "04d47069830e9c8d3414f2ed86cd23c79d438faabb6831e3e51bd8cd6e8a8e10",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb": "2b224973d59f6a9df456c4722cba238db26837e6d66b1ab6e95f906355ffdd81",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_ID-skeleton.glb": "d9e1f51f4e8f9ca471d018005eb8144abaf0439402b4a3e1fcd92f75415828fe",
+      "pipeline/passage/experiment/contact_stepping/style_landmark_audit.py": "611f3c6181b4eb6a91381b4700fa88f483f263f3ed48adbaabafbe066e5356cd",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/experiment/contact_stepping/notre_dame_shape_bound.py": "7142fc19bf787c99ce28848c4fa9b31d358efb24fc040b3daa0ba52ef83db181",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_style_native_support.py": "619708188c20190fd0f6ad3af622c6ac22d55ef3ed584b8171c2aa27d9df8094"
+    }
+  },
+  "revision": "2313fa5a311be182b83d3c6e9e3be36a98e2746c"
+}

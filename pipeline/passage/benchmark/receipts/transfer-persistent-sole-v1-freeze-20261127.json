@@ -1,0 +1,109 @@
+{
+  "kind": "passage_persistent_sole_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/persistent_sole.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/persistent-sole-v1/result.json",
+  "scope": "All eight consumed oblique-00 walking actor captures, original and corrected; independent native stationary material and translated copy.",
+  "target": "Distinguish persistent near-floor material drift from changing contacts. Source quality prerequisite for 12 close FN and 17 duplicate/wrong-direction FP; recovery unknown. Competing explanation: old any-point gate accepts rolling and swing transitions, and reviewer may conflate them with sustained stance slip.",
+  "method": "Use existing near-floor 20mm and local speed .2m/s thresholds. Windows start at each native tick and end at first tick at least .25s later (4 intervals at16Hz,8 at30Hz). Classify same material vertex continuously near floor and slow on all intervals as persistent_slow; all persistent points net displacement rate >.2m/s as all_persistent_drift; otherwise mixed_motion, changing_contact (near points every tick but no persistent vertex), unsupported. Record all overlapping windows and adjacent support disagreement. Controls: admitted stationary geometry, and exact .5m/s horizontal translation of same foot geometry as artificial measurement positive. No load/stance truth, no fitted threshold or gait admission.",
+  "gate": "Stationary control zero persistent drift windows both feet and translated control >=90% drift windows each; else reject metric as inadequate. If validated, describe full walking distributions, including same-actor original/corrected comparison, no new visual admission. Do not classify changing contact as rolling truth or sliding. No additional fitting.",
+  "limits": "Quarter-second diagnostic is chosen a priori, not physical stance duration. Windows overlap and are not independent. Material vertices are not force sensors; coherent net drift near floor is not proof of load-bearing slip. Standing and artificial translation do not establish gait discrimination. No rendering or real data. Three focused tests and native adapter smoke.",
+  "cases": [
+    {
+      "key": "positive",
+      "actor": "first",
+      "original": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-00.npz",
+      "corrected": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-00.npz",
+      "spec_sha256": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f"
+    },
+    {
+      "key": "positive",
+      "actor": "second",
+      "original": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-01.npz",
+      "corrected": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-01.npz",
+      "spec_sha256": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f"
+    },
+    {
+      "key": "mixed",
+      "actor": "first",
+      "original": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/baseline-00.npz",
+      "corrected": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/actor-00.npz",
+      "spec_sha256": "bc8a56df4764fb8a4eb4afd92b019ed5463f65890d609e1bd8f6d1cce66ce2b2"
+    },
+    {
+      "key": "mixed",
+      "actor": "second",
+      "original": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/baseline-01.npz",
+      "corrected": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/actor-01.npz",
+      "spec_sha256": "bc8a56df4764fb8a4eb4afd92b019ed5463f65890d609e1bd8f6d1cce66ce2b2"
+    },
+    {
+      "key": "counterflow",
+      "actor": "first",
+      "original": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/baseline-00.npz",
+      "corrected": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/actor-00.npz",
+      "spec_sha256": "cc1290254bb7c16f913ebbe6c01ddec367867e5bd6a2327802a616e4b5a8640d"
+    },
+    {
+      "key": "counterflow",
+      "actor": "second",
+      "original": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/baseline-01.npz",
+      "corrected": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/actor-01.npz",
+      "spec_sha256": "cc1290254bb7c16f913ebbe6c01ddec367867e5bd6a2327802a616e4b5a8640d"
+    },
+    {
+      "key": "negative",
+      "actor": "first",
+      "original": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/baseline-00.npz",
+      "corrected": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/actor-00.npz",
+      "spec_sha256": "38dfce37f868df522ce0a2dc879fe93b2533e868168f05e183ef661f06751313"
+    },
+    {
+      "key": "negative",
+      "actor": "second",
+      "original": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/baseline-01.npz",
+      "corrected": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/actor-01.npz",
+      "spec_sha256": "38dfce37f868df522ce0a2dc879fe93b2533e868168f05e183ef661f06751313"
+    }
+  ],
+  "rig": "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz",
+  "occupied": "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied.npy",
+  "bindings": {
+    "helper_sha256": "aa9e8a61a35b9e523e99917a87a86a140a37020583bef683f265e38e29746a2c",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-result-20261127.json": "31240d30c09acfeb3282a95f192b8976636cbf191332dd20fcbe1a88e949e413",
+      "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-v1-result-20261127.json": "cb7118886cd9662e893e5293c2353e5b9cd68c890ca6b9bc29a89903d0c3b9fd",
+      "pipeline/passage/benchmark/receipts/transfer-leg-floor-fixed-visual-v1-result-20261127.json": "48c5b79ff8f6a14b13deef0677db6f481da7180202b095c0aa3d73fefe66ed95",
+      "pipeline/passage/benchmark/receipts/transfer-native-occupied-installed-v1-result-20261127.json": "cc294902ca4d40359743d93488de72df6a21b521a4ed1aec98f46bdbfc9d329b",
+      "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-freeze-20261127.json": "3b034a2ce7bee5e6bcd39a159ca49af006986e65b73792e7e23098b9da27db2f",
+      "pipeline/passage/experiment/transfer_feasibility/test_persistent_sole.py": "16edf789279fba915c26f11d3e5662fefa711902ddd3c44ddbd74db3c0ddde1c",
+      "pipeline/passage/experiment/contact_stepping/native_skinning.py": "d646fcc729d63caef3e162340be9b2efc3cf816de7fdfc44bc441464664ac3af",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-00.npz": "a0ab134bf9f711ccf3a381b8a9c76312aa54715d5094306b5435e246d4b48e27",
+      "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-01.npz": "9a1dbfb5cd91240c525e80e5274d1c2b56cd30710f52d47dc3ea7874fe5caa2f",
+      "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-mixed-v1-freeze-20261127.json": "54146cac849aa2707c32d8e961bc63c4a7dac8d884d244b675340868c30a3bd4",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/result.json": "1cee491df0f586ad04c96c744459c3c5cfa525e05baf7ccea3bb5030a2a2127f",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/baseline-00.npz": "432750379812568970326a41999636938d1fb5ecba7433af8ab28d8cffa9e832",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/actor-00.npz": "52c6832aaf13b605d85c198898f760671295c62d72c113bed3fb945485881186",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/baseline-01.npz": "13d8a0184a57ebfe14b5c86313186fa11c48383c43555f1b8f90d4b97ff049f6",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/actor-01.npz": "1ee53d0ce6380960efe0d55252da726e4493fe4b28f57cd78e80f4aa8d2536bd",
+      "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-counterflow-v1-freeze-20261127.json": "7ceb04375d5d1b24c4fc794cac8b7ca5b635d2593a2f49a00d96ffc4513e8f56",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/result.json": "da520866a66566d8e764c52cfcba6d53dc31930293b05636b6c43d22a7d348c4",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/baseline-00.npz": "8e778ed45422f8a5771bd5e8cd9b950ed269c61586c2e7eb519969d54f10148f",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/actor-00.npz": "aaffe6cdc71d3d89006599ec7859237104079e78edc35331b2e22ad5d6331c9e",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/baseline-01.npz": "b07942cbea26de76ee35e38dd65a2a72a78c42419b1517dc0f68147c47cb87b9",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/actor-01.npz": "f53236e8a72eb483d92565a1f2c568f84dcd3951be4cb26c20b8734c396a946b",
+      "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-negative-v1-freeze-20261127.json": "a2666c7758548415b2b4c2869cebb250fe2630e591fbdf0eb04b3d4bb2c643d8",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/result.json": "ca6dab5346dfc0a41d102dd18b5ebb2d0f6c8b7c2b83afda630522dcc993c773",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/baseline-00.npz": "d162710a12758da6ccb80241c8629c9348106805026cf26471f2c3049b0ea609",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/actor-00.npz": "4425b38c0d092913b06b5781255626357725d9057897573133c239af9b943616",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/baseline-01.npz": "6c598bcf258335d24dc188e07d6a1408ca4ec76f18cce1792a74aeacbd273440",
+      "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/actor-01.npz": "4271f4b35e5e8c911f7f5890914befaa79fc663668455d496cc5d8902dfd59d8",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+      "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied.npy": "024f186c11128bae6b7e2d28dff313faa3ff6f18f3a0b3e7207cf1e7dd8e6d4d"
+    }
+  }
+}

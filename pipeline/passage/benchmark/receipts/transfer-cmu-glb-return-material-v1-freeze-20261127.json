@@ -1,0 +1,88 @@
+{
+  "kind": "passage_cmu_glb_native_material_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_material_contact.py",
+  "worker": "pipeline/passage/experiment/contact_stepping/style_material_worker.py",
+  "blender": "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe",
+  "blender_sha256": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/result.json",
+  "source": {
+    "repository": "https://huggingface.co/datasets/codepawl/cmu-mocap-glb",
+    "revision": "acfbd6e18d3f928a83767fa677de1b390f52291d",
+    "clip": {
+      "file_name": "preview/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back.glb",
+      "thumbnail": "thumbs/39_11-walk-forward-turn-around-walk-back.webp",
+      "id": "39_11-walk-forward-turn-around-walk-back",
+      "title": "walk forward, turn around, walk back",
+      "kind": "motion clip",
+      "license": null,
+      "authors": null,
+      "triangles": 14318,
+      "description": "walk forward, turn around, walk back",
+      "frames": 447,
+      "seconds": 7.45,
+      "fps": 60,
+      "subject": 39,
+      "trial": 11,
+      "category": "locomotion",
+      "subcategory": "walking",
+      "subject_summary": "climb, swing, hang on playground equipment",
+      "retarget_ok": true,
+      "retarget_issue": null,
+      "preview_bytes": 857088,
+      "files": {
+        "web": "objects/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back.glb",
+        "mobile": "mobile/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back.glb",
+        "engine": "engine/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back.glb",
+        "skeleton": "skeleton/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back_skeleton.glb"
+      },
+      "web_bytes": 430796,
+      "mobile_bytes": 399468,
+      "engine_bytes": 6723188,
+      "skeleton_bytes": 242096,
+      "extensions": {
+        "web": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "mobile": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu"
+        ],
+        "engine": []
+      }
+    },
+    "credit": "Motion data obtained from mocap.cs.cmu.edu, funded by NSF EIA-0196217; conversion by CodePawl; Quaternius Universal Base Characters CC0. Dataset card describes fixed leg-length-scale root path and foot-contact IK retarget. No resale or redistribution of motion data here.",
+    "license_source": "https://mocap.cs.cmu.edu/",
+    "body_license_source": "https://quaternius.com/packs/universalbasecharacters.html"
+  },
+  "crops": [
+    {
+      "key": "return",
+      "asset": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/39_11-walk-forward-turn-around-walk-back.glb",
+      "start": 0,
+      "end": 446,
+      "idle": false
+    }
+  ],
+  "target": "Unmodified delivered CMU-derived skinned motion on its actual clock, independent of consumed gait families. Material prerequisite for reviewed12 close FN and17 duplicate/wrong-direction FP, recovery unknown.",
+  "method": "Use existing native 60Hz Blender material worker and root translation accessor. Full source extent, no crop search, no new retarget, speed change, floor offset or articulation. Evaluate exact source path parity <=2mm, full mesh floor >=-10mm, foot support/continuity >=90%, no unsupported/discontinuous run above6 native intervals. Each clip independent material screen; complete both selected cases. No RGB or model inference.",
+  "gate": "Advance only a clip passing full material gates to independent fixed-world visual review; if both fail, no expansion or correction sweep. Material pass does not establish source visual realism, installed visibility, room clearance or full settling clock.",
+  "limits": "Delivered third-party retarget (not captured source-matched surface); preserved delivered path not proof of original capture parity. Only two metadata-selected clips, provider flag not evidence of our gates. Motion root speed descriptive; physical placement and return truth must be qualified independently. Source terms per provider plus primary body license; confirm applicable production rights before training or deployment. No source data redistribution. Actual two-tick worker smoke passed, discarded measurements.",
+  "bindings": {
+    "helper_sha256": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/README.md": "70032f9213d2043c6620526f31fd3e6298fdf84e45c87c5c5d697b9b2d7546ab",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/revision.txt": "2f9ffde5827e3942eb4d26753b76941aae6d91aab1e4a0be9eea7342e446f4aa",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/metadata.jsonl": "e8113caaa49c4ebf2b3247e00caa990c64587e16dc420a058ff4703d9752b871",
+      "pipeline/passage/experiment/contact_stepping/style_material_worker.py": "aa40ec0da8c3c8afe7efafaf911c0335cfd9fa2abe78d3dd72a45c12064faeed",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/training/inspection_view_blender.py": "060b6ba6431799951417eaa7660daacd1d962e40952a5710867fefe48edd270b",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/39_11-walk-forward-turn-around-walk-back.glb": "c29abb59c9bfec409cabf01d43552b1e8f57badb1b98f8a81c4213cec31f2f89"
+    }
+  }
+}

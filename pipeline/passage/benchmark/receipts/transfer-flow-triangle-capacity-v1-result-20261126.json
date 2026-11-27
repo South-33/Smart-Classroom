@@ -1,0 +1,478 @@
+{
+  "kind": "passage_flow_triangle_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "triangle_discriminator_not_qualified",
+  "reason": "All2775 positive short-flow links,1575 measured direct-skip triples and4536 untested triples across six consumed dense scenes. Direct positive skip corroboration rejects48/256 wrong-owner triples but only9/1205 same-owner;208 wrong and114 unknown survive. Exact unrestricted branch reference reproduced. Privileged canonical longest path retains983/1267 vs986 unrestricted and8/0/0 anonymous and owned, all6 scene gates. Reject hard triangle corroboration as a deciding discriminator: substantial wrong alternatives survive and valid alternatives are lost. Untested triples remain open. No new fit or real score.",
+  "next_action": "Retain short branching alternatives, not hard triangle exclusion or another correlated-flow cutoff. Test a genuinely different anonymous observation measurement (e.g. within-camera mask-local material point trajectory consistency across competing paths, or independent anatomical/occlusion evidence) against wrong continuations on consumed synthetic cases before fitting. Keep canonical admission and cross-role ownership explicit privileges until removed. Preserve frozen temporal readout, genuine turns, continuous occupied negatives, counterflow and independent settled synthetic P065 comparison before real transfer.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 681,
+    "scenes": 6,
+    "tested_triples": 1575,
+    "untested_triples": 4536,
+    "retained": 983,
+    "wrong_surviving": 208
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-flow-triangle-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "c77e29d2443b67d679495d168093a59482c63b14d5549f0a70225e5175e87c60",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/flow-triangle-capacity-v1/result.json",
+  "result_sha256": "1980a77258e63162a093aa6c4e101dd6555b0ff2f8a7a3d6d130f03cfd661f63",
+  "helper_revision": "a565eca1a6d638053b4a8afeb7231c7c12611416",
+  "helper_sha256": "0cc0e9225e2f65b0b4666453aca295effddaaf030c0e716923dd25adb68cc326",
+  "scope": "Six already consumed dense synthetic scenes, all positive short-flow links. No new training or real footage.",
+  "raw_decision": "triangle_discriminator_not_qualified",
+  "bound_files": 681,
+  "summary": {
+    "census": {
+      "tested": {
+        "same": 1205,
+        "unknown": 114,
+        "wrong": 256
+      },
+      "rejected": {
+        "wrong": 48,
+        "same": 9
+      },
+      "surviving": {
+        "same": 1196,
+        "unknown": 114,
+        "wrong": 208
+      }
+    },
+    "untested_triples": 4536,
+    "retained": 983,
+    "passed": 6,
+    "anonymous": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    },
+    "owned": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "cases": [
+    {
+      "freeze_sha256": "c77e29d2443b67d679495d168093a59482c63b14d5549f0a70225e5175e87c60",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "edges": 592,
+      "untested_triples": 977,
+      "census": {
+        "tested": {
+          "same": 254,
+          "unknown": 26,
+          "wrong": 58
+        },
+        "rejected": {
+          "wrong": 4
+        },
+        "surviving": {
+          "same": 254,
+          "unknown": 26,
+          "wrong": 54
+        }
+      },
+      "reference": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [],
+        "retained": 170
+      },
+      "constrained": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [],
+        "retained": 170
+      },
+      "capacity": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/flow-triangle-capacity-v1/continuation-00-negative.json",
+      "sha256": "ecc57efd9f02a76461455296b5bf96f8eb65687ead3546e25fafa0ae85dba189"
+    },
+    {
+      "freeze_sha256": "c77e29d2443b67d679495d168093a59482c63b14d5549f0a70225e5175e87c60",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "edges": 717,
+      "untested_triples": 1124,
+      "census": {
+        "tested": {
+          "unknown": 70,
+          "same": 312,
+          "wrong": 3
+        },
+        "rejected": {
+          "wrong": 2
+        },
+        "surviving": {
+          "unknown": 70,
+          "same": 312,
+          "wrong": 1
+        }
+      },
+      "reference": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [],
+        "retained": 234
+      },
+      "constrained": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [],
+        "retained": 234
+      },
+      "capacity": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/flow-triangle-capacity-v1/continuation-02-negative.json",
+      "sha256": "45805fb64746b7f6653293df39f27ce873e2e16d218840c0ebfe4b242661a8f3"
+    },
+    {
+      "freeze_sha256": "c77e29d2443b67d679495d168093a59482c63b14d5549f0a70225e5175e87c60",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "edges": 390,
+      "untested_triples": 665,
+      "census": {
+        "tested": {
+          "same": 167,
+          "wrong": 70
+        },
+        "rejected": {
+          "same": 6,
+          "wrong": 23
+        },
+        "surviving": {
+          "same": 161,
+          "wrong": 47
+        }
+      },
+      "reference": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1062.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1187.5,
+            "actor_id": "second"
+          }
+        ],
+        "retained": 144
+      },
+      "constrained": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1062.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1187.5,
+            "actor_id": "second"
+          }
+        ],
+        "retained": 142
+      },
+      "capacity": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/flow-triangle-capacity-v1/continuation-00-positive.json",
+      "sha256": "f2eb01323a03579b3f568836c63d821447eca04781a714cfc84943a07e638d68"
+    },
+    {
+      "freeze_sha256": "c77e29d2443b67d679495d168093a59482c63b14d5549f0a70225e5175e87c60",
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "edges": 292,
+      "untested_triples": 409,
+      "census": {
+        "tested": {
+          "same": 140,
+          "wrong": 4,
+          "unknown": 2
+        },
+        "rejected": {
+          "wrong": 3,
+          "same": 1
+        },
+        "surviving": {
+          "same": 139,
+          "wrong": 1,
+          "unknown": 2
+        }
+      },
+      "reference": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1937.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ],
+        "retained": 135
+      },
+      "constrained": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1875.0,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ],
+        "retained": 134
+      },
+      "capacity": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/flow-triangle-capacity-v1/continuation-00-counterflow.json",
+      "sha256": "498e344680d2e45d89600aef80009efaa5703f82f7c54ab9a567d6806de069df"
+    },
+    {
+      "freeze_sha256": "c77e29d2443b67d679495d168093a59482c63b14d5549f0a70225e5175e87c60",
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "edges": 430,
+      "untested_triples": 851,
+      "census": {
+        "tested": {
+          "wrong": 114,
+          "same": 157,
+          "unknown": 10
+        },
+        "rejected": {
+          "wrong": 15
+        },
+        "surviving": {
+          "wrong": 99,
+          "same": 157,
+          "unknown": 10
+        }
+      },
+      "reference": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1312.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1062.5,
+            "actor_id": "first"
+          }
+        ],
+        "retained": 151
+      },
+      "constrained": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1312.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1062.5,
+            "actor_id": "first"
+          }
+        ],
+        "retained": 151
+      },
+      "capacity": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/flow-triangle-capacity-v1/continuation-02-positive.json",
+      "sha256": "85992d887920320e71eee9e8945cb5bb34e0f75825270490fa24c70ee84d90ce"
+    },
+    {
+      "freeze_sha256": "c77e29d2443b67d679495d168093a59482c63b14d5549f0a70225e5175e87c60",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "edges": 354,
+      "untested_triples": 510,
+      "census": {
+        "tested": {
+          "same": 175,
+          "wrong": 7,
+          "unknown": 6
+        },
+        "rejected": {
+          "wrong": 1,
+          "same": 2
+        },
+        "surviving": {
+          "same": 173,
+          "wrong": 6,
+          "unknown": 6
+        }
+      },
+      "reference": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1812.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ],
+        "retained": 152
+      },
+      "constrained": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1812.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ],
+        "retained": 152
+      },
+      "capacity": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/flow-triangle-capacity-v1/continuation-02-counterflow.json",
+      "sha256": "f24a68b82dc0e00c976ecd0ea507a9d8ff00ee00e7f7f488eb7c16292b49b8dc"
+    }
+  ],
+  "limits": "Direct two-tick flow is a separate calculation, not statistically independent evidence. Canonical membership and cross-role grouping privileged; not an anonymous partition or upper event bound. No new independent synthetic score, real accuracy, production change or long gap expansion."
+}

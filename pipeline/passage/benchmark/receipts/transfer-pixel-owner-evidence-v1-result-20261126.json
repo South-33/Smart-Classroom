@@ -1,0 +1,423 @@
+{
+  "kind": "passage_pixel_owner_evidence_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualify_compact_native_pixel_ownership_evidence",
+  "reason": "All18 original development scenes,6 layouts and3940 original detector frame checks exact. 35 full diagnostic frames retain all detector union pixels,56 previously omitted targets and14 represented controls. 433958 sampled/native pixels including152596 background;1047 crowded frames,1041 with competing detected actor labels;1130 empty unions and1116 empty truth frames. Eighteen compact NPZ caches total51459665 bytes, hash-bound; no external12 predictions or training. Feature normalization is per observed detector union, not truth. Separate frame-local labels are supervision only.",
+  "next_action": "Use these caches for reciprocal whole-layout same/different owner affinity and foreground validity controls, coordinate-only vs prototype+XY. Test truth-seeded native partition first; if it fails, distinguish affinity ranking, positive support and human validity, do not tune count decoder. If it passes, test anonymous grouping without fixed count. No real score or production change.",
+  "verification": {
+    "focused_tests": 2,
+    "scenes": 18,
+    "layouts": 6,
+    "frames": 3940,
+    "full_frames": 35,
+    "samples": 433958,
+    "background": 152596,
+    "crowded": 1047,
+    "pair_frames": 1041,
+    "empty_union": 1130,
+    "empty_truth": 1116,
+    "cache_bytes": 51459665
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-pixel-owner-evidence-v1-freeze-20261126.json",
+  "freeze_sha256": "85f869e733a8e8695e21403b46d14806d2546cda297edf483f6fa9c119a73839",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/result.json",
+  "result_sha256": "434dcfc8132f7a8afdd780711de200edcc756348e833c29582c244e9bddb4bbe",
+  "helper_revision": "9cadbcd4e27fcceeb777e01580040a4f4c2311f5",
+  "helper_sha256": "6a1d65db23c52adbf598d35dc50cf5d2627c019f3450bfa38c9566223682dfaa",
+  "scope": "18 original consumed development scenes,6 complete layouts,3940 native frames. Exclude previous external12. All detector union pixels in fixed 35 target frames; class-balanced maximum64 per local owner/background per other frame, including empty frames.",
+  "raw_decision": "pixel_owner_evidence_qualified",
+  "bound_files": 471,
+  "summary": {
+    "frames": 3940,
+    "full_frames": 35,
+    "empty_union": 1130,
+    "empty_truth": 1116,
+    "crowded": 1047,
+    "samples": 433958,
+    "background": 152596,
+    "target_slots": 56,
+    "represented_controls": 14,
+    "pair_frames": 1041
+  },
+  "cases": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "layout": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "summary": {
+        "frames": 130,
+        "full_frames": 0,
+        "empty_union": 72,
+        "empty_truth": 72,
+        "crowded": 50,
+        "samples": 9650,
+        "background": 2861,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 49
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-00-positive.npz",
+      "sha256": "93688076dc398c7e4c6b416eb33816e42a866b9481f5c8962dbdd55da3d65028"
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "layout": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "summary": {
+        "frames": 130,
+        "full_frames": 0,
+        "empty_union": 51,
+        "empty_truth": 50,
+        "crowded": 0,
+        "samples": 8021,
+        "background": 2979,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 0
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-00-mixed.npz",
+      "sha256": "f6c1a559d29738a5892c529f510e23b60c52982b6c886ce7125e3ce7640659d6"
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "layout": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "summary": {
+        "frames": 130,
+        "full_frames": 0,
+        "empty_union": 64,
+        "empty_truth": 63,
+        "crowded": 0,
+        "samples": 6287,
+        "background": 2096,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 0
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-00-negative.npz",
+      "sha256": "72b606b1dfa572aaf75dba60e3beaf2c0e8002212c5998d09c4e03cb1bcf45c6"
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "layout": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "summary": {
+        "frames": 130,
+        "full_frames": 0,
+        "empty_union": 64,
+        "empty_truth": 64,
+        "crowded": 59,
+        "samples": 11212,
+        "background": 3220,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 59
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-02-positive.npz",
+      "sha256": "98eb9e000f049a430ee431621bc34659f8e865a8190d76997f65d90ce8d6379b"
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "layout": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "summary": {
+        "frames": 130,
+        "full_frames": 0,
+        "empty_union": 18,
+        "empty_truth": 18,
+        "crowded": 11,
+        "samples": 12892,
+        "background": 5321,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 10
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-02-mixed.npz",
+      "sha256": "4e1477f8a3913050640c8e9b413b213b31bc0e850b8769e9a204c0e3d74440e1"
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "layout": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "summary": {
+        "frames": 130,
+        "full_frames": 0,
+        "empty_union": 6,
+        "empty_truth": 5,
+        "crowded": 0,
+        "samples": 13975,
+        "background": 6068,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 0
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-02-negative.npz",
+      "sha256": "0e1fe534fb21fec1a6d7cee6dd7ad54df9314fd68cb6934f3c759dcb067d4a08"
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "layout": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "summary": {
+        "frames": 354,
+        "full_frames": 0,
+        "empty_union": 183,
+        "empty_truth": 183,
+        "crowded": 150,
+        "samples": 30578,
+        "background": 10098,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 149
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-27-positive.npz",
+      "sha256": "7f4a6b8a3c1741ce484c15c1e88aaef96966b383abb2a7acb1b75b03de5e24e3"
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "layout": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "summary": {
+        "frames": 354,
+        "full_frames": 0,
+        "empty_union": 120,
+        "empty_truth": 119,
+        "crowded": 84,
+        "samples": 32585,
+        "background": 12233,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 84
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-27-retreat.npz",
+      "sha256": "d02c0a7e8b4449e62d88281439ebcd906313667c0b26b01c8831abf9522e86c5"
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "layout": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "summary": {
+        "frames": 354,
+        "full_frames": 0,
+        "empty_union": 34,
+        "empty_truth": 33,
+        "crowded": 0,
+        "samples": 37996,
+        "background": 17516,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 0
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-27-counterflow.npz",
+      "sha256": "70e13e390cd94005b62fd112eb3e657b1e28cc45a705cfd0064b39a8d45ed966"
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "layout": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "summary": {
+        "frames": 354,
+        "full_frames": 0,
+        "empty_union": 166,
+        "empty_truth": 166,
+        "crowded": 136,
+        "samples": 31587,
+        "background": 11065,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 136
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-15-positive.npz",
+      "sha256": "4ae3260a001833a2abc7f54ab6e78a9d14d0bf83ec8734799bb422ac4abdf627"
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "layout": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "summary": {
+        "frames": 354,
+        "full_frames": 0,
+        "empty_union": 91,
+        "empty_truth": 91,
+        "crowded": 65,
+        "samples": 36318,
+        "background": 15326,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 65
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-15-retreat.npz",
+      "sha256": "9929cd9d3d7ffba5feadce7860f4413c59d87b91c8f8e5208b1a7c98c658ff7d"
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "layout": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "summary": {
+        "frames": 354,
+        "full_frames": 0,
+        "empty_union": 39,
+        "empty_truth": 39,
+        "crowded": 7,
+        "samples": 39539,
+        "background": 18956,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 7
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-15-counterflow.npz",
+      "sha256": "831c7e0fb0a031ef5d7949ab9692619bfdd6cd210f36215b559552fc5cd20274"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "layout": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "summary": {
+        "frames": 258,
+        "full_frames": 9,
+        "empty_union": 99,
+        "empty_truth": 92,
+        "crowded": 129,
+        "samples": 34994,
+        "background": 9829,
+        "target_slots": 16,
+        "represented_controls": 2,
+        "pair_frames": 129
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-00-negative.npz",
+      "sha256": "e1b8d8dd33132641abd2cbbd936b91e35eb1836c55059ae0b423960141a988e3"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "layout": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "summary": {
+        "frames": 258,
+        "full_frames": 20,
+        "empty_union": 25,
+        "empty_truth": 24,
+        "crowded": 129,
+        "samples": 49008,
+        "background": 14103,
+        "target_slots": 33,
+        "represented_controls": 7,
+        "pair_frames": 129
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-02-negative.npz",
+      "sha256": "13120dffa84adb4dfe28911d8c2720afa5638b3f6568fb8039136161607f18f6"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "layout": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "summary": {
+        "frames": 130,
+        "full_frames": 0,
+        "empty_union": 46,
+        "empty_truth": 46,
+        "crowded": 55,
+        "samples": 15225,
+        "background": 4130,
+        "target_slots": 0,
+        "represented_controls": 0,
+        "pair_frames": 55
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-00-positive.npz",
+      "sha256": "5b9eb20845e4e930832f7fb6fe6701b0a275cef93361195060c98c482c00d772"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "layout": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "summary": {
+        "frames": 130,
+        "full_frames": 1,
+        "empty_union": 8,
+        "empty_truth": 8,
+        "crowded": 48,
+        "samples": 18432,
+        "background": 5888,
+        "target_slots": 1,
+        "represented_controls": 1,
+        "pair_frames": 47
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-00-counterflow.npz",
+      "sha256": "64a45101441b03a8e4f2b66a1aca459e8510a048a4ce253c3dc1adf4d522b628"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "layout": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "summary": {
+        "frames": 130,
+        "full_frames": 3,
+        "empty_union": 44,
+        "empty_truth": 43,
+        "crowded": 64,
+        "samples": 23369,
+        "background": 4330,
+        "target_slots": 4,
+        "represented_controls": 3,
+        "pair_frames": 64
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-02-positive.npz",
+      "sha256": "98b806dc62c1456446433c027f21d2e1ae3aa091c9044ffba2aa60c173ba257e"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "layout": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "summary": {
+        "frames": 130,
+        "full_frames": 2,
+        "empty_union": 0,
+        "empty_truth": 0,
+        "crowded": 60,
+        "samples": 22290,
+        "background": 6577,
+        "target_slots": 2,
+        "represented_controls": 1,
+        "pair_frames": 58
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-02-counterflow.npz",
+      "sha256": "f1a022ba5b693b6f0fb1b775993f9b82236a1ced3b57952cb0169b9e4c17bc37"
+    }
+  ],
+  "limits": "Truth-conditioned sample selection for training and diagnostic frame selection only; labels never input. Full target pixels are not new held confirmation. No model fit, event score, real footage or production change."
+}

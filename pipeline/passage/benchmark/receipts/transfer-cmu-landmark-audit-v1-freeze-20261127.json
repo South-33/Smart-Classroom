@@ -1,0 +1,47 @@
+{
+  "kind": "passage_cmu_landmark_audit_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/cmu_landmark_audit.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/cmu-landmark-audit-v1/result.json",
+  "cases": [
+    {
+      "key": "walk",
+      "engine": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/05_01-walk.glb",
+      "skeleton": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/05_01-walk_skeleton.glb",
+      "capture": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/walk.npz",
+      "ticks": 299
+    },
+    {
+      "key": "return",
+      "engine": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/39_11-walk-forward-turn-around-walk-back.glb",
+      "skeleton": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/39_11-walk-forward-turn-around-walk-back_skeleton.glb",
+      "capture": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/return.npz",
+      "ticks": 447
+    }
+  ],
+  "target": "Separate original captured foot landmark trajectory, retargeted joint position and actual skin geometry in the two previously rejected CMU-derived walking/return clips. Source quality prerequisite for 12 close FN and17 duplicate/wrong-direction FP, recovery unknown.",
+  "method": "Use pinned paired source skeleton and engine assets, exact common clock, existing quaternion FK. Measure descriptive constant scale and offset from horizontal root trajectories, require <=2mm residual and engine root parity with Blender <=2mm. Apply scale only (no vertical offset) to source positions for comparison. Map CMU l/rfoot to foot, toes to ball and toes_end to ball_leaf; compare low/slow landmark motion with existing heuristic. For each full-mesh floor violation identify lower credited foot, verify its minimum equals full mesh minimum, compare lower toe/terminal landmark height of that foot in scaled original and delivered joint poses to same -10mm level. Four exclusive strata; no correction or parameter selection.",
+  "gate": "Complete both full clips, exact clock and binding parity. If most penetration ticks occur with source and target toe landmarks above floor limit, investigate independently calibrated skin geometry; if many source landmarks already low, source floor/foot correspondence is unresolved and do not treat it as a skin-only defect. If target-only low predominates, retargeted joint position is a distinct contributor. Do not admit either surface.",
+  "limits": "Landmarks are not sole surface points or force contact. Source floor convention and toe-to-ball correspondence unverified anatomically; scale fit is descriptive root-path comparison, not calibrated body morphology. No proof of original capture fidelity, source rights, true cause of penetration or real accuracy. Two-tick actual FK adapter smoke; three focused tests passed. No new real footage, rendering, or model fit.",
+  "bindings": {
+    "helper_sha256": "1f63950f878274c0493e07ec0e2871fbcfab60d08210a6f13f39044164314e17",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-cmu-glb-native-material-v1-result-20261127.json": "2e9d1b19b5b4b1a63cddb9acc83ce65b416441f3781c879a03b760d21cbeeccb",
+      "pipeline/passage/experiment/contact_stepping/test_cmu_landmark_audit.py": "a15e0ebd0eef5cd886ba26335c89a524f8b277e1dec79cd5370d41e13a16e84a",
+      "pipeline/passage/experiment/contact_stepping/style_landmark_audit.py": "611f3c6181b4eb6a91381b4700fa88f483f263f3ed48adbaabafbe066e5356cd",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/05_01-walk.glb": "5d88a13ecac46f67100408da6ef2cccb2f7daf64365c16f1cc6bb1c0e04f5ea8",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/walk.npz": "5bbb5a0332ca972af65b00a1baca5b0ff8358abdb957494eab5e2370b4e0c79f",
+      "pipeline/passage/benchmark/receipts/transfer-cmu-glb-walk-material-v1-freeze-20261127.json": "12ef6fb5fdd3f367b3dbc39c98337c72d7be034026e1695b36c28eab4b745033",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/result.json": "bbabe9fa7f26c18206cbc6b6d18ac068fccc93d8e9765f5ed942c6bea015c60d",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/05_01-walk_skeleton.glb": "589a8cf3a03e64a89d47cb06dc9500e8ca5e93d62f3efb98fc39b2e829fb755a",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/39_11-walk-forward-turn-around-walk-back.glb": "c29abb59c9bfec409cabf01d43552b1e8f57badb1b98f8a81c4213cec31f2f89",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/return.npz": "10afbcb646f145faf2d5e209daceeb2a86fc9a859dfe8ab2988e5004382ad850",
+      "pipeline/passage/benchmark/receipts/transfer-cmu-glb-return-material-v1-freeze-20261127.json": "8af8ff5bae186aee0dbcb50dbb432c21936fc3babb54b61167178a4e656f1116",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/result.json": "c2f28fdf1d24f1cb725b0d59adc12661f52e7ac7d5641fdbc016c102b16cb3b2",
+      "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/39_11-walk-forward-turn-around-walk-back_skeleton.glb": "364ca5ae57efaeb15650102eb8d6cc71263ed0799baae9c5a1648b56fd8eb53f"
+    }
+  }
+}

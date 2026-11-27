@@ -1,0 +1,238 @@
+{
+  "kind": "passage_native_foot_metric_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_direct_native_three_landmark_metric_adaptation",
+  "reason": "Both consumed exact turns fail unchanged floor gate: Neutral -139.064mm and HandsInPockets -137.766mm versus -10mm. Native alignment exact by construction; unchanged width, no fitted parameters, 181/181 support both, continuity168/180 and180/180. Intrinsic transform time variation up to2.519 matrix units; singular values across both crops .208..4.345, strongly time-dependent shear, not a rigid/anatomical shape. Reject direct affine mapping of these delivered foot vertices; no floor or shape sweeps. Native and delivered foot frame orientation already identical in parent rigid trial. Not a bound on all independently articulated body models.",
+  "next_action": "Switch source/body representation rather than further modify the consumed 100STYLE feet. Screen independently sourced native skinned motion or a source-matched skeleton with actual segment-level skinning and explicit contact metadata; prioritize permissive production-compatible rights and no gated data acceptance without user authorization. Require physically plausible actual contact and full-body clearance, independent gait and installed-view tests before counter fit. Consider independently qualifying straight close/counterflow and long occupied negative controls in parallel, without claiming true-return coverage. No new real score or deployment.",
+  "verification": {
+    "bound_files": 84,
+    "focused_tests": 1,
+    "completed_crops": 2,
+    "native_ticks": 362,
+    "checkpoints": 2
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-foot-metric-v1-freeze-20261127.json",
+  "freeze_sha256": "757e4ee0590aab39271fcbe53af000aa0883260cb4478cceaf060862b993bb8e",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/native-foot-metric-v1/result.json",
+  "result_sha256": "dee3362ba750cb214bc83104f3bab255343d83d8b39fe8602c4b79a0151bec53",
+  "helper_revision": "fe7f53f7aad6c9ed8e07910b05f3bc26d1d99aef",
+  "helper_sha256": "b5f1b69d8c5030575c217f3879d081f09c466bb138c80a8e0dbae4f1ff4f1a88",
+  "scope": "Two consumed failed exact native turns, Neutral3744..3924 and HandsInPockets4238..4418, 181 ticks each. Diagnostic only; no independent population, no fit.",
+  "cases": [
+    {
+      "key": "Neutral",
+      "root_error_m": 3.371747880871523e-07,
+      "ticks": 181,
+      "baseline": {
+        "min_foot_z_m": -0.06254661083221436,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 181,
+              "continuous_intervals": 93,
+              "min_z_m": -0.06030585616827011,
+              "max_lowest_z_m": 0.007698038127273321
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 181,
+              "continuous_intervals": 93,
+              "min_z_m": -0.06254661083221436,
+              "max_lowest_z_m": 0.008337417617440224
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 167,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 5,
+          "passed": true
+        },
+        "passed": false
+      },
+      "metric": {
+        "min_foot_z_m": -0.139063964797944,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 174,
+              "continuous_intervals": 89,
+              "min_z_m": -0.139063964797944,
+              "max_lowest_z_m": 0.04927350982849607
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 178,
+              "continuous_intervals": 91,
+              "min_z_m": -0.1331753128638876,
+              "max_lowest_z_m": 0.028421022909167495
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 168,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 2,
+          "passed": true
+        },
+        "passed": false,
+        "transforms": {
+          "l": {
+            "local_transform": [
+              [
+                0.6548290375676895,
+                -3.381775114697758,
+                -3.9626778518601264e-17
+              ],
+              [
+                5.770215198730578e-16,
+                1.3775007677730455,
+                2.0867667883883587e-17
+              ],
+              [
+                6.436294504570869e-18,
+                3.624789333323018e-17,
+                1.0
+              ]
+            ],
+            "max_local_variation": 2.505230310158979,
+            "min_singular_value": 0.21307803743593723,
+            "max_singular_value": 4.233320035495303
+          },
+          "r": {
+            "local_transform": [
+              [
+                0.6548290958253886,
+                -3.3817753098121495,
+                -7.991099230211443e-17
+              ],
+              [
+                4.708400922528266e-16,
+                1.3775007222189026,
+                -2.3526041660715816e-17
+              ],
+              [
+                -3.650686452940603e-17,
+                1.175835883320865e-16,
+                1.0000000000000007
+              ]
+            ],
+            "max_local_variation": 2.519115821065437,
+            "min_singular_value": 0.21366746853720672,
+            "max_singular_value": 4.221643567579019
+          }
+        }
+      }
+    },
+    {
+      "key": "HandsInPockets",
+      "root_error_m": 5.331201499700045e-07,
+      "ticks": 181,
+      "baseline": {
+        "min_foot_z_m": -0.05848214775323868,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 181,
+              "continuous_intervals": 116,
+              "min_z_m": -0.05848214775323868,
+              "max_lowest_z_m": 0.00860616099089384
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 181,
+              "continuous_intervals": 104,
+              "min_z_m": -0.05745357275009155,
+              "max_lowest_z_m": 0.006439717020839453
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 180,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "passed": false
+      },
+      "metric": {
+        "min_foot_z_m": -0.13776640155175823,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 174,
+              "continuous_intervals": 114,
+              "min_z_m": -0.10879899853862576,
+              "max_lowest_z_m": 0.04822281694396152
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 177,
+              "continuous_intervals": 97,
+              "min_z_m": -0.13776640155175823,
+              "max_lowest_z_m": 0.028606656322758967
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 180,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "passed": false,
+        "transforms": {
+          "l": {
+            "local_transform": [
+              [
+                0.6548291108503708,
+                -3.3817753815099536,
+                2.474625110565911e-16
+              ],
+              [
+                -8.020244469560316e-16,
+                1.3775007442927623,
+                2.794790651489928e-17
+              ],
+              [
+                -1.820247357164941e-16,
+                -7.097479083526942e-16,
+                0.9999999999999999
+              ]
+            ],
+            "max_local_variation": 2.48138472233764,
+            "min_singular_value": 0.2255855784940507,
+            "max_singular_value": 3.9986068097762533
+          },
+          "r": {
+            "local_transform": [
+              [
+                0.6548289775862169,
+                -3.3817747615286953,
+                -1.0276322824836565e-18
+              ],
+              [
+                -4.1785996907116283e-16,
+                1.3775006377866459,
+                -6.732016139518142e-18
+              ],
+              [
+                6.153183552317826e-17,
+                9.644212234187163e-16,
+                0.9999999999999999
+              ]
+            ],
+            "max_local_variation": 2.4806740931356233,
+            "min_singular_value": 0.20762417736339916,
+            "max_singular_value": 4.344522019263041
+          }
+        }
+      }
+    }
+  ],
+  "limits": "Rigid transform of already skinned foot-majority vertices, not physical ankle or skeletal IK, no skinning seam or body clearance checks. Native landmarks not force truth. No new model or real score. Affine mapping can change material shape; source three landmarks do not specify a true anatomical skin or load-bearing geometry."
+}

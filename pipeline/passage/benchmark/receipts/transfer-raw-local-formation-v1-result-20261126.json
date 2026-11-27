@@ -1,0 +1,656 @@
+{
+  "kind": "passage_raw_local_formation_v1_result",
+  "date": "2026-11-26",
+  "decision": "raw_local_formation_not_qualified",
+  "reason": "All1319 stock rows and4808 short same-camera candidate links in six consumed dense scenes, including52 noncanonical rows. Reciprocal and optional global assignment each retain826/1267 canonical rows in pure runs,809 in owner-aided selected paths (814 total rows). Both create one wrong-owner merge and10 unknown-contaminated runs; owner-aided frozen temporal replay6/0/2 anonymous and owned, both misses continuation-02 counterflow (59/172 canonical retained in selected paths). Canonical reference8/0/0. Global assignment removes two runs but does not recover events. Reject irreversible flow-only formation without privileged admission. Owner-aided max-retention replay is not an upper bound on event recovery; no anonymous final selector or real score.",
+  "next_action": "Do not tune flow cutoffs or the event-equivalent negative-scene swap. Preserve frozen temporal and whole-path diagnostics. Change measurement/source: qualify genuinely turning returns, moving retreats and continuous occupied negatives with transverse motion variation on laptop synthetic data; reserve independent layouts and maintain counterflow regression. If revisiting association, preserve competing links and null alternatives rather than irrevocably merging raw masks; require evidence that revised representation retains crossing capacity before a fit. Independent synthetic settled P065 comparison before prediction-blind real transfer. Production unchanged.",
+  "verification": {
+    "focused_tests": 2,
+    "bindings": 659,
+    "scenes": 6,
+    "raw_rows": 1319,
+    "canonical_rows": 1267,
+    "candidate_links": 4808,
+    "reused_flow_scenes": 1,
+    "reference_tp": 8,
+    "gate": false
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-raw-local-formation-v1-freeze-20261126.json",
+  "freeze_sha256": "24c70e15e06342bfabc4d7443b1607595a691eecf9e5d5267164e5f16edf1638",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/raw-local-formation-v1/result.json",
+  "result_sha256": "f7081b42d8525cb2a6b76f732c26fd0df1f9af807d22b63cf313b86d0ecf2b39",
+  "helper_revision": "06e236fe97eb9275209a8c1d0b25989f7eff9786",
+  "helper_sha256": "ec6737abf8d87bf030c2c487a451b8282b85a390bb6cd1a87b9a6e9e9ddd354a",
+  "scope": "All 1319 raw stock rows, including 52 noncanonical rows, in six consumed dense synthetic scenes; all forward same-camera pairs within 125ms. No training or external evaluation.",
+  "raw_decision": "raw_local_formation_not_qualified",
+  "bound_files": 659,
+  "summary": {
+    "reciprocal": {
+      "audit": {
+        "wrong_owner_runs": 1,
+        "unknown_contaminated_runs": 10,
+        "unknown_only_runs": 2,
+        "impure_canonical_rows": 441,
+        "pure_canonical_rows": 826,
+        "runs": 55,
+        "singletons": 17,
+        "owners": 15,
+        "selected_runs": 32,
+        "null_runs": 23,
+        "selected_canonical_rows": 809,
+        "selected_raw_rows": 814,
+        "overlapping_or_disconnected_pure_runs": 10
+      },
+      "links": {
+        "same_owner": 1215,
+        "unknown": 48,
+        "wrong_owner": 1
+      },
+      "scores": {
+        "anonymous": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 2
+        },
+        "owned": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "gate": false
+    },
+    "assignment": {
+      "audit": {
+        "wrong_owner_runs": 1,
+        "unknown_contaminated_runs": 10,
+        "unknown_only_runs": 1,
+        "impure_canonical_rows": 441,
+        "pure_canonical_rows": 826,
+        "runs": 53,
+        "singletons": 15,
+        "owners": 15,
+        "selected_runs": 32,
+        "null_runs": 21,
+        "selected_canonical_rows": 809,
+        "selected_raw_rows": 814,
+        "overlapping_or_disconnected_pure_runs": 9
+      },
+      "links": {
+        "same_owner": 1216,
+        "unknown": 49,
+        "wrong_owner": 1
+      },
+      "scores": {
+        "anonymous": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 2
+        },
+        "owned": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "gate": false
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "rows": 278,
+      "canonical": 267,
+      "edges": 1016,
+      "reused": false,
+      "arms": {
+        "reciprocal": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 2,
+            "unknown_only_runs": 0,
+            "impure_canonical_rows": 120,
+            "pure_canonical_rows": 147,
+            "runs": 6,
+            "singletons": 1,
+            "owners": 3,
+            "selected_runs": 3,
+            "null_runs": 3,
+            "selected_canonical_rows": 147,
+            "selected_raw_rows": 147,
+            "overlapping_or_disconnected_pure_runs": 1
+          },
+          "links": {
+            "same_owner": 258,
+            "unknown": 14
+          },
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": []
+          }
+        },
+        "assignment": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 2,
+            "unknown_only_runs": 0,
+            "impure_canonical_rows": 120,
+            "pure_canonical_rows": 147,
+            "runs": 5,
+            "singletons": 0,
+            "owners": 3,
+            "selected_runs": 3,
+            "null_runs": 2,
+            "selected_canonical_rows": 147,
+            "selected_raw_rows": 147,
+            "overlapping_or_disconnected_pure_runs": 0
+          },
+          "links": {
+            "same_owner": 259,
+            "unknown": 14
+          },
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-local-formation-v1/continuation-00-negative.json",
+      "sha256": "dfe374b3f9ae3c5fc7985ab9fe9d7476f35b96914ffcf7e4716f3837a48d32e9"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "rows": 348,
+      "canonical": 325,
+      "edges": 1139,
+      "reused": false,
+      "arms": {
+        "reciprocal": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 3,
+            "unknown_only_runs": 1,
+            "impure_canonical_rows": 153,
+            "pure_canonical_rows": 172,
+            "runs": 7,
+            "singletons": 1,
+            "owners": 2,
+            "selected_runs": 2,
+            "null_runs": 5,
+            "selected_canonical_rows": 160,
+            "selected_raw_rows": 160,
+            "overlapping_or_disconnected_pure_runs": 1
+          },
+          "links": {
+            "same_owner": 317,
+            "unknown": 24
+          },
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": []
+          }
+        },
+        "assignment": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 3,
+            "unknown_only_runs": 0,
+            "impure_canonical_rows": 153,
+            "pure_canonical_rows": 172,
+            "runs": 6,
+            "singletons": 0,
+            "owners": 2,
+            "selected_runs": 2,
+            "null_runs": 4,
+            "selected_canonical_rows": 160,
+            "selected_raw_rows": 160,
+            "overlapping_or_disconnected_pure_runs": 1
+          },
+          "links": {
+            "same_owner": 317,
+            "unknown": 25
+          },
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-local-formation-v1/continuation-02-negative.json",
+      "sha256": "0b635b411cc71388a67a1c36a1fcc9ca040cca360dfeccb3ee2213df10e20ebb"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "rows": 177,
+      "canonical": 172,
+      "edges": 844,
+      "reused": false,
+      "arms": {
+        "reciprocal": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 0,
+            "unknown_only_runs": 0,
+            "pure_canonical_rows": 172,
+            "runs": 12,
+            "singletons": 5,
+            "owners": 3,
+            "selected_runs": 7,
+            "null_runs": 5,
+            "selected_canonical_rows": 170,
+            "selected_raw_rows": 172,
+            "overlapping_or_disconnected_pure_runs": 5
+          },
+          "links": {
+            "same_owner": 165
+          },
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1187.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1062.5,
+                "actor_id": "first"
+              }
+            ]
+          }
+        },
+        "assignment": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 0,
+            "unknown_only_runs": 0,
+            "pure_canonical_rows": 172,
+            "runs": 12,
+            "singletons": 5,
+            "owners": 3,
+            "selected_runs": 7,
+            "null_runs": 5,
+            "selected_canonical_rows": 170,
+            "selected_raw_rows": 172,
+            "overlapping_or_disconnected_pure_runs": 5
+          },
+          "links": {
+            "same_owner": 165
+          },
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1187.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1062.5,
+                "actor_id": "first"
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-local-formation-v1/continuation-00-positive.json",
+      "sha256": "b3184275964061a58f10831881dbaa7d9e0cf2f2a6a9bab42307d63765b13e35"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "rows": 155,
+      "canonical": 154,
+      "edges": 418,
+      "reused": false,
+      "arms": {
+        "reciprocal": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 0,
+            "unknown_only_runs": 1,
+            "pure_canonical_rows": 154,
+            "impure_canonical_rows": 0,
+            "runs": 9,
+            "singletons": 3,
+            "owners": 3,
+            "selected_runs": 8,
+            "null_runs": 1,
+            "selected_canonical_rows": 154,
+            "selected_raw_rows": 154,
+            "overlapping_or_disconnected_pure_runs": 0
+          },
+          "links": {
+            "same_owner": 146
+          },
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": [
+              {
+                "direction": "exit",
+                "timestamp_ms": 1937.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1937.5,
+                "actor_id": "first"
+              }
+            ]
+          }
+        },
+        "assignment": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 0,
+            "unknown_only_runs": 1,
+            "pure_canonical_rows": 154,
+            "impure_canonical_rows": 0,
+            "runs": 9,
+            "singletons": 3,
+            "owners": 3,
+            "selected_runs": 8,
+            "null_runs": 1,
+            "selected_canonical_rows": 154,
+            "selected_raw_rows": 154,
+            "overlapping_or_disconnected_pure_runs": 0
+          },
+          "links": {
+            "same_owner": 146
+          },
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": [
+              {
+                "direction": "exit",
+                "timestamp_ms": 1937.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1937.5,
+                "actor_id": "first"
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-local-formation-v1/continuation-00-counterflow.json",
+      "sha256": "3b436d57fb57fb0f4bc78c1b147d0cf4d6f63442693d819a3a57508a00b58687"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "rows": 181,
+      "canonical": 177,
+      "edges": 835,
+      "reused": false,
+      "arms": {
+        "reciprocal": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 3,
+            "unknown_only_runs": 0,
+            "impure_canonical_rows": 58,
+            "pure_canonical_rows": 119,
+            "runs": 9,
+            "singletons": 2,
+            "owners": 2,
+            "selected_runs": 5,
+            "null_runs": 4,
+            "selected_canonical_rows": 119,
+            "selected_raw_rows": 119,
+            "overlapping_or_disconnected_pure_runs": 1
+          },
+          "links": {
+            "same_owner": 166,
+            "unknown": 6
+          },
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1312.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1312.5,
+                "actor_id": "first"
+              }
+            ]
+          }
+        },
+        "assignment": {
+          "audit": {
+            "wrong_owner_runs": 0,
+            "unknown_contaminated_runs": 3,
+            "unknown_only_runs": 0,
+            "impure_canonical_rows": 58,
+            "pure_canonical_rows": 119,
+            "runs": 9,
+            "singletons": 2,
+            "owners": 2,
+            "selected_runs": 5,
+            "null_runs": 4,
+            "selected_canonical_rows": 119,
+            "selected_raw_rows": 119,
+            "overlapping_or_disconnected_pure_runs": 1
+          },
+          "links": {
+            "same_owner": 166,
+            "unknown": 6
+          },
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1312.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1312.5,
+                "actor_id": "first"
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-local-formation-v1/continuation-02-positive.json",
+      "sha256": "4b560f09d59b00aa6e6846285acc62190877aee29208a7f0b1ab67ad840f0a11"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "rows": 180,
+      "canonical": 172,
+      "edges": 556,
+      "reused": true,
+      "arms": {
+        "reciprocal": {
+          "audit": {
+            "wrong_owner_runs": 1,
+            "unknown_contaminated_runs": 2,
+            "unknown_only_runs": 0,
+            "pure_canonical_rows": 62,
+            "impure_canonical_rows": 110,
+            "runs": 12,
+            "singletons": 5,
+            "owners": 2,
+            "selected_runs": 7,
+            "null_runs": 5,
+            "selected_canonical_rows": 59,
+            "selected_raw_rows": 62,
+            "overlapping_or_disconnected_pure_runs": 2
+          },
+          "links": {
+            "same_owner": 163,
+            "unknown": 4,
+            "wrong_owner": 1
+          },
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "events": []
+          }
+        },
+        "assignment": {
+          "audit": {
+            "wrong_owner_runs": 1,
+            "unknown_contaminated_runs": 2,
+            "unknown_only_runs": 0,
+            "pure_canonical_rows": 62,
+            "impure_canonical_rows": 110,
+            "runs": 12,
+            "singletons": 5,
+            "owners": 2,
+            "selected_runs": 7,
+            "null_runs": 5,
+            "selected_canonical_rows": 59,
+            "selected_raw_rows": 62,
+            "overlapping_or_disconnected_pure_runs": 2
+          },
+          "links": {
+            "same_owner": 163,
+            "unknown": 4,
+            "wrong_owner": 1
+          },
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-local-formation-v1/continuation-02-counterflow.json",
+      "sha256": "58383e7f6fc39fb1095d621b8c2cb3c5472dd2fa48d674f18ed0ec0a96ee3c19"
+    }
+  ],
+  "limits": "No event truth or owner information in local decisions. Owner-aided max-retention replay can miss alternative feasible paths; strict purity conservative. No runtime admission, duplicate suppression, cross-camera selector, independent P065 comparison or real score. No production change."
+}

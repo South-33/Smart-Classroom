@@ -1,0 +1,99 @@
+{
+  "kind": "passage_100style_reserved_material_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_fixed_native_material_transfer",
+  "reason": "First reserved TR1 crop4238-4418: all181 ticks and180 intervals supported, but floor penetration23.144278mm (right22.216957mm) exceeds10mm. Fixed3572-point Neutral representation, independent scale1.0207070669551799, no refit; stop after1/5,0 qualified. Geometry transfer passed both returns, close/counterflow and idle. Reject fixed representation, not captured center paths or all articulated mechanisms.",
+  "next_action": "Close fixed material calibration branch without fitting the reserve. Reconsider source-conditioned contact measurement and source-independent dynamic articulation, or a different observation/source approach. Before new motion fitting, assess whether plausible source-native body and installed-view measurement can be qualified independently of exact foot geometry. Do not waive contact or body gates; no alternate reserved crop selection. Treat HandsInPockets as consumed diagnosis only. Independent settled synthetic P065 and frozen real comparisons remain open.",
+  "verification": {
+    "bound_files": 56,
+    "focused_tests": 3,
+    "completed_crops": 1,
+    "planned_crops": 5,
+    "passed_crops": 0,
+    "fixed_material_points": 3572,
+    "native_ticks": 181
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-reserved-material-v1-freeze-20261126.json",
+  "freeze_sha256": "f4ea121b2df79835e4527e934a47ab229f3d864552202984fa82699eb3ae266a",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/material-result.json",
+  "result_sha256": "2fc01c51eb4d6121b4cf012f020faf26f987c76152e3f5d88de7000ed6068350",
+  "helper_revision": "bf3f9a537b60acd61726d274410885b8114b9656",
+  "helper_sha256": "4548c927d20760412da1b7463eeb1f1baba0d7f169b8df5156fb8d62caf07872",
+  "scope": "First fixed material qualification on reserved HandsInPockets geometry-selected five crops. Material witness from Neutral fixed before acquisition. Same capture family, no independent performer claim.",
+  "raw_decision": "fixed_material_transfer_reject",
+  "bound_files": 56,
+  "summary": {
+    "planned": 5,
+    "completed": 1
+  },
+  "cases": [
+    {
+      "key": "turn-HandsInPockets_TR1",
+      "min_foot_z_m": -0.023144278308447223,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 181,
+            "continuous_intervals": 120,
+            "min_z_m": -0.023144278308447223,
+            "max_lowest_z_m": 0.0170203840326498
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 168,
+            "continuous_intervals": 108,
+            "min_z_m": -0.02221695678561595,
+            "max_lowest_z_m": 0.030983073722802096
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": false
+    }
+  ],
+  "scale": 1.0207070669551799,
+  "crops": [
+    {
+      "key": "turn-HandsInPockets_TR1",
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_TR1-skeleton.glb",
+      "start": 4238,
+      "end": 4418,
+      "idle": false
+    },
+    {
+      "key": "turn-HandsInPockets_FW",
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_FW-skeleton.glb",
+      "start": 4754,
+      "end": 4934,
+      "idle": false
+    },
+    {
+      "key": "walk-first",
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_FW-skeleton.glb",
+      "start": 420,
+      "end": 600,
+      "idle": false
+    },
+    {
+      "key": "walk-second",
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_FW-skeleton.glb",
+      "start": 1140,
+      "end": 1320,
+      "idle": false
+    },
+    {
+      "key": "idle",
+      "source": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_ID-skeleton.glb",
+      "start": 0,
+      "end": 600,
+      "idle": true
+    }
+  ],
+  "limits": "Volume-point witnesses may be interior, not a connected anatomical mesh; no measured force, gait or visibility. No production changes, counter training or real accuracy."
+}

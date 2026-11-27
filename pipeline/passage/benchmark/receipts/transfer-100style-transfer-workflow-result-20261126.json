@@ -1,0 +1,207 @@
+{
+  "kind": "passage_style_transfer_workflow_result",
+  "date": "2026-11-26",
+  "decision": "retain_automatic_handoff_remove_grouped_fk",
+  "reason": "Five automatically selected crops and scale exactly match the previous development freeze. All five contact metric dictionaries reproduce exactly, including floor minima. Grouping reduced source-pose calls from five to three, but alternating three paired timing trials had median .209772s separate and .221128s grouped; no compute benefit. Retain automatic receipt-driven crop derivation and early rejection, remove grouped caching. Also require explicit binding of both parent result files, not merely their inherited source bytes.",
+  "next_action": "Verify simplified per-crop implementation on the same consumed controls and exercise missing-parent-result rejection. No reserved motion was opened.",
+  "verification": {
+    "exact_crop_parity": true,
+    "exact_scale_parity": true,
+    "exact_case_metric_parity": true,
+    "source_pose_loads_before": 5,
+    "source_pose_loads_after": 3,
+    "timings": [
+      {
+        "method": "separate",
+        "seconds": 0.21261379998759367
+      },
+      {
+        "method": "grouped",
+        "seconds": 0.24236420000670478
+      },
+      {
+        "method": "grouped",
+        "seconds": 0.2211282999778632
+      },
+      {
+        "method": "separate",
+        "seconds": 0.2081103999807965
+      },
+      {
+        "method": "separate",
+        "seconds": 0.20977210000273772
+      },
+      {
+        "method": "grouped",
+        "seconds": 0.2082427999994252
+      }
+    ],
+    "median_seconds": {
+      "separate": 0.20977210000273772,
+      "grouped": 0.2211282999778632
+    },
+    "relative_change": -0.05413589307146793
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-transfer-workflow-freeze-20261126.json",
+  "freeze_sha256": "31dab608335251d310497c2b461107fbd779f80cf658d27e5d1aef415dfbcfc9",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-transfer-workflow/result.json",
+  "result_sha256": "f71644c7b3f9220f9dac7c64f03d9e4a254917614e99cac186a67097d86481db",
+  "helper_revision": "23e6ec724578dca3e8de16bd1e5d9596a6758b86",
+  "helper_sha256": "e4bd4dfa699d8f223cde0187eeba8392296356ec9a349411d00e1e1c9f050d5f",
+  "scope": "Workflow regression only on the five already consumed Neutral development controls, exact fixed witness; no reserved take access.",
+  "raw_decision": "fixed_material_transfer_pass",
+  "bound_files": 45,
+  "summary": {
+    "planned": 5,
+    "completed": 5,
+    "source_takes_loaded": 3
+  },
+  "cases": [
+    {
+      "key": "turn-Neutral_TR1",
+      "min_foot_z_m": -0.009999000001357228,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 173,
+            "continuous_intervals": 101,
+            "min_z_m": -0.009999000001112271,
+            "max_lowest_z_m": 0.024841331451669557
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 160,
+            "continuous_intervals": 95,
+            "min_z_m": -0.009999000001357228,
+            "max_lowest_z_m": 0.039925126547802864
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 164,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 6,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "turn-Neutral_FW",
+      "min_foot_z_m": -0.009999000001089636,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 179,
+            "continuous_intervals": 117,
+            "min_z_m": -0.009999000000970294,
+            "max_lowest_z_m": 0.023634658518346507
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 181,
+            "continuous_intervals": 121,
+            "min_z_m": -0.009999000001089636,
+            "max_lowest_z_m": 0.01742597777299887
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "walk-first",
+      "min_foot_z_m": -0.009999000001038288,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 180,
+            "continuous_intervals": 122,
+            "min_z_m": -0.009999000001038288,
+            "max_lowest_z_m": 0.023769491237979334
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 180,
+            "continuous_intervals": 113,
+            "min_z_m": -0.009999000001000145,
+            "max_lowest_z_m": 0.021949666655125488
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "walk-second",
+      "min_foot_z_m": -0.009999000001055913,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 181,
+            "continuous_intervals": 122,
+            "min_z_m": -0.009999000001010006,
+            "max_lowest_z_m": 0.019119096485085474
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 179,
+            "continuous_intervals": 118,
+            "min_z_m": -0.009999000001055913,
+            "max_lowest_z_m": 0.021959128755589807
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "idle",
+      "min_foot_z_m": -0.009999000000552455,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 601,
+            "continuous_intervals": 600,
+            "min_z_m": -0.008675545777007743,
+            "max_lowest_z_m": -0.008309088067627923
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 601,
+            "continuous_intervals": 600,
+            "min_z_m": -0.009999000000552455,
+            "max_lowest_z_m": -0.00973699332299341
+          }
+        },
+        "ticks": 601,
+        "supported_ticks": 601,
+        "continuous_intervals": 600,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    }
+  ],
+  "limits": "Already consumed Neutral data, no independent transfer or counter result. Fixed volume witness only. No change to production."
+}

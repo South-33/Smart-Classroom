@@ -1,0 +1,129 @@
+{
+  "kind": "passage_render_source_audit_workflow",
+  "date": "2026-11-27",
+  "decision": "adopt_explicit_render_bundle_audit",
+  "reason": "Existing historical flat-map audit does not inspect RGB and mask bytes that are bound only through a frozen aggregate source digest. Extend the existing receipt_recover owner with an explicit render-sources mode for receipts with cases[].folder/source_sha256 in a bound freeze; reuse unchanged source_rows, require current exact freeze and manifest, and deduplicate identical source folder/digest checks within one invocation. A fixture changes an unlisted mask byte: flat audit remains valid, render audit rejects. On two completed alias receipts, complete report parity against separate flat and per-reference source checks,43 flat references,4 render references,2 complete checks (50% fewer),356 distinct RGB frames and their bound masks. Three warm trials median .794616s separate vs .687698s batch (13.5% reduction); not a broad speed claim. Ten recent receipts flat audit baseline447 refs349 unique lookups2.39s, only4 paths with multiple digests; no further lookup optimization justified.",
+  "next_action": "For historical receipts declaring explicit rendered cases, run python -m pipeline.passage.benchmark.receipt_recover --render-sources --receipt RESULT.json [--receipt OTHER.json]. Other schemas keep --all-bindings or their owner-specific verifier. Never use historical audit as a live replay preflight; still verify actual source before running. Keep mask_observations producer unchanged to preserve existing cache identity.",
+  "trial": {
+    "legacy_seconds": [
+      0.7946163000015076,
+      0.7587328999943566,
+      0.878133499994874
+    ],
+    "batch_seconds": [
+      0.6652571999875363,
+      0.6876975000195671,
+      0.738956799992593
+    ],
+    "legacy_median_seconds": 0.7946163000015076,
+    "batch_median_seconds": 0.6876975000195671,
+    "exact_report_parity": true,
+    "report": {
+      "kind": "passage_historical_binding_audit",
+      "valid": true,
+      "binding_references": 43,
+      "unique_lookups": 35,
+      "receipts": [
+        {
+          "receipt": "pipeline/passage/benchmark/receipts/transfer-alias-archive-codec-v1-result-20261127.json",
+          "receipt_sha256": "f39571d39c82404a105a0f9437d6fcff6979c73877be34aabc19f5df101fcde8",
+          "bindings": 20,
+          "counts": {
+            "worktree": 18,
+            "git": 2,
+            "not_found": 0
+          },
+          "non_worktree": [
+            {
+              "path": "pipeline/passage/experiment/transfer_feasibility/test_alias_archive_codec.py",
+              "sha256": "917ea9d3e0f8f5f5c8c0ed3c64084cadedf737f0b2a248074115b3a983067528",
+              "status": "git",
+              "revision": "9e2c4d17653cb41b3c98c42cada0cd26d9d3bf40",
+              "line_endings": "blob",
+              "versions_inspected": 1
+            },
+            {
+              "path": "pipeline/passage/experiment/transfer_feasibility/alias_archive_codec.py",
+              "sha256": "e11ab67ce3322ef1dd61e2a1e6af041be222af0375360de29db2dc40f0e0a0ed",
+              "status": "git",
+              "revision": "9e2c4d17653cb41b3c98c42cada0cd26d9d3bf40",
+              "line_endings": "blob",
+              "versions_inspected": 1
+            }
+          ]
+        },
+        {
+          "receipt": "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-result-20261127.json",
+          "receipt_sha256": "3aba0da6ab43d91e607a56a74a5c8504a72990031b6ac43b2dabd826d5c87181",
+          "bindings": 23,
+          "counts": {
+            "worktree": 22,
+            "git": 1,
+            "not_found": 0
+          },
+          "non_worktree": [
+            {
+              "path": "pipeline/passage/experiment/transfer_feasibility/alias_p065_control.py",
+              "sha256": "0791e6effa96e6ae775327bd9b0b028a3de386cbba8282ff57d289a4ac916981",
+              "status": "git",
+              "revision": "c52ff2a5074a6c4dabde3d302586aa25d0361697",
+              "line_endings": "blob",
+              "versions_inspected": 1
+            }
+          ]
+        }
+      ],
+      "render_sources_verified": true,
+      "render_source_references": 4,
+      "unique_render_source_checks": 2,
+      "render_sources": [
+        {
+          "receipt": "pipeline/passage/benchmark/receipts/transfer-alias-archive-codec-v1-result-20261127.json",
+          "folder": "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/control/render",
+          "source_sha256": "ecd097797d2964aa975e3e209bc8963609265da23dde95927b6a5aeac7e25030",
+          "rgb_frames": 178
+        },
+        {
+          "receipt": "pipeline/passage/benchmark/receipts/transfer-alias-archive-codec-v1-result-20261127.json",
+          "folder": "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/render",
+          "source_sha256": "39aee1f8e1a2902cf13b1eb33b356f47f0de24b9ac74eafa71ce86ee275badd0",
+          "rgb_frames": 178
+        },
+        {
+          "receipt": "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-result-20261127.json",
+          "folder": "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/control/render",
+          "source_sha256": "ecd097797d2964aa975e3e209bc8963609265da23dde95927b6a5aeac7e25030",
+          "rgb_frames": 178
+        },
+        {
+          "receipt": "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-result-20261127.json",
+          "folder": "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/render",
+          "source_sha256": "39aee1f8e1a2902cf13b1eb33b356f47f0de24b9ac74eafa71ce86ee275badd0",
+          "rgb_frames": 178
+        }
+      ]
+    }
+  },
+  "verification": {
+    "focused_tests": 10,
+    "bound_files": 11,
+    "source_checks": 2,
+    "source_references": 4,
+    "flat_references": 43,
+    "changed_mask_fixture_rejected": true
+  },
+  "limits": "Read-only audit on two consumed synthetic receipts, no new scientific experiment or production changes. Only explicitly declared folder/source_sha256 cases supported; does not establish truth, physical qualification, actual replay or completeness of unspecified dependencies. Requires stable local source bytes during invocation; no persistent cache. Warm sequential timings only, three trials on one laptop. No attempt to restore retired code or address earlier blocked close-outs.",
+  "bindings": {
+    "pipeline/passage/benchmark/output/render-source-audit-workflow-v1/trial.json": "82100893b6d758c5c5c83e0c40bbd008609ceb287f3e51519dc6f2f4d93c8540",
+    "pipeline/passage/benchmark/receipt_recover.py": "74c711269c6c9cad059f47e2a0fa42a503a8981578f7bdd4e4401d914fee5df4",
+    "pipeline/passage/benchmark/test/test_receipt_recover.py": "b0b03eb5e8da3ac5de9cabb76bff63430af5ed5e2b36b1ae6fb81b4772931e53",
+    "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "pipeline/passage/benchmark/receipts/historical-binding-audit-workflow-20261127.json": "028b3a5eb9a4c5bf6b22af17594f723c14b446f15b4764a7ffd796b57a92d852",
+    "pipeline/passage/benchmark/receipts/transfer-alias-archive-codec-v1-result-20261127.json": "f39571d39c82404a105a0f9437d6fcff6979c73877be34aabc19f5df101fcde8",
+    "pipeline/passage/benchmark/receipts/transfer-alias-archive-codec-v1-freeze-20261127.json": "94ce3c4dda8d9b3ca224f8b877a6bf53c6b79c2afe930ca802fbf8fc96df2051",
+    "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-result-20261127.json": "3aba0da6ab43d91e607a56a74a5c8504a72990031b6ac43b2dabd826d5c87181",
+    "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-freeze-20261127.json": "e52666c22e94cb49cff0827b32407a5a326a8fa8d43f480f7ec0b4a0196b880a",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/control/render/render-manifest.json": "725d454e3bb3a58320cf7aa647d4a57d5f9d723a8fe066a3771989bf2d48edb9",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/render/render-manifest.json": "68a9ab123e34bb4f6ecf457e451c5d3f88aa2967ee9ff9b50532585186bf349d"
+  }
+}

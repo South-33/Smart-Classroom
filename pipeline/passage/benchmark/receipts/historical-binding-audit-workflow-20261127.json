@@ -1,0 +1,81 @@
+{
+  "kind": "passage_historical_binding_audit_workflow",
+  "date": "2026-11-27",
+  "decision": "adopt_batch_historical_binding_audit",
+  "question": "Can retired experiments be checked without restoring code or manually verifying each receipt binding?",
+  "reason": "The two latest retired experiment receipts have274 binding references,270 worktree and4 exact historical Git matches,zero missing. Batch audit performs161 distinct path/digest lookups instead of274 (113 fewer,41.24% reduction), checks explicit duplicated freeze/result provenance, and does not restore code. Existing strict live preflight unchanged.",
+  "next_action": "Use receipt_recover --all-bindings --receipt PATH (repeat receipt) for flat historical result binding maps; use the strict live verifier for sealed experiments and replay.",
+  "trial": {
+    "kind": "passage_historical_binding_audit",
+    "valid": true,
+    "binding_references": 274,
+    "unique_lookups": 161,
+    "receipts": [
+      {
+        "receipt": "pipeline/passage/benchmark/receipts/transfer-anonymous-position-count-v1-result-20261127.json",
+        "receipt_sha256": "7964b6958f8de62432423e4ca57b2fa99ef89d117edbe2be986e6525df8a797c",
+        "bindings": 139,
+        "counts": {
+          "worktree": 137,
+          "git": 2,
+          "not_found": 0
+        },
+        "non_worktree": [
+          {
+            "path": "pipeline/passage/experiment/transfer_feasibility/test_anonymous_position_count.py",
+            "sha256": "8b83958fd2f5533eb77f37d3e092d8953fa01dc34aaf9269ccb9d5b66275158d",
+            "status": "git",
+            "revision": "07e6642085df47cd9d398c1e7ca55f0d9882ba0c",
+            "line_endings": "blob",
+            "versions_inspected": 1
+          },
+          {
+            "path": "pipeline/passage/experiment/transfer_feasibility/anonymous_position_count.py",
+            "sha256": "3907c0b78d044e0a503c9196b4517e41a9a6933e9a7c7e5911c14c18a0bb6f50",
+            "status": "git",
+            "revision": "07e6642085df47cd9d398c1e7ca55f0d9882ba0c",
+            "line_endings": "blob",
+            "versions_inspected": 1
+          }
+        ]
+      },
+      {
+        "receipt": "pipeline/passage/benchmark/receipts/transfer-torso-direction-witness-v1-result-20261127.json",
+        "receipt_sha256": "26a94f9c8fd0d647a6738b68d3c90f8b1b8c232a73187c0b287d7c0b4f58227b",
+        "bindings": 135,
+        "counts": {
+          "worktree": 133,
+          "git": 2,
+          "not_found": 0
+        },
+        "non_worktree": [
+          {
+            "path": "pipeline/passage/experiment/transfer_feasibility/test_torso_direction_witness.py",
+            "sha256": "bb47fb3f5c3644803a1e4428e641317730603539c844698030f818e1a7ddd035",
+            "status": "git",
+            "revision": "6b1ef1f9be76c1a42932a9212965c8f4bb1e4af2",
+            "line_endings": "blob",
+            "versions_inspected": 1
+          },
+          {
+            "path": "pipeline/passage/experiment/transfer_feasibility/torso_direction_witness.py",
+            "sha256": "dc1d503bcc460c9390e61a429c82ca9396333c402fa6e6a936217e42210a1491",
+            "status": "git",
+            "revision": "6b1ef1f9be76c1a42932a9212965c8f4bb1e4af2",
+            "line_endings": "blob",
+            "versions_inspected": 1
+          }
+        ]
+      }
+    ]
+  },
+  "trial_seconds": 0.8081245000066701,
+  "focused_tests_passed": 9,
+  "limits": "One paired consumed-receipt trial. Lookup reduction is not a wall-time speedup claim; the initial timed comparison output was unavailable. The audit checks declared flat maps and exact artifact bytes, not completeness, scientific validity, or current replay readiness. Shared lookups assume stable inputs during a single invocation. No real footage or model score opened.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipt_recover.py": "2ccb854a0655f3f3f8fc5dad5948ab7c106571ababd817a934002d122fcc7cba",
+    "pipeline/passage/benchmark/test/test_receipt_recover.py": "70d1230c275866305efb8ebfb0d3f89392d40a4a8f5a533a2cc32d6e2459ccad",
+    "pipeline/passage/benchmark/receipts/transfer-anonymous-position-count-v1-result-20261127.json": "7964b6958f8de62432423e4ca57b2fa99ef89d117edbe2be986e6525df8a797c",
+    "pipeline/passage/benchmark/receipts/transfer-torso-direction-witness-v1-result-20261127.json": "26a94f9c8fd0d647a6738b68d3c90f8b1b8c232a73187c0b287d7c0b4f58227b"
+  }
+}

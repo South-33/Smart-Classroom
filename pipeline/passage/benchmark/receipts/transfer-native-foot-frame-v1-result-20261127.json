@@ -1,0 +1,258 @@
+{
+  "kind": "passage_native_foot_frame_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_direct_native_toe_rigid_alignment",
+  "reason": "Both consumed exact crops remain below -10mm even after alignment. Neutral baseline -62.547mm, toe translation -27.708mm, full frame -27.708mm; HandsInPockets baseline -58.482mm, translation/frame -26.347mm. Continuity162/180 and180/180 after alignment; support181/181 both. Native and delivered foot-frame rotations differ <=0.000020deg, so pose-frame rotation adds no meaningful change. Residual source ankle distance ~60.051mm, terminal ~27.234mm, consistent across both crops; target/source metric geometry differs. No contact parameter fitting.",
+  "next_action": "Test deterministic source-landmark metric adaptation rather than rigid translation/rotation: map the two independent ankle/toe/end vectors exactly, retain transverse width unchanged, no floor optimization. Only a geometry diagnostic; if it fails unchanged floor/continuity gates, abandon this delivered foot geometry and switch source or body model. No shape/contact sweep. Require independent source, connected body, gait, clearance and installed-view qualification before fit.",
+  "verification": {
+    "bound_files": 79,
+    "focused_tests": 2,
+    "completed_crops": 2,
+    "native_ticks": 362,
+    "checkpoints": 2
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-foot-frame-v1-freeze-20261127.json",
+  "freeze_sha256": "453f92e57b512e976ed78b7b2ff0ab4d1e7232f3f926f8e3dd44f04143106477",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/native-foot-frame-v1/result.json",
+  "result_sha256": "e2ad85c4f44abf590e9e46e3e96d81d6731ed356197d5e2bec53974fc1544aa3",
+  "helper_revision": "ba6541fb389ecb098399e9a86631fb92e2338153",
+  "helper_sha256": "671fae24107e70039407cd520023d72b69813c172ca97fcc15ffd262b6d0a838",
+  "scope": "Two consumed failed exact native turns, Neutral3744..3924 and HandsInPockets4238..4418, 181 ticks each. Diagnostic only; no independent population, no fit.",
+  "cases": [
+    {
+      "key": "Neutral",
+      "root_error_m": 3.371747880871523e-07,
+      "ticks": 181,
+      "baseline": {
+        "min_foot_z_m": -0.06254661083221436,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 181,
+              "continuous_intervals": 93,
+              "min_z_m": -0.06030585616827011,
+              "max_lowest_z_m": 0.007698038127273321
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 181,
+              "continuous_intervals": 93,
+              "min_z_m": -0.06254661083221436,
+              "max_lowest_z_m": 0.008337417617440224
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 167,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 5,
+          "passed": true
+        },
+        "passed": false
+      },
+      "toe_translation": {
+        "min_foot_z_m": -0.02770761145977778,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 164,
+              "continuous_intervals": 90,
+              "min_z_m": -0.025466856653248694,
+              "max_lowest_z_m": 0.04253693702844055
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 160,
+              "continuous_intervals": 89,
+              "min_z_m": -0.02770761145977778,
+              "max_lowest_z_m": 0.04317636381018754
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 162,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 6,
+          "passed": true
+        },
+        "passed": false,
+        "transforms": {
+          "l": {
+            "max_rotation_deg": 0.0,
+            "max_ankle_displacement_m": 0.03483936081035136,
+            "max_source_ankle_error_m": 0.06005057355979302,
+            "max_source_terminal_error_m": 0.027233948666117547
+          },
+          "r": {
+            "max_rotation_deg": 0.0,
+            "max_ankle_displacement_m": 0.03483930274595088,
+            "max_source_ankle_error_m": 0.06005056481074086,
+            "max_source_terminal_error_m": 0.027233944498447352
+          }
+        }
+      },
+      "toe_frame": {
+        "min_foot_z_m": -0.027707612748726657,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 164,
+              "continuous_intervals": 90,
+              "min_z_m": -0.02546686303611559,
+              "max_lowest_z_m": 0.04253695572934277
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 160,
+              "continuous_intervals": 89,
+              "min_z_m": -0.027707612748726657,
+              "max_lowest_z_m": 0.043176389448441016
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 162,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 6,
+          "passed": true
+        },
+        "passed": false,
+        "transforms": {
+          "l": {
+            "max_rotation_deg": 1.983990668017933e-05,
+            "max_ankle_displacement_m": 0.034839361280640614,
+            "max_source_ankle_error_m": 0.060050573559796955,
+            "max_source_terminal_error_m": 0.027233948666117443
+          },
+          "r": {
+            "max_rotation_deg": 1.972937709214414e-05,
+            "max_ankle_displacement_m": 0.034839299871631715,
+            "max_source_ankle_error_m": 0.0600505648107395,
+            "max_source_terminal_error_m": 0.02723394449844625
+          }
+        }
+      }
+    },
+    {
+      "key": "HandsInPockets",
+      "root_error_m": 5.331201499700045e-07,
+      "ticks": 181,
+      "baseline": {
+        "min_foot_z_m": -0.05848214775323868,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 181,
+              "continuous_intervals": 116,
+              "min_z_m": -0.05848214775323868,
+              "max_lowest_z_m": 0.00860616099089384
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 181,
+              "continuous_intervals": 104,
+              "min_z_m": -0.05745357275009155,
+              "max_lowest_z_m": 0.006439717020839453
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 180,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "passed": false
+      },
+      "toe_translation": {
+        "min_foot_z_m": -0.026346993735202093,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 153,
+              "continuous_intervals": 115,
+              "min_z_m": -0.026346993735202093,
+              "max_lowest_z_m": 0.04074136741837217
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 162,
+              "continuous_intervals": 102,
+              "min_z_m": -0.025318434074987725,
+              "max_lowest_z_m": 0.03857486602412298
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 180,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "passed": false,
+        "transforms": {
+          "l": {
+            "max_rotation_deg": 0.0,
+            "max_ankle_displacement_m": 0.03213545861503579,
+            "max_source_ankle_error_m": 0.060050561831477306,
+            "max_source_terminal_error_m": 0.02723394675657629
+          },
+          "r": {
+            "max_rotation_deg": 0.0,
+            "max_ankle_displacement_m": 0.03213540229688965,
+            "max_source_ankle_error_m": 0.060050583326349216,
+            "max_source_terminal_error_m": 0.027233940720194832
+          }
+        }
+      },
+      "toe_frame": {
+        "min_foot_z_m": -0.026346995872913788,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 153,
+              "continuous_intervals": 115,
+              "min_z_m": -0.026346995872913788,
+              "max_lowest_z_m": 0.04074137537909214
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 162,
+              "continuous_intervals": 102,
+              "min_z_m": -0.025318433754428986,
+              "max_lowest_z_m": 0.03857487597881083
+            }
+          },
+          "ticks": 181,
+          "supported_ticks": 181,
+          "continuous_intervals": 180,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "passed": false,
+        "transforms": {
+          "l": {
+            "max_rotation_deg": 1.7663006536443448e-05,
+            "max_ankle_displacement_m": 0.03213544160489919,
+            "max_source_ankle_error_m": 0.0600505618314791,
+            "max_source_terminal_error_m": 0.02723394675657561
+          },
+          "r": {
+            "max_rotation_deg": 1.7990127040434818e-05,
+            "max_ankle_displacement_m": 0.032135403426617935,
+            "max_source_ankle_error_m": 0.060050583326349605,
+            "max_source_terminal_error_m": 0.02723394072019426
+          }
+        }
+      }
+    }
+  ],
+  "limits": "Rigid transform of already skinned foot-majority vertices, not physical ankle or skeletal IK, no skinning seam or body clearance checks. Native landmarks not force truth. No new model or real score."
+}

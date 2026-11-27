@@ -1,0 +1,77 @@
+{
+  "kind": "passage_anonymous_visibility_lattice_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_certified_visible_emptiness_as_sufficient_count_discriminator",
+  "reason": "Seven explicit abstract histories with full legal anonymous occupancy-state/count enumeration, speed2m/s and continuous swept separation>=.4m. Known population: all three observation arms yield same10 directional count pairs summed across scenes,4/7 unique counts and forced4 entry+1 exit of true5 entry+2 exit. Exact matched counterflow/retreat histories differ by two crossings but have identical complete visible occupancy at every tick, feasible counts {(0,0),(1,1)}. Single retreat also admits these counts. Unknown K or K+1: certified absence reduces total feasible count-pair cardinality144->139 with outages and138 without, but zero unique scenes and only1 guaranteed entry overall. Close double guaranteed2 entries with K,1 with K or K+1. All truths retained; observation sets nested. No count-only sufficiency, no probability or candidate qualification.",
+  "next_action": "Do not fit a lattice-count decoder or assume certified emptiness or known actor population resolves passage. Keep finite counterexample as an explicit regression diagnostic. Change the observation mechanism: test a distinct anonymous within-view motion signal or visible boundary evidence on actual held rendered observations, not another count-state or population-bound sweep. If no qualified new signal is available, advance chronological prediction-blind index21 while investigating source-independent measurement. No real scoring or tuning from this abstract test.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-anonymous-visibility-lattice-v1-freeze-20261127.json",
+  "freeze_sha256": "a53a9d782b41e8d131b6d17955a19898d19ee17eb63d2d0f247e62a5466d2e76",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-visibility-lattice-v1/result.json",
+  "result_sha256": "b837915c2b0a638c3e8a46435310eb074e97473251b6d7b89f77b5709f7481b4",
+  "helper_revision": "e8c3b024dc3fe08eef997f0ef91f8ad6ec01a5c6",
+  "helper_sha256": "08d5b89e94b0cd16e0358993966878099d473e1ee4ec345bc7caf127a0c56416",
+  "summary": {
+    "positive_only": {
+      "known_count_pairs": {
+        "unique_scenes": 4,
+        "count_pairs": 10,
+        "forced_entries": 4,
+        "forced_exits": 1
+      },
+      "unknown_count_pairs": {
+        "unique_scenes": 0,
+        "count_pairs": 144,
+        "forced_entries": 1,
+        "forced_exits": 0
+      }
+    },
+    "complete_with_outages": {
+      "known_count_pairs": {
+        "unique_scenes": 4,
+        "count_pairs": 10,
+        "forced_entries": 4,
+        "forced_exits": 1
+      },
+      "unknown_count_pairs": {
+        "unique_scenes": 0,
+        "count_pairs": 139,
+        "forced_entries": 1,
+        "forced_exits": 0
+      }
+    },
+    "complete_all_ticks": {
+      "known_count_pairs": {
+        "unique_scenes": 4,
+        "count_pairs": 10,
+        "forced_entries": 4,
+        "forced_exits": 1
+      },
+      "unknown_count_pairs": {
+        "unique_scenes": 0,
+        "count_pairs": 138,
+        "forced_entries": 1,
+        "forced_exits": 0
+      }
+    }
+  },
+  "verification": {
+    "bound_files": 8,
+    "focused_tests": 3,
+    "scenes": 7,
+    "observation_arms": 3,
+    "population_arms": 2,
+    "truths_retained": true,
+    "matched_alias": true
+  },
+  "limits": "Finite constructed counterexample model, not continuous human dynamics or actual installed-camera geometry. Adjacent cardinal moves/holds, sharp velocity changes allowed, no acceleration/pose/occlusion measurement or entry/exit at domain perimeter. Exact observed cell positions and certified absence are privileged assumptions. Counts over3s window, not settled events. Dropouts are paired outages, not actual fragmented track IDs; identity discarded. Marginal minima need not share a feasible history. Seven authored histories not independent population accuracy; no TP/FP/FN or transfer claim. Three focused tests passed; no actual adapter needed for abstract model.",
+  "bindings": {
+    "pipeline/passage/experiment/transfer_feasibility/test_anonymous_visibility_lattice.py": "43632900e70d7c6df0371623a447f1308f6b9e14dc9b77f54ce3d32a6f42aacf",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/benchmark/receipts/transfer-native-clip-skin-v1-result-20261127.json": "7caa580a2c2254ece3ef8ac4575f321a86703c6d1455f6b5dae8af1deeb78e3a",
+    "pipeline/passage/benchmark/receipts/transfer-anonymous-position-count-v1-result-20261127.json": "7964b6958f8de62432423e4ca57b2fa99ef89d117edbe2be986e6525df8a797c",
+    "pipeline/passage/benchmark/receipts/transfer-censored-state-capacity-v1-result-20261127.json": "d421d255aed356a00eb989899470717ebf506c1229382d4703f9aac6156c2e22",
+    "pipeline/passage/experiment/transfer_feasibility/anonymous_visibility_lattice.py": "08d5b89e94b0cd16e0358993966878099d473e1ee4ec345bc7caf127a0c56416",
+    "pipeline/passage/benchmark/receipts/transfer-anonymous-visibility-lattice-v1-freeze-20261127.json": "a53a9d782b41e8d131b6d17955a19898d19ee17eb63d2d0f247e62a5466d2e76",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-visibility-lattice-v1/result.json": "b837915c2b0a638c3e8a46435310eb074e97473251b6d7b89f77b5709f7481b4"
+  }
+}

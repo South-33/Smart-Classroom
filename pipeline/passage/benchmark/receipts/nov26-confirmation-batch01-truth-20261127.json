@@ -1,0 +1,107 @@
+{
+  "kind": "passage_blind_confirmation_truth_batch",
+  "date": "2026-11-27",
+  "decision": "saved_and_verified_bounded_negative_intervals",
+  "selection": "Chronologically reserved Nov26 periodic audit; exact unannotated independent review plus raw context adjudication before save; no Passage predictions accessed.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/raw-review-preparation-workflow-result-20261127.json": "a2390e3414fb66fcbed6700873ec0b86400ef84e943123e170d00684a74a6597",
+    "pipeline/passage/benchmark/receipts/nov26-clock-confirmation-freeze-20261127.json": "2fbefa5fb8cea2a3ec845a0b1dc069db25011f8203293ed3a7d55ad6cec4c38f",
+    "pipeline/passage/benchmark/receipts/nov26-confirmation-geometry-preflight-20261127.json": "9e1326b893c4df24b017439b90504be27f5e1f7e3aef6d934c2470973973be47",
+    "pipeline/passage/review/labels/passage_nov26_confirmation_batch01_20261127.json": "d3f2b57d88f312ebde26c3f54bd6466cab7133c3a9ae5083b04929a5d12461eb",
+    "pipeline/passage/review/labels/passage_20261126_093346_ef0ea45e_blind.json": "c617e24bf1efdf310932168bf65b576a25549c1bcd287844a6619ed7e12a8a64",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch01-save-decisions.json": "2521a4e38b7f70648da6147e722b16f8bc9becb58fa8502b460443b149cc613d",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch01-save-bindings.json": "2a70d6d86b2385cf905f0b080f3900b3610a0ed118736a6058ec5a3169669a18",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-direct-raw/source.json": "5cf01fddcf3f8995521dc3f64d7f615ec7833196c87a0cf70680ff8be4878111",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-direct-raw/source-clock.json": "211bf886042ba5aac2fac43b5361ebadaf90a680e994c7ca726a33a9b76b0c9e",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-review/20261126_093346_ef0ea45e/receipt.json": "b39d62271b0f40b31d8205ca31408b018da6c23b9bd8f286c693b8012d5cfcd4",
+    "pipeline/passage/review/data/reviews/20261126_093346_ef0ea45e/review.json": "148dd80fe73ac60aef4c7e0f225b21907047f6f580577062b5a16b94b7efdd45",
+    "pipeline/passage/review/data/reviews/20261126_093346_ef0ea45e/frozen_truth.json": "c617e24bf1efdf310932168bf65b576a25549c1bcd287844a6619ed7e12a8a64",
+    "pipeline/passage/review/data/reviews/20261126_093346_ef0ea45e/observations/camera_A.samples.jsonl.gz": "9d87309819fa514c9f60e27bfc1121288ef41d5bc7dd6cdcfa243812f5b96ea5",
+    "pipeline/passage/review/data/reviews/20261126_093346_ef0ea45e/observations/camera_B.samples.jsonl.gz": "82ba30437688b7c659f563c11dc45c9822ccb5511156f3a5bd8b4f867e81c40a",
+    "pipeline/passage/review/data/reviews/20261126_093346_ef0ea45e/observations/report.json": "62b95dbe7ebfd3786df3fc408bf7c313ec50cd9ce9eb1d1830d21dc5fd940de8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-raw-context-0.png": "b986ab6b2589f864b8cd9782a154b440598a1b6d647cdbefb6e47ea091c4f7aa",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-raw-context-1.png": "433ac30d6ad48121abc0a6afb1153b003e2c17503db044405c83b5eb64fbcbe7",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-raw-context-2.png": "e5abf15d71c6ae2ad41a8b5cf4554433d3ff973b745681589d01315bf0689a60"
+  },
+  "manifest_path": "pipeline/passage/review/labels/passage_nov26_confirmation_batch01_20261127.json",
+  "manifest_sha256": "d3f2b57d88f312ebde26c3f54bd6466cab7133c3a9ae5083b04929a5d12461eb",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "session": "20261126_093346_ef0ea45e",
+  "source_frames": 2079,
+  "source_elapsed_seconds": 138.893864,
+  "source_timestamp_span_seconds": 138.931,
+  "truth_path": "pipeline/passage/review/labels/passage_20261126_093346_ef0ea45e_blind.json",
+  "truth_sha256": "c617e24bf1efdf310932168bf65b576a25549c1bcd287844a6619ed7e12a8a64",
+  "observation_sha256": {
+    "camera_A.samples.jsonl.gz": "9d87309819fa514c9f60e27bfc1121288ef41d5bc7dd6cdcfa243812f5b96ea5",
+    "camera_B.samples.jsonl.gz": "82ba30437688b7c659f563c11dc45c9822ccb5511156f3a5bd8b4f867e81c40a",
+    "report.json": "62b95dbe7ebfd3786df3fc408bf7c313ec50cd9ce9eb1d1830d21dc5fd940de8"
+  },
+  "source_hashes": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 2079,
+      "sha256": "ee5d15c622710420c7d99227d5d113dedea5e25af68f39790f82a04c1026e109"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 2079,
+      "sha256": "1c97b3edce9b6cb5847545c657be4d6310e898496e9bdc560b4e15a6da400cca"
+    }
+  },
+  "intervals": [
+    {
+      "bounds": [
+        125,
+        930
+      ],
+      "canonical_media_seconds": 53.733334,
+      "endpoint_media_span_seconds": 53.666666666666664,
+      "recorded_timestamp_span_seconds": 53.789,
+      "max_timestamp_gap_ms": 164.0
+    },
+    {
+      "bounds": [
+        1200,
+        2075
+      ],
+      "canonical_media_seconds": 58.4,
+      "endpoint_media_span_seconds": 58.333333333333336,
+      "recorded_timestamp_span_seconds": 58.551,
+      "max_timestamp_gap_ms": 164.0
+    }
+  ],
+  "deferred_bounds": [
+    [
+      0,
+      124
+    ],
+    [
+      931,
+      1199
+    ],
+    [
+      2076,
+      2078
+    ]
+  ],
+  "activity": {
+    "qualified_visible_corridor_passby_bounds": [
+      2000,
+      2056
+    ],
+    "endpoint_media_span_seconds": 3.7333333333333334,
+    "recorded_timestamp_span_seconds": 3.737,
+    "promotion_exposure_seconds": 0
+  },
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 112.133334,
+    "endpoint_media_span_seconds": 112.0,
+    "recorded_timestamp_span_seconds": 112.34,
+    "confirmed_attended_days": 0,
+    "promotion_hard_negative_seconds": 0
+  },
+  "limits": "Reviewer reports F1..2075, zero crossings, five hard-negative proposals. Initial clipped activity and middle offscreen disappearance are deferred, not negative. Coordinator context samples corroborate final passby but do not replace full review. Inclusive canonical media intervals differ from endpoint spans by one frame each. Whole source elapsed 138.893864s vs timestamp 138.931s; no calibrated promotion exposure asserted. No evidence of an attended school day. Frozen observation bytes hashed only, no event scoring. Historical diagnostic truth unchanged."
+}

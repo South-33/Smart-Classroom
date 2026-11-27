@@ -1,0 +1,71 @@
+{
+  "kind": "passage_gatech_meander_source_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_this_meander_recording_for_rapid_return_guide",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-gatech-meander-source-v1-freeze-20261127.json",
+  "freeze_sha256": "5ae571391d3d4eafd3315466de49cd5ab253d29096303617415da765fbc8015b",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/result.json",
+  "result_sha256": "a25e8062104e985c277d46482a9b9cfaadbb6f531c2e1dcb5ca147543fe5f9d6",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-gatech-meander-source-v1-freeze-20261127.json": "5ae571391d3d4eafd3315466de49cd5ab253d29096303617415da765fbc8015b",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/result.json": "a25e8062104e985c277d46482a9b9cfaadbb6f531c2e1dcb5ca147543fe5f9d6",
+    "pipeline/passage/experiment/contact_stepping/gatech_meander_screen.py": "2caec1ce97093b31f3f0198b82164449d969bd133861b4afc2f0e1491ecd4326",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/directory.json": "b78f097be6bf2de9cc43c7ecd4f5463becae2aa179d71ac9602bcaed5fb85ca6",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/raw-directory.json": "ed9bab8f59f4bf6ecdd9fccd84d26850c1fbef8c7f4483a6a26ec06689cf9f75",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/acquisition.json": "875e78d9d267137a86529445f848f607d4298286ed066b9242f8805aec2168fc",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/readme.txt": "4a5c8ef0a8d96ed3b81253e7fed2d8516b884fa2aa63e4340c0ab54cf2ac4752",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/marker_abbreviations.txt": "3cced35fa4d1b5f22c7cdcf9f518036d32c33b20ca5151f81e033f32afb81275",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/meander_1.trc": "13e412686d1fa83923e7bf127dff0f6814508bd69bc44e48865f6b7ed5afb2d2",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/static_1.trc": "7ba24a65729a7472245644f858d844f443ea0d5e0d7c2a1bb68e8723e7262a0d",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/GroundFrame_GRFs.csv": "6526d107fff416e75222e84ee60456a63863a41ac9200a527bfe233a8bd0b1d2",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/AB01-Scaled1.osim": "f51a4ec3cc506a50ee64390537636c8fcd8e327c901d505bd4a7d63594389910",
+    "pipeline/passage/experiment/contact_stepping/output/gatech-turn-source-v1/Statics.csv": "d00ddfbf20c062d6113e102c0c3d03e3c9bbcd251536beb25567d99db078e273",
+    "pipeline/passage/experiment/contact_stepping/test_gatech_meander_screen.py": "0918cccec54171d55c736df7bac5420986ac65cff8c94bc7316c61886b87027b",
+    "pipeline/passage/experiment/contact_stepping/xsens_turn_screen.py": "bc6b66f9044b1214e0f165c99d08d93e57ac78b679de14225c2d23ef602e7a42",
+    "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+    "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+  },
+  "source": {
+    "doi": "10.35090/gatech/70296",
+    "paper_doi": "10.1038/s41597-023-02840-6",
+    "license": "CC-BY-4.0",
+    "scope": "First lexicographic source family, meander freeform walking plus same-family static markers and scaled model. Chosen before motion read. No participant metadata table.",
+    "fps": 200
+  },
+  "summary": {
+    "marker_frames": 10825,
+    "static_frames": 600,
+    "marker_count": 35,
+    "candidate_windows": 4,
+    "geometry_passes": 0,
+    "measured_support_passes": 0,
+    "return_gap_range_s": [
+      9.402244361514233,
+      10.1517637953508
+    ],
+    "crossing_dx_range_m": [
+      0.04826241341229043,
+      0.08177311355910444
+    ],
+    "total_force_coverage": {
+      "ticks": 10825,
+      "both_channels_known_ticks": 9091,
+      "either_loaded_ticks": 9203,
+      "neither_channel_known_ticks": 1524,
+      "both_known_and_supported_ticks": 9091
+    }
+  },
+  "verification": {
+    "focused_tests": 2,
+    "static_analysis": "passed",
+    "actual_marker_schema_smoke": "passed",
+    "pre_freeze_correction": "Corrected UTF-8-SIG encoding name after actual adapter smoke failed; no result evaluated before freeze."
+  },
+  "limits": "One first-family freeform walking recording; four projected windows do not establish dataset-wide turn coverage. All fail both rapid-return gap and transverse separation. No passing geometry window to evaluate measured support on. 9091/10825 ticks both force channels finite and at least one above 20N, not a surface or sole-contact qualification. Processed TRC/GRF data and scaled lower-limb model, missing full head and arm motion; range acquisition checked exact member CRC and SHA256, not full archive MD5. No school footage, fitting or new score.",
+  "next_action": "Do not repeat yaw or speed sweeps on this recording. If using this source, screen the explicitly named turn_and_step task and cutting task first, with fixed existing geometry; consider measured foot markers and scaled model only if geometry/support warrants it. In parallel prioritize observable settlement and close-crossing capacity without dependence on a fully qualified rapid-return population; no training admission or real transfer without required gates."
+}

@@ -1,0 +1,76 @@
+{
+  "audit_capture": {
+    "manifest_declared": true,
+    "marker_present": true,
+    "source_cadence": {
+      "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+      "cameras": {
+        "A": {
+          "distinct_source_frames": 4483,
+          "max_source_gap_ms": 173.63399999996182,
+          "measured_fps": 14.945422448354636,
+          "repeated_samples": 0,
+          "trailing_source_gap_ms": 0.0,
+          "verified": true
+        },
+        "B": {
+          "distinct_source_frames": 4483,
+          "max_source_gap_ms": 195.53899999998976,
+          "measured_fps": 14.945422448354636,
+          "repeated_samples": 0,
+          "trailing_source_gap_ms": 0.0,
+          "verified": true
+        }
+      },
+      "elapsed_seconds": 299.891155,
+      "verified": true
+    },
+    "timing_index_sha256": "f9540e01bcca0238178bc6256fc6f4201edf4ab915edb38477414e974a8fb6d0"
+  },
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Three overlapping trace-verified raw reviews report no visible doorway crossing, continuous F1..4480. 31 unique context frames corroborate stable classroom and exterior views. Distant pedestrians visible on ground path (including reported F744..796 and F2996..3019), not doorway approaches. Exterior highlights clipped. Visible no-crossing evidence only, not proof unseen traffic is impossible. No predictions opened.",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-31344850248305b0.mp4",
+          "recorded_end_at": "2026-11-26T15:00:16.566+07:00",
+          "recorded_start_at": "2026-11-26T14:55:16.830+07:00",
+          "source_end_frame": 4480,
+          "source_start_frame": 1
+        }
+      },
+      "end_seconds": 298.733333,
+      "start_seconds": 0.066667
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/pipeline/passage/review/data/reviews/20261126_145521_e38261aa/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261126_145521_e38261aa",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4483,
+      "sha256": "8a9d8457072e9fb519a875efad621832d0c646abe2f6b620aa27e63324332816"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4483,
+      "sha256": "c7a78384015034b7c5c976194b7415d3456a3433ec05ee112bbff99cd90c0163"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

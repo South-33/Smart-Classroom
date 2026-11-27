@@ -1,0 +1,155 @@
+{
+  "kind": "passage_batched_path_replay_v2_result",
+  "date": "2026-11-26",
+  "decision": "retain_legacy_shape_batching",
+  "reason": "Six consumed scenes,10566 queries including prior10000 capacity workload and all8 reference events, exact events/mass/utility on every query. Legacy20.4305937s vs batched7.7408098s,2.6393x replay speedup, peak torch allocated2692608 bytes. Retain original padded dimensions and replace duplicated batch elements with distinct paths. Rejected v1 changed batch dimensions and exceeded numerical tolerance. No new capacity or accuracy conclusion.",
+  "next_action": "Use batched_path_replay.infer_many with scene-bound model, item, rows, features, clock and cutoff; chunk128, preserve original per-scene batch and pad length. Replay decisive witnesses individually. Finish unresolved first-entry capacity by reference-fragment diagnosis and remaining untested candidates; no repeat of first10000. Exact parity is empirical on tested workload, not proof for unseen inputs. No production change.",
+  "verification": {
+    "queries": 10566,
+    "reference_events": 8,
+    "legacy_seconds": 20.430593700060854,
+    "batched_seconds": 7.7408097999868914,
+    "event_changes": 0,
+    "exact": 10566,
+    "max_mass_error": 0.0,
+    "max_utility_error": 0.0,
+    "peak_allocated_bytes": 2692608
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-batched-path-replay-v2-freeze-20261126.json",
+  "freeze_sha256": "0ed6ee5b5922d4ed1eb89c8a6a273ac265aa628410528553aa7d85660861fe0b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/batched-path-replay-v2/result.json",
+  "result_sha256": "e29221db3b2dfcb078e54c0da03762cf5a7e0739409202fd88e4edb83d3bae5e",
+  "helper_revision": "a993d7392a3a9c49827eeb29c2416667b0c6ef67",
+  "helper_sha256": "20466ea08d478bc5a4282fa76c2816de7e78d9fd7b342a9fe3db16d3f8dcf059",
+  "scope": "Workflow trial on six consumed synthetic scenes; reproduce exact prior 10000-query capacity workload and deterministic 128 or fewer other candidate queries per scene plus frozen reference paths.",
+  "raw_decision": "batched_path_screening_qualified",
+  "bound_files": 722,
+  "summary": {
+    "queries": 10566,
+    "reference_events": 8,
+    "legacy_seconds": 20.430593700060854,
+    "batched_seconds": 7.7408097999868914,
+    "event_changes": 0,
+    "exact": 10566,
+    "max_mass_error": 0.0,
+    "max_utility_error": 0.0,
+    "peak_allocated_bytes": 2692608
+  },
+  "cases": [
+    {
+      "freeze_sha256": "0ed6ee5b5922d4ed1eb89c8a6a273ac265aa628410528553aa7d85660861fe0b",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "queries": 86,
+      "reference_events": 0,
+      "legacy_seconds": 0.16364969999995083,
+      "batched_seconds": 0.0677680000080727,
+      "peak_allocated_bytes": 2294272,
+      "event_changes": 0,
+      "exact": 86,
+      "max_mass_error": 0.0,
+      "max_utility_error": 0.0,
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/batched-path-replay-v2/continuation-00-negative.json",
+      "sha256": "6e12531e0869f36f82b89324e07f132909e76a8dc180c599aed6611fed4a3166"
+    },
+    {
+      "freeze_sha256": "0ed6ee5b5922d4ed1eb89c8a6a273ac265aa628410528553aa7d85660861fe0b",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "queries": 86,
+      "reference_events": 0,
+      "legacy_seconds": 0.1802336000255309,
+      "batched_seconds": 0.06938410000293516,
+      "peak_allocated_bytes": 2692608,
+      "event_changes": 0,
+      "exact": 86,
+      "max_mass_error": 0.0,
+      "max_utility_error": 0.0,
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/batched-path-replay-v2/continuation-02-negative.json",
+      "sha256": "781e7f8ad3e71a25399a032702517a512bcb992ba13521bee3e6887bcdbcfcc4"
+    },
+    {
+      "freeze_sha256": "0ed6ee5b5922d4ed1eb89c8a6a273ac265aa628410528553aa7d85660861fe0b",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "queries": 131,
+      "reference_events": 2,
+      "legacy_seconds": 0.2204249000060372,
+      "batched_seconds": 0.0853544999845326,
+      "peak_allocated_bytes": 1752576,
+      "event_changes": 0,
+      "exact": 131,
+      "max_mass_error": 0.0,
+      "max_utility_error": 0.0,
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/batched-path-replay-v2/continuation-00-positive.json",
+      "sha256": "c95ae48fe2af4ed4bbcb10404fa6f350f49347c1ece17d3fd2d52900c9198c48"
+    },
+    {
+      "freeze_sha256": "0ed6ee5b5922d4ed1eb89c8a6a273ac265aa628410528553aa7d85660861fe0b",
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "queries": 129,
+      "reference_events": 2,
+      "legacy_seconds": 0.21859560001757927,
+      "batched_seconds": 0.07771169999614358,
+      "peak_allocated_bytes": 1752576,
+      "event_changes": 0,
+      "exact": 129,
+      "max_mass_error": 0.0,
+      "max_utility_error": 0.0,
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/batched-path-replay-v2/continuation-00-counterflow.json",
+      "sha256": "dffc09f5ad5e20f08eef547610b7f6d13cf6e19b0eebc72ac8a7132e20c0bd6b"
+    },
+    {
+      "freeze_sha256": "0ed6ee5b5922d4ed1eb89c8a6a273ac265aa628410528553aa7d85660861fe0b",
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "queries": 10003,
+      "reference_events": 2,
+      "legacy_seconds": 19.318079599994235,
+      "batched_seconds": 7.348280700010946,
+      "peak_allocated_bytes": 1752576,
+      "event_changes": 0,
+      "exact": 10003,
+      "max_mass_error": 0.0,
+      "max_utility_error": 0.0,
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/batched-path-replay-v2/continuation-02-positive.json",
+      "sha256": "20463eb01c7f611f0faf6ea9284cd6dbf410e9db48ada7c4a1d4a87ba19c3736"
+    },
+    {
+      "freeze_sha256": "0ed6ee5b5922d4ed1eb89c8a6a273ac265aa628410528553aa7d85660861fe0b",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "queries": 131,
+      "reference_events": 2,
+      "legacy_seconds": 0.3296103000175208,
+      "batched_seconds": 0.0923107999842614,
+      "peak_allocated_bytes": 1752576,
+      "event_changes": 0,
+      "exact": 131,
+      "max_mass_error": 0.0,
+      "max_utility_error": 0.0,
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/batched-path-replay-v2/continuation-02-counterflow.json",
+      "sha256": "c0afe76909760912ec159a76a1784eebd1f6a4968d967caa6190d91759281bfc"
+    }
+  ],
+  "limits": "Exact parity on tested workload, not universal numerical proof. Preserve original padding and model; replay decisive witnesses individually. Timing excludes receipt verification and candidate construction."
+}

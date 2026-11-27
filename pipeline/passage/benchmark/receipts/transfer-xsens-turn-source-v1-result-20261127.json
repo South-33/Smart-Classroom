@@ -1,0 +1,327 @@
+{
+  "kind": "passage_xsens_turn_source_screen_v1_result",
+  "date": "2026-11-27",
+  "decision": "advance_captured_guide_only_no_surface_admission",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-xsens-turn-source-v1-freeze-20261127.json",
+  "freeze_sha256": "967d3cab5c426ac6c392230e4fa6cf3c404c8f2d7d5c1b2ce5860683bbc487b4",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/result.json",
+  "result_sha256": "09d5f9b6a1eff0e852c9b4cc58a01b019b5360fbd49f1f0fb390b20f58202a82",
+  "summary_path": "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/source-summary.json",
+  "summary_sha256": "7e5cc9f12d4c8fbe69f2bf4bca8c5ee86b08ca3b5881f19edb43e76e398c5aa6",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-xsens-turn-source-v1-freeze-20261127.json": "967d3cab5c426ac6c392230e4fa6cf3c404c8f2d7d5c1b2ce5860683bbc487b4",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/result.json": "09d5f9b6a1eff0e852c9b4cc58a01b019b5360fbd49f1f0fb390b20f58202a82",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/source-summary.json": "7e5cc9f12d4c8fbe69f2bf4bca8c5ee86b08ca3b5881f19edb43e76e398c5aa6",
+    "pipeline/passage/experiment/contact_stepping/xsens_turn_screen.py": "bc6b66f9044b1214e0f165c99d08d93e57ac78b679de14225c2d23ef602e7a42",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/directory.json": "d218e6cc093098e83d22185115bfcbab866765d3045287d95eda41025dbc97ed",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/acquisition.json": "99b0a8b381d28018ef21f79af1af9cf19ad909f62a36286ab4e0c919829606dd",
+    "pipeline/passage/experiment/contact_stepping/test_xsens_turn_screen.py": "44557b496db5a0991343d365c5c8e2312e1575479ab49db78a90cfc929fc2dd3",
+    "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+    "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_0.csv": "63e15842d1776004caa51b995d3e2fc609efd053f8338a9e5fe1703d0230e737",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_1.csv": "4c18659e3b25b21ccb82d9ea906722474428687bedcebf96784810fd060acd60",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_10.csv": "b6979551ce01dcc179f4d99077c0ac10a3b41ae08cd08634bd976a38576c94ec",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_2.csv": "925738511f9aadfa885ba6479a7e249e09effed1c613475090c9ab2b8876769b",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_3.csv": "9299d96d37ea866c3594ab24629a9e110c1809513d41e91e38360e8dae2b9700",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_4.csv": "c888fa60ce76dc1ee6b8c95f1db24a5713a35c90ef142a752144fa33f08c014f",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_5.csv": "6c55196e96e790a22e4b1f1a555adc1ca57cae18ae1bf9710a912e3a2413b4b8",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_6.csv": "2401be442f199b656150c122b5c36e9d593b8b2b0a13efbbe7dcf850d239c53b",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_7.csv": "0f7274e8192d50c85adfb7354b070f2b9b529b4772fcc11791e0bb61a5439601",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_8.csv": "2310e52d85a082b841075828d03eaa8dac913ea31d41234cdfadcd94a667506f",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_9.csv": "f5ccbeffdf248a8408128083066b0b18301246b162d0a5a94b9ef9144f529555"
+  },
+  "source": {
+    "doi": "10.5281/zenodo.12818935",
+    "paper_doi": "10.1016/j.compbiomed.2024.108943",
+    "license": "CC-BY-4.0",
+    "url": "https://zenodo.org/api/records/12818935/files/dataset.zip/content",
+    "archive_bytes": 226266783,
+    "archive_checksum": "md5:8099e6cb65bc19e34d5de076bccb7103",
+    "fps": 60,
+    "scope": "First lexicographic source family, all 11 CSV motion recordings; no participant table; fixed before motion read.",
+    "files": 11
+  },
+  "totals": {
+    "files": 11,
+    "frames": 35068,
+    "candidate_windows": 1002,
+    "passing_placements": 39,
+    "passing_recordings": 2,
+    "nonoverlapping_native_clusters": 16,
+    "sub_1_2s_placements": 37
+  },
+  "passed_recordings": [
+    {
+      "file": "rec_7.csv",
+      "clusters": [
+        {
+          "bounds": [
+            248,
+            342
+          ],
+          "placements": 1
+        },
+        {
+          "bounds": [
+            462,
+            575
+          ],
+          "placements": 3
+        },
+        {
+          "bounds": [
+            694,
+            800
+          ],
+          "placements": 3
+        },
+        {
+          "bounds": [
+            928,
+            1051
+          ],
+          "placements": 4
+        },
+        {
+          "bounds": [
+            1171,
+            1283
+          ],
+          "placements": 3
+        },
+        {
+          "bounds": [
+            1406,
+            1515
+          ],
+          "placements": 3
+        },
+        {
+          "bounds": [
+            1638,
+            1744
+          ],
+          "placements": 2
+        },
+        {
+          "bounds": [
+            1880,
+            1998
+          ],
+          "placements": 3
+        },
+        {
+          "bounds": [
+            2117,
+            2225
+          ],
+          "placements": 3
+        }
+      ],
+      "root_speed_range": [
+        1.3427166743583672,
+        1.8144602539598373
+      ],
+      "return_gap_range": [
+        1.0129017477363251,
+        1.2300520653249918
+      ],
+      "sub_1_2s": 24,
+      "clearance_min": 0.2049949967797275,
+      "bone_lengths": {
+        "upperLegLeft/lowerLegLeft": {
+          "median_m": 0.4035253867447498,
+          "range_m": 0.00093859171572791
+        },
+        "upperLegRight/lowerLegRight": {
+          "median_m": 0.403526802090022,
+          "range_m": 0.0007212057665191285
+        },
+        "lowerLegLeft/footLeft": {
+          "median_m": 0.4361394790689098,
+          "range_m": 0.0033568640367760416
+        },
+        "lowerLegRight/footRight": {
+          "median_m": 0.43614067311533783,
+          "range_m": 0.003581078441407537
+        },
+        "footLeft/toeLeft": {
+          "median_m": 0.18544629721542688,
+          "range_m": 0.022007701033973065
+        },
+        "footRight/toeRight": {
+          "median_m": 0.18565233077338175,
+          "range_m": 0.02501958596478951
+        },
+        "upperArmLeft/forearmLeft": {
+          "median_m": 0.2796374637204393,
+          "range_m": 0.00013023987067001253
+        },
+        "upperArmRight/forearmRight": {
+          "median_m": 0.2796377966700853,
+          "range_m": 0.00018369929861422607
+        },
+        "forearmLeft/handLeft": {
+          "median_m": 0.23898239613306244,
+          "range_m": 0.0003953146240018579
+        },
+        "forearmRight/handRight": {
+          "median_m": 0.23898241398270276,
+          "range_m": 0.000719935437405228
+        }
+      }
+    },
+    {
+      "file": "rec_8.csv",
+      "clusters": [
+        {
+          "bounds": [
+            256,
+            366
+          ],
+          "placements": 3
+        },
+        {
+          "bounds": [
+            482,
+            583
+          ],
+          "placements": 2
+        },
+        {
+          "bounds": [
+            1198,
+            1301
+          ],
+          "placements": 1
+        },
+        {
+          "bounds": [
+            1422,
+            1527
+          ],
+          "placements": 2
+        },
+        {
+          "bounds": [
+            1661,
+            1761
+          ],
+          "placements": 1
+        },
+        {
+          "bounds": [
+            1899,
+            2008
+          ],
+          "placements": 3
+        },
+        {
+          "bounds": [
+            2135,
+            2247
+          ],
+          "placements": 2
+        }
+      ],
+      "root_speed_range": [
+        1.4906198642175754,
+        1.7085800683608592
+      ],
+      "return_gap_range": [
+        0.9584656112173863,
+        1.2064055191234515
+      ],
+      "sub_1_2s": 13,
+      "clearance_min": 0.20386477026021413,
+      "bone_lengths": {
+        "upperLegLeft/lowerLegLeft": {
+          "median_m": 0.40352568869528,
+          "range_m": 0.001236184830489262
+        },
+        "upperLegRight/lowerLegRight": {
+          "median_m": 0.40352769436186164,
+          "range_m": 0.0008299508726706817
+        },
+        "lowerLegLeft/footLeft": {
+          "median_m": 0.4361402216650054,
+          "range_m": 0.004022255024114407
+        },
+        "lowerLegRight/footRight": {
+          "median_m": 0.43614060678065747,
+          "range_m": 0.003540300236005045
+        },
+        "footLeft/toeLeft": {
+          "median_m": 0.18502124637186945,
+          "range_m": 0.02302074877140592
+        },
+        "footRight/toeRight": {
+          "median_m": 0.1854288341601706,
+          "range_m": 0.024823349441562476
+        },
+        "upperArmLeft/forearmLeft": {
+          "median_m": 0.27963761281701727,
+          "range_m": 0.0001033574007959226
+        },
+        "upperArmRight/forearmRight": {
+          "median_m": 0.2796372751583737,
+          "range_m": 0.0004175527216793151
+        },
+        "forearmLeft/handLeft": {
+          "median_m": 0.2389822415368975,
+          "range_m": 0.0003150585619920432
+        },
+        "forearmRight/handRight": {
+          "median_m": 0.23898235729024014,
+          "range_m": 0.0009464359801393263
+        }
+      }
+    }
+  ],
+  "acquisition": {
+    "directory_entries": 280,
+    "directory_bytes": 30898,
+    "selected_transfer_bytes": 8783688
+  },
+  "verification": {
+    "focused_tests": 2,
+    "actual_source_adapter_smoke": 1,
+    "static_analysis": "passed",
+    "all_files_verified": true,
+    "pre_freeze_correction": "Scipy unavailable in project venv; use NumPy local minima and explicit complete excursion before freeze, no added dependency."
+  },
+  "other_leads": [
+    {
+      "name": "MotionPRO",
+      "url": "https://shenqiu.njucite.cn/download",
+      "status": "HTTP403 on public data access page; pressure-backed, no acquired files or license confirmation"
+    },
+    {
+      "name": "MMVP",
+      "url": "https://metaverse-ai-lab-thu.github.io/MMVP-Dataset/",
+      "status": "Data access form, no submission or acquisition"
+    },
+    {
+      "name": "CIRCLE",
+      "url": "https://github.com/Stanford-TML/circle_dataset",
+      "status": "CC BY-NC 4.0, no verified pressure or turn coverage; no acquisition"
+    },
+    {
+      "name": "MoVi",
+      "url": "https://www.biomotionlab.ca/movi/",
+      "status": "Noncommercial research license prohibits commercial training; no acquisition"
+    },
+    {
+      "name": "HUM4D",
+      "url": "https://parkyeeun23.github.io/HUM4D/",
+      "status": "Vicon-fitted surface parameters, public link, no verified pressure/floor or applicable data license; no acquisition"
+    }
+  ],
+  "limits": "Center-only gate: 39 placements merge to 16 nonoverlapping time clusters in two recordings of one source family; not 39 independent turns or held-family diversity. Xsens processed joint positions only, max measured bone-length range about25mm across passing recordings, no rotations/skin/pressure/independent floor contact proof. Declared native 60Hz cadence, no raw CSV timestamp. No interpolation, retargeting or rendering. Full archive checksum not checked; exact ranges, ZIP CRC, selected member SHA verified. No production or training use, no counter score.",
+  "next_action": "Use one fixed captured guide with full limb trajectory consistency and explicit unobserved twist; inspect whether native body/rig correspondence can preserve measured positions and meet existing contact gate without another target/floor sweep. First quantify source limb inconsistency and native surface feasibility; do not resume moving SOMA correction without a verified distinct guide. Reserve independent captured families for any future held comparison; prefer measured pressure/native mesh when accessible. Resume blind review index13 separately."
+}

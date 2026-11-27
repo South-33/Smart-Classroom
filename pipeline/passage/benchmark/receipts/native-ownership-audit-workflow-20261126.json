@@ -1,0 +1,29 @@
+{
+  "kind": "passage_native_ownership_audit_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/native_ownership_audit.py",
+  "helper_sha256": "059afb9334a2af4624ff2a385f4228cd8a9ffc34b285ed4b5d2aee6d0d985d51",
+  "test_sha256": "3ee06876eef84e97fa98db23bc0bc5ce371e89ba6403ef97f260abb91bd2a45a",
+  "parent_receipt": "pipeline/passage/benchmark/receipts/transfer-pixel-set-decoder-v1-result-20261126.json",
+  "parent_sha256": "fafbacd1725a124802451e2e142e597b3e18af4292d8dcc5e7d02791ce069a7b",
+  "audit_path": "pipeline/passage/experiment/transfer_feasibility/output/native-ownership-audit-v1/audit-qualified.json",
+  "audit_sha256": "c9713708f03f4638b2d6c6dcb3537f714edb308124ca0b7bbd9645101d7411c0",
+  "verification": {
+    "bound_files": 534,
+    "exact_rows": 2072,
+    "focused_tests": 3,
+    "seconds": 2.4470565000083297,
+    "repeated_case_and_summary_parity": true,
+    "full_frames_per_arm": 35,
+    "union_pixels_per_arm": 40596,
+    "prototype_count_correct_misses": 27,
+    "background_fp": 621,
+    "competing_fp": 5080,
+    "rescue_background_only": 3,
+    "rescue_competing_only": 19,
+    "rescue_all_fp": 25
+  },
+  "reason": "Replay saved frozen dense decoder weights and observable caches to reproduce every scored row and attribute native mask errors without fitting or detector inference. Competing-person contamination dominates the deciding failed groups. Use this diagnostic to compare native-population quality loss with unchanged control.",
+  "limits": "Consumed synthetic native frames only; best-group FP sums can repeat pixels across failed owners. Counterfactual removes contamination using privileged truth, not a deployable correction. Exact score-row parity does not certify bitwise original logits. Supports unchanged decoder architecture, matching case schema, and bound source weights."
+}

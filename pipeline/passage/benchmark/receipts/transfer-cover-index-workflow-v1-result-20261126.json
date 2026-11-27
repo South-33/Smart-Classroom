@@ -1,0 +1,213 @@
+{
+  "kind": "passage_cover_index_workflow_v1_result",
+  "date": "2026-11-26",
+  "decision": "adopt_indexed_cover_competition_with_dense_gpu_preference",
+  "reason": "Exact chronological cover enumeration on six consumed dense scenes:330 paths/12818 covers,192 test vectors including prior boundary/ray scores, identical argmax and max scalar/GPU score drift1.7763568394002505e-15. CUDA float64 structured loss difference0, max gradient drift4.440892098500626e-16 against independent dense incidence. 100 repeated scoring iterations per scene: preindexed Python .5577518999925815s vs indexed NumPy .04549719998613s (12.259x); reference/index build .04668530001072213/.062100799987092614s. GPU index1144926 bytes vs dense11846648 (10.347x smaller), prepared forward/backward .783873499953188s vs dense .323234500043327s (dense2.425x faster). CPU index636070 bytes. Adopt exact bounded index for CPU scoring and canonical cover representation; use dense incidence GPU scoring where memory permits. Do not claim GPU acceleration or end-to-end training speed. Nonfatal Torch scalar conversion warning during diagnostic readout only; no gradient or score mismatch. All6 scenes pass workflow gate; no new scientific evaluation.",
+  "next_action": "Use cover_index.CoverIndex.build(n,paths,limit=...) to compile complete covers once for upcoming structured association. Reuse indices, verify true partition exists, use scores for CPU evaluation; prefer dense incidence matvec for small prepared GPU graphs, tensor_scores for memory-limited graphs. Limit raises rather than silently truncates. Keep exact source/layout binding, no new truth in runtime features. Scientific next action remains separate sequence-level consistency and complete-cover training; no threshold or source change.",
+  "verification": {
+    "focused_tests": 2,
+    "bindings": 627,
+    "scenes": 6,
+    "paths": 330,
+    "covers": 12818,
+    "score_vectors": 192,
+    "identical_argmax": true,
+    "max_score_drift": 1.7763568394002505e-15,
+    "loss_drift": 0,
+    "max_gradient_drift": 4.440892098500626e-16,
+    "cpu_speedup": 12.259037922391144,
+    "gpu_storage_ratio": 10.347086187229568,
+    "gpu_index_slower": true
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-cover-index-workflow-v1-freeze-20261126.json",
+  "freeze_sha256": "488dd62dff7ba55476d9035c3a4504716af2964a0dcabda26798fa6f84f90779",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/cover-index-workflow-v1/result.json",
+  "result_sha256": "11310e6cbdc98e01ab172d7a370f83b85f2dfdf6151c49844925cfe45a1dc1d2",
+  "helper_revision": "c689ee36698e09493fa4b97041822af5def3099d",
+  "helper_sha256": "f4b716301a6f077f3703719d7aacaf6eb228564cba8b81281a08d481858ec5e7",
+  "scope": "Workflow trial on all six consumed dense graphs, all chronological paths and complete covers before physical filtering. No new fit, cutoff, candidate pruning, real footage or external scene.",
+  "raw_decision": "adopt_indexed_cover_competition",
+  "bound_files": 627,
+  "summary": {
+    "paths": 330,
+    "covers": 12818,
+    "score_vectors": 192,
+    "bytes": 636070,
+    "dense_bytes": 11846648,
+    "gpu_index_bytes": 1144926,
+    "seconds": {
+      "reference_build": 0.04668530001072213,
+      "index_build": 0.062100799987092614,
+      "scalar": 0.5577518999925815,
+      "indexed": 0.04549719998613,
+      "dense_gpu": 0.323234500043327,
+      "indexed_gpu": 0.783873499953188
+    },
+    "scalar_drift": 1.7763568394002505e-15,
+    "gpu_score_drift": 1.7763568394002505e-15,
+    "loss_drift": 0.0,
+    "gradient_drift": 4.440892098500626e-16,
+    "cpu_speedup": 12.259037922391144,
+    "gpu_speedup": 0.4123554375324975,
+    "gpu_storage_ratio": 10.347086187229568
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "paths": 23,
+      "covers": 60,
+      "target_index": 22,
+      "score_vectors": 32,
+      "iterations": 100,
+      "bytes": 1800,
+      "dense_bytes": 11040,
+      "gpu_index_bytes": 3240,
+      "scalar_drift": 8.881784197001252e-16,
+      "gpu_score_drift": 8.881784197001252e-16,
+      "loss_drift": 0.0,
+      "gradient_drift": 2.7755575615628914e-17,
+      "seconds": {
+        "reference_build": 0.00022079999325796962,
+        "index_build": 0.00033389998134225607,
+        "scalar": 0.0034737999958451837,
+        "indexed": 0.0006523999909404665,
+        "dense_gpu": 0.06070860000909306,
+        "indexed_gpu": 0.08641610000631772
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "paths": 18,
+      "covers": 27,
+      "target_index": 25,
+      "score_vectors": 32,
+      "iterations": 100,
+      "bytes": 810,
+      "dense_bytes": 3888,
+      "gpu_index_bytes": 1458,
+      "scalar_drift": 8.881784197001252e-16,
+      "gpu_score_drift": 0.0,
+      "loss_drift": 0.0,
+      "gradient_drift": 5.551115123125783e-17,
+      "seconds": {
+        "reference_build": 6.660001236014068e-05,
+        "index_build": 0.00011569997877813876,
+        "scalar": 0.0009876999829430133,
+        "indexed": 0.0004924999957438558,
+        "dense_gpu": 0.046983900014311075,
+        "indexed_gpu": 0.07337269998970442
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "paths": 14,
+      "covers": 27,
+      "target_index": 24,
+      "score_vectors": 32,
+      "iterations": 100,
+      "bytes": 810,
+      "dense_bytes": 3024,
+      "gpu_index_bytes": 1458,
+      "scalar_drift": 8.881784197001252e-16,
+      "gpu_score_drift": 0.0,
+      "loss_drift": 0.0,
+      "gradient_drift": 0.0,
+      "seconds": {
+        "reference_build": 5.830000736750662e-05,
+        "index_build": 9.14999982342124e-05,
+        "scalar": 0.0010334000107832253,
+        "indexed": 0.0005109999910928309,
+        "dense_gpu": 0.05176760000176728,
+        "indexed_gpu": 0.0692879999987781
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "paths": 133,
+      "covers": 5017,
+      "target_index": 1935,
+      "score_vectors": 32,
+      "iterations": 100,
+      "bytes": 250850,
+      "dense_bytes": 5338088,
+      "gpu_index_bytes": 451530,
+      "scalar_drift": 1.7763568394002505e-15,
+      "gpu_score_drift": 8.881784197001252e-16,
+      "loss_drift": 0.0,
+      "gradient_drift": 3.3306690738754696e-16,
+      "seconds": {
+        "reference_build": 0.020710899989353493,
+        "index_build": 0.02280040000914596,
+        "scalar": 0.21832989997346886,
+        "indexed": 0.017839200008893386,
+        "dense_gpu": 0.06541350000770763,
+        "indexed_gpu": 0.21585169999161735
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "paths": 108,
+      "covers": 7432,
+      "target_index": 5382,
+      "score_vectors": 32,
+      "iterations": 100,
+      "bytes": 371600,
+      "dense_bytes": 6421248,
+      "gpu_index_bytes": 668880,
+      "scalar_drift": 1.7763568394002505e-15,
+      "gpu_score_drift": 1.7763568394002505e-15,
+      "loss_drift": 0.0,
+      "gradient_drift": 4.440892098500626e-16,
+      "seconds": {
+        "reference_build": 0.02513829999952577,
+        "index_build": 0.03796350001357496,
+        "scalar": 0.3226693000178784,
+        "indexed": 0.024774399993475527,
+        "dense_gpu": 0.04755360001581721,
+        "indexed_gpu": 0.26905039997654967
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "paths": 34,
+      "covers": 255,
+      "target_index": 244,
+      "score_vectors": 32,
+      "iterations": 100,
+      "bytes": 10200,
+      "dense_bytes": 69360,
+      "gpu_index_bytes": 18360,
+      "scalar_drift": 1.7763568394002505e-15,
+      "gpu_score_drift": 4.440892098500626e-16,
+      "loss_drift": 0.0,
+      "gradient_drift": 2.220446049250313e-16,
+      "seconds": {
+        "reference_build": 0.0004904000088572502,
+        "index_build": 0.0007958000060170889,
+        "scalar": 0.011257800011662766,
+        "indexed": 0.0012277000059839338,
+        "dense_gpu": 0.05080729999463074,
+        "indexed_gpu": 0.06989459999022074
+      }
+    }
+  ],
+  "limits": "One warm same-machine workload; scalar baseline preindexes covers, not measured end-to-end training. Source canonical run graph privileged; truth used only to exercise loss gradient. Cap20000 trial covers, larger graphs need explicit review or exact alternative."
+}

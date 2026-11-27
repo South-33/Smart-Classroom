@@ -1,0 +1,227 @@
+{
+  "kind": "passage_native_occupied_installed_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/native_occupied.py",
+  "geometry": "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/geometry.json",
+  "output": "pipeline/passage/experiment/contact_stepping/output/native-occupied-installed-v1",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/native-occupied-installed-v1/result.json",
+  "scene_glb": "pipeline/passage/training/scenes/classroom/classroom.glb",
+  "width": 480,
+  "height": 270,
+  "render_environment": {
+    "exterior_backdrop_rgb": [
+      0.68,
+      0.74,
+      0.82
+    ],
+    "hall_opposite_wall": "photo_parapet_assumption",
+    "hall_parapet_height_m": 1.05,
+    "source": "supplied doorway photo; parapet height and exterior photometry are qualitative, not measured calibration"
+  },
+  "render_options": {
+    "persistent_data": true,
+    "actor_instance_masks": true
+  },
+  "cameras": {
+    "outside": {
+      "origin": [
+        3.15988824,
+        0.138,
+        1.681
+      ],
+      "forward": [
+        -0.08682408883346517,
+        -0.9924038765061041,
+        0.08715574274765817
+      ],
+      "hfov_deg": 88.0,
+      "slot_id": "B"
+    },
+    "inside": {
+      "origin": [
+        3.1537,
+        0.2211,
+        1.616
+      ],
+      "forward": [
+        -0.49240387650610395,
+        0.8528685319524433,
+        0.17364817766693033
+      ],
+      "hfov_deg": 120.0,
+      "slot_id": "A"
+    }
+  },
+  "doorway_x": 2.3499999999999996,
+  "hall_bounds": [
+    [
+      -4.0,
+      -1.8,
+      -0.03
+    ],
+    [
+      4.0,
+      0.0,
+      0.0
+    ]
+  ],
+  "obstacles": [
+    {
+      "id": "classroom_back_wall",
+      "min_m": [
+        -4.0,
+        7.75,
+        0.0
+      ],
+      "max_m": [
+        4.0,
+        8.0,
+        2.7
+      ]
+    },
+    {
+      "id": "classroom_floor",
+      "min_m": [
+        -4.0,
+        0.0,
+        -0.03
+      ],
+      "max_m": [
+        4.0,
+        8.0,
+        0.0
+      ]
+    },
+    {
+      "id": "classroom_left_wall",
+      "min_m": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "max_m": [
+        -3.75,
+        8.0,
+        2.7
+      ]
+    },
+    {
+      "id": "classroom_right_wall",
+      "min_m": [
+        3.75,
+        0.0,
+        0.0
+      ],
+      "max_m": [
+        4.0,
+        8.0,
+        2.7
+      ]
+    },
+    {
+      "id": "door_header",
+      "min_m": [
+        1.63,
+        -0.125,
+        2.3499999
+      ],
+      "max_m": [
+        3.25,
+        0.125,
+        2.7
+      ]
+    },
+    {
+      "id": "fixed_glass",
+      "min_m": [
+        3.0699999,
+        0.125,
+        0.0
+      ],
+      "max_m": [
+        3.25,
+        0.137,
+        2.3499999
+      ]
+    },
+    {
+      "id": "hallway_floor",
+      "min_m": [
+        -4.0,
+        -1.8,
+        -0.03
+      ],
+      "max_m": [
+        4.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "hallway_opposite_wall",
+      "min_m": [
+        -4.0,
+        -1.8,
+        0.0
+      ],
+      "max_m": [
+        4.0,
+        -1.55,
+        2.7
+      ]
+    },
+    {
+      "id": "partition_left",
+      "min_m": [
+        -4.0,
+        -0.125,
+        0.0
+      ],
+      "max_m": [
+        1.63,
+        0.125,
+        2.7
+      ]
+    },
+    {
+      "id": "partition_right",
+      "min_m": [
+        3.25,
+        -0.125,
+        0.0
+      ],
+      "max_m": [
+        4.0,
+        0.125,
+        2.7
+      ]
+    }
+  ],
+  "min_outside_pixels": 1296,
+  "scope": "One retained 343-tick native30Hz occupied geometry control, no new motion generation or training. Fixed nominal installed reference optics, 16:9 480x270, doorway midpoint lateral placement, original root longitudinal and floor coordinates; no real-derived adjustment.",
+  "gate": "Conservative all-native-tick full-body enclosure entirely outside and within hall XY, min floor >= -10mm (existing contact tolerance), strictly separated from all non-floor reference obstacle boxes. Native USD original vertex order and topology, exact uploaded float32 coords, complete paired RGB and binary actor-owned masks; outside visible mask >=1% (1296 pixels) at each native tick. Record inside visibility, clipping and extent. No full-body in-image requirement for installed cameras; no detector or promotion claim.",
+  "limits": "A single untextured native body with repeated generated relative requests; source visual plausibility qualified only within previously reported native review interval. Reference optics are approximate, not surveyed calibration. All-pose bounding enclosure is conservative; no claim of independent negatives, real score, motion-source qualification or learned detector support.",
+  "bindings": {
+    "helper_sha256": "c28d4b6de34c2ab2ecb2956d253c0baca349ff65221b4fa11b939495915c2812",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/geometry.json": "390f885800e31e014f659a5703203cc8b1eb5eb238b80e02add8b119f46ecaa0",
+      "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied.npy": "024f186c11128bae6b7e2d28dff313faa3ff6f18f3a0b3e7207cf1e7dd8e6d4d",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_base_skel_minimal_no_root.usd": "4ab93d78a0f1c06d3bcbedee5ceebb5d9d5b002fd0a88638e9399ed80b61871d",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+      "pipeline/passage/benchmark/receipts/native-preview-workflow-20261127.json": "7596865fa78de415df22debf0652e35c412384f463138f9911e9cca518860e96",
+      "pipeline/passage/benchmark/receipts/native-soma-blind-visual-source-screen-20261127.json": "55e90ea714e69b35caa670b04748329914e5b10d0693fa4574de00e0aef74c17",
+      "pipeline/passage/benchmark/receipts/transfer-motionbricks-chain-v1-result-20261127.json": "50676ff8ca0e94369f4c7fe2a46d52f749bf6196a40dd425df4d02a0121ebedf",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/result.json": "bb48bab13f7ea651038b4adfa024e3c3f96c84a71e2bcd741153d64b86af8132",
+      "pipeline/passage/benchmark/receipts/transfer-motionbricks-chain-v1-freeze-20261127.json": "dd34daf223c136ff57fe9db9681362a135ab22c398d19de3bb9ce1724c780e42",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline/passage/training/actor_masks.py": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+      "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+      "pipeline/passage/experiment/contact_stepping/test_native_occupied.py": "62d5074b352fc8ea4c46f33c056c9291a1819956ef811ebb97e2c9194491f801",
+      ".codex/tools/blender-4.5.10-windows-x64/blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c"
+    }
+  }
+}

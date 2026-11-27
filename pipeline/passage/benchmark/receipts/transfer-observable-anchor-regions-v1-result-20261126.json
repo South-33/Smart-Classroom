@@ -1,0 +1,955 @@
+{
+  "kind": "passage_observable_anchor_regions_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_mask_only_calibrated_root_intervals",
+  "reason": "One fixed60-epoch fit on2537 canonical observations from12 non-dense training scenes/four layouts,1200 updates. Reciprocal separate dense calibration/evaluation on1267 canonical observations. Constant and conditional intervals each cover1254/1267 roots,480/507 definite sides,zero wrong definite side states. Both fixed-partition event readouts0/0/8 at both tolerances; all negative scenes zero events. Conditional median longitudinal widths3.99-4.40m across scenes, versus constant4.06-4.50m; uncertainty suppresses all crossings. Point sign on same correct paths7/11/1 actor and8/10/0 midpoint,39 wrong side rows. Reject these conservative mask-only intervals before any full solver replay. This is not a general impossibility proof; fitting excludes both dense layouts, and worst-case calibration expansion is large.",
+  "next_action": "Change measurement, not interval cutoff or point fit. First bound sparse observable anatomical/contact support using previously acquired native ray-hit evidence: restrict to genuinely visible detected low-height human pixels, use a fixed near-floor height band and prior train-only horizontal radius, unknown when absent; compare fixed-path side anchors to exact full-height and mask-only controls. If sufficient, test whether actual pose/foot or local lower-body evidence can recover those anchors with no privileged selection. If sparse contact cannot preserve events, prioritize episode-level relative motion/transfer representation rather than another single-frame root estimator. Optional/null admission and genuine turns/continuous negatives still required before independent settled synthetic P065 comparison.",
+  "verification": {
+    "focused_tests": 2,
+    "bindings": 457,
+    "train_scenes": 12,
+    "train_rows": 2537,
+    "steps": 1200,
+    "evaluation_scenes": 6,
+    "admitted": 1267,
+    "covered": 1254,
+    "conditional_definite": 507,
+    "constant_definite": 480,
+    "wrong_definite": 0,
+    "conditional_tp": 0,
+    "constant_tp": 0,
+    "point_wrong": 39
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-observable-anchor-regions-v1-freeze-20261126.json",
+  "freeze_sha256": "49efc600c63ac371263834d4368681dd98dbd507b74af784aa5730085393c897",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/observable-anchor-regions-v1/result.json",
+  "result_sha256": "59609b42945937e2fc13b5f902d15e7a0fcbd62155a3a65e2d917a3a8c0ba134",
+  "helper_revision": "35794a381080b8ecb28c2a50aa07a8024e914181",
+  "helper_sha256": "5f4c9a4195e3b2a8692c3965a4c459140f9abb70a77a76edb922d4bd5c87e26f",
+  "scope": "Original18 consumed development scenes: 12 scenes/four distinct layouts for fitting, reciprocal calibration and evaluation on the two other complete dense layouts (3 scenes each), 1267 canonical observations total. No previous external12 observations, real data or fresh detector inference.",
+  "raw_decision": "observable_anchor_regions_not_qualified",
+  "bound_files": 457,
+  "summary": {
+    "point": {
+      "admitted": 1267,
+      "covered": 0,
+      "definite": 1267,
+      "wrong": 39,
+      "scores": {
+        "actor_interval125": {
+          "tp": 7,
+          "fp": 11,
+          "fn": 1
+        },
+        "midpoint500": {
+          "tp": 8,
+          "fp": 10,
+          "fn": 0
+        }
+      },
+      "gate": false
+    },
+    "constant": {
+      "admitted": 1267,
+      "covered": 1254,
+      "definite": 480,
+      "wrong": 0,
+      "scores": {
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8
+        },
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8
+        }
+      },
+      "gate": false
+    },
+    "conditional": {
+      "admitted": 1267,
+      "covered": 1254,
+      "definite": 507,
+      "wrong": 0,
+      "scores": {
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8
+        },
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8
+        }
+      },
+      "gate": false
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "arms": {
+        "conditional": {
+          "summary": {
+            "admitted": 154,
+            "covered": 154,
+            "definite": 26,
+            "wrong": 0,
+            "median_width": [
+              6.66591032990326,
+              4.3819614845777135
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "constant": {
+          "summary": {
+            "admitted": 154,
+            "covered": 154,
+            "definite": 20,
+            "wrong": 0,
+            "median_width": [
+              6.820571568096772,
+              4.502746903896332
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "point": {
+          "summary": {
+            "admitted": 154,
+            "covered": 0,
+            "definite": 154,
+            "wrong": 8,
+            "median_width": [
+              0.0,
+              0.0
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 2,
+              "fp": 1,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 1,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "lo_ms": 1562.5,
+                "hi_ms": 1875.0,
+                "timestamp_ms": 1718.75,
+                "anchors": [
+                  46,
+                  120
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1312.5,
+                "hi_ms": 2500.0,
+                "timestamp_ms": 1906.25,
+                "anchors": [
+                  119,
+                  62
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 3625.0,
+                "hi_ms": 3687.5,
+                "timestamp_ms": 3656.25,
+                "anchors": [
+                  148,
+                  149
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/observable-anchor-regions-v1/continuation-00-counterflow.json",
+      "sha256": "17df046f1106efb5582df8363acfe73ad9d60211f3756578f8716d9a99c23b32"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "arms": {
+        "conditional": {
+          "summary": {
+            "admitted": 267,
+            "covered": 266,
+            "definite": 148,
+            "wrong": 0,
+            "median_width": [
+              6.67064711102356,
+              4.3958721059823604
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "constant": {
+          "summary": {
+            "admitted": 267,
+            "covered": 266,
+            "definite": 129,
+            "wrong": 0,
+            "median_width": [
+              6.820571568096772,
+              4.502746903896331
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "point": {
+          "summary": {
+            "admitted": 267,
+            "covered": 0,
+            "definite": 267,
+            "wrong": 0,
+            "median_width": [
+              0.0,
+              0.0
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/observable-anchor-regions-v1/continuation-00-negative.json",
+      "sha256": "4c589bdc675fef90d4111200392f4aaffa2ca4d8a58e2c1088cd06b1f2dc7958"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "arms": {
+        "conditional": {
+          "summary": {
+            "admitted": 172,
+            "covered": 172,
+            "definite": 63,
+            "wrong": 0,
+            "median_width": [
+              6.6601316595922855,
+              4.388808508541642
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "constant": {
+          "summary": {
+            "admitted": 172,
+            "covered": 172,
+            "definite": 52,
+            "wrong": 0,
+            "median_width": [
+              6.820571568096772,
+              4.502746903896331
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "point": {
+          "summary": {
+            "admitted": 172,
+            "covered": 0,
+            "definite": 172,
+            "wrong": 1,
+            "median_width": [
+              0.0,
+              0.0
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 2,
+              "fp": 2,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 2,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 687.5,
+                "hi_ms": 1562.5,
+                "timestamp_ms": 1125.0,
+                "anchors": [
+                  168,
+                  28
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1125.0,
+                "hi_ms": 1312.5,
+                "timestamp_ms": 1218.75,
+                "anchors": [
+                  176,
+                  21
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 1812.5,
+                "hi_ms": 1875.0,
+                "timestamp_ms": 1843.75,
+                "anchors": [
+                  41,
+                  45
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1875.0,
+                "hi_ms": 1937.5,
+                "timestamp_ms": 1906.25,
+                "anchors": [
+                  45,
+                  47
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/observable-anchor-regions-v1/continuation-00-positive.json",
+      "sha256": "7f9c649abfdb8b4e098c6bb1d7e5ebeaed8b297a39633ce46d6ad8fcb3f921f5"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "arms": {
+        "conditional": {
+          "summary": {
+            "admitted": 172,
+            "covered": 171,
+            "definite": 34,
+            "wrong": 0,
+            "median_width": [
+              6.45335990190506,
+              3.9906999260187153
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "constant": {
+          "summary": {
+            "admitted": 172,
+            "covered": 171,
+            "definite": 34,
+            "wrong": 0,
+            "median_width": [
+              6.5604411363601685,
+              4.0602862477302555
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "point": {
+          "summary": {
+            "admitted": 172,
+            "covered": 0,
+            "definite": 172,
+            "wrong": 20,
+            "median_width": [
+              0.0,
+              0.0
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 2,
+              "fp": 4,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 5,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "lo_ms": 187.5,
+                "hi_ms": 250.0,
+                "timestamp_ms": 218.75,
+                "anchors": [
+                  114,
+                  115
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 1625.0,
+                "hi_ms": 1750.0,
+                "timestamp_ms": 1687.5,
+                "anchors": [
+                  48,
+                  139
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 2062.5,
+                "hi_ms": 2125.0,
+                "timestamp_ms": 2093.75,
+                "anchors": [
+                  148,
+                  58
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 3000.0,
+                "hi_ms": 3062.5,
+                "timestamp_ms": 3031.25,
+                "anchors": [
+                  163,
+                  164
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 3312.5,
+                "hi_ms": 3375.0,
+                "timestamp_ms": 3343.75,
+                "anchors": [
+                  168,
+                  169
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 3625.0,
+                "hi_ms": 3687.5,
+                "timestamp_ms": 3656.25,
+                "anchors": [
+                  173,
+                  174
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/observable-anchor-regions-v1/continuation-02-counterflow.json",
+      "sha256": "89697ee2aa98ca41c3f7e7dcdfe5343d684a67a92e982fb01c7b59a3d4419b48"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "arms": {
+        "conditional": {
+          "summary": {
+            "admitted": 325,
+            "covered": 315,
+            "definite": 162,
+            "wrong": 0,
+            "median_width": [
+              6.481431424617767,
+              4.02088868021965
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "constant": {
+          "summary": {
+            "admitted": 325,
+            "covered": 315,
+            "definite": 170,
+            "wrong": 0,
+            "median_width": [
+              6.5604411363601685,
+              4.060286247730255
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "point": {
+          "summary": {
+            "admitted": 325,
+            "covered": 0,
+            "definite": 325,
+            "wrong": 2,
+            "median_width": [
+              0.0,
+              0.0
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 2,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 2,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 2375.0,
+                "hi_ms": 2437.5,
+                "timestamp_ms": 2406.25,
+                "anchors": [
+                  257,
+                  258
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 2500.0,
+                "hi_ms": 2562.5,
+                "timestamp_ms": 2531.25,
+                "anchors": [
+                  259,
+                  260
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/observable-anchor-regions-v1/continuation-02-negative.json",
+      "sha256": "eff1869e7791728b523d0efd8ac75fabecaa14d3e571ef461565e15035d12d05"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "arms": {
+        "conditional": {
+          "summary": {
+            "admitted": 177,
+            "covered": 176,
+            "definite": 74,
+            "wrong": 0,
+            "median_width": [
+              6.444885313510895,
+              3.9952601730823516
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "constant": {
+          "summary": {
+            "admitted": 177,
+            "covered": 176,
+            "definite": 75,
+            "wrong": 0,
+            "median_width": [
+              6.5604411363601685,
+              4.0602862477302555
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "point": {
+          "summary": {
+            "admitted": 177,
+            "covered": 0,
+            "definite": 177,
+            "wrong": 8,
+            "median_width": [
+              0.0,
+              0.0
+            ]
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 2,
+              "fp": 1,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 1,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "lo_ms": 437.5,
+                "hi_ms": 500.0,
+                "timestamp_ms": 468.75,
+                "anchors": [
+                  158,
+                  160
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1000.0,
+                "hi_ms": 1125.0,
+                "timestamp_ms": 1062.5,
+                "anchors": [
+                  176,
+                  19
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1250.0,
+                "hi_ms": 1437.5,
+                "timestamp_ms": 1343.75,
+                "anchors": [
+                  180,
+                  28
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/observable-anchor-regions-v1/continuation-02-positive.json",
+      "sha256": "e58635fdf17cbc947fc8173cfe4e90480eefb8329b8d816ac607f9622966e03e"
+    }
+  ],
+  "calibration": {
+    "continuation-00": {
+      "keys": [
+        [
+          "continuation-02",
+          "counterflow"
+        ],
+        [
+          "continuation-02",
+          "negative"
+        ],
+        [
+          "continuation-02",
+          "positive"
+        ]
+      ],
+      "rows": 674,
+      "expansions": {
+        "conditional": [
+          [
+            5.164257669448853,
+            1.587972535517273
+          ],
+          [
+            1.3745557690512085,
+            2.6913525819778443
+          ]
+        ],
+        "constant": [
+          [
+            5.213910245895386,
+            1.7082260727882386
+          ],
+          [
+            1.6066613222013855,
+            2.7945208311080934
+          ]
+        ]
+      }
+    },
+    "continuation-02": {
+      "keys": [
+        [
+          "continuation-00",
+          "counterflow"
+        ],
+        [
+          "continuation-00",
+          "negative"
+        ],
+        [
+          "continuation-00",
+          "positive"
+        ]
+      ],
+      "rows": 593,
+      "expansions": {
+        "conditional": [
+          [
+            4.825365090370179,
+            1.5394804656505585
+          ],
+          [
+            1.4822678923606873,
+            2.3255065441131593
+          ]
+        ],
+        "constant": [
+          [
+            4.872358703613282,
+            1.5868587970733643
+          ],
+          [
+            1.6880824327468873,
+            2.473427450656891
+          ]
+        ]
+      }
+    }
+  },
+  "weight": "pipeline/passage/experiment/transfer_feasibility/output/observable-anchor-regions-v1/model.pt",
+  "weight_sha256": "6a77476753709a5865cf89a6e5b0f43405b0d0386226c7d04c2896c654c90377",
+  "fit": {
+    "losses": [
+      0.44945342192675214,
+      0.108046456096583,
+      0.06840822759650099,
+      0.05160879273999851,
+      0.042147296611887757,
+      0.03513179918707803,
+      0.030182401248417975,
+      0.026251548908542213,
+      0.02350881977163176,
+      0.020494579447298995,
+      0.0188695903438715,
+      0.01738324750157548,
+      0.016231998032532342,
+      0.014768245300681139,
+      0.014213423895516357,
+      0.01278982249301134,
+      0.01165956402418472,
+      0.011288058136068181,
+      0.010924785727231955,
+      0.01173287748249382,
+      0.010782746839306582,
+      0.011476329252473308,
+      0.010931448372955345,
+      0.009851701759539066,
+      0.00931978460319067,
+      0.008487175330541701,
+      0.008778790814473867,
+      0.008509681866257196,
+      0.008990518102671248,
+      0.009084805144326726,
+      0.0076991002026550355,
+      0.0083011844399898,
+      0.007438104331917741,
+      0.008096217597766119,
+      0.006793291965087638,
+      0.006343057910314474,
+      0.006707770176155505,
+      0.006426612496160185,
+      0.00758962017720052,
+      0.008070121169057967,
+      0.006455944141994899,
+      0.005933533166232344,
+      0.006083931955797058,
+      0.0067669703350921855,
+      0.006896342977567197,
+      0.006184746676290193,
+      0.005650104848564458,
+      0.005657891590356721,
+      0.005890328086329683,
+      0.006084220339263289,
+      0.006215961614038514,
+      0.0056760437591284055,
+      0.005566488062705188,
+      0.005233373863172486,
+      0.005338698488270668,
+      0.0061514939056326896,
+      0.006817572237501581,
+      0.006296263950787687,
+      0.006269988219173325,
+      0.0064880391346069715
+    ],
+    "steps": 1200,
+    "rows": 2537
+  },
+  "limits": "Reciprocal development calibration is empirical, not guaranteed statistical coverage, and the certified paths and canonical admission remain privileged. Quantile heads are a new uncertainty mechanism, not full event inference. No external or real score/production change."
+}

@@ -1,0 +1,466 @@
+{
+  "kind": "passage_episode_sequence_cache_v1_result",
+  "date": "2026-11-26",
+  "decision": "adopt_episode_sequence_replay_and_pairwise_exclusion_plan",
+  "reason": "Exact array and metadata roundtrip, all18 saved temporal scene outputs and masses reproduced with zero drift. 42 paths,4264 ticks,24 truths; archive641831 bytes. Original acquisition34.76145269998233s, build.08989559998735785s, hash/read.02857719999155961s:1216.4051310222576x repeated preparation speedup. One warm trial; excludes common freeze verification, inference and training. Pair planner covers30 ordered outer/inner uses using15 distinct four-layout train sets, preserves canonical training order and excludes both evaluation layouts. No inner fits timed or performed.",
+  "next_action": "Use bound cache read(path,sha256,binding) and pair_schedule(layouts) for next nested calibration experiment. Freeze cutoff rule before inner fits; select using only inner predictions for each outer layout and reuse saved outer predictions without tuning. Keep fixed cohort and original scientific gate; cache contains privileged membership and labels and is not runtime input. No new source or real score.",
+  "verification": {
+    "focused_tests": 3,
+    "bindings": 555,
+    "scenes": 18,
+    "paths": 42,
+    "ticks": 4264,
+    "truth": 24,
+    "verified_scenes": 18,
+    "max_mass_drift": 0,
+    "distinct_inner_fits": 15,
+    "nested_uses": 30
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-episode-sequence-cache-v1-freeze-20261126.json",
+  "freeze_sha256": "7c3475b40133d0e89299f82529f9553baf475cfc0e8d71706096a6672cf3e301",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/episode-sequence-cache-v1/result.json",
+  "result_sha256": "822656fb93b21ed5e5a0381425af8d503d3280d454eea22b3436099d7c732502",
+  "helper_revision": "8d705ebabd7e1b521fa674c32cb25870dde8f6b2",
+  "helper_sha256": "1ada2026eb79b83b518f4e68ceda3700a35b0927a403176c04ade4625bbee318",
+  "scope": "Workflow trial on 18 consumed development scenes, 42 privileged paths, 24 truths and six saved temporal checkpoints. No new fit, calibration selection, detector inference, external or real footage.",
+  "raw_decision": "adopt_episode_sequence_replay",
+  "bound_files": 555,
+  "summary": {
+    "scenes": 18,
+    "paths": 42,
+    "truth": 24,
+    "ticks": 4264,
+    "bytes": 641831,
+    "verified_scenes": 18,
+    "max_mass_drift": 0.0,
+    "seconds": {
+      "acquire": 34.76145269998233,
+      "build": 0.08989559998735785,
+      "read": 0.02857719999155961
+    },
+    "repeat_speedup": 1216.4051310222576,
+    "distinct_inner_fits": 15,
+    "nested_uses": 30
+  },
+  "cases": [
+    {
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/episode-sequence-cache-v1/sequences.npz",
+      "sha256": "96323cfb0f7278fb31f1596b7b67e1e793949c6b708cdbf5c6e906c83a9eb2cd",
+      "binding": {
+        "schema": 1,
+        "scope": "privileged_consumed_synthetic_episode_replay_only",
+        "freeze_sha256": "7c3475b40133d0e89299f82529f9553baf475cfc0e8d71706096a6672cf3e301",
+        "control_freeze_sha256": "01da70f95c7c49ac2be4cdf4507f00c23fe2c1227b5348e253966aee0b2cc52d",
+        "keys": [
+          [
+            "straight-00",
+            "positive"
+          ],
+          [
+            "straight-00",
+            "mixed"
+          ],
+          [
+            "straight-00",
+            "negative"
+          ],
+          [
+            "straight-02",
+            "positive"
+          ],
+          [
+            "straight-02",
+            "mixed"
+          ],
+          [
+            "straight-02",
+            "negative"
+          ],
+          [
+            "train-27",
+            "positive"
+          ],
+          [
+            "train-27",
+            "retreat"
+          ],
+          [
+            "train-27",
+            "counterflow"
+          ],
+          [
+            "train-15",
+            "positive"
+          ],
+          [
+            "train-15",
+            "retreat"
+          ],
+          [
+            "train-15",
+            "counterflow"
+          ],
+          [
+            "continuation-00",
+            "negative"
+          ],
+          [
+            "continuation-00",
+            "positive"
+          ],
+          [
+            "continuation-00",
+            "counterflow"
+          ],
+          [
+            "continuation-02",
+            "negative"
+          ],
+          [
+            "continuation-02",
+            "positive"
+          ],
+          [
+            "continuation-02",
+            "counterflow"
+          ]
+        ],
+        "cohort_sha256": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+        "producer_sha256": "7785cea87bbc1ee2669748c787d97505857b3759cf7b1a07eb3083d585d91eff"
+      }
+    }
+  ],
+  "plan": [
+    {
+      "excluded": [
+        "straight-00",
+        "straight-02"
+      ],
+      "train": [
+        "train-27",
+        "train-15",
+        "continuation-00",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "straight-00",
+          "inner": "straight-02"
+        },
+        {
+          "outer": "straight-02",
+          "inner": "straight-00"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "straight-00",
+        "train-27"
+      ],
+      "train": [
+        "straight-02",
+        "train-15",
+        "continuation-00",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "straight-00",
+          "inner": "train-27"
+        },
+        {
+          "outer": "train-27",
+          "inner": "straight-00"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "straight-00",
+        "train-15"
+      ],
+      "train": [
+        "straight-02",
+        "train-27",
+        "continuation-00",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "straight-00",
+          "inner": "train-15"
+        },
+        {
+          "outer": "train-15",
+          "inner": "straight-00"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "straight-00",
+        "continuation-00"
+      ],
+      "train": [
+        "straight-02",
+        "train-27",
+        "train-15",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "straight-00",
+          "inner": "continuation-00"
+        },
+        {
+          "outer": "continuation-00",
+          "inner": "straight-00"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "straight-00",
+        "continuation-02"
+      ],
+      "train": [
+        "straight-02",
+        "train-27",
+        "train-15",
+        "continuation-00"
+      ],
+      "uses": [
+        {
+          "outer": "straight-00",
+          "inner": "continuation-02"
+        },
+        {
+          "outer": "continuation-02",
+          "inner": "straight-00"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "straight-02",
+        "train-27"
+      ],
+      "train": [
+        "straight-00",
+        "train-15",
+        "continuation-00",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "straight-02",
+          "inner": "train-27"
+        },
+        {
+          "outer": "train-27",
+          "inner": "straight-02"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "straight-02",
+        "train-15"
+      ],
+      "train": [
+        "straight-00",
+        "train-27",
+        "continuation-00",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "straight-02",
+          "inner": "train-15"
+        },
+        {
+          "outer": "train-15",
+          "inner": "straight-02"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "straight-02",
+        "continuation-00"
+      ],
+      "train": [
+        "straight-00",
+        "train-27",
+        "train-15",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "straight-02",
+          "inner": "continuation-00"
+        },
+        {
+          "outer": "continuation-00",
+          "inner": "straight-02"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "straight-02",
+        "continuation-02"
+      ],
+      "train": [
+        "straight-00",
+        "train-27",
+        "train-15",
+        "continuation-00"
+      ],
+      "uses": [
+        {
+          "outer": "straight-02",
+          "inner": "continuation-02"
+        },
+        {
+          "outer": "continuation-02",
+          "inner": "straight-02"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "train-27",
+        "train-15"
+      ],
+      "train": [
+        "straight-00",
+        "straight-02",
+        "continuation-00",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "train-27",
+          "inner": "train-15"
+        },
+        {
+          "outer": "train-15",
+          "inner": "train-27"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "train-27",
+        "continuation-00"
+      ],
+      "train": [
+        "straight-00",
+        "straight-02",
+        "train-15",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "train-27",
+          "inner": "continuation-00"
+        },
+        {
+          "outer": "continuation-00",
+          "inner": "train-27"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "train-27",
+        "continuation-02"
+      ],
+      "train": [
+        "straight-00",
+        "straight-02",
+        "train-15",
+        "continuation-00"
+      ],
+      "uses": [
+        {
+          "outer": "train-27",
+          "inner": "continuation-02"
+        },
+        {
+          "outer": "continuation-02",
+          "inner": "train-27"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "train-15",
+        "continuation-00"
+      ],
+      "train": [
+        "straight-00",
+        "straight-02",
+        "train-27",
+        "continuation-02"
+      ],
+      "uses": [
+        {
+          "outer": "train-15",
+          "inner": "continuation-00"
+        },
+        {
+          "outer": "continuation-00",
+          "inner": "train-15"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "train-15",
+        "continuation-02"
+      ],
+      "train": [
+        "straight-00",
+        "straight-02",
+        "train-27",
+        "continuation-00"
+      ],
+      "uses": [
+        {
+          "outer": "train-15",
+          "inner": "continuation-02"
+        },
+        {
+          "outer": "continuation-02",
+          "inner": "train-15"
+        }
+      ]
+    },
+    {
+      "excluded": [
+        "continuation-00",
+        "continuation-02"
+      ],
+      "train": [
+        "straight-00",
+        "straight-02",
+        "train-27",
+        "train-15"
+      ],
+      "uses": [
+        {
+          "outer": "continuation-00",
+          "inner": "continuation-02"
+        },
+        {
+          "outer": "continuation-02",
+          "inner": "continuation-00"
+        }
+      ]
+    }
+  ],
+  "limits": "Privileged synthetic labels and path membership, not runtime input. Single warm timing trial, excludes common envelope verification and GPU fits. Pair plan halves distinct fits by construction, not measured overall training speed. Reuse only exact fixed cohort and feature configuration; bind cache archive and receipt for subsequent experiment."
+}

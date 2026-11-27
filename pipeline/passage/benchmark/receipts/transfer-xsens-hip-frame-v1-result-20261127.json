@@ -1,0 +1,356 @@
+{
+  "kind": "passage_xsens_hip_frame_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_native_morphology_preserve_captured_source_relative_geometry",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-xsens-hip-frame-v1-freeze-20261127.json",
+  "freeze_sha256": "dda0c0dd7e967c2ab6b9410443ce4d2825c2b6edac22aecbc8d624e3fabc308d",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/hip-frame.json",
+  "result_sha256": "c4f07ecfa733a18d65f74461be3f2786cd6a1aa5b246e07a36dde605899e9fae",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-xsens-hip-frame-v1-freeze-20261127.json": "dda0c0dd7e967c2ab6b9410443ce4d2825c2b6edac22aecbc8d624e3fabc308d",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/hip-frame.json": "c4f07ecfa733a18d65f74461be3f2786cd6a1aa5b246e07a36dde605899e9fae",
+    "pipeline/passage/experiment/contact_stepping/xsens_hip_frame.py": "5e03cb602ca7f7dba47f7cf36cc61adccc84b283c35a670a4b280a760ad14cfd",
+    "pipeline/passage/benchmark/receipts/transfer-xsens-turn-source-v1-result-20261127.json": "5ffc1c326620b36c5e8db30242a2c001af56e29615935e18f00c3431e5381e43",
+    "pipeline/passage/benchmark/receipts/transfer-xsens-rig-bound-v1-result-20261127.json": "699c27b2e81dcec1375a68422cfa45c010d3af83080c3cc0a9d2550c04f89db0",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/result.json": "09d5f9b6a1eff0e852c9b4cc58a01b019b5360fbd49f1f0fb390b20f58202a82",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+    "pipeline/passage/experiment/contact_stepping/test_xsens_hip_frame.py": "ccab68b26ca2ce42bda3b281b0d3c1c1687a5407a3c7ab0cac5b114e22b4f4cd",
+    "pipeline/passage/experiment/contact_stepping/xsens_turn_screen.py": "bc6b66f9044b1214e0f165c99d08d93e57ac78b679de14225c2d23ef602e7a42",
+    "pipeline/passage/experiment/contact_stepping/xsens_rig_bound.py": "d690749262c14d8a5fbfc64ad7f87517d2bb17e575c9bc6b8198b34ddfeacadc",
+    "pipeline/passage/experiment/contact_stepping/motionbricks_probe.py": "af5612347884da2a74d182cf404ae87753d2a823c457d9af92c70c5857b4c36c",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_0.csv": "63e15842d1776004caa51b995d3e2fc609efd053f8338a9e5fe1703d0230e737",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_7.csv": "0f7274e8192d50c85adfb7354b070f2b9b529b4772fcc11791e0bb61a5439601",
+    "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_8.csv": "2310e52d85a082b841075828d03eaa8dac913ea31d41234cdfadcd94a667506f"
+  },
+  "summary": {
+    "native": {
+      "leg_ticks": 388,
+      "unreachable_ticks": 0,
+      "max_reach_excess_m": 0.0,
+      "reachable_knee_over_30mm": 381,
+      "max_reachable_knee_error_m": 0.08370848252467229,
+      "passed_crops": 0
+    },
+    "source_lengths": {
+      "leg_ticks": 388,
+      "unreachable_ticks": 2,
+      "max_reach_excess_m": 0.00044852634212100284,
+      "reachable_knee_over_30mm": 0,
+      "max_reachable_knee_error_m": 0.011405533441260496,
+      "passed_crops": 0
+    }
+  },
+  "crops": [
+    {
+      "source": "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_7.csv",
+      "bounds": [
+        248,
+        342
+      ],
+      "yaw_deg": 30,
+      "ticks": 95,
+      "source_hip_midpoint_minus_pelvis": {
+        "min_m": 0.0006088205811239209,
+        "median_m": 0.000617687825685357,
+        "max_m": 0.0006306155722784037,
+        "over_20mm": 0,
+        "over_30mm": 0
+      },
+      "native_hips_origin_minus_source_pelvis": {
+        "min_m": 0.08636199389270376,
+        "median_m": 0.08637062562412952,
+        "max_m": 0.08638383718248424,
+        "over_20mm": 95,
+        "over_30mm": 95
+      },
+      "source_calibrated_hip_width_m": 0.159172146866215,
+      "arms": {
+        "native": {
+          "legs": {
+            "Left": {
+              "lengths_m": [
+                0.43300300063065483,
+                0.42424053733876593
+              ],
+              "hip_error": {
+                "min_m": 0.020429145971251277,
+                "median_m": 0.020456131970765276,
+                "max_m": 0.02049636488904644,
+                "over_20mm": 95,
+                "over_30mm": 0
+              },
+              "ankle_unreachable_ticks": 0,
+              "ankle_reach_excess": {
+                "min_m": 0.0,
+                "median_m": 0.0,
+                "max_m": 0.0,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "knee_error": {
+                "min_m": 0.03111789687629449,
+                "median_m": 0.04707802413897662,
+                "max_m": 0.07587093762843002,
+                "over_20mm": 95,
+                "over_30mm": 95
+              },
+              "passed": false
+            },
+            "Right": {
+              "lengths_m": [
+                0.43300367020818503,
+                0.424240248301604
+              ],
+              "hip_error": {
+                "min_m": 0.020429145971251263,
+                "median_m": 0.020456131970765387,
+                "max_m": 0.020496364889046555,
+                "over_20mm": 95,
+                "over_30mm": 0
+              },
+              "ankle_unreachable_ticks": 0,
+              "ankle_reach_excess": {
+                "min_m": 0.0,
+                "median_m": 0.0,
+                "max_m": 0.0,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "knee_error": {
+                "min_m": 0.03248675835846904,
+                "median_m": 0.04865240500624892,
+                "max_m": 0.0708547584524813,
+                "over_20mm": 95,
+                "over_30mm": 95
+              },
+              "passed": false
+            }
+          },
+          "passed": false
+        },
+        "source_lengths": {
+          "legs": {
+            "Left": {
+              "lengths_m": [
+                0.4035277081861913,
+                0.4361411905323779
+              ],
+              "hip_error": {
+                "min_m": 8.685245971985287e-08,
+                "median_m": 4.852757309879409e-06,
+                "max_m": 4.057517267790572e-05,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "ankle_unreachable_ticks": 1,
+              "ankle_reach_excess": {
+                "min_m": 0.0,
+                "median_m": 0.0,
+                "max_m": 0.00044852634212100284,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "knee_error": {
+                "min_m": 2.990736383060058e-07,
+                "median_m": 0.00012563971742462682,
+                "max_m": 0.011405533441260496,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "passed": false
+            },
+            "Right": {
+              "lengths_m": [
+                0.4035265465195558,
+                0.4361400986764459
+              ],
+              "hip_error": {
+                "min_m": 8.685245970192822e-08,
+                "median_m": 4.852757309861369e-06,
+                "max_m": 4.057517267800459e-05,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "ankle_unreachable_ticks": 0,
+              "ankle_reach_excess": {
+                "min_m": 0.0,
+                "median_m": 0.0,
+                "max_m": 0.0,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "knee_error": {
+                "min_m": 1.4141295537675788e-06,
+                "median_m": 0.00016254989268990573,
+                "max_m": 0.0034220954444544294,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "passed": true
+            }
+          },
+          "passed": false
+        }
+      }
+    },
+    {
+      "source": "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_8.csv",
+      "bounds": [
+        256,
+        354
+      ],
+      "yaw_deg": 0,
+      "ticks": 99,
+      "source_hip_midpoint_minus_pelvis": {
+        "min_m": 0.0006046408024604398,
+        "median_m": 0.0006184670565195642,
+        "max_m": 0.0006325537526566285,
+        "over_20mm": 0,
+        "over_30mm": 0
+      },
+      "native_hips_origin_minus_source_pelvis": {
+        "min_m": 0.08635747425656722,
+        "median_m": 0.08637150826594651,
+        "max_m": 0.08638521477886482,
+        "over_20mm": 99,
+        "over_30mm": 99
+      },
+      "source_calibrated_hip_width_m": 0.159172146866215,
+      "arms": {
+        "native": {
+          "legs": {
+            "Left": {
+              "lengths_m": [
+                0.43300300063065483,
+                0.42424053733876593
+              ],
+              "hip_error": {
+                "min_m": 0.02043693865199279,
+                "median_m": 0.020457219764272595,
+                "max_m": 0.020481916722269292,
+                "over_20mm": 99,
+                "over_30mm": 0
+              },
+              "ankle_unreachable_ticks": 0,
+              "ankle_reach_excess": {
+                "min_m": 0.0,
+                "median_m": 0.0,
+                "max_m": 0.0,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "knee_error": {
+                "min_m": 0.03439024602504817,
+                "median_m": 0.0596505539507373,
+                "max_m": 0.08370848252467229,
+                "over_20mm": 99,
+                "over_30mm": 99
+              },
+              "passed": false
+            },
+            "Right": {
+              "lengths_m": [
+                0.43300367020818503,
+                0.424240248301604
+              ],
+              "hip_error": {
+                "min_m": 0.020436938651992854,
+                "median_m": 0.020457219764272602,
+                "max_m": 0.020481916722269254,
+                "over_20mm": 99,
+                "over_30mm": 0
+              },
+              "ankle_unreachable_ticks": 0,
+              "ankle_reach_excess": {
+                "min_m": 0.0,
+                "median_m": 0.0,
+                "max_m": 0.0,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "knee_error": {
+                "min_m": 0.02955735019215718,
+                "median_m": 0.045028550810022806,
+                "max_m": 0.0667555050166456,
+                "over_20mm": 99,
+                "over_30mm": 92
+              },
+              "passed": false
+            }
+          },
+          "passed": false
+        },
+        "source_lengths": {
+          "legs": {
+            "Left": {
+              "lengths_m": [
+                0.4035277081861913,
+                0.4361411905323779
+              ],
+              "hip_error": {
+                "min_m": 2.2420976567666383e-07,
+                "median_m": 6.0240661336214e-06,
+                "max_m": 2.6127005900848968e-05,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "ankle_unreachable_ticks": 1,
+              "ankle_reach_excess": {
+                "min_m": 0.0,
+                "median_m": 0.0,
+                "max_m": 6.616742699805389e-05,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "knee_error": {
+                "min_m": 1.3359287775686417e-06,
+                "median_m": 0.00011238563172868477,
+                "max_m": 0.007249349878463174,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "passed": false
+            },
+            "Right": {
+              "lengths_m": [
+                0.4035265465195558,
+                0.4361400986764459
+              ],
+              "hip_error": {
+                "min_m": 2.2420976567154656e-07,
+                "median_m": 6.024066133609245e-06,
+                "max_m": 2.6127005900795978e-05,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "ankle_unreachable_ticks": 0,
+              "ankle_reach_excess": {
+                "min_m": 0.0,
+                "median_m": 0.0,
+                "max_m": 0.0,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "knee_error": {
+                "min_m": 1.3590107669691064e-06,
+                "median_m": 0.00010705775567403542,
+                "max_m": 0.003096531342797886,
+                "over_20mm": 0,
+                "over_30mm": 0
+              },
+              "passed": true
+            }
+          },
+          "passed": false
+        }
+      }
+    }
+  ],
+  "verification": {
+    "focused_tests": 2,
+    "static_analysis": "passed"
+  },
+  "limits": "Both frozen arms fail. Source calibration uses another recording of the same family, not an independent family. Hip midpoint within 0.633mm of captured pelvis; native Hips offset 86.36mm is a different anatomical origin, not permission to alter event truth. Exact ankle constraints yield two submillimeter reach excesses in source-length arm; do not change gate after result. Knee-circle bound relaxes twist/anatomical knee constraints; no surface or contact evidence, no training admission.",
+  "next_action": "Do not reconstruct with fixed SOMA proportions. Seek a separately calibrated native body with source-consistent hip width and upper/lower limb lengths; if proceeding with Xsens source-relative representation, establish whole-body/foot correspondence and independent contact/visual evidence before material fitting. Treat the tiny reach excess as descriptive source uncertainty, not a pass. Preserve the 17 FP/12 FN target pools, close/counterflow and held-family settlement gates."
+}

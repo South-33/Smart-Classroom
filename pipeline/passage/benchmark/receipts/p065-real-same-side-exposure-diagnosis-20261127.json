@@ -1,0 +1,390 @@
+{
+  "bindings": {
+    "pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "pipeline/passage/review/data/reviews/20261001_101035_209a4a3d/observations/camera_A.samples.jsonl.gz": "30876e4e7c577b833489fb29cbece3683eed50c781d91bfb58917a0eae7c23ff",
+    "pipeline/passage/review/data/reviews/20261001_101035_209a4a3d/observations/camera_B.samples.jsonl.gz": "533411ffa9f3df2caa9d36c090aba7bf0ffb426c6e8a2e540d413b7e9a129600",
+    "pipeline/passage/review/data/reviews/20261001_101035_209a4a3d/observations/report.json": "ea49793eb7397578fac2d4b39020d1b7f6d7a4db29a9054669f3ce5c943645bf",
+    "pipeline/passage/review/independent_video.py": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312",
+    "pipeline/passage/review/labels/passage_20260929_090435_14f9c903_blind.json": "52ea6461613cf4382a1df63185a579ac828d3d4494507cabc6a4cd78a5ba3840",
+    "pipeline/passage/review/labels/passage_20261001_072923_7c2c4d1d_blind.json": "e03fe350c6adba864e11e1bb44ba76795ec4267b45352bd5f58428d9a4a13616",
+    "pipeline/passage/review/labels/passage_20261001_101035_209a4a3d_blind.json": "082ddda1f27cbcd650f35f520fc00933acc6b7724c9ae5177a45f95b541ef463",
+    "pipeline/passage/review/labels/passage_20261005_163546_c8d20d57_blind.json": "09b885b35a36f423042a9a68c99ed464ad6c12a1db423b0b41ecf60af5e0cc0c",
+    "pipeline/passage/review/labels/passage_20261102_141627_6ef2fbcf_blind.json": "b994627b2fff6f6a522209c56f2e90085631f935916ff06320510045292c982a",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-01-inspection.json": "3f24f5cd83d457159a2e9ef8e4a246f7699df36f84f5ae2c74cfed4294c8522f",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-01-raw-context.jpg": "c837c37ad16dbb0034e14df3a86a1e719bfbc0d21f064c417d061c47295f0700",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-01-raw-inspection.json": "f84e067432fef4af21911ed411c277294b8c33671f2faaf3f33b2bc41294a2fd",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-01-raw.mp4": "1168f5c60766cf8b2f96cbfa52624ee9fea23bdc7fe1f59a3e9acc8ce3c30236",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-01.mp4": "8189d2dd508b36cd0bfe1faa7013a61c6ceab7d8f149bb1de9e1242fd8d595f6",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-02-inspection.json": "eac944cc8324dc645d227af4fc9967f3fb036e19542737ade0f18f3cb4e61503",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-02-raw-context.jpg": "848b1336e8c2ff9994c487747f37e3019306cff54a48a176a04dff09ac92f083",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-02-raw-inspection.json": "0c54ba72637bd55864017cdf46cbdefbbc144c068a8943ce9707f7c2408886cc",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-02-raw.mp4": "d8ac040f2a65632f6c66763d1b17adfdf10737e3b4ec1d625e7ac2dca35c464b",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-02.mp4": "59877e0bff35303567de644a1eb30a814e17a4bc6fabb7c127f5c13b7e13e544",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-03-context-0.jpg": "457c35cab01deafb50eb068309e1d42ed216da26fc41412313db3f7ec0fa1e76",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-03-inspection.json": "4b9cc848c34f4d5bcc89236b3c5459ae1ffe9116f35c39d496411c6ebe41233a",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-03-raw-inspection.json": "4f5544ef2ce47322015ddc9ce89ae7b5c3aeb95a82a0ecdb6f2b709977d87b1f",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-03-raw.mp4": "e3d0d408d3a4e27c479d12baf88fe7fb68c2a28e862dda475047dbd267afb64e",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-03.mp4": "d99d2800ca64451fdccb7cd1872cad92dd1300617f54290986eb38df13728b67",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04-context-0.jpg": "cef7f08c19f8c2e59eebc80b75eb068a2c03cb3e648c077abf2de20b05898e38",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04-context-1.jpg": "0c1b3a5c92c58498877d49da925f4b87c0da4791cd5dde9fd3df8250870b66ff",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04-exact-F1167-F1172.jpg": "5dba18a388f9b7e50daf977812ce06a2a1bd34706569e3eab2d6f53e300d52d0",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04-exact-F1196-F1201.jpg": "5375f00504cdeea5f0af5af9ecc9af34eaa73b557b2ec2e7f2ce170ab9875f76",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04-exact-F1210-F1215.jpg": "ab1136e45675569a876a3354093ed07a70231c687d9ab880eeecb61fdf0c7d26",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04-inspection.json": "25fb23d2351b48c88e5b7e7fdb5649cf6c0ba77619220615c33eb041452d2a12",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04-raw-inspection.json": "24e8d8c1859aeac23597edb2053e515ca7aeabedfcdba44b6f5659fe993ae9ab",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04-raw.mp4": "d89855a7ed3029623b0458e361e15143d03c7692ec2bff64ebecb7ae7062e15d",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-04.mp4": "d4009be0810f0c78d98d4e3cc157a211f6b1d035b2d8ae96f5b1bb56bdc04a62",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-05-context-0.jpg": "f77100141742205bedbd562a899bf5a74ddd5b2372b7e28aa1c614ddd8b3d65e",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-05-context-1.jpg": "d012d9068353a43283e2134b98af39337535ad6c314aa6788b35a38ec34b1dde",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-05-context-2.jpg": "bf7567e9c650a030c2a462451f40a79e6d3126e0da1602a43233a7cbcacd1b91",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-05-inspection.json": "9ce714b1809ea042aa09844bedd633b7f67551db061ad9e3d51877b54cba87f3",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-05-raw-inspection.json": "6b5af4851d50bed0299cdb3eb6b8b3c6e2c0ce920b68f94f1c2491945dd1e03c",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-05-raw.mp4": "ed36d381f7e66e1157774d1c913d6e93134ecac4b8a56638bfdd0fd374efda1e",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-05.mp4": "ded226106b516bfa64be51f7401655888f03f53b4dd7c49e840f21ec119b80e9",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-06-context-0.jpg": "07adc6d2b5213b7bc6b07561ab125795ae7b773b28eec6360d2e345ed6918c85",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-06-inspection.json": "b883cb926b4ec54508dbad0374fb14820caa8701cc42534409b76f3be163cc33",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-06-raw-inspection.json": "d8b761c3103e646b70532be27a1fd592b25dc85be44ae6ce21cb44809781552d",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-06-raw.mp4": "6309cde64b37785fb534aee7baf57b1c5170057aeed816f1286f4804b8b3222b",
+    "pipeline/passage/review/output/same-side-exposure-v1/case-06.mp4": "fc26f5bc8aa211b3055359827dac99d060b42c9354906fdb4be6f07959ec4798",
+    "pipeline/passage/review/output/same-side-exposure-v1/manifest.json": "c0414f0fa8eda6cb2f44bc768762e76b39346b14f9f3d7fa37fd7cfb1a92638d",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-manifest.json": "972da1eca8a74ca43a11f14d291adad97ce6dd499b9128d1583c49157d385e4c",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-01/events.ndjson": "d1161621bd04e5de9e28e52363d6fb8f016e4881ecd8929a02ccaddf7abded94",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-01/invocation.json": "94a454907206ccfa30afda8f21176bc1443b4ea4c1abda10fc02c3a3c4344a73",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-01/receipt.json": "be44a48d5be502e416d5d77eba3420e3b9735fd36a1c7faffa20ca2c70e292e1",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-01/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-02/events.ndjson": "4c44c43160c3694ada5a1d17b318550df7fd1edc0795682822d603eefacb1bd8",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-02/invocation.json": "7c264ad7a19c2b13d9f10a8d59bf7fa3a0cd9d0641257e6bd98649c5b3fcfbdc",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-02/receipt.json": "218527d296713962cfd6e91ff55a637039f6457e50b3c207d7ced47a0292f736",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-02/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-03/events.ndjson": "77653fa645a95bb7db4ee7bebb707a2b9c2e60c0be7b96a0df9884574cc8fa55",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-03/invocation.json": "3dbac70dde25370afbad1dd0004179f3757168d8c7807b9e319d80f28e854ac5",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-03/receipt.json": "d4500982c1ad1391ee0b72fcfe9fd471950295a7a1338b1c60803a1a661b1d40",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-03/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-04/events.ndjson": "712d60880c0e1dad8c6245411fa09b4f800b0ab61bf4799853c20b455fe18b86",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-04/invocation.json": "06dae4a6f027d29eb2b41c1b6c4f91a843feba4aed28c75292eb22a7263f0748",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-04/receipt.json": "2ad0e462c166d86bac1332ae8d16cfd16a8cc315f287f04fa3f650926e0d23b0",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-04/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-05/events.ndjson": "8b6cb8b8e0538a47f2ee207ac6df625c3360e9b5be4a9fdedbea835f2cbc22c2",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-05/invocation.json": "7552ffc3b04a22582b4b420fa2a782e66f115cce191d654d1e31c1b199ab068c",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-05/receipt.json": "d024e5b4633178c01031da9a004acb638eedaf92b4884371e44c50552fa36fa4",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-05/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-06/events.ndjson": "45bd57d8ba833b372fe9f1135c1a492d36fb4a0084b0b4e05b0eb2475a982e03",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-06/invocation.json": "b6679d6047fbbb31b2ec226b76926ae1322650c5ae17e0f65a1bb86c38ef0843",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-06/receipt.json": "ab7c029db1fd25c51b80117db2292f2b034452967b5f5dce3f37157450563e1c",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw-reviews/case-06/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20260929_090435_14f9c903/camera_a.mp4": "73b9c3dfa5a4da363c667203d06e84348e40b01972c6d7a83d8aae31c91b8990",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20260929_090435_14f9c903/camera_b.mp4": "c029d8a3cddf674b16a06e5b046aa0cedecd837bd8ad9426b7c50b6617c5c5bb",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20260929_090435_14f9c903/timing.jsonl": "31d156a7e85f333e2ac52cb9fcca54ca1bf6a98e71243c79dd959fbda7708b9e",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261001_072923_7c2c4d1d/camera_a.mp4": "fe892406452e1989fbe9052a359d3d94b7756ee3d579c21cd478074c9f4c55a9",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261001_072923_7c2c4d1d/camera_b.mp4": "84b69024bdba92f4311fd6903fbf0fb658ec0a77dbb7ae23bec17229c35b03c7",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261001_072923_7c2c4d1d/timing.jsonl": "5ea8e4d7b48c21c320f42723923c3bf023c2e8a239d22a36c97281eac439624c",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261001_101035_209a4a3d/camera_a.mp4": "b40a907e467bdee07f6e1921f9356d51a92ed74b71e87f5a22876a9907c9e39c",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261001_101035_209a4a3d/camera_b.mp4": "ec355ea8b5743cc65a8a8840b149920dd3e2656aba22c8f9791e8dd87439288d",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261001_101035_209a4a3d/timing.jsonl": "b9919063c4c08dc5cc275e12469145a80a32e3af8fbf36cdd48bb99a7852df09",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261005_163546_c8d20d57/camera_a.mp4": "1762a66b73e220eeaf36d028b5b061bc10c9434d61d0ca71aa5881299fdf5e6d",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261005_163546_c8d20d57/camera_b.mp4": "7dda8e1e8ba7853211bc68402f887af972a57bd29638306aaf4fa62baa003e6f",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261005_163546_c8d20d57/timing.jsonl": "c1e79c852d5ae2ebabac615b5eb77d9b7b4fa7233e0a97f3497ed412f306c8ef",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261102_141627_6ef2fbcf/camera_a.mp4": "4457906f16e5e73a0d38aa1a20c06e3c55422840cab16a4e1f123d714b8df3f4",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261102_141627_6ef2fbcf/camera_b.mp4": "27c877ed78986db6a6c902dcf38fcbcc42e07f833e4aaa7cf837886e75966004",
+    "pipeline/passage/review/output/same-side-exposure-v1/raw/20261102_141627_6ef2fbcf/timing.jsonl": "7c0f8b80806f3a9c78b5f7c2eee98e4580c9865d55dfba66129b24962ddaee5b",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-01/events.ndjson": "3d49b5b7772aad667a7cea48e5b5a16f491a66fba180d51131209bd513dc8244",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-01/invocation.json": "899a84907585a556bbe86acd189dfcc5e8c384d17452d54aef328dea44bd4503",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-01/receipt.json": "89e7b432d03f2014760ff736ba633a1356f0394fd4ff4a2e33b08692138e16cc",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-01/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-02/events.ndjson": "ffde46d7a1cccdd678cc0a7fddc77e023d757ab1a32881ca6df83479eba7fefb",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-02/invocation.json": "1f8cf5e1c7998c06a82a59fe47d59bfb67c640a680d52f0290c66d575d914bc7",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-02/receipt.json": "9fe06b58bf94367e6885499ac4792cf6d9950d351ee3539b787791e3beb9af0f",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-02/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-03/events.ndjson": "32cece196927af25f99cbd5de791888c763954610dbbd4cf762e562fd9db916f",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-03/invocation.json": "d0c7640e5cdd197ab2b5e4feb805bdff530cffc37f3866806f13ee1249b25432",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-03/receipt.json": "229fc11975d10d7299ff08984dd5d0da757fac5afe296979afeef7629146cce6",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-03/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-04/events.ndjson": "f9ca4d5430c783b9962e75aeca5297368ebc5c2bf36dc0770a3367899862b65b",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-04/invocation.json": "d80eb32708612954fc5303aec6124ce2c916f717df374d703703bf42344a1553",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-04/receipt.json": "7296b4aeaf4ffe8d940e221942129f72a927383224bdfbc45a3b0a8bb5947d0b",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-04/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-05/events.ndjson": "8db7644fe00d0e32a6ebd1659e977f5fee676feeb9cc2702b2592f79e7bff419",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-05/invocation.json": "2df53884be2e714b1d2714c2e4842a21e72732612b48009b14e9cbd5b5ccfe91",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-05/receipt.json": "2eb95ecadd6a21f2700a8dde3dbba578fb045b1af614683a5243f19ce50e9145",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-05/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-06/events.ndjson": "66e9504a6c6de454e36b0ea152b718d6f02046c2da427eb48a7e096ede2138da",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-06/invocation.json": "76c5630021827b068f52b2e847fc9036720715cd31c5f0de8961ec346c2cae6d",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-06/receipt.json": "5668fe960a76ff6cee0567b98d425f0da9c87519e1a8a7e1d32415be144a68e5",
+    "pipeline/passage/review/output/same-side-exposure-v1/reviews/case-06/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/same-side-exposure-v1/schema.json": "fcecd23b4f2363e6975ff3fc7f6d9230206d7bcb98e27a8694df193cf475bfa0",
+    "pipeline/passage/review/output/same-side-exposure-v1/selection.json": "0055d304193f25a91577eb60fc5520bc1aaa03b8e5f50752241206c5de20a687",
+    "pipeline/passage/review/output/video_reviews/20260929_090435_14f9c903/package.json": "329def704827d6109d2d3b72312edf153654e3f3fe0389ff785543a46aa77a08",
+    "pipeline/passage/review/output/video_reviews/20260929_090435_14f9c903/review-000-3883857f3496d9a8.mp4": "28ae6327c621c07d6fc398632ebe5d367a37a2fea6632cda8f3bdaf5a5b0e58a",
+    "pipeline/passage/review/output/video_reviews/20260929_090435_14f9c903/source-clock.json": "3972b563918a7a2a37dae3d02a71f4c8f8b175542c787a9b1956836f5abfdd0d",
+    "pipeline/passage/review/output/video_reviews/20261001_072923_7c2c4d1d/package.json": "29b8ee1500c60a9f35d1a7a2a1021837006f1ebc54c96a0204e6b470f0ba7945",
+    "pipeline/passage/review/output/video_reviews/20261001_072923_7c2c4d1d/review-000-90a5e69af83deb91.mp4": "1303887babe9afd7822da1772e4a8e43f8afaeee401521fea2d0e760b28556ef",
+    "pipeline/passage/review/output/video_reviews/20261001_072923_7c2c4d1d/source-clock.json": "e87a7985b677bc28960133de61486e22cf3eff513f0844c458d0cc15cd5c92f8",
+    "pipeline/passage/review/output/video_reviews/20261001_101035_209a4a3d/package.json": "f391f7f2e8a4110b355962bd1491b65e19b596e463b6b9e6fa346ca3957c51aa",
+    "pipeline/passage/review/output/video_reviews/20261001_101035_209a4a3d/review-000-df8158dfaa70e147.mp4": "3662038933bb957b2534fdfc3817ee0890c145b83dca642236dd97dc3146a02d",
+    "pipeline/passage/review/output/video_reviews/20261001_101035_209a4a3d/source-clock.json": "4088ac889460228f86637b053c2192e97bfac940d065ff253ae0a3bce4cdf5aa",
+    "pipeline/passage/review/output/video_reviews/20261005_163546_c8d20d57/package.json": "5d78bfcfc1b0ff8d7e3801a46e804c75994b77797fd7ec32480368465661d8fd",
+    "pipeline/passage/review/output/video_reviews/20261005_163546_c8d20d57/review-000-5d04b27f16e2e9e6.mp4": "0403e3abf6bab65aed4c1c72df1c97df5409585bc01ae7be7ac136538658a311",
+    "pipeline/passage/review/output/video_reviews/20261005_163546_c8d20d57/source-clock.json": "40ae65a67b5e4267c06b756c770532f4776f24af4c61922631a8cdf84a2387d7",
+    "pipeline/passage/review/output/video_reviews/20261102_141627_6ef2fbcf/package.json": "f77ffca6d737dac40ceb3b5b73e80e967f531638d5c02cfbaee0c54b08acadb5",
+    "pipeline/passage/review/output/video_reviews/20261102_141627_6ef2fbcf/review-000-2775d9a7e39f3078.mp4": "386655b8439121300db5a2dea0f86b7958709b81f4ce1af52bf9b0524ef7b7ec",
+    "pipeline/passage/review/output/video_reviews/20261102_141627_6ef2fbcf/source-clock.json": "2aaef7cfa7829a953291182bde66c6d9c086716db3ffba78736c3da6b88fe9d9",
+    "pipeline/passage/review/package.py": "69e1d28785ff2df318e712bf31f5b7944297b68f9b61b6ae47a42d4b7282afea"
+  },
+  "cases": [
+    {
+      "annotated_exposure": "none_observed",
+      "annotated_motion": "crossing_possible",
+      "candidate_intervals": [],
+      "fp_count": 1,
+      "frames": 153,
+      "id": "case-01",
+      "max_pair_skew_ms": 36.757,
+      "raw_exposure": "none_observed",
+      "raw_geometry": "usable",
+      "raw_motion": "crossing_possible",
+      "role_clock": {
+        "inside": {
+          "distinct": 153,
+          "max_gap_ms": 133.50199999999313
+        },
+        "outside": {
+          "distinct": 153,
+          "max_gap_ms": 131.89500000000407
+        }
+      },
+      "source_bounds": [
+        995,
+        1147
+      ]
+    },
+    {
+      "annotated_exposure": "none_observed",
+      "annotated_motion": "uncertain",
+      "candidate_intervals": [],
+      "fp_count": 1,
+      "frames": 141,
+      "id": "case-02",
+      "max_pair_skew_ms": 32.929,
+      "raw_exposure": "none_observed",
+      "raw_geometry": "usable",
+      "raw_motion": "crossing_possible",
+      "role_clock": {
+        "inside": {
+          "distinct": 141,
+          "max_gap_ms": 130.03800000000047
+        },
+        "outside": {
+          "distinct": 141,
+          "max_gap_ms": 165.3980000000156
+        }
+      },
+      "source_bounds": [
+        2541,
+        2681
+      ]
+    },
+    {
+      "annotated_exposure": "none_observed",
+      "annotated_motion": "passby_or_stationary",
+      "candidate_intervals": [],
+      "fp_count": 1,
+      "frames": 90,
+      "id": "case-03",
+      "max_pair_skew_ms": 27.455,
+      "raw_exposure": "uncertain",
+      "raw_geometry": "unusable",
+      "raw_motion": "uncertain",
+      "role_clock": {
+        "inside": {
+          "distinct": 90,
+          "max_gap_ms": 100.71300000000065
+        },
+        "outside": {
+          "distinct": 90,
+          "max_gap_ms": 133.34899999999925
+        }
+      },
+      "source_bounds": [
+        0,
+        89
+      ]
+    },
+    {
+      "annotated_exposure": "uncertain",
+      "annotated_motion": "uncertain",
+      "candidate_intervals": [
+        {
+          "end_frame": 1256,
+          "start_frame": 1181
+        }
+      ],
+      "fp_count": 2,
+      "frames": 207,
+      "id": "case-04",
+      "max_pair_skew_ms": 31.641,
+      "raw_exposure": "uncertain",
+      "raw_geometry": "usable",
+      "raw_motion": "uncertain",
+      "role_clock": {
+        "inside": {
+          "distinct": 207,
+          "max_gap_ms": 133.45699999999488
+        },
+        "outside": {
+          "distinct": 207,
+          "max_gap_ms": 133.60599999999977
+        }
+      },
+      "source_bounds": [
+        1108,
+        1314
+      ]
+    },
+    {
+      "annotated_exposure": "none_observed",
+      "annotated_motion": "crossing_possible",
+      "candidate_intervals": [],
+      "fp_count": 1,
+      "frames": 232,
+      "id": "case-05",
+      "max_pair_skew_ms": 37.133,
+      "raw_exposure": "none_observed",
+      "raw_geometry": "usable",
+      "raw_motion": "passby_or_stationary",
+      "role_clock": {
+        "inside": {
+          "distinct": 232,
+          "max_gap_ms": 134.0079999999998
+        },
+        "outside": {
+          "distinct": 232,
+          "max_gap_ms": 133.48500000000058
+        }
+      },
+      "source_bounds": [
+        0,
+        231
+      ]
+    },
+    {
+      "annotated_exposure": "none_observed",
+      "annotated_motion": "crossing_possible",
+      "candidate_intervals": [],
+      "fp_count": 1,
+      "frames": 88,
+      "id": "case-06",
+      "max_pair_skew_ms": 23.755,
+      "raw_exposure": "none_observed",
+      "raw_geometry": "usable",
+      "raw_motion": "passby_or_stationary",
+      "role_clock": {
+        "inside": {
+          "distinct": 88,
+          "max_gap_ms": 133.46299999999974
+        },
+        "outside": {
+          "distinct": 88,
+          "max_gap_ms": 133.34400000000005
+        }
+      },
+      "source_bounds": [
+        0,
+        87
+      ]
+    }
+  ],
+  "clock_diagnosis": {
+    "case": "case-04",
+    "hand_candidate_bounds": [
+      1181,
+      1256
+    ],
+    "limits": "No identity or attribution of hand to outside body; adjacent paired images have measured skew. Frame correspondence verified using complete bound capture trace and recorder timing. No proof lens caused emission.",
+    "mapped_reviewed_fp": [
+      {
+        "closest": {
+          "A": {
+            "capture_ms": 78929.63699,
+            "frame": 1169
+          },
+          "B": {
+            "capture_ms": 78920.628905,
+            "frame": 1168
+          }
+        },
+        "direction": "exit",
+        "emitted_ms": 79717.878,
+        "evidence_ms": 78917.513,
+        "within_reviewed_hand_span": false
+      },
+      {
+        "closest": {
+          "A": {
+            "capture_ms": 80964.817321,
+            "frame": 1198
+          },
+          "B": {
+            "capture_ms": 80950.260045,
+            "frame": 1198
+          }
+        },
+        "direction": "entry",
+        "emitted_ms": 81699.091,
+        "evidence_ms": 80936.456,
+        "within_reviewed_hand_span": true
+      }
+    ],
+    "max_adjacent_capture_gap_ms": {
+      "A": 66.846006,
+      "B": 66.952762
+    },
+    "raw_exact_obstruction_windows": [
+      [
+        1196,
+        1201
+      ],
+      [
+        1210,
+        1215
+      ]
+    ],
+    "trace_to_recorder_offset_range_ms": {
+      "A": [
+        14.364383999985876,
+        14.36538400000427
+      ],
+      "B": [
+        14.364384000000427,
+        14.36538400000427
+      ]
+    }
+  },
+  "date": "2026-11-27",
+  "decision": "dual_view_retreat_not_established_prioritize_truth_disputes_and_observable_clipping",
+  "kind": "passage_real_same_side_exposure_diagnosis",
+  "limitations": "Two independently invoked reviewers of same model are not independent ground truth authorities; annotated clips contain tracker boxes, not event decisions, unannotated retain decoded native source pixels. Tool access trace and reviewed_all self-report do not prove every frame perceived; finite consumed diagnostic set cannot establish exposure prevalence. No label correction or new official accuracy. No raw footage or personal descriptions committed.",
+  "next_action": "First quarantine disputed negative intervals for separately frozen source-bound raw adjudication, without changing the historical control. Reassess close FN/duplicate errors using already reviewed local-motion and clipping evidence, not cross-camera appearance. Stop generic source searches to satisfy mandatory two-role verifier label gate: real diagnosis does not establish that hard class. Design synthetic motion-supported event/settlement with explicit one-role or unresolved visibility and lens/partial-body occlusion counterfactuals, preserve true crossing/retreat and counterflow controls. Qualify genuine turns, continuous occupied negatives and independent settled synthetic P065 comparison before frozen real transfer.",
+  "reason": "Raw full-interval reviews do not establish a same-side dual-view retreat. Two intervals flag possible crossings, two uncertain, two passby/stationary. Four of six categorical motion judgments differ between annotated and unannotated reviews of the same original source bounds. Do not infer absence from sampled native video or treat either opinion as corrected truth. One uncertain interval has a hand obscuring inside lens concurrent with outside foreground activity; no cross-camera correspondence established. Exact raw frames1196..1201 and1210..1215 confirm sustained obstruction; mapped false-entry evidence nearest frame1198, preceding false-exit evidence nearest1168/1169 before the reported hand interval. This is temporal association, not causal proof. Preserve baseline labels and232/24/35 score.",
+  "scope": "All six previously reviewed negative intervals containing the seven P065 negative-only FP; diagnostic only. No fresh truth or model selection. Close FN and duplicate/wrong-direction FP not reassessed in this cycle.",
+  "summary": {
+    "annotated_review_count": 6,
+    "confirmed_dual_view_retreats": 0,
+    "fp_by_raw_motion": {
+      "crossing_possible": 2,
+      "passby_or_stationary": 2,
+      "uncertain": 3
+    },
+    "intervals": 6,
+    "motion_disagreements": 4,
+    "paired_frames": 911,
+    "raw_motion_counts": {
+      "crossing_possible": 2,
+      "passby_or_stationary": 2,
+      "uncertain": 2
+    },
+    "raw_review_count": 6,
+    "recordings": 5,
+    "reviewed_fp": 7,
+    "uncertain_opposite_view_intervals": 2
+  }
+}

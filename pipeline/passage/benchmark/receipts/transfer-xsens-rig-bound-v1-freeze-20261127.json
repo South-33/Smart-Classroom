@@ -1,0 +1,34 @@
+{
+  "kind": "passage_xsens_rig_bound_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/xsens_rig_bound.py",
+  "source_result": "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/result.json",
+  "source": "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_7.csv",
+  "rig": "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz",
+  "bounds": [
+    248,
+    342
+  ],
+  "yaw_deg": 30,
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rig-bound.json",
+  "scope": "First chronological passing placement in lexicographically first passing recording; 95 original declared60Hz samples. No crop or body selection based on joint fit. Distances are rigid-transform invariant.",
+  "target": "Determine whether a new captured return guide supports fixed native SOMA bone lengths without floor or root correction. Relevant to 17 duplicate/wrong-direction FP and 12 close FN, actual recoverability unknown. Competing explanation is mismatched joint origins, not unreachable motion.",
+  "method": "Map pelvis/Hips, upperLeg/Leg, lowerLeg/Shin, foot/Foot, toe/ToeBase as hypothesized direct joint correspondence; use native rest FK fixed lengths. Triangle inequality lower bounds on maximum per-tick joint position error with exact pelvis; also relax pelvis entirely and measure limb/hip-width pair constraints. Exact fixed-hip/ankle knee-circle error and reach diagnostic; source intrinsic segment length variation. No inferred twists, actual skin or floor terms.",
+  "gate": "Direct mapping excluded if even optimistic necessary max joint error exceeds 30mm on any tick (diagnostic tolerance consistent with prior native walk joint bound, not a training or contact gate). If only pelvis-fixed fails, investigate joint-origin correspondence; if pelvis-free fails too, do not repeat fixed rig fit, use distinct native morphology evidence. If neither excluded, consider direct captured-position reconstruction with fixed lengths and unchanged physical/visual gates. Bounds do not certify sufficiency.",
+  "limits": "Direct joint correspondence is a hypothesis; source processed points and native model anatomical origins may differ. Rigid length variation, root tolerance, knee constraints, floor/skin/contact not resolved. No real input or training.",
+  "bindings": {
+    "helper_sha256": "d690749262c14d8a5fbfc64ad7f87517d2bb17e575c9bc6b8198b34ddfeacadc",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-xsens-turn-source-v1-result-20261127.json": "5ffc1c326620b36c5e8db30242a2c001af56e29615935e18f00c3431e5381e43",
+      "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/result.json": "09d5f9b6a1eff0e852c9b4cc58a01b019b5360fbd49f1f0fb390b20f58202a82",
+      "pipeline/passage/experiment/contact_stepping/output/xsens-turn-source-v1/rec_7.csv": "0f7274e8192d50c85adfb7354b070f2b9b529b4772fcc11791e0bb61a5439601",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+      "pipeline/passage/benchmark/receipts/native-preview-workflow-20261127.json": "7596865fa78de415df22debf0652e35c412384f463138f9911e9cca518860e96",
+      "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/geometry.json": "390f885800e31e014f659a5703203cc8b1eb5eb238b80e02add8b119f46ecaa0",
+      "pipeline/passage/experiment/contact_stepping/test_xsens_rig_bound.py": "7c340d903bda5b8e65e09a804b12d75bd4fea9588714e287701b6c9c4618d09c",
+      "pipeline/passage/experiment/contact_stepping/xsens_turn_screen.py": "bc6b66f9044b1214e0f165c99d08d93e57ac78b679de14225c2d23ef602e7a42",
+      "pipeline/passage/experiment/contact_stepping/motionbricks_probe.py": "af5612347884da2a74d182cf404ae87753d2a823c457d9af92c70c5857b4c36c",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  }
+}

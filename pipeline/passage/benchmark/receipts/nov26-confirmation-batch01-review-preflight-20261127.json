@@ -1,0 +1,92 @@
+{
+  "kind": "passage_nov26_confirmation_review_preflight",
+  "date": "2026-11-27",
+  "decision": "defer_short_clock_inconsistent_recording_and_retry_raw_review_in_lossless_overlapping_chunks",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/nov26-clock-confirmation-freeze-20261127.json": "2fbefa5fb8cea2a3ec845a0b1dc069db25011f8203293ed3a7d55ad6cec4c38f",
+    "pipeline/passage/benchmark/receipts/nov26-confirmation-geometry-preflight-20261127.json": "9e1326b893c4df24b017439b90504be27f5e1f7e3aef6d934c2470973973be47",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-first-two-review-manifest.json": "a97f08f0ab4e1c7282df74c1284c82ddcb914ad119e8f10d54f054be1e4604e0",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review-manifest.json": "9b65d2ab85b26182a25b885b9063243838a755b17989ba2f8624bcbb160e25c6",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-chunk-review-manifest.json": "d84acf0f206304968676d52a689cea6cb0160f2615cf37298de87326fc36b1c3",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-raw-binding.json": "22211a51fdc176b69c859a0dfcb2417f0fe8e62c2beb88abff439e6794e510c0",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-part1-binding.json": "e505648db60a6f62964c2965687b6b65f925e032fbe6180d24a3aa77c2c53b30",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-part2-binding.json": "4f648e229dc03d661e0a108f0e2562844cecde971c2ccefc9bbdba40c6371a4c",
+    "pipeline/passage/review/independent_video.py": "253eb27391dad544dfc52fba32e8c5e135000b6e45978e074281a4dd9c057e3e",
+    "pipeline/passage/review/test/test_independent_video.py": "152694944ed35125f935efb47b42ca65c6e1a68199fcbca8ff0f830e797ffc32",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093336_212cc32a-inspect.json": "72905700bd6b10c37fcd03fcb5d9e732ea3f139692f1a4e3b71f55addc9983e8",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093336_212cc32a-source-clock.json": "349b1d2313d2a167dc8e08c96ec0fe89591fa9788a4ee1944cd7daa99c95e3ca",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-first-two-review/20261126_093336_212cc32a/receipt.json": "85308404c2a3129f62c1a75fdbb0c77bcb9003b6c8466bfaea40c3d512fd41b6",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-inspect.json": "22f0b8fa576d7d87107ef1a0f5cc5c9c450d7eab2f29948333c42602acd627e5",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-source-clock.json": "211bf886042ba5aac2fac43b5361ebadaf90a680e994c7ca726a33a9b76b0c9e",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-first-two-review/20261126_093346_ef0ea45e/receipt.json": "27b3770a6d067491eb671756081de77a1eb7a1757bb18fdc9f6604486b9251e8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review/20261126_093346_ef0ea45e/events.ndjson": "fc3dea21cc91c7f3d998552b75ea4a2e0a6633acd1e40be24a5dd9ce8764d031",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review/20261126_093346_ef0ea45e/invocation.json": "996fbb122abdefdf9e02c16c8f027e03dd3520842cb3e4e96c3066c5bb259c64",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review/20261126_093346_ef0ea45e/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "sessions": [
+    {
+      "session_id": "20261126_093336_212cc32a",
+      "source_frames": 127,
+      "recorder_elapsed_seconds": 4.381879,
+      "recorded_timestamp_span_seconds": 8.698,
+      "decision": "defer_entire_recording_clock_disagreement",
+      "preliminary_overlay_review_crossings": 1,
+      "accepted_crossings": 0
+    },
+    {
+      "session_id": "20261126_093346_ef0ea45e",
+      "source_frames": 2079,
+      "recorder_elapsed_seconds": 138.893864,
+      "recorded_timestamp_span_seconds": 138.931,
+      "minimum_measured_source_fps": 14.961064082715705,
+      "maximum_source_gap_ms": 177.371,
+      "decision": "await_unannotated_chunk_reviews_and_reconcile_overlap_and_boundary_context",
+      "preliminary_overlay_review_crossings": 0,
+      "accepted_crossings": 0
+    }
+  ],
+  "raw_review": {
+    "full_video_bytes": 117171225,
+    "reader_limit_bytes": 100000000,
+    "attempt": "rejected: native reader refused oversized file; reviewer then attempted forbidden tools; process interrupted, no accepted receipt",
+    "decoded_source_pixel_pairs": 2079,
+    "verified_chunks": [
+      {
+        "bounds": [
+          0,
+          1099
+        ],
+        "frames": 1100,
+        "bytes": 52642042
+      },
+      {
+        "bounds": [
+          1000,
+          2078
+        ],
+        "frames": 1079,
+        "bytes": 49886288
+      }
+    ],
+    "overlap_frames": 100,
+    "all_source_frames_covered": true,
+    "chunk_reviews": "not_started"
+  },
+  "tests": {
+    "command": "python -m pytest pipeline/passage/review/test/test_independent_video.py pipeline/passage/review/test/test_independent_video_status.py -q",
+    "passed": 5
+  },
+  "totals": {
+    "new_canonical_sessions": 0,
+    "new_truth_crossings": 0,
+    "new_bounded_negative_seconds": 0,
+    "new_calibrated_hard_negative_seconds": 0
+  },
+  "limits": [
+    "Clock selection included every retained periodic audit; the initial catalog response contained recorded activity metadata, but none was used to select or order the cohort. No Passage baseline or challenger event predictions were opened.",
+    "First two independent reviews used the normal composed package, which contains camera-local tracking overlays. Reject both as canonical truth; do not reuse their labels to guide the independent raw reviewer.",
+    "The raw full recording and both overlapping chunks contain only decoded original paired pixels and a frame-number header; verify overlap, uncertain intervals and source-clock bounds before saving any truth.",
+    "Three sample positions cannot establish full-span usability or attendance."
+  ],
+  "next_action": "Run independent_video run on nov26-unannotated-chunk-review-manifest.json in a new output directory; verify both receipts, reconcile the overlap without duplicating events, defer unclear edges and unqualified clock exposure, and save only source-bound truth. Next geometry-present recording after this one: 20261126_094722_7ac58fef."
+}

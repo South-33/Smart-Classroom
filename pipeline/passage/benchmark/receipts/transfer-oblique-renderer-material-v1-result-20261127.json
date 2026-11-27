@@ -1,0 +1,186 @@
+{
+  "kind": "passage_oblique_renderer_material_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_unmodified_renderer_material_before_rgb",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-oblique-renderer-material-v1-freeze-20261127.json",
+  "freeze_sha256": "627e83faf6de823abc70066e13455bda0e08a4dfc52aa5bfd9b9965002d7a71e",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/result.json",
+  "result_sha256": "f02ad60c9386ac8c11d7c62743050de0ad874e88c53c79fbbe0382014076fac2",
+  "attribution_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/vertical-offset-bound.json",
+  "attribution_sha256": "33aebb4ee7a639456c1f9560adc0031a954d339c582a04bfd7c4b5e647123b0a",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-oblique-renderer-material-v1-freeze-20261127.json": "627e83faf6de823abc70066e13455bda0e08a4dfc52aa5bfd9b9965002d7a71e",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_gate.py": "09b4b6dfb25f91f66b6ff680c01dc0198345be10baa121996f8a3d14783969c4",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/result.json": "f02ad60c9386ac8c11d7c62743050de0ad874e88c53c79fbbe0382014076fac2",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive-case.json": "11de5ce1a1c21f81443184d3b131a92164f2e36b9dac900bb08b0e7cc6d6be34",
+    "pipeline/passage/benchmark/receipts/transfer-oblique-full-clock-v1-plan-result-20261127.json": "5726af34fd8302fb4821b5f0e0482af4a3aeb7f94cf03ef6bf572b8eb2bb5082",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/plan.json": "aa8684430d7a4f238a9febf339659ed1586e5f02546aee5e2e00338fd27814a6",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py": "92335695a46e9c2caa7b5fa0e27cbe012863eb156801d4db2c36145634a7be0e",
+    "pipeline/passage/experiment/transfer_feasibility/test_renderer_material_gate.py": "c58e4d077dbd3e014390bbc77fea28b511be0288be1831a812f670f769489772",
+    "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+    "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+    "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+    "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+    "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+    "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/positive/render-spec.json": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/mixed/render-spec.json": "bc8a56df4764fb8a4eb4afd92b019ed5463f65890d609e1bd8f6d1cce66ce2b2",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/counterflow/render-spec.json": "cc1290254bb7c16f913ebbe6c01ddec367867e5bd6a2327802a616e4b5a8640d",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/negative/render-spec.json": "38dfce37f868df522ce0a2dc879fe93b2533e868168f05e183ef661f06751313",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/vertical-offset-bound.json": "33aebb4ee7a639456c1f9560adc0031a954d339c582a04bfd7c4b5e647123b0a"
+  },
+  "summary": {
+    "planned_arms": 4,
+    "completed_arms": 1,
+    "passed_arms": 0,
+    "actors": 2,
+    "actor_ticks": 148,
+    "root_error_max_m": 1.942818861276136e-07,
+    "actors_passing_support_proxy": 2,
+    "actors_passing_ground": 0
+  },
+  "actors": [
+    {
+      "actor_id": "first",
+      "capture": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-00.npz",
+      "capture_sha256": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+      "root_error_m": 1.2072552587000315e-07,
+      "min_mesh_z_m": -0.021429691463708878,
+      "contact": {
+        "feet": {
+          "l": {
+            "vertices": 105,
+            "support_ticks": 51,
+            "continuous_intervals": 41,
+            "min_z_m": -0.021429691463708878,
+            "max_lowest_z_m": 0.0769694373011589
+          },
+          "r": {
+            "vertices": 105,
+            "support_ticks": 50,
+            "continuous_intervals": 38,
+            "min_z_m": -0.021239081397652626,
+            "max_lowest_z_m": 0.07700558006763458
+          }
+        },
+        "ticks": 74,
+        "supported_ticks": 74,
+        "continuous_intervals": 73,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": false
+    },
+    {
+      "actor_id": "second",
+      "capture": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-01.npz",
+      "capture_sha256": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+      "root_error_m": 1.942818861276136e-07,
+      "min_mesh_z_m": -0.025851987302303314,
+      "contact": {
+        "feet": {
+          "l": {
+            "vertices": 105,
+            "support_ticks": 55,
+            "continuous_intervals": 42,
+            "min_z_m": -0.025851987302303314,
+            "max_lowest_z_m": 0.09481792151927948
+          },
+          "r": {
+            "vertices": 105,
+            "support_ticks": 47,
+            "continuous_intervals": 34,
+            "min_z_m": -0.025419630110263824,
+            "max_lowest_z_m": 0.09509627521038055
+          }
+        },
+        "ticks": 74,
+        "supported_ticks": 74,
+        "continuous_intervals": 68,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 1,
+        "passed": true
+      },
+      "passed": false
+    }
+  ],
+  "offset_diagnostic": [
+    {
+      "actor_id": "first",
+      "penetration_ticks": 10,
+      "minimum_upward_offset_m": 0.011429691463708877,
+      "optimistic_contact_at_minimum_offset": {
+        "feet": {
+          "l": {
+            "vertices": 105,
+            "support_ticks": 51,
+            "continuous_intervals": 38,
+            "min_z_m": -0.01,
+            "max_lowest_z_m": 0.08839912876486779
+          },
+          "r": {
+            "vertices": 105,
+            "support_ticks": 50,
+            "continuous_intervals": 35,
+            "min_z_m": -0.009809389933943749,
+            "max_lowest_z_m": 0.08843527153134347
+          }
+        },
+        "ticks": 74,
+        "supported_ticks": 74,
+        "continuous_intervals": 73,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "constant_offset_not_excluded": true
+    },
+    {
+      "actor_id": "second",
+      "penetration_ticks": 12,
+      "minimum_upward_offset_m": 0.015851987302303312,
+      "optimistic_contact_at_minimum_offset": {
+        "feet": {
+          "l": {
+            "vertices": 105,
+            "support_ticks": 52,
+            "continuous_intervals": 36,
+            "min_z_m": -0.010000000000000002,
+            "max_lowest_z_m": 0.11066990882158279
+          },
+          "r": {
+            "vertices": 105,
+            "support_ticks": 42,
+            "continuous_intervals": 25,
+            "min_z_m": -0.009567642807960512,
+            "max_lowest_z_m": 0.11094826251268386
+          }
+        },
+        "ticks": 74,
+        "supported_ticks": 74,
+        "continuous_intervals": 61,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 2,
+        "passed": false
+      },
+      "constant_offset_not_excluded": false
+    }
+  ],
+  "verification": {
+    "focused_tests": 3,
+    "actual_two_tick_adapter_smoke": "passed",
+    "capture_metrics_recomputed": true,
+    "blender_digest_verified": true,
+    "automatic_stop": true
+  },
+  "reason": "The original direct-action Walk_Loop renderer retains exact authored XY and passes sampled any-foot support/continuity, but both actors penetrate the ground beyond 10mm. Reject the current material gate, not the diagonal center geometry. Stop first arm, no RGB or model evaluation.",
+  "limits": "Only first simultaneous-exit scene evaluated; contact metric sampled at16Hz, not force/continuous-time proof. Foot weighted material proxy, no exact obstacle/pair intersection, visual gait or camera visibility qualification. Remaining three pilot arms and 16 other plans unrun. Post-result offset bound is descriptive, no correction applied. No real footage or P065 score. Renderer interception executes same pose loop and skips RGB/mask output only; its intercepted manifest is not a render source.",
+  "next_action": "Reject constant vertical floor normalization for this matched family: second actor fails continuity even at the minimum upward offset necessary for ground clearance, and greater offsets cannot restore near-floor support. Do not tune per-actor offsets on this pilot. Preserve full-clock diagonal center plans, reuse material capture, and investigate source-level contact-consistent gait or a physically calibrated native straight-walking source before RGB. No count-head fit without adequate control coverage. Next real index18 source-ready, not yet reviewed."
+}

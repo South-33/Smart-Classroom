@@ -1,0 +1,71 @@
+{
+  "kind": "passage_100style_material_contact_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_material_contact.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/result.json",
+  "blender": ".codex/tools/blender-4.5.10-windows-x64/blender.exe",
+  "worker": "pipeline/passage/experiment/contact_stepping/style_material_worker.py",
+  "crops": [
+    {
+      "key": "turn-Neutral_TR1",
+      "asset": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-engine.glb",
+      "start": 3744,
+      "end": 3924,
+      "idle": false
+    },
+    {
+      "key": "turn-Neutral_FW",
+      "asset": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-engine.glb",
+      "start": 5301,
+      "end": 5481,
+      "idle": false
+    },
+    {
+      "key": "walk-first",
+      "asset": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-engine.glb",
+      "start": 420,
+      "end": 600,
+      "idle": false
+    },
+    {
+      "key": "walk-second",
+      "asset": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-engine.glb",
+      "start": 750,
+      "end": 930,
+      "idle": false
+    },
+    {
+      "key": "idle",
+      "asset": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_ID-engine.glb",
+      "start": 0,
+      "end": 600,
+      "idle": true
+    }
+  ],
+  "scope": "Five fixed 100STYLE Neutral native crops selected by completed center geometry screen, in order TR1 turn, FW turn repetition, two disjoint FW walks, idle first601 ticks. No rendered pixels, fitting or source substitution. Rigid horizontal placements do not alter contact, so evaluate once per native crop before joint surface clearance.",
+  "target": "Distinguish genuine crossing/retreat and close multiplicity with credible synthetic motion; reviewed pool 17 duplicate/wrong-direction FP and 12 close FN, recoverability unknown. Strong competing explanation: native root fidelity hides retargeted floating/sliding. Stop at first failing crop.",
+  "method": "Import exact bound GLB action at 60Hz and sample original glTF timestamps with subframes. Reuse majority foot/ball/toe skin weights and 20mm band, unchanged source skin and floor height; no IK or alignment. Track identical material IDs across consecutive native samples, actual Euclidean XY speed from timestamp difference. Walking/turn any foot, idle both feet. Save compact foot vertex arrays, root/bounds and full mesh hashes at each native tick; verify root and clock before score, checkpoint each crop and stop once joint gate unreachable.",
+  "gate": "Imported root max XY error <=2mm (integrity gate, not failure score). Full mesh floor minimum >=-10mm. At least 90% native ticks admit near-ground material and at least 90% consecutive intervals admit same near-ground material point with speed <=.2m/s; no more than six consecutive unsupported ticks or discontinuous intervals. During idle both feet must independently satisfy at each qualifying tick/interval. Five of five pass before collision/visual review. Fixed geometric proxy adapts previous independently sensed pressure conditional continuity thresholds to all native walking/turn ticks; not a measured contact gate. On fail attribute native vs retarget discrepancy before any correction; no gate changes.",
+  "limits": "No pressure or force labels; same near-ground point is an optimistic material support proxy, not true load-bearing contact or natural gait. No body obstacle or pair collision check, installed-view visibility, continuous occupied settlement, detector or counter comparison. Reserved HandsInPockets unopened. No real score, production unchanged.",
+  "bindings": {
+    "helper_sha256": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-100style-source-v2-result-20261126.json": "c1e9d84d4993001d954ead8b1aa66bab7d14ca60c3c07ee560ad59650b05f64a",
+      "pipeline/passage/benchmark/receipts/transfer-100style-source-v2-freeze-20261126.json": "e980ea3a50692a5d68620c6e5da8745e5caec93f90227f74d240590fe2b5ec1a",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/result-v2.json": "bc451e32f1e1a9d5b92ffe126c00be2c2d41270f28d728949e85d8fa7a20b246",
+      ".codex/tools/blender-4.5.10-windows-x64/blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-engine.glb": "4e5bcfa68146f035109b3f5e25ffe21c9db97ceb7d9d097cf943be07935f6cac",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-engine.glb": "d81126f5b46b2e66b579aa3dd624bb5e4e3da579925b16403d380cd3b8129721",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_ID-engine.glb": "976a02874101bf8d40c031898a84bc612e2ab6365736512c7506914744e644b3",
+      "pipeline/passage/experiment/contact_stepping/style_material_worker.py": "aa40ec0da8c3c8afe7efafaf911c0335cfd9fa2abe78d3dd72a45c12064faeed",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/benchmark/receipts/transfer-authored-sole-audit-v1-freeze-20261125.json": "3089b43a59143354a2ff82b42cd36544c7086992023e990f15919aedaed54f44",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-support-motion-v1-freeze-20261125.json": "0895979c9ec8b990d524f06cd356fb3951e3dfe911cef7c8cf34367bd4a7d31a",
+      "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c"
+    }
+  },
+  "revision": "ef3ba73b9f212cac6c1c834a34e1525c67da2747"
+}

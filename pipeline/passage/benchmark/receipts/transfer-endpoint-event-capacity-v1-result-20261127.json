@@ -1,0 +1,1376 @@
+{
+  "kind": "passage_endpoint_event_capacity_v1_result",
+  "date": "2026-11-27",
+  "decision": "qualify_arbitrary_endpoint_clean_capacity_only",
+  "reason": "Four consumed two-event scenes: all8 clean credited witnesses, seven inherited exactly replayed and missing cont02 first entry recovered from novel endpoint pair8862 (8960 screened),23 rows (8 inside,15 outside),1125ms prediction vs1024.999995ms truth, exact individual replay. Original fragment family27933 local paths, endpoint union79641 (+51708). Deciding scene9456->23309, pure compatible pairs33908->276588 (+242680), all old pairs excluded from new search. Full45-row inside reference still absent (longest included18->19), so recovery does not depend on exact canonical history. No owner input to endpoint construction; truth/credit used only to audit capacity and avoid all-pairs inference. No K or threshold change. Prior23908 untested old combinations remain untested. Capacity passes, selection and computational scaling remain open.",
+  "next_action": "Stop privileged capacity expansion; train and evaluate a direct event-hypothesis verifier with synthetic whole-layout held splits. Use existing 18-scene evidence to measure available independent layouts and candidate labels first; include motion-supported correct fragments and explicit singleton, mixed-person, partial/duplicate and same-side negative histories. Generate candidates without owner input and keep event ownership only in target/audit. Avoid exhaustive cross-role pairing: test a factorized or learned proposal/ranking mechanism, and measure candidate recall before packing. Require correct anonymous settlement on all six dense scenes including negatives/counterflow and independent settled synthetic comparison against P065, genuine turns and continuous occupied negatives before frozen real. No new real score or production change.",
+  "verification": {
+    "focused_tests": 1,
+    "bound_files": 733,
+    "scenes": 4,
+    "qualified_witnesses": 8,
+    "inherited_witnesses": 7,
+    "new_witness_rows": 23,
+    "new_pairs_tested": 8862,
+    "new_pairs_screened": 8960,
+    "local_fragments_before": 27933,
+    "local_fragments_after": 79641,
+    "old_untested_pairs": 23908
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-endpoint-event-capacity-v1-freeze-20261127.json",
+  "freeze_sha256": "6a569fb6ea216590f3558972963fdf42af033977ba2166a80ee39d443aa18500",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/endpoint-event-capacity-v1/result.json",
+  "result_sha256": "1011c5d30fef395d098671e532478d0c1e1c576cd03d49cf4b1ed4bcda01e170",
+  "helper_revision": "947a5657ec3a90bfd7aeeeff8b7220b75a3855f4",
+  "helper_sha256": "2a422221b0d979b748ef8bfd093dc7b40657372cb14c43f4daae8e61b7d1f245",
+  "scope": "Four consumed two-event scenes; missing close-entry first, preserve seven prior witnesses. Capacity diagnosis only.",
+  "raw_decision": "endpoint_clean_capacity_only",
+  "bound_files": 733,
+  "cases": [
+    {
+      "freeze_sha256": "6a569fb6ea216590f3558972963fdf42af033977ba2166a80ee39d443aa18500",
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "old_fragments": 9456,
+      "endpoint_fragments": 23309,
+      "new_fragments": 13853,
+      "witnesses": [
+        {
+          "reference_before": {
+            "inside": {
+              "rows": 45,
+              "linked": true,
+              "included": false,
+              "longest": 18
+            },
+            "outside": {
+              "rows": 16,
+              "linked": true,
+              "included": true,
+              "longest": 16
+            }
+          },
+          "reference_after": {
+            "inside": {
+              "rows": 45,
+              "linked": true,
+              "included": false,
+              "longest": 19
+            },
+            "outside": {
+              "rows": 16,
+              "linked": true,
+              "included": true,
+              "longest": 16
+            }
+          },
+          "truth": {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 1024.999995
+          },
+          "status": "witness",
+          "pairs": 276588,
+          "novel_pairs": 242680,
+          "tested": 8862,
+          "screened": 8960,
+          "path": [
+            37,
+            40,
+            42,
+            44,
+            46,
+            48,
+            50,
+            52,
+            144,
+            146,
+            148,
+            150,
+            152,
+            154,
+            156,
+            157,
+            159,
+            161,
+            163,
+            165,
+            167,
+            170,
+            172
+          ],
+          "local": [
+            [
+              37,
+              40,
+              42,
+              44,
+              46,
+              48,
+              50,
+              52
+            ],
+            [
+              144,
+              146,
+              148,
+              150,
+              152,
+              154,
+              156,
+              157,
+              159,
+              161,
+              163,
+              165,
+              167,
+              170,
+              172
+            ]
+          ],
+          "prediction": {
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1125.0
+              }
+            ],
+            "utility": 0.2456283103015304,
+            "mass": [
+              0.07628062158162408,
+              0.0017907446457101628
+            ]
+          }
+        },
+        {
+          "reference_before": {
+            "inside": {
+              "rows": 42,
+              "linked": true,
+              "included": true,
+              "longest": 42
+            },
+            "outside": {
+              "rows": 21,
+              "linked": true,
+              "included": true,
+              "longest": 21
+            }
+          },
+          "reference_after": {
+            "inside": {
+              "rows": 42,
+              "linked": true,
+              "included": true,
+              "longest": 42
+            },
+            "outside": {
+              "rows": 21,
+              "linked": true,
+              "included": true,
+              "longest": 21
+            }
+          },
+          "truth": {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 1274.999995
+          },
+          "status": "inherited_witness",
+          "tested": 1,
+          "pairs": 272076,
+          "pure": {
+            "inside": 861,
+            "outside": 316
+          },
+          "path": [
+            28,
+            31,
+            34,
+            36,
+            39,
+            41,
+            43,
+            45,
+            47,
+            49,
+            51,
+            53,
+            55,
+            57,
+            59,
+            62,
+            65,
+            68,
+            71,
+            74,
+            77,
+            80,
+            83,
+            86,
+            89,
+            92,
+            95,
+            98,
+            101,
+            104,
+            107,
+            110,
+            113,
+            116,
+            119,
+            122,
+            125,
+            128,
+            131,
+            134,
+            137,
+            140,
+            143,
+            145,
+            147,
+            149,
+            151,
+            153,
+            155,
+            158,
+            160,
+            162,
+            164,
+            166,
+            168,
+            169,
+            171,
+            173,
+            175,
+            177,
+            178,
+            179,
+            180
+          ],
+          "local": [
+            [
+              28,
+              31,
+              34,
+              36,
+              39,
+              41,
+              43,
+              45,
+              47,
+              49,
+              51,
+              53,
+              55,
+              57,
+              59,
+              62,
+              65,
+              68,
+              71,
+              74,
+              77,
+              80,
+              83,
+              86,
+              89,
+              92,
+              95,
+              98,
+              101,
+              104,
+              107,
+              110,
+              113,
+              116,
+              119,
+              122,
+              125,
+              128,
+              131,
+              134,
+              137,
+              140
+            ],
+            [
+              143,
+              145,
+              147,
+              149,
+              151,
+              153,
+              155,
+              158,
+              160,
+              162,
+              164,
+              166,
+              168,
+              169,
+              171,
+              173,
+              175,
+              177,
+              178,
+              179,
+              180
+            ]
+          ],
+          "prediction": {
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1312.5
+              }
+            ],
+            "utility": 2.7192120243972364,
+            "mass": [
+              0.9050612703738858,
+              4.565778858430978e-06
+            ]
+          }
+        }
+      ],
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/endpoint-event-capacity-v1/continuation-02-positive.json",
+      "sha256": "d4c6875490a3f907a359d3c8c17be9fa258b8ecf71337df9402ba10d7e9e6d52"
+    },
+    {
+      "freeze_sha256": "6a569fb6ea216590f3558972963fdf42af033977ba2166a80ee39d443aa18500",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "old_fragments": 5556,
+      "endpoint_fragments": 15509,
+      "new_fragments": 9953,
+      "witnesses": [
+        {
+          "reference_before": {
+            "inside": {
+              "rows": 31,
+              "linked": true,
+              "included": true,
+              "longest": 31
+            },
+            "outside": {
+              "rows": 28,
+              "linked": true,
+              "included": true,
+              "longest": 28
+            }
+          },
+          "reference_after": {
+            "inside": {
+              "rows": 31,
+              "linked": true,
+              "included": true,
+              "longest": 31
+            },
+            "outside": {
+              "rows": 28,
+              "linked": true,
+              "included": true,
+              "longest": 28
+            }
+          },
+          "truth": {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 2000.0
+          },
+          "status": "inherited_witness",
+          "tested": 1,
+          "pairs": 376110,
+          "pure": {
+            "inside": 995,
+            "outside": 378
+          },
+          "path": [
+            57,
+            61,
+            65,
+            68,
+            70,
+            72,
+            74,
+            76,
+            78,
+            80,
+            82,
+            84,
+            86,
+            88,
+            90,
+            92,
+            94,
+            96,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138
+          ],
+          "local": [
+            [
+              57,
+              61,
+              65,
+              68,
+              70,
+              72,
+              74,
+              76,
+              78,
+              80,
+              82,
+              84,
+              86,
+              88,
+              90,
+              92,
+              94,
+              96,
+              98,
+              99,
+              100,
+              101,
+              102,
+              103,
+              104,
+              105,
+              106,
+              107,
+              108,
+              109,
+              110
+            ],
+            [
+              111,
+              112,
+              113,
+              114,
+              115,
+              116,
+              117,
+              118,
+              119,
+              120,
+              121,
+              122,
+              123,
+              124,
+              125,
+              126,
+              127,
+              128,
+              129,
+              130,
+              131,
+              132,
+              133,
+              134,
+              135,
+              136,
+              137,
+              138
+            ]
+          ],
+          "prediction": {
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1937.5
+              }
+            ],
+            "utility": 2.926848017969669,
+            "mass": [
+              1.1139178082845707,
+              2.325409210555615e-05
+            ]
+          }
+        },
+        {
+          "reference_before": {
+            "inside": {
+              "rows": 26,
+              "linked": true,
+              "included": true,
+              "longest": 26
+            },
+            "outside": {
+              "rows": 37,
+              "linked": true,
+              "included": true,
+              "longest": 37
+            }
+          },
+          "reference_after": {
+            "inside": {
+              "rows": 26,
+              "linked": true,
+              "included": true,
+              "longest": 26
+            },
+            "outside": {
+              "rows": 37,
+              "linked": true,
+              "included": true,
+              "longest": 37
+            }
+          },
+          "truth": {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 2000.0
+          },
+          "status": "inherited_witness",
+          "tested": 1,
+          "pairs": 395538,
+          "pure": {
+            "inside": 461,
+            "outside": 868
+          },
+          "path": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            30,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            39,
+            41,
+            43,
+            45,
+            139,
+            140,
+            142,
+            143,
+            145,
+            147,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            169,
+            170,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            178,
+            179
+          ],
+          "local": [
+            [
+              0,
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14,
+              16,
+              18,
+              20,
+              22,
+              24,
+              26,
+              28,
+              30,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              39,
+              41,
+              43,
+              45
+            ],
+            [
+              139,
+              140,
+              142,
+              143,
+              145,
+              147,
+              149,
+              150,
+              151,
+              152,
+              153,
+              154,
+              155,
+              156,
+              157,
+              158,
+              159,
+              160,
+              161,
+              162,
+              163,
+              164,
+              165,
+              166,
+              167,
+              168,
+              169,
+              170,
+              171,
+              172,
+              173,
+              174,
+              175,
+              176,
+              177,
+              178,
+              179
+            ]
+          ],
+          "prediction": {
+            "events": [
+              {
+                "direction": "exit",
+                "timestamp_ms": 1812.5
+              }
+            ],
+            "utility": 1.2978402941905622,
+            "mass": [
+              1.057438820549711e-05,
+              0.21846611300195506
+            ]
+          }
+        }
+      ],
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/endpoint-event-capacity-v1/continuation-02-counterflow.json",
+      "sha256": "43aae631bbb35f15b98c706644990e55d601f96134b4426da18538e31c4ef647"
+    },
+    {
+      "freeze_sha256": "6a569fb6ea216590f3558972963fdf42af033977ba2166a80ee39d443aa18500",
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "old_fragments": 3371,
+      "endpoint_fragments": 9243,
+      "new_fragments": 5872,
+      "witnesses": [
+        {
+          "reference_before": {
+            "inside": {
+              "rows": 25,
+              "linked": true,
+              "included": true,
+              "longest": 25
+            },
+            "outside": {
+              "rows": 22,
+              "linked": true,
+              "included": true,
+              "longest": 22
+            }
+          },
+          "reference_after": {
+            "inside": {
+              "rows": 25,
+              "linked": true,
+              "included": true,
+              "longest": 25
+            },
+            "outside": {
+              "rows": 22,
+              "linked": true,
+              "included": true,
+              "longest": 22
+            }
+          },
+          "truth": {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 2000.0
+          },
+          "status": "inherited_witness",
+          "tested": 1,
+          "pairs": 125881,
+          "pure": {
+            "inside": 367,
+            "outside": 343
+          },
+          "path": [
+            62,
+            64,
+            65,
+            67,
+            69,
+            71,
+            73,
+            75,
+            77,
+            79,
+            81,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119
+          ],
+          "local": [
+            [
+              62,
+              64,
+              65,
+              67,
+              69,
+              71,
+              73,
+              75,
+              77,
+              79,
+              81,
+              83,
+              84,
+              85,
+              86,
+              87,
+              88,
+              89,
+              90,
+              91,
+              92,
+              93,
+              94,
+              95,
+              97
+            ],
+            [
+              98,
+              99,
+              100,
+              101,
+              102,
+              103,
+              104,
+              105,
+              106,
+              107,
+              108,
+              109,
+              110,
+              111,
+              112,
+              113,
+              114,
+              115,
+              116,
+              117,
+              118,
+              119
+            ]
+          ],
+          "prediction": {
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1937.5
+              }
+            ],
+            "utility": 2.640167658360645,
+            "mass": [
+              0.654085841658865,
+              0.00014459817128637328
+            ]
+          }
+        },
+        {
+          "reference_before": {
+            "inside": {
+              "rows": 25,
+              "linked": true,
+              "included": true,
+              "longest": 25
+            },
+            "outside": {
+              "rows": 34,
+              "linked": true,
+              "included": true,
+              "longest": 34
+            }
+          },
+          "reference_after": {
+            "inside": {
+              "rows": 25,
+              "linked": true,
+              "included": true,
+              "longest": 25
+            },
+            "outside": {
+              "rows": 34,
+              "linked": true,
+              "included": true,
+              "longest": 34
+            }
+          },
+          "truth": {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 2000.0
+          },
+          "status": "inherited_witness",
+          "tested": 1,
+          "pairs": 362328,
+          "pure": {
+            "inside": 487,
+            "outside": 745
+          },
+          "path": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            30,
+            32,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            41,
+            43,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154
+          ],
+          "local": [
+            [
+              0,
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14,
+              16,
+              18,
+              20,
+              22,
+              24,
+              26,
+              28,
+              30,
+              32,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              41,
+              43
+            ],
+            [
+              121,
+              122,
+              123,
+              124,
+              125,
+              126,
+              127,
+              128,
+              129,
+              130,
+              131,
+              132,
+              133,
+              134,
+              135,
+              136,
+              137,
+              138,
+              139,
+              140,
+              141,
+              142,
+              143,
+              144,
+              145,
+              146,
+              147,
+              148,
+              149,
+              150,
+              151,
+              152,
+              153,
+              154
+            ]
+          ],
+          "prediction": {
+            "events": [
+              {
+                "direction": "exit",
+                "timestamp_ms": 1937.5
+              }
+            ],
+            "utility": 3.1026963613067533,
+            "mass": [
+              6.823037069360185e-05,
+              1.0387437217925826
+            ]
+          }
+        }
+      ],
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/endpoint-event-capacity-v1/continuation-00-counterflow.json",
+      "sha256": "7bf3d0cda777db8ea22d6e733cb7666425b925c3e8f11bbb928bc756706f8e31"
+    },
+    {
+      "freeze_sha256": "6a569fb6ea216590f3558972963fdf42af033977ba2166a80ee39d443aa18500",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "old_fragments": 9550,
+      "endpoint_fragments": 31580,
+      "new_fragments": 22030,
+      "witnesses": [
+        {
+          "reference_before": {
+            "inside": {
+              "rows": 40,
+              "linked": true,
+              "included": false,
+              "longest": 4
+            },
+            "outside": {
+              "rows": 12,
+              "linked": true,
+              "included": true,
+              "longest": 12
+            }
+          },
+          "reference_after": {
+            "inside": {
+              "rows": 40,
+              "linked": true,
+              "included": false,
+              "longest": 29
+            },
+            "outside": {
+              "rows": 12,
+              "linked": true,
+              "included": true,
+              "longest": 12
+            }
+          },
+          "truth": {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 1150.0
+          },
+          "status": "inherited_witness",
+          "tested": 20,
+          "pairs": 1534,
+          "pure": {
+            "inside": 13,
+            "outside": 118
+          },
+          "path": [
+            70,
+            73,
+            77,
+            145,
+            147,
+            149,
+            151,
+            153,
+            155,
+            157,
+            160,
+            162,
+            164,
+            166
+          ],
+          "local": [
+            [
+              70,
+              73,
+              77
+            ],
+            [
+              145,
+              147,
+              149,
+              151,
+              153,
+              155,
+              157,
+              160,
+              162,
+              164,
+              166
+            ]
+          ],
+          "prediction": {
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1625.0
+              }
+            ],
+            "utility": 1.3594750138236482,
+            "mass": [
+              0.18173434077698403,
+              0.016442700698405588
+            ]
+          }
+        },
+        {
+          "reference_before": {
+            "inside": {
+              "rows": 44,
+              "linked": true,
+              "included": true,
+              "longest": 44
+            },
+            "outside": {
+              "rows": 18,
+              "linked": true,
+              "included": false,
+              "longest": 11
+            }
+          },
+          "reference_after": {
+            "inside": {
+              "rows": 44,
+              "linked": true,
+              "included": true,
+              "longest": 44
+            },
+            "outside": {
+              "rows": 18,
+              "linked": true,
+              "included": false,
+              "longest": 14
+            }
+          },
+          "truth": {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 1150.0
+          },
+          "status": "inherited_witness",
+          "tested": 1,
+          "pairs": 349017,
+          "pure": {
+            "inside": 951,
+            "outside": 367
+          },
+          "path": [
+            21,
+            23,
+            25,
+            26,
+            27,
+            29,
+            34,
+            37,
+            40,
+            43,
+            46,
+            48,
+            50,
+            52,
+            54,
+            57,
+            60,
+            63,
+            66,
+            69,
+            72,
+            76,
+            79,
+            82,
+            85,
+            88,
+            91,
+            94,
+            97,
+            100,
+            103,
+            106,
+            109,
+            112,
+            115,
+            118,
+            121,
+            124,
+            127,
+            130,
+            133,
+            136,
+            140,
+            142,
+            146,
+            148,
+            150,
+            152,
+            154,
+            156,
+            158,
+            159,
+            161,
+            163,
+            165,
+            167,
+            170,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176
+          ],
+          "local": [
+            [
+              21,
+              23,
+              25,
+              26,
+              27,
+              29,
+              34,
+              37,
+              40,
+              43,
+              46,
+              48,
+              50,
+              52,
+              54,
+              57,
+              60,
+              63,
+              66,
+              69,
+              72,
+              76,
+              79,
+              82,
+              85,
+              88,
+              91,
+              94,
+              97,
+              100,
+              103,
+              106,
+              109,
+              112,
+              115,
+              118,
+              121,
+              124,
+              127,
+              130,
+              133,
+              136,
+              140,
+              142
+            ],
+            [
+              146,
+              148,
+              150,
+              152,
+              154,
+              156,
+              158,
+              159,
+              161,
+              163,
+              165,
+              167,
+              170,
+              171,
+              172,
+              173,
+              174,
+              175,
+              176
+            ]
+          ],
+          "prediction": {
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1187.5
+              }
+            ],
+            "utility": 2.860565822253955,
+            "mass": [
+              0.8153657316687503,
+              2.7570219109092762e-05
+            ]
+          }
+        }
+      ],
+      "gate": true,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/endpoint-event-capacity-v1/continuation-00-positive.json",
+      "sha256": "3d2f732e1240d1c75a6da6cf2e67544ba38364088420b0635cc367b376c031b2"
+    }
+  ],
+  "limits": "Bounded candidate family, privileged synthetic owner and truth-time audit. Credit purity not physical transfer proof. Prior23908 untested old combinations remain untested if novel capacity succeeds. No negative specificity or fresh accuracy, no new training, real score or production change."
+}

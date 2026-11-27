@@ -1,0 +1,43 @@
+{
+  "kind": "passage_walking_material_calibration_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/renderer_material_gate.py",
+  "worker": "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py",
+  "blender_sha256": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+  "rows": [
+    {
+      "key": [
+        "straight-00",
+        "carry"
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/render-spec.json"
+    }
+  ],
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/result.json",
+  "target": "Separate synthetic straight-walk calibration to distinguish action-specific contact failures from shared rig/placement; prerequisite for full-clock close and counterflow sources targeting 12 close FN and 17 duplicate/wrong-direction FP, recovery unknown.",
+  "method": "Unmodified renderer pose loop intercepted at first camera per native tick; actual skinned vertices, foot material weights >.5 on foot/ball/ball_leaf groups, fixed vertex correspondence, root and full mesh bounds. No RGB, no model. Existing style_material_contact metrics using true native16Hz intervals: >=90% any-foot support <=20mm above floor and >=90% intervals with shared near-floor material moving <=.2m/s; max six missing ticks/intervals; root <=.1mm and mesh floor >=-10mm. Both actors per arm; three independent fixed action arms on the identical previously consumed straight-00 positive geometry, heights and phases. No offsets or parameter sweep. Two-tick adapter smoke for alternative clips discarded. Existing contact proxy thresholds retained; native16Hz run-length six is less strict in time than prior60Hz use, so pass is necessary only.",
+  "gate": "Complete all three independent arms regardless of control failure. Only an alternative passing both actors may proceed to the untouched oblique material screen. If both alternatives fail, reject unmodified installed walking actions on this calibration; no RGB or fit.",
+  "limits": "Single geometry, two heights and fixed phases; not a natural gait or body intersection certificate. Neither real footage nor synthetic predictions used.",
+  "bindings": {
+    "helper_sha256": "09b4b6dfb25f91f66b6ff680c01dc0198345be10baa121996f8a3d14783969c4",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py": "92335695a46e9c2caa7b5fa0e27cbe012863eb156801d4db2c36145634a7be0e",
+      "pipeline/passage/experiment/transfer_feasibility/test_renderer_material_gate.py": "c58e4d077dbd3e014390bbc77fea28b511be0288be1831a812f670f769489772",
+      "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c",
+      "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+      "pipeline/passage/training/assets/human-motion/gestures.glb": "9c33a54d49abad007ad49965dd856ad9669360cadf5b8f50f76ccae2f7552630",
+      "pipeline/passage/training/assets/human-motion/catalog.json": "7ac6d0a7fa89178d56f5f4d60a212e24784cc63f6d310984d3322e73bd70048f",
+      "pipeline/passage/benchmark/receipts/transfer-straight-motion-source-v1-result-20261126.json": "914e5b0644340819b364224ec29c8ca26fcad4a9a50f963e7df79c28f272c87c",
+      "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/render-spec.json": "c20f7019cca4d1815d964bbee8cfc71c8538edf492259cb56307f69c275066ad"
+    }
+  }
+}

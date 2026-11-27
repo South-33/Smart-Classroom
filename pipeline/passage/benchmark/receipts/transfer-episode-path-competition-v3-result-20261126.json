@@ -1,0 +1,831 @@
+{
+  "kind": "passage_episode_path_competition_v3_result",
+  "date": "2026-11-26",
+  "decision": "reject_event_intensity_as_association_utility",
+  "reason": "Frozen temporal measurement replays exact reference inputs and masses (zero drift) on all six dense scenes, physical reference8/0/0. Across330 chronological hypotheses,215 strictly feasible paths,3637 full partitions,759 disjoint event packings, only36 event-correct/owner-pure packs. Max positive log(mass/cutoff) with unused-run null selects8/8/0 anonymous,6/10/2 owned,4 mixed-owner events,2/6 scene gates. Four failures: one negative mixed exit, counterflow3 extra events, positive3 and1 extra events. Strongest incorrect packs exceed best correct utility by2.32547,.75960,1.36528,.02950 respectively. Event score rewards duplicate fragments and false merges; no held cutoff tuning. v1/v2 aborted on batch-shape numerical drift despite identical inputs, with partial negative outcomes preserved. v3 repeats candidate independently at original scene numerical batch dimensions and restores1e-6 tolerance with exact decoded reference events; no ranking or scientific gate change.",
+  "next_action": "Retain temporal event measurement, stop maximizing additive positive event intensity over arbitrary partial paths. Train a separate anonymous continuation/partition discriminator on synthetic competing paths, with null and duplicate resources explicit. First test whether observable run-boundary and temporal geometry/flow features separate true joins from wrong joins in held dense layouts without exact height/admission; compare previously qualified physical rank on same partitions. If pairwise separability fails, use structured complete-path competition and supervised alternatives rather than repeated event cutoff changes. Require six dense scene events8/0/0 and no wrong associations before broader qualification; include genuine returns and continuous occupied negatives, independent P065 synthetic comparison before real transfer. No real score.",
+  "verification": {
+    "focused_tests": 2,
+    "bindings": 604,
+    "candidates": 330,
+    "feasible": 215,
+    "partitions": 3637,
+    "packs": 759,
+    "correct_packs": 36,
+    "wrong_packs": 723,
+    "scenes_passed": 2,
+    "anonymous": [
+      8,
+      8,
+      0
+    ],
+    "owned": [
+      6,
+      10,
+      2
+    ],
+    "mixed_events": 4,
+    "max_reference_mass_drift": 0
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-episode-path-competition-v3-freeze-20261126.json",
+  "freeze_sha256": "1ffa2a6989206afd3241aa517562186c74aae1ddaacb44c477fd2f3e037c64d4",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/episode-path-competition-v3/result.json",
+  "result_sha256": "39946393a6fb2ab090308c81063a3d0e0d032b0faa5b4cc4cf02b0e2a94f55d4",
+  "helper_revision": "f90e55411703fd077636443baf961f9efad74674",
+  "helper_sha256": "f74a8ecad4bb397a5c31210b339dbd44d13d6a13dfdbf7879f6ddfd3c9961773",
+  "scope": "Six consumed dense development scenes, 1267 canonical observations,46 anonymous local runs; cached 330 chronological paths and3637 feasible full partitions. Frozen original temporal checkpoints and nested per-layout thresholds. No new fit, detector inference, external12 or real data.",
+  "raw_decision": "episode_path_competition_not_qualified",
+  "bound_files": 604,
+  "summary": {
+    "candidates": 330,
+    "feasible": 215,
+    "partitions": 3637,
+    "packs": 759,
+    "correct_packs": 36,
+    "wrong_packs": 723,
+    "anonymous": {
+      "tp": 8,
+      "fp": 8,
+      "fn": 0
+    },
+    "owned": {
+      "tp": 6,
+      "fp": 10,
+      "fn": 2
+    },
+    "mixed_events": 4,
+    "passed": 2
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "candidates": 23,
+      "feasible": 16,
+      "partitions": 27,
+      "packs": 2,
+      "correct_packs": 1,
+      "wrong_packs": 1,
+      "threshold": 0.0466685710275741,
+      "physical": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": []
+      },
+      "selected": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "mixed_events": 1,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 5125.0,
+            "actor_id": "__mixed__"
+          }
+        ]
+      },
+      "selected_paths": [
+        [
+          0,
+          5
+        ]
+      ],
+      "selected_utility": 2.325469557161381,
+      "margin": 0.0,
+      "gate": false,
+      "replay_drift": 0.0,
+      "best_correct": [
+        0,
+        []
+      ],
+      "best_wrong": [
+        2.325469557161381,
+        [
+          [
+            0,
+            5
+          ]
+        ]
+      ],
+      "best_wrong_score": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "mixed_events": 1,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 5125.0,
+            "actor_id": "__mixed__"
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/episode-path-competition-v3/continuation-00-negative.json",
+      "sha256": "f58ab265270cbe6253116582b5b2b21fb8a4aeea58ad3d13c044bed7af707094"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "candidates": 18,
+      "feasible": 18,
+      "partitions": 27,
+      "packs": 1,
+      "correct_packs": 1,
+      "wrong_packs": 0,
+      "threshold": 0.05966768708929318,
+      "physical": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": []
+      },
+      "selected": {
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": []
+      },
+      "selected_paths": [],
+      "selected_utility": 0,
+      "margin": null,
+      "gate": true,
+      "replay_drift": 0.0,
+      "best_correct": [
+        0,
+        []
+      ],
+      "best_wrong": null,
+      "best_wrong_score": null,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/episode-path-competition-v3/continuation-02-negative.json",
+      "sha256": "d85c9360109cfe6376ea618a5aa6ecc5c742723fcbeaa80c02930d6a1cb7f62b"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "candidates": 14,
+      "feasible": 11,
+      "partitions": 14,
+      "packs": 4,
+      "correct_packs": 1,
+      "wrong_packs": 3,
+      "threshold": 0.0466685710275741,
+      "physical": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1937.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ]
+      },
+      "selected": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1937.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ]
+      },
+      "selected_paths": [
+        [
+          0,
+          5
+        ],
+        [
+          4,
+          3
+        ]
+      ],
+      "selected_utility": 5.410620289028056,
+      "margin": 2.6401676583606455,
+      "gate": true,
+      "replay_drift": 0.0,
+      "best_correct": [
+        5.410620289028056,
+        [
+          [
+            0,
+            5
+          ],
+          [
+            4,
+            3
+          ]
+        ]
+      ],
+      "best_wrong": [
+        2.770452630667411,
+        [
+          [
+            0,
+            5
+          ]
+        ]
+      ],
+      "best_wrong_score": {
+        "anonymous": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "owned": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "mixed_events": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1937.5,
+            "actor_id": "second"
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/episode-path-competition-v3/continuation-00-counterflow.json",
+      "sha256": "a3ee71bd15ff4a6efce9ca4900e934d8904a414ae4d2040774fb17030e13cae6"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "candidates": 133,
+      "feasible": 101,
+      "partitions": 2160,
+      "packs": 505,
+      "correct_packs": 21,
+      "wrong_packs": 484,
+      "threshold": 0.05966768708929318,
+      "physical": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1875.0,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 2000.0,
+            "actor_id": "first"
+          }
+        ]
+      },
+      "selected": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "mixed_events": 1,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 2375.0,
+            "actor_id": "__mixed__"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 2062.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 2125.0,
+            "actor_id": "first"
+          }
+        ]
+      },
+      "selected_paths": [
+        [
+          0,
+          9
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ]
+      ],
+      "selected_utility": 4.464204524388993,
+      "margin": 0.0,
+      "gate": false,
+      "replay_drift": 0.0,
+      "best_correct": [
+        3.704606192090068,
+        [
+          [
+            0,
+            5
+          ],
+          [
+            4,
+            3
+          ]
+        ]
+      ],
+      "best_wrong": [
+        4.464204524388993,
+        [
+          [
+            0,
+            9
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            6
+          ],
+          [
+            7
+          ],
+          [
+            8
+          ]
+        ]
+      ],
+      "best_wrong_score": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "mixed_events": 1,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 2375.0,
+            "actor_id": "__mixed__"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 2062.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 2125.0,
+            "actor_id": "first"
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/episode-path-competition-v3/continuation-02-counterflow.json",
+      "sha256": "1c6e32cb5d9a5ef637ac260edc7aee6866721278ff68f09888877cb820fbb5df"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "candidates": 108,
+      "feasible": 44,
+      "partitions": 1305,
+      "packs": 216,
+      "correct_packs": 6,
+      "wrong_packs": 210,
+      "threshold": 0.0466685710275741,
+      "physical": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1062.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1187.5,
+            "actor_id": "second"
+          }
+        ]
+      },
+      "selected": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "mixed_events": 2,
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1375.0,
+            "actor_id": "passby"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 937.5,
+            "actor_id": "__mixed__"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1312.5,
+            "actor_id": "__mixed__"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 812.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "exit",
+            "timestamp_ms": 625.0,
+            "actor_id": "second"
+          }
+        ]
+      },
+      "selected_paths": [
+        [
+          3,
+          5
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          7,
+          9,
+          2
+        ],
+        [
+          8
+        ]
+      ],
+      "selected_utility": 7.391653147564135,
+      "margin": 0.0,
+      "gate": false,
+      "replay_drift": 0.0,
+      "best_correct": [
+        6.026376005584822,
+        [
+          [
+            6,
+            2
+          ],
+          [
+            7,
+            8,
+            9,
+            1
+          ]
+        ]
+      ],
+      "best_wrong": [
+        7.391653147564135,
+        [
+          [
+            3,
+            5
+          ],
+          [
+            6,
+            1
+          ],
+          [
+            7,
+            9,
+            2
+          ],
+          [
+            8
+          ]
+        ]
+      ],
+      "best_wrong_score": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "mixed_events": 2,
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1375.0,
+            "actor_id": "passby"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 937.5,
+            "actor_id": "__mixed__"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1312.5,
+            "actor_id": "__mixed__"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 812.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "exit",
+            "timestamp_ms": 625.0,
+            "actor_id": "second"
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/episode-path-competition-v3/continuation-00-positive.json",
+      "sha256": "595f683af5cdbc23537b909d2da82e5ce5d0dc9865ca110563914998e3c5b45a"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "candidates": 34,
+      "feasible": 25,
+      "partitions": 104,
+      "packs": 31,
+      "correct_packs": 6,
+      "wrong_packs": 25,
+      "threshold": 0.05966768708929318,
+      "physical": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1312.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1062.5,
+            "actor_id": "first"
+          }
+        ]
+      },
+      "selected": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1312.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1250.0,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1125.0,
+            "actor_id": "first"
+          }
+        ]
+      },
+      "selected_paths": [
+        [
+          5,
+          2
+        ],
+        [
+          6,
+          3
+        ],
+        [
+          7
+        ]
+      ],
+      "selected_utility": 5.307661065503328,
+      "margin": 0.0,
+      "gate": false,
+      "replay_drift": 0.0,
+      "best_correct": [
+        5.278162159294775,
+        [
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            3
+          ]
+        ]
+      ],
+      "best_wrong": [
+        5.307661065503328,
+        [
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            3
+          ],
+          [
+            7
+          ]
+        ]
+      ],
+      "best_wrong_score": {
+        "anonymous": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 0
+        },
+        "mixed_events": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1312.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1250.0,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1125.0,
+            "actor_id": "first"
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/episode-path-competition-v3/continuation-02-positive.json",
+      "sha256": "157c05523d382cf0b440edd8d0395833a3017eb4e24ae43ac6f4615814a586d8"
+    }
+  ],
+  "limits": "Canonical admission, local link geometry, and feasible path set still use privileged synthetic height. Feature cache contains truth labels/membership but ranking uses only recovered row features. Utility is not a calibrated joint likelihood. Binary per-direction event representation unqualified for repeated events, genuine returns unqualified. Consumed development only; no independent P065 or real score."
+}

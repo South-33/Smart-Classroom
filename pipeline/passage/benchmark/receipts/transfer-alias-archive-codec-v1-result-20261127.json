@@ -1,0 +1,125 @@
+{
+  "kind": "passage_alias_archive_codec_v1_result",
+  "date": "2026-11-27",
+  "decision": "close_consumed_alias_pair_diagnostic_no_robust_rgb_cue_established",
+  "reason": "Current FragmentedVideoWriter MPEG4 q3 on both consumed320x240 native8Hz histories plus independent repeat original per role. All534 decoded frames verified clock and extent; repeat original178/178 pixels exact. Raw differences94/178 frames mean absolute channel delta .009677, max10; archive96/178, mean .031104, max28. Raw suffix84/84 equal, compressed suffix82/84 equal, consistent with interframe codec state. Within-history codec deltas mean2.432796/2.432612, substantially larger than paired differences; aggregate magnitude is not an identifiability or noise bound. No exact archive alias, no robust crossing feature established. End diagnostic branch without fitting.",
+  "next_action": "Keep existing pair as consumed regression witness; no further codec, threshold or motion-offset sweeps. Qualify independent synthetic observable approach/departure histories or distinct source mechanism; continue chronological prediction-blind index21 separately. Do not use compressed synthetic comparison to infer real camera noise or live P065 behavior.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-alias-archive-codec-v1-freeze-20261127.json",
+  "freeze_sha256": "94ce3c4dda8d9b3ca224f8b877a6bf53c6b79c2afe930ca802fbf8fc96df2051",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/alias-archive-codec-v1/result.json",
+  "result_sha256": "b2737dee865a8629821ae1a3235e8e968eadac1be06c38703e571df15cffe632",
+  "helper_revision": "9e2c4d17653cb41b3c98c42cada0cd26d9d3bf40",
+  "helper_sha256": "e11ab67ce3322ef1dd61e2a1e6af041be222af0375360de29db2dc40f0e0a0ed",
+  "summary": {
+    "all": {
+      "raw": {
+        "frames": 178,
+        "changed_frames": 94,
+        "mean_abs_channel_delta": 0.009677185744382023,
+        "max_delta": 10
+      },
+      "archive": {
+        "frames": 178,
+        "changed_frames": 96,
+        "mean_abs_channel_delta": 0.031104430009363297,
+        "max_delta": 28
+      },
+      "base_codec": {
+        "frames": 178,
+        "changed_frames": 178,
+        "mean_abs_channel_delta": 2.4327956265605493,
+        "max_delta": 74
+      },
+      "same_side_codec": {
+        "frames": 178,
+        "changed_frames": 178,
+        "mean_abs_channel_delta": 2.432612432701311,
+        "max_delta": 74
+      }
+    },
+    "prefix": {
+      "raw": {
+        "frames": 94,
+        "changed_frames": 94,
+        "mean_abs_channel_delta": 0.01832488364361702,
+        "max_delta": 10
+      },
+      "archive": {
+        "frames": 94,
+        "changed_frames": 94,
+        "mean_abs_channel_delta": 0.05778872081855792,
+        "max_delta": 28
+      },
+      "base_codec": {
+        "frames": 94,
+        "changed_frames": 94,
+        "mean_abs_channel_delta": 2.416827672502955,
+        "max_delta": 58
+      },
+      "same_side_codec": {
+        "frames": 94,
+        "changed_frames": 94,
+        "mean_abs_channel_delta": 2.416426704713357,
+        "max_delta": 59
+      }
+    },
+    "suffix": {
+      "raw": {
+        "frames": 84,
+        "changed_frames": 0,
+        "mean_abs_channel_delta": 0.0,
+        "max_delta": 0
+      },
+      "archive": {
+        "frames": 84,
+        "changed_frames": 2,
+        "mean_abs_channel_delta": 0.0012434379133597884,
+        "max_delta": 13
+      },
+      "base_codec": {
+        "frames": 84,
+        "changed_frames": 84,
+        "mean_abs_channel_delta": 2.450664527529762,
+        "max_delta": 74
+      },
+      "same_side_codec": {
+        "frames": 84,
+        "changed_frames": 84,
+        "mean_abs_channel_delta": 2.450725033068783,
+        "max_delta": 74
+      }
+    }
+  },
+  "verification": {
+    "bound_files": 20,
+    "encodes": 6,
+    "decoded_frames": 534,
+    "repeat_equal_frames": 178,
+    "focused_tests": 1,
+    "actual_adapter_smoke": 1,
+    "source_digests_reverified": true
+  },
+  "limits": "Not actual real archive geometry, input resolution, bitrate distribution or camera noise. Archive encoding is not live perception. Matched held-pose pair not natural motion qualification. No assumption that compression difference bounds identifiability or that small residual is useless; no real accuracy or uncertainty calibration. One focused test and actual two-frame recorder smoke passed; executable resolution corrected before freeze.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-result-20261127.json": "3aba0da6ab43d91e607a56a74a5c8504a72990031b6ac43b2dabd826d5c87181",
+    "pipeline/passage/benchmark/receipts/transfer-alias-p065-control-v1-freeze-20261127.json": "e52666c22e94cb49cff0827b32407a5a326a8fa8d43f480f7ec0b4a0196b880a",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-p065-control-v1/result.json": "724a26108f8c56a161801bb9dcbbb59574782e461744e3a4d9c410c24242880e",
+    "pipeline/passage/benchmark/receipts/transfer-emergence-alias-v1-result-20261126.json": "3bd9854f5210a66ce671aa5bb59df4d8a9d0c7fb9b09b6e4ab2979d67e34ecd6",
+    "pipeline/passage/experiment/transfer_feasibility/test_alias_archive_codec.py": "917ea9d3e0f8f5f5c8c0ed3c64084cadedf737f0b2a248074115b3a983067528",
+    "pipeline/recording/writer.py": "468506fbf50256ee846e0f4de152cf72a25cd3a16ec4488834bd9fc495969261",
+    "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/transfer_feasibility/p065_rendered_control.py": "a1ae977cfdab193f90497f839f595249ed34c77c3f0f212f693831a259bd80dc",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/control/render/render-manifest.json": "725d454e3bb3a58320cf7aa647d4a57d5f9d723a8fe066a3771989bf2d48edb9",
+    "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/render/render-manifest.json": "68a9ab123e34bb4f6ecf457e451c5d3f88aa2967ee9ff9b50532585186bf349d",
+    "pipeline/passage/benchmark/receipts/transfer-alias-archive-codec-v1-freeze-20261127.json": "94ce3c4dda8d9b3ca224f8b877a6bf53c6b79c2afe930ca802fbf8fc96df2051",
+    "pipeline/passage/experiment/transfer_feasibility/alias_archive_codec.py": "e11ab67ce3322ef1dd61e2a1e6af041be222af0375360de29db2dc40f0e0a0ed",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-archive-codec-v1/result.json": "b2737dee865a8629821ae1a3235e8e968eadac1be06c38703e571df15cffe632",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-archive-codec-v1/inside-base.mp4": "449df92eb57cdfe55e16051eec3aa9d78746adda49779a1516441c55cd25c76a",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-archive-codec-v1/inside-same-side.mp4": "af1c8d5b76c02c566c8d56ade48ec5c9c0a2cebef460229f185b38cc45f98574",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-archive-codec-v1/inside-repeat-base.mp4": "449df92eb57cdfe55e16051eec3aa9d78746adda49779a1516441c55cd25c76a",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-archive-codec-v1/outside-base.mp4": "6925e03324cd3cc811049cbdfa29db1d68fdd2a26ef41b0506d4224025d73e8c",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-archive-codec-v1/outside-same-side.mp4": "869c42ed7e6cf8cb8374f60e33913e841f1f5fb9b838b37db5ab5ffab7e20642",
+    "pipeline/passage/experiment/transfer_feasibility/output/alias-archive-codec-v1/outside-repeat-base.mp4": "6925e03324cd3cc811049cbdfa29db1d68fdd2a26ef41b0506d4224025d73e8c"
+  }
+}

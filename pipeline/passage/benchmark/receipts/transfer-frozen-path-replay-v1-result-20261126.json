@@ -1,0 +1,131 @@
+{
+  "kind": "passage_frozen_path_replay_v1_result",
+  "date": "2026-11-26",
+  "decision": "retain_exact_scene_local_path_replay",
+  "reason": "Six consumed synthetic scenes,956 covers,2868 path requests and968 unique paths; exact event, mass and utility parity on every request and all8 frozen reference events. Legacy5.8209126s vs cached2.0376795s,2.8566x faster and66.25% fewer model calls. Same GPU padding and original infer preserved. One focused test verifies resource-order normalization, mutation isolation and invalid empty/duplicate path rejection.",
+  "next_action": "Derive from this receipt with --case-path source for subsequent competing-cover experiments; use FrozenScenes to load bound observations and fixed inference, then one PathReplay per scene. Open audit separately. Keep original model/clock/threshold bindings. Use unique resource sets as cache keys; measure search size, not just cache hits. No new counting accuracy qualification.",
+  "verification": {
+    "covers": 956,
+    "queries": 2868,
+    "unique": 968,
+    "legacy_seconds": 5.82091260002926,
+    "cached_seconds": 2.037679500033846,
+    "reference_events": 8
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-frozen-path-replay-v1-freeze-20261126.json",
+  "freeze_sha256": "234ecb3152f4894134183092cf489764bb48697a040617b2dc092aaa3a65621b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/frozen-path-replay-v1/result.json",
+  "result_sha256": "4d9cea7e51973ac4587680f50f14f99a69de5e12fbb616c039d7d3afb039cf13",
+  "helper_revision": "145a5128a88860b94b4017691f18dd2bff4d58b2",
+  "helper_sha256": "2cd2471c3f996021571a9505be8fa6854f2600e9d4a7cf5754799f3ef086ff34",
+  "scope": "Workflow trial on six consumed dense synthetic scenes, no new accuracy qualification.",
+  "raw_decision": "frozen_path_replay_parity_pass",
+  "bound_files": 692,
+  "summary": {
+    "covers": 956,
+    "queries": 2868,
+    "unique": 968,
+    "legacy_seconds": 5.82091260002926,
+    "cached_seconds": 2.037679500033846,
+    "reference_events": 8
+  },
+  "cases": [
+    {
+      "freeze_sha256": "234ecb3152f4894134183092cf489764bb48697a040617b2dc092aaa3a65621b",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "covers": 165,
+      "queries": 495,
+      "unique": 167,
+      "legacy_seconds": 0.8676123000041116,
+      "cached_seconds": 0.3754145000129938,
+      "parity": true,
+      "reference_events": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/frozen-path-replay-v1/continuation-00-negative.json",
+      "sha256": "585fb1a42884778fc899bbc53531a54cd68d24c4a233615b344423fe1b406f32"
+    },
+    {
+      "freeze_sha256": "234ecb3152f4894134183092cf489764bb48697a040617b2dc092aaa3a65621b",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "covers": 229,
+      "queries": 687,
+      "unique": 231,
+      "legacy_seconds": 1.5623469999991357,
+      "cached_seconds": 0.5014878000074532,
+      "parity": true,
+      "reference_events": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/frozen-path-replay-v1/continuation-02-negative.json",
+      "sha256": "da5202541d4331214b4814c4c3b5e5242c3c16e5389b58096241bb86b8deae6c"
+    },
+    {
+      "freeze_sha256": "234ecb3152f4894134183092cf489764bb48697a040617b2dc092aaa3a65621b",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "covers": 139,
+      "queries": 417,
+      "unique": 141,
+      "legacy_seconds": 0.9075538000033703,
+      "cached_seconds": 0.32387130000279285,
+      "parity": true,
+      "reference_events": 2,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/frozen-path-replay-v1/continuation-00-positive.json",
+      "sha256": "cf7eeb1a490ab198b770d7b56cba908ee494d1e9791dc41fc5994cf5177bb047"
+    },
+    {
+      "freeze_sha256": "234ecb3152f4894134183092cf489764bb48697a040617b2dc092aaa3a65621b",
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "covers": 130,
+      "queries": 390,
+      "unique": 132,
+      "legacy_seconds": 0.8373722000105772,
+      "cached_seconds": 0.2496306000102777,
+      "parity": true,
+      "reference_events": 2,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/frozen-path-replay-v1/continuation-00-counterflow.json",
+      "sha256": "d855fc5e2d775675b188ee4d3e4977679e22da75a707ecf1bae518dfa43c734e"
+    },
+    {
+      "freeze_sha256": "234ecb3152f4894134183092cf489764bb48697a040617b2dc092aaa3a65621b",
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "covers": 146,
+      "queries": 438,
+      "unique": 148,
+      "legacy_seconds": 0.8672613000089768,
+      "cached_seconds": 0.32862899999599904,
+      "parity": true,
+      "reference_events": 2,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/frozen-path-replay-v1/continuation-02-positive.json",
+      "sha256": "77749d84a17fe7b39e29bbbee86ac16112e43a6179bf6f7fdc999d204bc1ddb4"
+    },
+    {
+      "freeze_sha256": "234ecb3152f4894134183092cf489764bb48697a040617b2dc092aaa3a65621b",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "covers": 147,
+      "queries": 441,
+      "unique": 149,
+      "legacy_seconds": 0.7787660000030883,
+      "cached_seconds": 0.25864630000432953,
+      "parity": true,
+      "reference_events": 2,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/frozen-path-replay-v1/continuation-02-counterflow.json",
+      "sha256": "fe63a585583aeb7cb5af382d1cb0205ac52d6c7927fba5431e3ae694ef2b0f84"
+    }
+  ],
+  "limits": "Representative repeated-path workload, not a benchmark of actual future search or total experiment wall time; unique paths still cost full inference, in-memory cache grows with unique paths and is scene-local. Legacy padding extents derive from privileged reference; no owner or truth in path prediction inputs. No new fitting, real score or production change."
+}

@@ -1,0 +1,62 @@
+{
+  "kind": "passage_motionbricks_raw_probe_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/motionbricks_probe.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/result.json",
+  "model": "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/mmm_v6_soma_fp32.onnx",
+  "model_spec": "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_n1.json",
+  "rig": "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz",
+  "usd": "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_base_skel_minimal_no_root.usd",
+  "cases": [
+    {
+      "key": "straight",
+      "x_m": 1.2,
+      "z_m": 0,
+      "yaw_deg": 0,
+      "tokens": 16
+    },
+    {
+      "key": "turn",
+      "x_m": 0,
+      "z_m": 0.65,
+      "yaw_deg": 180,
+      "tokens": 16
+    },
+    {
+      "key": "idle",
+      "x_m": 0,
+      "z_m": 0,
+      "yaw_deg": 0,
+      "tokens": 16
+    }
+  ],
+  "scope": "First self-authored synthetic raw MotionBricks source probe; one 58-frame native30Hz trimmed prediction each, no data-driven selection, no real inputs. Published native SOMA USD body, no external retarget.",
+  "target": "Prior contact/geometry failure blocks genuine returns and same-side retreats needed to address 17 duplicate/wrong-direction FP and12 close FN; unknown recovery. Strong competing explanation: generative motion itself may violate support even without retargeting.",
+  "method": "Static context from native bind rotations and rest translations; targets fixed translation/yaw. FP32 ONNX CPU provider 4 threads, seed0, raw boundary trim 3 each end, no official endpoint correction or chaining. Native rest/bind linear blend skinning parity <=10um; source matching material IDs, full mesh floor and unchanged near-ground contact metrics. Nominal probe plane X=.30m, report actual roots, crossing count, heading and predicted contact fractions; no placement or geometry fit.",
+  "gate": "All three must meet full mesh floor >=-10mm, >=90% supported ticks and >=90% same-material continuity <=.2m/s, longest missing support/continuity <=6 ticks; idle requires both feet. Failure rejects direct raw usage, not corrected engine or physically informed motion synthesis. Do not sweep target, contact threshold, or source crop. Pass would justify official endpoint-corrected/chained full body and independent visual/installed geometry qualification; no counter fit yet.",
+  "limits": "Single synthetic body and 1.9s per arm, raw model not complete engine, static bind-like guide not independently validated gait. Predicted contacts are not force or surface truth. No 10s occupied negative, full-body collision or held-layout admission. Published model terms and asset attribution retained; no separately gated sample motion.",
+  "bindings": {
+    "helper_sha256": "af5612347884da2a74d182cf404ae87753d2a823c457d9af92c70c5857b4c36c",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/LICENSE.md": "76c05aa5f17327631284b865bf71d4b61d8aadd6737b6cc24c33752641f2ee71",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_model.md": "7317ec560a715935fbe8dda3655f986968e61892cd6b3f02103b267ff77503ce",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/onnx_inference.md": "ffbf6f49d343b694706482341a4e48d5a189867977ec72bd5ca87fc825eef065",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_n1.json": "ed41ab5bf481383fa46bdf0322b0c1b96426973e5038b731bc31276121051aaa",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_model_rig.npz": "a3a349e4dd10b13731528c8613bd564629df9b8444201bd9278a5c414ffd2b40",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/mmm_v6_soma_fp32.onnx": "856419dc72aeb14e591eebf4dd0ea05734a2506ddb00bcd39dd6dac2ad60f4fb",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_base_skel_minimal_no_root.usd": "4ab93d78a0f1c06d3bcbedee5ceebb5d9d5b002fd0a88638e9399ed80b61871d",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/acquisition.json": "3d7105206690f4716bcf019e70ac445d556ac1dfbb1631fcb9a56370e8d54171",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/repo-LICENSE": "94571f8dc8a121eff4e57add70ee015ae2878f7a8bc464f35f7dc8ff6897e1a1",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/kernels.py": "61855a9a201112983a4cf3572ade4ba30aac1e35ce3c6d80a03faae15a168d80",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/engine.py": "f8474c505e6d251d6247006ae3bfff7f8e485fee5740f2c577e6ab2949ec3ba3",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/repo-runtime_api.md": "ac94ab14e0d8d0ac8dd86a41122e69e8b9557bfc962f10df671a7a5f1cbac6c0",
+      "pipeline/passage/experiment/contact_stepping/motionbricks_rig_worker.py": "4cad329f2716598337832acb9d57b1d5487f2996d471946fb552e1f4964171cf",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_motionbricks_probe.py": "87a24efd39e5404a349cd6ed08eb2c1d1d28860da0cc685d2d54777d679a9468"
+    }
+  },
+  "revision": "c27f1c503b73e71e47eb7b8abbfad59105a43e0f"
+}

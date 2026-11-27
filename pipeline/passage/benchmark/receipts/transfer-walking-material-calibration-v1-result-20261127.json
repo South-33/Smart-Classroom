@@ -1,0 +1,288 @@
+{
+  "kind": "passage_walking_material_calibration_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_unmodified_installed_walking_actions_on_separate_calibration",
+  "reason": "All six actors from three fixed walking action arms violate -10mm floor bound, despite support on every tick and continuity >=90%. Changing the action alone does not resolve the floor problem on this rig and placement. Shared rig/placement is a competing explanation, not a demonstrated cause.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-walking-material-walk-v1-freeze-20261127.json": "9fd0ae11389107a9e8c8c888af6021304624581b3007b42994f104175d4ef770",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py": "92335695a46e9c2caa7b5fa0e27cbe012863eb156801d4db2c36145634a7be0e",
+    "pipeline/passage/experiment/transfer_feasibility/test_renderer_material_gate.py": "c58e4d077dbd3e014390bbc77fea28b511be0288be1831a812f670f769489772",
+    "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+    "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+    "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+    "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+    "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+    "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+    "pipeline/passage/training/assets/human-motion/gestures.glb": "9c33a54d49abad007ad49965dd856ad9669360cadf5b8f50f76ccae2f7552630",
+    "pipeline/passage/training/assets/human-motion/catalog.json": "7ac6d0a7fa89178d56f5f4d60a212e24784cc63f6d310984d3322e73bd70048f",
+    "pipeline/passage/benchmark/receipts/transfer-straight-motion-source-v1-result-20261126.json": "914e5b0644340819b364224ec29c8ca26fcad4a9a50f963e7df79c28f272c87c",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/render-spec.json": "5b44612df9c71365cbefcba5151bfab45f0a7e56a58340c7407438fbc8a4f810",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_gate.py": "09b4b6dfb25f91f66b6ff680c01dc0198345be10baa121996f8a3d14783969c4",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/result.json": "4280d3b32b3101571a19d1025a2d9eecf128842aadd5856cfdbf7998f7146a54",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk-case.json": "1d73615692bf249d257ea8d1767600ea9530bc38c317847fa198a9219cdfda4b",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk/actor-00.npz": "a63736a1a912a1997fd71c07d0cb27bee9bf67ad5e1fef75db7af380cdc463f6",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk/actor-01.npz": "434301a97825da4d3e4db850abdafba92bcdad3fda91fed49dda515f3c982449",
+    "pipeline/passage/benchmark/receipts/transfer-walking-material-formal-v1-freeze-20261127.json": "738e9163c2c7b9679a36773f05e803a68b209faf22ee2a671e42dee355f8c292",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/formal/render-spec.json": "fc8bb525c7dadedf093d58cf50b896a438e83a185c2d0a730cdc008d4e196cb2",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/formal/result.json": "a3cd42d74e01ef4bff0ae0feb67f2617f4237f3d9c3e763e754b009cc65f9245",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/formal/formal-case.json": "7f4260baf03952d603797cec3d84a5c6bc57910b5acb10269b57dd9ed27297b6",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/formal/formal/actor-00.npz": "b1536bac3c51995e0326b67b85b4072beeecaa8257d377abff64b0e6d08378a0",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/formal/formal/actor-01.npz": "1d7f4ad146ed54425ba58bbca645e073718e2d051b11761fb64b66f3d6698213",
+    "pipeline/passage/benchmark/receipts/transfer-walking-material-carry-v1-freeze-20261127.json": "01798babb848aa39ee9db51344c6e85c4a73d836fdb846212b328644d4ee4a68",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/render-spec.json": "c20f7019cca4d1815d964bbee8cfc71c8538edf492259cb56307f69c275066ad",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/result.json": "3326cec0e4ac0641e456ce8420b3af4b39efbf2aab8d5f6f0c93a79339184625",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/carry-case.json": "ef0b0d629ce5ca8b2cdd9b5aadc8aaa8be738a8e834380e261afac6ef38fdff9",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/carry/actor-00.npz": "390021963397afbe1fb7f576d7381c5512a7ccc2fdebd05728fb03f95c693a56",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/carry/actor-01.npz": "81a4c5ee82658a019a0b8aeb9b68b9e07dfb03240400e5b68452342ea87b681e"
+  },
+  "summary": {
+    "arms": 3,
+    "actors": 6,
+    "actor_ticks": 390,
+    "passing_ground": 0,
+    "passing_contact": 6,
+    "passing_arms": 0,
+    "focused_tests": 3,
+    "adapter_smokes": 2
+  },
+  "cases": [
+    {
+      "action": "walk",
+      "case": {
+        "freeze_sha256": "9fd0ae11389107a9e8c8c888af6021304624581b3007b42994f104175d4ef770",
+        "key": [
+          "straight-00",
+          "walk"
+        ],
+        "actors": [
+          {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk/actor-00.npz",
+            "capture_sha256": "a63736a1a912a1997fd71c07d0cb27bee9bf67ad5e1fef75db7af380cdc463f6",
+            "root_error_m": 1.4817144829484213e-07,
+            "min_mesh_z_m": -0.02442857436835766,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 47,
+                  "continuous_intervals": 35,
+                  "min_z_m": -0.02442857436835766,
+                  "max_lowest_z_m": 0.08998734503984451
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 43,
+                  "continuous_intervals": 29,
+                  "min_z_m": -0.02430545724928379,
+                  "max_lowest_z_m": 0.08957747370004654
+                }
+              },
+              "ticks": 65,
+              "supported_ticks": 65,
+              "continuous_intervals": 64,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 0,
+              "passed": true
+            },
+            "passed": false
+          },
+          {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk/actor-01.npz",
+            "capture_sha256": "434301a97825da4d3e4db850abdafba92bcdad3fda91fed49dda515f3c982449",
+            "root_error_m": 1.1734132569300875e-07,
+            "min_mesh_z_m": -0.022145718336105347,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 44,
+                  "continuous_intervals": 30,
+                  "min_z_m": -0.022145718336105347,
+                  "max_lowest_z_m": 0.08339514583349228
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 45,
+                  "continuous_intervals": 33,
+                  "min_z_m": -0.021355777978897095,
+                  "max_lowest_z_m": 0.08434989303350449
+                }
+              },
+              "ticks": 65,
+              "supported_ticks": 65,
+              "continuous_intervals": 61,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": false
+          }
+        ],
+        "passed": false
+      }
+    },
+    {
+      "action": "formal",
+      "case": {
+        "freeze_sha256": "738e9163c2c7b9679a36773f05e803a68b209faf22ee2a671e42dee355f8c292",
+        "key": [
+          "straight-00",
+          "formal"
+        ],
+        "actors": [
+          {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/formal/formal/actor-00.npz",
+            "capture_sha256": "b1536bac3c51995e0326b67b85b4072beeecaa8257d377abff64b0e6d08378a0",
+            "root_error_m": 1.69956252239076e-07,
+            "min_mesh_z_m": -0.025105541571974754,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 48,
+                  "continuous_intervals": 34,
+                  "min_z_m": -0.025105541571974754,
+                  "max_lowest_z_m": 0.08785951882600784
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 44,
+                  "continuous_intervals": 27,
+                  "min_z_m": -0.0248283501714468,
+                  "max_lowest_z_m": 0.08864688873291016
+                }
+              },
+              "ticks": 65,
+              "supported_ticks": 65,
+              "continuous_intervals": 61,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": false
+          },
+          {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/formal/formal/actor-01.npz",
+            "capture_sha256": "1d7f4ad146ed54425ba58bbca645e073718e2d051b11761fb64b66f3d6698213",
+            "root_error_m": 1.552444734495029e-07,
+            "min_mesh_z_m": -0.02248835563659668,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 44,
+                  "continuous_intervals": 31,
+                  "min_z_m": -0.02248835563659668,
+                  "max_lowest_z_m": 0.08381260186433792
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 45,
+                  "continuous_intervals": 33,
+                  "min_z_m": -0.02230926975607872,
+                  "max_lowest_z_m": 0.0838249921798706
+                }
+              },
+              "ticks": 65,
+              "supported_ticks": 65,
+              "continuous_intervals": 64,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 0,
+              "passed": true
+            },
+            "passed": false
+          }
+        ],
+        "passed": false
+      }
+    },
+    {
+      "action": "carry",
+      "case": {
+        "freeze_sha256": "01798babb848aa39ee9db51344c6e85c4a73d836fdb846212b328644d4ee4a68",
+        "key": [
+          "straight-00",
+          "carry"
+        ],
+        "actors": [
+          {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/carry/actor-00.npz",
+            "capture_sha256": "390021963397afbe1fb7f576d7381c5512a7ccc2fdebd05728fb03f95c693a56",
+            "root_error_m": 1.4817144829484213e-07,
+            "min_mesh_z_m": -0.021718408912420273,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 51,
+                  "continuous_intervals": 38,
+                  "min_z_m": -0.021553976461291313,
+                  "max_lowest_z_m": 0.1045016273856163
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 43,
+                  "continuous_intervals": 31,
+                  "min_z_m": -0.021718408912420273,
+                  "max_lowest_z_m": 0.10653172433376312
+                }
+              },
+              "ticks": 65,
+              "supported_ticks": 65,
+              "continuous_intervals": 61,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": false
+          },
+          {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/carry/carry/actor-01.npz",
+            "capture_sha256": "81a4c5ee82658a019a0b8aeb9b68b9e07dfb03240400e5b68452342ea87b681e",
+            "root_error_m": 1.1734132569300875e-07,
+            "min_mesh_z_m": -0.019803296774625778,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 46,
+                  "continuous_intervals": 35,
+                  "min_z_m": -0.019803296774625778,
+                  "max_lowest_z_m": 0.09161344915628433
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 45,
+                  "continuous_intervals": 38,
+                  "min_z_m": -0.019760362803936005,
+                  "max_lowest_z_m": 0.09700748324394226
+                }
+              },
+              "ticks": 65,
+              "supported_ticks": 65,
+              "continuous_intervals": 62,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": false
+          }
+        ],
+        "passed": false
+      }
+    }
+  ],
+  "limits": "One consumed straight geometry, two heights, fixed phase fractions, native16Hz. The carry action also changes asset container. No claim about all motions, natural gait, independent physical qualification, real predictions, or counter accuracy. No offset sweep, RGB, fit or oblique expansion.",
+  "next_action": "Retain diagonal plans; close unmodified installed walking action branch. Do not repeat action or offset sweeps on the failed calibration or oblique pilot. Change the material/articulation mechanism only on independent calibration, but prioritize observable directional event-capacity evidence and real blind review over further simulator-only exploration. Need representative complete-clock P065 comparison including false events before fitting."
+}

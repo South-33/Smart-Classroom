@@ -1,0 +1,149 @@
+{
+  "kind": "passage_pixel_set_quality_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_native_quality_loss_as_sole_fix",
+  "reason": "Both reciprocal held-layout fits completed at the frozen matched budget. Prototype+XY quality loss recovers28/56 omitted observations and13/14 controls, identical to v1; active count exact920/1036 vs913, nonempty group count921 vs914, sample matches1043/1371 vs1019, unmatched groups295 vs324, background assigned9137/44857 vs8046. Zero active predictions on213 empty truth frames both. No material gain or full gate. The per-owner native-population quality loss alone does not fix hard ownership recovery; do not run another loss-weight sweep.",
+  "next_action": "Use the already-qualified native ownership audit to compare competing-person/background contamination with frozen v1 on all35 native deciding frames. Then change context/coefficient generation or decoder mechanism rather than another loss/count fit. Retain the original joint full-truth witness and unchanged v1 as controls; no external12 or real event replay until the development gate.",
+  "verification": {
+    "focused_tests": 3,
+    "folds": 2,
+    "steps_per_model": 1284,
+    "held_frames": 1036,
+    "targets": 28,
+    "controls": 13,
+    "count_exact": 920,
+    "empty_false": 0,
+    "material_gain": false
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-pixel-set-quality-v1-freeze-20261126.json",
+  "freeze_sha256": "60364a0f770067aac6b477a2b2a2fb5ccc9538bd70e4104ee0f1d799feaa287f",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-quality-v1/result.json",
+  "result_sha256": "f8719295c8e04e80788d1164a98fadf53bd04cdf3614b6afcb4acad435a1134c",
+  "helper_revision": "b8637576379a7dd50762199e72a530c4e8e6e999",
+  "helper_sha256": "a3c876286519e8c3d0ff0ee20d0946b69b3de8c7e836af78ada7f4da7f711c01",
+  "scope": "Same original18 consumed development scenes, reciprocal whole-layout15/3 scene folds,1036 held frames, full35 native deciding frames/56 omitted+14 represented slots. Prototype+XY only, unchanged frozen v1 arm is matched control. No external12 or real scoring.",
+  "raw_decision": "native_quality_not_qualified",
+  "bound_files": 548,
+  "summary": {
+    "prototype_xy": {
+      "frames": 1036,
+      "target": 56,
+      "target_qualified": 28,
+      "controls": 14,
+      "control_qualified": 13,
+      "active_count_exact": 920,
+      "group_count_exact": 921,
+      "true_detected": 1371,
+      "sample_matches": 1043,
+      "unmatched_groups": 295,
+      "background": 44857,
+      "background_assigned": 9137,
+      "empty_frames": 213,
+      "empty_false": 0
+    }
+  },
+  "cases": [
+    {
+      "layout": "continuation-00",
+      "arm": "prototype_xy",
+      "fit": {
+        "frames": 3422,
+        "steps": 1284,
+        "losses": [
+          1.0314325242625002,
+          0.4813705017035778,
+          0.39767115248322554,
+          0.3716527764069832,
+          0.37628357919735356,
+          0.3058245375029599,
+          0.29949767088973683,
+          0.2848222121413447,
+          0.2640982580630839,
+          0.2538858716474647,
+          0.2396606516413073,
+          0.23079463461558766
+        ]
+      },
+      "summary": {
+        "frames": 518,
+        "target": 17,
+        "target_qualified": 8,
+        "controls": 3,
+        "control_qualified": 3,
+        "active_count_exact": 475,
+        "group_count_exact": 475,
+        "true_detected": 635,
+        "sample_matches": 502,
+        "unmatched_groups": 116,
+        "background": 19847,
+        "background_assigned": 4263,
+        "empty_frames": 146,
+        "empty_false": 0
+      },
+      "weight": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-quality-v1/continuation-00-prototype_xy.pt",
+      "weight_sha256": "2921b2cbf5893c3cf95251357cd249e8006329257983259c893106fa2a6a8028",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-quality-v1/continuation-00-prototype_xy.json",
+      "sha256": "7b39c17815a8103953485e294689c5e77a6f6fc4ca6c0b6798c3612bbb572653"
+    },
+    {
+      "layout": "continuation-02",
+      "arm": "prototype_xy",
+      "fit": {
+        "frames": 3422,
+        "steps": 1284,
+        "losses": [
+          0.9990799401950446,
+          0.46706185836948055,
+          0.35852031574341237,
+          0.35480907042078075,
+          0.3089619891588483,
+          0.2782894998510144,
+          0.2674188636883458,
+          0.23620405315934812,
+          0.248730566933934,
+          0.23896435911651245,
+          0.2244353309787553,
+          0.20928582900940224
+        ]
+      },
+      "summary": {
+        "frames": 518,
+        "target": 39,
+        "target_qualified": 20,
+        "controls": 11,
+        "control_qualified": 10,
+        "active_count_exact": 445,
+        "group_count_exact": 446,
+        "true_detected": 736,
+        "sample_matches": 541,
+        "unmatched_groups": 179,
+        "background": 25010,
+        "background_assigned": 4874,
+        "empty_frames": 67,
+        "empty_false": 0
+      },
+      "weight": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-quality-v1/continuation-02-prototype_xy.pt",
+      "weight_sha256": "385287792c78612e8fc5c873c5a19757ac80705421d6eeb53679e2e7fde99eaf",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-quality-v1/continuation-02-prototype_xy.json",
+      "sha256": "bcd741049a8f1eb6ee08d8aacd7a0a33d2ad65b479822a1807d9daf9faa5a383"
+    }
+  ],
+  "control_summary": {
+    "frames": 1036,
+    "target": 56,
+    "target_qualified": 28,
+    "controls": 14,
+    "control_qualified": 13,
+    "active_count_exact": 913,
+    "group_count_exact": 914,
+    "true_detected": 1371,
+    "sample_matches": 1019,
+    "unmatched_groups": 324,
+    "background": 44857,
+    "background_assigned": 8046,
+    "empty_frames": 213,
+    "empty_false": 0
+  },
+  "material_gain": false,
+  "limits": "Development-only comparison, fixed architecture/capacity, sampled non-target metrics not population accuracy. Population weights use synthetic truth for supervision only. Soft ratios are estimates, not unbiased ratio estimators. No real/event score, no production change."
+}

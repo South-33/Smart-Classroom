@@ -1,0 +1,192 @@
+{
+  "kind": "passage_blind_confirmation_truth_batch",
+  "date": "2026-11-27",
+  "decision": "saved_and_verified_bounded_negative_intervals",
+  "selection": "Chronological frozen Nov26 audit index15; three trace-verified overlapping raw reviews and 38 exact source context samples, no predictions opened.",
+  "activity": {
+    "reported_first_passby_bounds": [
+      3006,
+      3051
+    ],
+    "reviewer_unclear_bounds": [
+      3007,
+      3019
+    ],
+    "deferred_episode": [
+      2996,
+      3059
+    ],
+    "first_visible_sample": 3006,
+    "first_clear_sample": 3060,
+    "reported_second_passby_bounds": [
+      3797,
+      3850
+    ],
+    "second_visible_sample": 3790,
+    "second_clear_sample": 3860,
+    "promotion_exposure_seconds": 0
+  },
+  "limits": "Second reviewer reports boundary uncertainty during first pass-by, third reviewer reports complete outside passage; defer full disputed episode conservatively. Save note says visible by F3000; correction: F3000 sampled context appears empty, first visible sample F3006. This does not change accepted bounds or truth. F0 outside reported coverage. First prospective use of exact raw-context tool; no attendance, per-frame perception or promotion qualification claimed. Original diagnostic manifest unchanged.",
+  "bindings": {
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_105104_12e9a770/camera_a.mp4": "1c198ed65976bb62a14e377db8b71a579675274be14648d8fc859c5c04d333df",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_105104_12e9a770/camera_b.mp4": "6629e7a384eb40e26f0236de474bbeffddefcf8512ca392f1b13647fd1b51607",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_105104_12e9a770/manifest.json": "bd359010f245d8559e12e29748f1e8a1a5920d2a7a2fb4b299b7eb70f4f473b7",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_105104_12e9a770/remote-sha256.txt": "8006bc0cca073ddccad075cdc98beaa3f84d87542279c563e28d7c9b9050d376",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_105104_12e9a770/timing.jsonl": "1ae6313ffb539858446dc0db2008b4aa56489a9b458153f21d3f12777f54c940",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/source-clock.json": "b10b51858838520cbbea7f55fbad11b6295b07ae0d41ea41ba67fda0c8f7870d",
+    "pipeline/passage/benchmark/receipts/nov26-confirmation-geometry-preflight-20261127.json": "9e1326b893c4df24b017439b90504be27f5e1f7e3aef6d934c2470973973be47",
+    "pipeline/passage/benchmark/receipts/nov26-clock-confirmation-freeze-20261127.json": "2fbefa5fb8cea2a3ec845a0b1dc069db25011f8203293ed3a7d55ad6cec4c38f",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_105104_12e9a770.jpg": "733ec0055081670f5cdc1d81294e99a8890f31cad551985acd1cfbc478c0d912",
+    "pipeline/passage/review/labels/passage_current_real_benchmark.json": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review-manifest.json": "9b65d2ab85b26182a25b885b9063243838a755b17989ba2f8624bcbb160e25c6",
+    "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_164736_5f0c831f/schema.json": "42ec4d2c0a62e0769d2b9f13d92312187cd75fe74f51551178500227c1f433e9",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/source.json": "c57bd35c005d2e65eb5dd7213c0362f460ff8d023bc39c82c74bba0b000ee4aa",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/manifest.json": "72d4afe438589a3439eda213baa266aa35a983ff00568ff73621fd40a03ee1fc",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/F0-1560.mp4": "2dc7b37987a24fbac2a359a383a7ed0d576c83c7ae6d17a56ff3066fa86e5d9b",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F0-1560/receipt.json": "b3d7ed74659a4d46600626de35326105ea87a4f9f0ddcaa7cd76f003fdf7cf81",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F0-1560/invocation.json": "3c9765ae8fb19b4325a5896b092fd2879978904420e6778229c1b843bd9b68a7",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F0-1560/events.ndjson": "a0627bde45c7c47e49ef740e26d4f69ce6e94415fd0ed0ba9c3f9e543a0d02d0",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F0-1560/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/F1461-3021.mp4": "f6b8ec0e888b0f193920688a16a26afb03017bd182c73e3396690e481d065ce1",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F1461-3021/receipt.json": "ff9903f6841b1fbf74fd63cdb142a9495c4c7c0b791f53d6cd695f551770c4d9",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F1461-3021/invocation.json": "d9e96c46168db68b240f53138dd3714121229ff6280c32adb031ed78d07e0a55",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F1461-3021/events.ndjson": "bf2086bca23583b9a52e4319e761d58eef1cf3cd918f8782d46d4b3894f5e923",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F1461-3021/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/F2922-4483.mp4": "74657e3dbf7c0f11db17a44f53ca94f3f8ccced7d624c87f5b6ccbf1fd742843",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F2922-4483/receipt.json": "b975bd8905c08ea229c0f6319f216ed66c15cac5eb9d94a95cb1f9dd89aa3628",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F2922-4483/invocation.json": "875b2f857c350775eb85a269c8bd7970441215aa49b247547653e942c79dda70",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F2922-4483/events.ndjson": "ea8f5b8434d47cadac789ebfdea4df058d4e847b507c300514ccea6f49ee9ee4",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-independent/20261126_105104_12e9a770-F2922-4483/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/boundary-context.json": "3025dc0d7d26da7591b0a340761d1f3c1080ccd4f04c82ed6fc679a02de2b4d2",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/end-context.png": "1bddb088d2650772b587ddadd68dc292819fea3bc20c9ae5a022c7e6592d1600",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/overlap1-context.png": "1831c0809ef31e61215cbb8849ea096db82db8592ce3da76703b03c333951e4e",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/overlap2-context.png": "b39e8bbf09f2e8de454edf70cfd00144bea39cf4eb28d7b5704497517dd0c9f5",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/passby1-context.png": "838c80b9c50c513c9339a2fd4389d61990b2dd9ad84123f48161ca41976c73eb",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/passby2-context.png": "37f6586917ac735db8c4b2e65e6dd3092e6e12030d7da2220de68e39ce94c002",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-raw/start-context.png": "c3830de3a708c50f8fceaca67db047dea84195565544aaa64514575a3e87e56f",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch08-save-decisions.json": "e2196f9afb00bb99b96587f58797e81d6abe3fef7ee0c1071b44fe0880f4097a",
+    "pipeline/passage/review/labels/passage_nov26_confirmation_batch08_20261127.json": "619d2f87040b989651e740db600a788f42436b02814312aac4645047476d139b",
+    "pipeline/passage/review/labels/passage_20261126_105104_12e9a770_blind.json": "15596c386cffbd528cd5aec9e6b5df30b975afd3399a426664fafc34a9e6e596",
+    "pipeline/passage/review/data/reviews/20261126_105104_12e9a770/frozen_truth.json": "15596c386cffbd528cd5aec9e6b5df30b975afd3399a426664fafc34a9e6e596",
+    "pipeline/passage/review/data/reviews/20261126_105104_12e9a770/review.json": "02df05a9ddfa8883e62cd7c8d6ca14a160045a7b94ef12e58b21ec7ffe41e685",
+    "pipeline/passage/review/data/reviews/20261126_105104_12e9a770/observations/camera_A.samples.jsonl.gz": "4ee7dd303d7c99ddd5750a9938425faed39324e22278ac6d9613844b95902955",
+    "pipeline/passage/review/data/reviews/20261126_105104_12e9a770/observations/camera_B.samples.jsonl.gz": "931fa362071009d4ab327161267be9ffdfe12b36e45b003735273dee6f7c7789",
+    "pipeline/passage/review/data/reviews/20261126_105104_12e9a770/observations/report.json": "c5839bd3d81689d32255b8cd836eff9049b728fa8a87be7d19ebf2d55b9c743e",
+    "pipeline/passage/review/raw_negative_batch.py": "d969d90dc042814e66c79c5e2d8bd238111c9842fbd122b6769c77e70b4e00fc",
+    "pipeline/passage/review/raw_context.py": "3eb7273f0c1dcac28f81b9a7f8b17fbce59a0f613d0a0c09a90fdee8613d1546"
+  },
+  "manifest_path": "pipeline/passage/review/labels/passage_nov26_confirmation_batch08_20261127.json",
+  "manifest_sha256": "619d2f87040b989651e740db600a788f42436b02814312aac4645047476d139b",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "session": "20261126_105104_12e9a770",
+  "source_frames": 4484,
+  "source_elapsed_seconds": 299.808946,
+  "source_timestamp_span_seconds": 299.907,
+  "source_cadence": {
+    "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+    "cameras": {
+      "A": {
+        "distinct_source_frames": 4484,
+        "max_source_gap_ms": 200.2060000000056,
+        "measured_fps": 14.952856009840344,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      },
+      "B": {
+        "distinct_source_frames": 4484,
+        "max_source_gap_ms": 166.65700000000652,
+        "measured_fps": 14.952856009840344,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      }
+    },
+    "elapsed_seconds": 299.808946,
+    "verified": true
+  },
+  "truth_path": "pipeline/passage/review/labels/passage_20261126_105104_12e9a770_blind.json",
+  "truth_sha256": "15596c386cffbd528cd5aec9e6b5df30b975afd3399a426664fafc34a9e6e596",
+  "observation_sha256": {
+    "camera_A.samples.jsonl.gz": "4ee7dd303d7c99ddd5750a9938425faed39324e22278ac6d9613844b95902955",
+    "camera_B.samples.jsonl.gz": "931fa362071009d4ab327161267be9ffdfe12b36e45b003735273dee6f7c7789",
+    "report.json": "c5839bd3d81689d32255b8cd836eff9049b728fa8a87be7d19ebf2d55b9c743e"
+  },
+  "source_hashes": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4484,
+      "sha256": "1c198ed65976bb62a14e377db8b71a579675274be14648d8fc859c5c04d333df"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4484,
+      "sha256": "6629e7a384eb40e26f0236de474bbeffddefcf8512ca392f1b13647fd1b51607"
+    }
+  },
+  "intervals": [
+    {
+      "bounds": [
+        1,
+        2995
+      ],
+      "canonical_media_seconds": 199.66666666666666,
+      "endpoint_media_span_seconds": 199.6,
+      "recorded_timestamp_span_seconds": 200.46,
+      "max_timestamp_gap_ms": 182.0
+    },
+    {
+      "bounds": [
+        3060,
+        4483
+      ],
+      "canonical_media_seconds": 94.93333333333334,
+      "endpoint_media_span_seconds": 94.86666666666666,
+      "recorded_timestamp_span_seconds": 95.081,
+      "max_timestamp_gap_ms": 140.0
+    }
+  ],
+  "deferred_bounds": [
+    [
+      0,
+      0
+    ],
+    [
+      2996,
+      3059
+    ]
+  ],
+  "review": {
+    "manifest_sha256": "72d4afe438589a3439eda213baa266aa35a983ff00568ff73621fd40a03ee1fc",
+    "reported_ranges": [
+      [
+        1,
+        1558
+      ],
+      [
+        1462,
+        3019
+      ],
+      [
+        2923,
+        4483
+      ]
+    ],
+    "native_video_calls": [
+      1,
+      2,
+      1
+    ],
+    "zero_forbidden_calls": true,
+    "reviewed_all_reported": true
+  },
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "confirmed_attended_days": 0,
+    "promotion_hard_negative_seconds": 0,
+    "labeled_media_seconds": 294.6,
+    "endpoint_media_span_seconds": 294.46666666666664,
+    "recorded_timestamp_span_seconds": 295.541
+  }
+}

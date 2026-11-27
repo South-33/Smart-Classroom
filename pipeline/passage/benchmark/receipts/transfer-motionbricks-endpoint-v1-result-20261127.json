@@ -1,0 +1,382 @@
+{
+  "kind": "passage_motionbricks_endpoint_v1_result",
+  "date": "2026-11-27",
+  "decision": "retain_endpoint_corrected_native_source_for_independent_chained_qualification",
+  "reason": "Full published-equation endpoint blend on the same three consumed cached requests passes all unchanged material gates. Raw floor minima -21.237/-17.067/-13.320mm; root-only -14.262/-14.383/-9.504mm (only idle passes); full -7.737/-7.819/-7.112mm. Raw129 violating ticks, root-only33, full0; full support57/58,58/58,58/58 and continuity53/57,57/57,57/57. Max endpoint matrix error2.34e-15; vertical root correction <=8.225mm. Raw and corrected crossings1,0,0. Moving controls need the local joint corrections, not a constant floor offset; no contact-based tuning. Positive feasibility on consumed controls only, not a genuine return or installed-view qualification.",
+  "next_action": "Freeze new synthetic chained-motion cases with fixed authored guide paths before inference. Use native 30Hz and exact common endpoint guides, one shared seam sample, no time warp or contact/target sweep. Include a genuine crossing/return (two settled traversals, opposite directions), matched approach and same-side retreat, straight crossing and >=10s continuously occupied negative. Screen root plane events, excursion, speed, native full-mesh floor/support/continuity including seams, then full-body clearance and independent gait/installed-view visual review. New failure requires changed mechanism, not parameter search. No counter fit until source and close/counterflow held-family gate. Source output rights need confirmation before production.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 30,
+    "native_ticks": 174,
+    "completed_cases": 3,
+    "checkpoints": {
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-endpoint-v1/straight.json": "234ec8ea55d666829e0e3f22afa13d980fd3b4327dd5c917a16cba86dd5d65da",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-endpoint-v1/turn.json": "bd0e80b57a13b757e6480b58b3f73c177ab528d9d0bbe28299139fcec47827ac",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-endpoint-v1/idle.json": "743d5145c75a724fc7cb184975fa3fe89895221af62509fd69bfcbe65077f884"
+    },
+    "raw_floor_violations": 129,
+    "root_only_floor_violations": 33,
+    "full_floor_violations": 0,
+    "preflight_issue": "SciPy absent; replaced dependency with NumPy shortest-rotation interpolation, including round-trip tests near zero and pi. No new inference."
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-motionbricks-endpoint-v1-freeze-20261127.json",
+  "freeze_sha256": "fe18601824393a2c0b2f0d3ad1b882a1feb4d6cd834006f5cd1c51f6deac084b",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-endpoint-v1/result.json",
+  "result_sha256": "b5d566a397c41c57020f5c0142a8140f1041d44753282716526ee242dfa1f4b0",
+  "helper_revision": "eba09651bb49d70ca0e0c549937253edb6ad0056",
+  "helper_sha256": "d1a50645dd20094300981b71a40c0761f9d651f2c1acf1ae8a84f884aee20748",
+  "scope": "Exact three consumed MotionBricks cached 58-frame native30Hz outputs; no new inference, no fit.",
+  "raw_decision": "endpoint_capacity_only",
+  "bound_files": 30,
+  "cases": [
+    {
+      "key": "straight",
+      "raw": {
+        "min_mesh_z_m": -0.0212371233433395,
+        "worst_tick": 20,
+        "floor_violating_ticks": 44,
+        "floor_violating_interior_ticks": 39,
+        "root_max_speed_mps": 1.9224486432221968,
+        "root_x_extent": [
+          -0.005084396339952946,
+          1.171305775642395
+        ],
+        "crossings": 1,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 55,
+              "continuous_intervals": 44,
+              "min_z_m": -0.0212371233433395,
+              "max_lowest_z_m": 0.03182956973785542
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 51,
+              "continuous_intervals": 43,
+              "min_z_m": -0.015272558550194196,
+              "max_lowest_z_m": 0.10744870902933991
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 54,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 3,
+          "passed": true
+        },
+        "material_passed": false
+      },
+      "root_only": {
+        "min_mesh_z_m": -0.014261664516138221,
+        "worst_tick": 44,
+        "floor_violating_ticks": 14,
+        "floor_violating_interior_ticks": 12,
+        "root_max_speed_mps": 1.9367607115526317,
+        "root_x_extent": [
+          -0.001557018960777084,
+          1.2
+        ],
+        "crossings": 1,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 55,
+              "continuous_intervals": 44,
+              "min_z_m": -0.014261664516138221,
+              "max_lowest_z_m": 0.03585926864635122
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 50,
+              "continuous_intervals": 43,
+              "min_z_m": -0.011768537952587605,
+              "max_lowest_z_m": 0.11546188926454329
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 54,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 3,
+          "passed": true
+        },
+        "material_passed": false
+      },
+      "full": {
+        "min_mesh_z_m": -0.0077365316567337295,
+        "worst_tick": 27,
+        "floor_violating_ticks": 0,
+        "floor_violating_interior_ticks": 0,
+        "root_max_speed_mps": 1.9367607115526317,
+        "root_x_extent": [
+          -0.001557018960777084,
+          1.2
+        ],
+        "crossings": 1,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 51,
+              "continuous_intervals": 42,
+              "min_z_m": -0.006667366709388743,
+              "max_lowest_z_m": 0.04869964675476822
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 48,
+              "continuous_intervals": 41,
+              "min_z_m": -0.0077365316567337295,
+              "max_lowest_z_m": 0.13040403597864594
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 57,
+          "continuous_intervals": 53,
+          "longest_unsupported_ticks": 1,
+          "longest_discontinuous_intervals": 4,
+          "passed": true
+        },
+        "material_passed": true
+      },
+      "endpoint_max_error": 2.1094237467877974e-15,
+      "max_root_vertical_correction_m": 0.008224275112151958
+    },
+    {
+      "key": "turn",
+      "raw": {
+        "min_mesh_z_m": -0.017067334345361534,
+        "worst_tick": 37,
+        "floor_violating_ticks": 36,
+        "floor_violating_interior_ticks": 34,
+        "root_max_speed_mps": 0.7818585572578154,
+        "root_x_extent": [
+          -0.016604747623205185,
+          0.04094889760017395
+        ],
+        "crossings": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 42,
+              "min_z_m": -0.012327466074183023,
+              "max_lowest_z_m": 0.009842244741610684
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 53,
+              "min_z_m": -0.017067334345361534,
+              "max_lowest_z_m": -0.0009241429199736417
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "material_passed": false
+      },
+      "root_only": {
+        "min_mesh_z_m": -0.01438257305624265,
+        "worst_tick": 36,
+        "floor_violating_ticks": 19,
+        "floor_violating_interior_ticks": 19,
+        "root_max_speed_mps": 0.7934213322120796,
+        "root_x_extent": [
+          -0.019308074417303464,
+          0.03378053820128307
+        ],
+        "crossings": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 42,
+              "min_z_m": -0.009147746814306813,
+              "max_lowest_z_m": 0.01078380510953918
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 53,
+              "min_z_m": -0.01438257305624265,
+              "max_lowest_z_m": 0.0008971960491911072
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "material_passed": false
+      },
+      "full": {
+        "min_mesh_z_m": -0.007818863814410089,
+        "worst_tick": 37,
+        "floor_violating_ticks": 0,
+        "floor_violating_interior_ticks": 0,
+        "root_max_speed_mps": 0.7934213322120796,
+        "root_x_extent": [
+          -0.019308074417303464,
+          0.03378053820128307
+        ],
+        "crossings": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 56,
+              "continuous_intervals": 42,
+              "min_z_m": -0.007373770305617357,
+              "max_lowest_z_m": 0.023486323359242434
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 51,
+              "min_z_m": -0.007818863814410089,
+              "max_lowest_z_m": 0.00670583177229972
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "material_passed": true
+      },
+      "endpoint_max_error": 2.3314683517128287e-15,
+      "max_root_vertical_correction_m": 0.0058040881156919966
+    },
+    {
+      "key": "idle",
+      "raw": {
+        "min_mesh_z_m": -0.013319729109946766,
+        "worst_tick": 19,
+        "floor_violating_ticks": 49,
+        "floor_violating_interior_ticks": 43,
+        "root_max_speed_mps": 0.015348088732446835,
+        "root_x_extent": [
+          -0.00428756745532155,
+          -7.67559977248311e-05
+        ],
+        "crossings": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.011261174149607402,
+              "max_lowest_z_m": -0.007121489430723722
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.013319729109946766,
+              "max_lowest_z_m": -0.007764767907565988
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "material_passed": false
+      },
+      "root_only": {
+        "min_mesh_z_m": -0.009504177895960862,
+        "worst_tick": 30,
+        "floor_violating_ticks": 0,
+        "floor_violating_interior_ticks": 0,
+        "root_max_speed_mps": 0.015440393855916681,
+        "root_x_extent": [
+          -0.0009355361250703012,
+          0.001631057878400673
+        ],
+        "crossings": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.004469246128985017,
+              "max_lowest_z_m": 0.001114375475639433
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.009504177895960862,
+              "max_lowest_z_m": -0.0017441978598996394
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "material_passed": true
+      },
+      "full": {
+        "min_mesh_z_m": -0.007111572696761147,
+        "worst_tick": 31,
+        "floor_violating_ticks": 0,
+        "floor_violating_interior_ticks": 0,
+        "root_max_speed_mps": 0.015440393855916681,
+        "root_x_extent": [
+          -0.0009355361250703012,
+          0.001631057878400673
+        ],
+        "crossings": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006182675833597185,
+              "max_lowest_z_m": -0.0001259800171426876
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.007111572696761147,
+              "max_lowest_z_m": -0.0004578018933532065
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "material_passed": true
+      },
+      "endpoint_max_error": 1.9984014443252818e-15,
+      "max_root_vertical_correction_m": 0.006798889636993266
+    }
+  ],
+  "limits": "Consumed three short raw motions, not fresh held-out source. Full endpoints reconstructed from frozen authored guides; no direct Warp runtime parity. Root-only is attribution control, not a selection candidate. No clearance, installed-view, true return or independent gait assessment. No counter fit or real score."
+}

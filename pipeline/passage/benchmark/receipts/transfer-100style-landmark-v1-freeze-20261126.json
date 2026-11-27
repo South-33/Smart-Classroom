@@ -1,0 +1,43 @@
+{
+  "kind": "passage_100style_landmark_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_landmark_audit.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-landmark-v1/result.json",
+  "source": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-skeleton.glb",
+  "engine": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-engine.glb",
+  "capture": "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/turn-Neutral_TR1.npz",
+  "crop": [
+    3744,
+    3924
+  ],
+  "scale": 1.0207070664403968,
+  "mapping": {
+    "LeftAnkle": "foot_l",
+    "LeftToe": "ball_l",
+    "LeftToe_end": "ball_leaf_l",
+    "RightAnkle": "foot_r",
+    "RightToe": "ball_r",
+    "RightToe_end": "ball_leaf_r"
+  },
+  "scope": "Consumed first fixed Neutral_TR1 crop only; original skeleton vs delivered engine GLB, no new pixels or fit.",
+  "target": "Distinguish source landmark motion from retarget-induced differences after impossible constant floor correction. Intended real pool 17 duplicate/wrong-direction FP and 12 close FN, recoverability unknown.",
+  "method": "Exact native translation/rotation channels, glTF hierarchy forward kinematics, same common clock, scale source by frozen geometry ratio. Map native Ankle/Toe/Toe_end to foot/ball/ball_leaf. Check root against existing Blender cache. For each landmark report min height, height span, mean offset, p95 centered offset magnitude, and target speed >.2m/s on source low (<3cm above its crop minimum) and slow (<=.2m/s) intervals. Report both skeletons and material minima at deepest penetration tick. No fitted offsets applied.",
+  "gate": "Clock and root parity <=2mm required. Diagnostic only: if source low/slow intervals remain numerous but target has substantial excess movement or time-varying discrepancy, investigate retarget constraints; if source itself lacks stable trajectories or mapping is inconclusive, change source or measurement rather than tune floor. No new model qualification.",
+  "limits": "Landmarks are different anatomical proportions, not material support or force labels. Root parity does not independently validate every joint transform. Low-height heuristic is relative to crop minimum; no inferred true contact. No real score or production change.",
+  "bindings": {
+    "helper_sha256": "611f3c6181b4eb6a91381b4700fa88f483f263f3ed48adbaabafbe066e5356cd",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-100style-floor-reference-v1-result-20261126.json": "ac1d474b33ec00c0e6b6d396e565540a85a7dfd45ee691fafc638e111c65a86a",
+      "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/turn-Neutral_TR1.npz": "716dec504e1f3814a1b4bace18c71d2d2e18ebfcb045a8c99556335d5e9c39bb",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-engine.glb": "4e5bcfa68146f035109b3f5e25ffe21c9db97ceb7d9d097cf943be07935f6cac",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-skeleton.glb": "04d47069830e9c8d3414f2ed86cd23c79d438faabb6831e3e51bd8cd6e8a8e10",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/README.md": "4de8ebb58cec0bab5fa0e4fa718902e07db67f6e7cdc7ede6660b18dec25d770",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/benchmark/receipts/transfer-100style-source-v2-result-20261126.json": "c1e9d84d4993001d954ead8b1aa66bab7d14ca60c3c07ee560ad59650b05f64a",
+      "pipeline/passage/experiment/contact_stepping/test_style_landmark_audit.py": "b176d8b200e9727d84633045937d7ca418141d581446b07d8c9454c6f5ba6c9e"
+    }
+  },
+  "revision": "f780984163ab24d51880273888b4a6e1fcc1e11a"
+}

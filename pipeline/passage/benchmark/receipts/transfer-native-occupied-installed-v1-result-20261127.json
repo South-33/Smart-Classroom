@@ -1,0 +1,80 @@
+{
+  "kind": "passage_native_occupied_installed_v1_result",
+  "date": "2026-11-27",
+  "decision": "qualify_one_clipped_standing_geometry_control",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-occupied-installed-v1-freeze-20261127.json",
+  "freeze_sha256": "68050a0e71abf944c9f483cfcd2ae9cdf864e2240cc7379539feb96417b7e74a",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/native-occupied-installed-v1/result.json",
+  "result_sha256": "0dd3be7eba93dea38d012a54f4a6a39be23baf2276a9385b36513dccf5d1bd12",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/native_occupied.py",
+  "helper_sha256": "c28d4b6de34c2ab2ecb2956d253c0baca349ff65221b4fa11b939495915c2812",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-native-occupied-installed-v1-freeze-20261127.json": "68050a0e71abf944c9f483cfcd2ae9cdf864e2240cc7379539feb96417b7e74a",
+    "pipeline/passage/experiment/contact_stepping/output/native-occupied-installed-v1/result.json": "0dd3be7eba93dea38d012a54f4a6a39be23baf2276a9385b36513dccf5d1bd12",
+    "pipeline/passage/experiment/contact_stepping/native_occupied.py": "c28d4b6de34c2ab2ecb2956d253c0baca349ff65221b4fa11b939495915c2812",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/geometry.json": "390f885800e31e014f659a5703203cc8b1eb5eb238b80e02add8b119f46ecaa0",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied.npy": "024f186c11128bae6b7e2d28dff313faa3ff6f18f3a0b3e7207cf1e7dd8e6d4d",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_base_skel_minimal_no_root.usd": "4ab93d78a0f1c06d3bcbedee5ceebb5d9d5b002fd0a88638e9399ed80b61871d",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+    "pipeline/passage/benchmark/receipts/native-preview-workflow-20261127.json": "7596865fa78de415df22debf0652e35c412384f463138f9911e9cca518860e96",
+    "pipeline/passage/benchmark/receipts/native-soma-blind-visual-source-screen-20261127.json": "55e90ea714e69b35caa670b04748329914e5b10d0693fa4574de00e0aef74c17",
+    "pipeline/passage/benchmark/receipts/transfer-motionbricks-chain-v1-result-20261127.json": "50676ff8ca0e94369f4c7fe2a46d52f749bf6196a40dd425df4d02a0121ebedf",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/result.json": "bb48bab13f7ea651038b4adfa024e3c3f96c84a71e2bcd741153d64b86af8132",
+    "pipeline/passage/benchmark/receipts/transfer-motionbricks-chain-v1-freeze-20261127.json": "dd34daf223c136ff57fe9db9681362a135ab22c398d19de3bb9ce1724c780e42",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+    "pipeline/passage/training/actor_masks.py": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+    "pipeline/passage/experiment/contact_stepping/test_native_occupied.py": "62d5074b352fc8ea4c46f33c056c9291a1819956ef811ebb97e2c9194491f801",
+    ".codex/tools/blender-4.5.10-windows-x64/blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c"
+  },
+  "physical": {
+    "low_m": [
+      1.773727297782898,
+      -0.8111114501953125,
+      -0.0074186064302921295
+    ],
+    "high_m": [
+      3.0903737545013428,
+      -0.3622235357761383,
+      1.7575019598007202
+    ],
+    "floor_min_m": -0.0074186064302921295,
+    "obstacle_gap_m": {
+      "classroom_back_wall": 8.112223535776138,
+      "classroom_left_wall": 5.535591129241946,
+      "classroom_right_wall": 0.7525374898440755,
+      "door_header": 0.6382231702676752,
+      "fixed_glass": 0.4872235357761383,
+      "hallway_opposite_wall": 0.7388885498046875,
+      "partition_left": 0.27736716109537307,
+      "partition_right": 0.28592926429124105
+    },
+    "wholly_outside": true,
+    "contained_xy": true,
+    "passed": true
+  },
+  "material_ticks": 343,
+  "native_endpoint_seconds": 11.4,
+  "mask_report": {
+    "kind": "renderer_visible_instance_mask_integrity_v1",
+    "actor_count": 1,
+    "source_frames": 343,
+    "paired_rgb_frames": 686,
+    "actor_mask_files": 686,
+    "visible_actor_camera_frames": 343,
+    "edge_clipped_visible_instances": 343,
+    "foreground_pixels": 3871584,
+    "decoded_visible_mask_sha256": "432803c6f01c37a8e22c10616551c75636e56f9f143c36c07c9a8878c28c2416"
+  },
+  "outside_visible_ticks": 343,
+  "inside_visible_ticks": 0,
+  "min_outside_pixels": 11006,
+  "max_outside_pixels": 11562,
+  "passed": true,
+  "visual_spot_check": "F171 outside shows clipped untextured head and upper torso at frame edge, not complete silhouette.",
+  "limits": "One generated native standing sequence, not independent negative population. Nominal installed reference optics and conservative all-surface clearance, not measured calibration. Original prior independent native standing review reports F3..341; boundary context checked separately. All 343 exterior masks edge-clipped. No detector evidence, motion/return admission, counter fit, real scoring or promotion exposure. Next use only as a clipped occupied geometry control; require independent credible motion and event-conditioned separability before fitting."
+}

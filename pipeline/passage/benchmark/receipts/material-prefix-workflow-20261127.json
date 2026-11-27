@@ -1,0 +1,34 @@
+{
+  "kind": "passage_material_prefix_workflow_trial",
+  "date": "2026-11-27",
+  "decision": "retain_full_material_capture",
+  "scope": "Consumed oblique-00 positive pilot; no fresh source selection, RGB, fit or real predictions.",
+  "question": "Does monotone floor rejection materially shorten actual renderer qualification without useful evidence loss?",
+  "reason": "First actor tick already violates the frozen -10 mm full mesh floor bound. Prefix abort is valid for rejection only, but saves just 2.14 seconds on this scene and loses complete per-actor continuity and penetration attribution. Keep existing full capture rather than add a second partial-result protocol.",
+  "method": "Run the unchanged renderer_material_worker.run twice in separate Blender factory-startup processes with the same spec. Wrap worker.mesh_vertices, call original, record float(points[:,2].min()) and sha256(points.tobytes()) for each call; in prefix arm raise and catch a dedicated rejection exception on first floor < -0.01. Time run with perf_counter including setup and capture, excluding process startup. Compare all full NPZ arrays with original frozen captures and exact first witness with full arm.",
+  "bindings": {
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/positive/render-spec.json": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py": "92335695a46e9c2caa7b5fa0e27cbe012863eb156801d4db2c36145634a7be0e",
+    "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+    "pipeline/passage/benchmark/receipts/transfer-oblique-renderer-material-v1-result-20261127.json": "b6d3b9ca51d6477817ce182c0696ab176b3f9a9397422d8af091d64d4d71beb1"
+  },
+  "measurements": {
+    "full_seconds": 3.999877100024605,
+    "prefix_seconds": 1.8598806000081822,
+    "speedup": 2.150609614405897,
+    "seconds_saved": 2.139996500016423,
+    "full_actor_ticks": 148,
+    "prefix_actor_ticks": 1,
+    "first_witness": {
+      "index": 0,
+      "floor": -0.021239081397652626,
+      "mesh_sha256": "096c2aa799f027a9b0122550d2d90214bb8296e77913e2f70243669f0a886a68"
+    },
+    "exact_prefix_parity": true,
+    "full_capture_all_arrays_equal": true
+  },
+  "limitations": "Single known failing pilot, single timing per arm; no passing-arm timing or broad performance claim. Early exit deliberately not implemented.",
+  "next_action": "Keep actual renderer full material capture. Prioritize independent walking material or articulation and asynchronous directional evidence capacity; do not repeat offsets on this pilot."
+}

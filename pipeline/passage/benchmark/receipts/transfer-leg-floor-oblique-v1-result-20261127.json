@@ -1,0 +1,163 @@
+{
+  "kind": "passage_leg_floor_oblique_v1_result",
+  "date": "2026-11-27",
+  "decision": "advance_fixed_local_leg_correction_to_matched_oblique_material_and_visual_qualification",
+  "reason": "The unchanged one-shot articulation passes both actors on separate preplanned simultaneous-exit geometry, exact original full mesh hash parity all148 ticks. Worst floor -25.852mm to -5.000105mm; first -21.430mm to -5.000075mm. Support148/148, continuity73/73 and68/73 unchanged; max ankle20.852mm, knee22.985mm, correction speed .261653m/s, segment rotation4.395deg; root unchanged. No RGB or fit. Straight calibration and this transfer both pass; no claim of natural gait or reversal qualification.",
+  "next_action": "Retain correction code. Freeze the remaining oblique-00 mixed/counterflow/negative arms using unmodified baseline capture first, then unchanged correction and exact baseline parity. If all pass, render corrected family through installed optics with material parity and independently qualify gait/visibility before settled P065 replay. Do not expand more layouts until this family produces useful complete-clock evidence; turning/return gait still separate. No training on these consumed sources.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-freeze-20261127.json",
+  "freeze_sha256": "3b034a2ce7bee5e6bcd39a159ca49af006986e65b73792e7e23098b9da27db2f",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/result.json",
+  "result_sha256": "796d126b6cc0620dc08836458499bd7480c1beffebaa55148f93bd8312e99599",
+  "helper_revision": "a761d769b63c81b0c860d7c996ea3faa82a6dbe4",
+  "helper_sha256": "6dc749d7336722d08baa9c97a2500ff52606ec951480ac89c98e89c722aa78f3",
+  "cases": [
+    {
+      "material": {
+        "actor_id": "first",
+        "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-00.npz",
+        "capture_sha256": "a0ab134bf9f711ccf3a381b8a9c76312aa54715d5094306b5435e246d4b48e27",
+        "root_error_m": 1.2072552587000315e-07,
+        "min_mesh_z_m": -0.005000074859708548,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 105,
+              "support_ticks": 51,
+              "continuous_intervals": 38,
+              "min_z_m": -0.005000074859708548,
+              "max_lowest_z_m": 0.0769694373011589
+            },
+            "r": {
+              "vertices": 105,
+              "support_ticks": 50,
+              "continuous_intervals": 35,
+              "min_z_m": -0.005000062752515078,
+              "max_lowest_z_m": 0.07700558006763458
+            }
+          },
+          "ticks": 74,
+          "supported_ticks": 74,
+          "continuous_intervals": 73,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        },
+        "passed": true
+      },
+      "correction": {
+        "reachable": true,
+        "max_root_delta_m": 0.0,
+        "max_ankle_delta_m": 0.016429781916460277,
+        "max_knee_delta_m": 0.01759313232431414,
+        "max_ankle_correction_speed_m_s": 0.21022534370422363,
+        "max_segment_rotation_deg": 4.19269155833164,
+        "max_length_error_m": 1.8590448092048462e-07,
+        "max_target_error_m": 4.995779578161303e-07,
+        "max_hip_error_m": 2.4027400458748785e-07,
+        "max_knee_flexion_deg": 87.6377952404076,
+        "min_ankle_separation_m": 0.2255052106705995,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "material": {
+        "actor_id": "second",
+        "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-01.npz",
+        "capture_sha256": "9a1dbfb5cd91240c525e80e5274d1c2b56cd30710f52d47dc3ea7874fe5caa2f",
+        "root_error_m": 1.942818861276136e-07,
+        "min_mesh_z_m": -0.005000105127692223,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 105,
+              "support_ticks": 55,
+              "continuous_intervals": 40,
+              "min_z_m": -0.004999865312129259,
+              "max_lowest_z_m": 0.09481792151927948
+            },
+            "r": {
+              "vertices": 105,
+              "support_ticks": 47,
+              "continuous_intervals": 32,
+              "min_z_m": -0.005000105127692223,
+              "max_lowest_z_m": 0.09509627521038055
+            }
+          },
+          "ticks": 74,
+          "supported_ticks": 74,
+          "continuous_intervals": 68,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        },
+        "passed": true
+      },
+      "correction": {
+        "reachable": true,
+        "max_root_delta_m": 0.0,
+        "max_ankle_delta_m": 0.02085223795423134,
+        "max_knee_delta_m": 0.0229846183914957,
+        "max_ankle_correction_speed_m_s": 0.2616529465017136,
+        "max_segment_rotation_deg": 4.395251490338946,
+        "max_length_error_m": 2.2851360093056883e-07,
+        "max_target_error_m": 8.249646744529253e-07,
+        "max_hip_error_m": 3.4240261593687705e-07,
+        "max_knee_flexion_deg": 87.85791857697876,
+        "min_ankle_separation_m": 0.2818432425529219,
+        "passed": true
+      },
+      "passed": true
+    }
+  ],
+  "verification": {
+    "bound_files": 43,
+    "baseline_mesh_hashes": 148
+  },
+  "limits": "Native rendered material calibration, not human motion ground truth, pressure or dynamic balance certificate. Preserves foot orientation by setting original world matrix, segment rotation measured from actual limb direction not all local Euler channels. No real inputs, training or P065 prediction. One focused gate test and actual two-tick Blender smoke with results discarded. Initial smoke import fixed before freeze. Separate geometry, previously screened baseline, not fresh motion asset or independent held-out gait. Calibration and transfer receipts both retained.",
+  "bindings": {
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py": "92335695a46e9c2caa7b5fa0e27cbe012863eb156801d4db2c36145634a7be0e",
+    "pipeline/passage/experiment/transfer_feasibility/test_renderer_material_gate.py": "c58e4d077dbd3e014390bbc77fea28b511be0288be1831a812f670f769489772",
+    "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+    "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+    "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+    "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+    "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+    "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+    "pipeline/passage/training/assets/human-motion/gestures.glb": "9c33a54d49abad007ad49965dd856ad9669360cadf5b8f50f76ccae2f7552630",
+    "pipeline/passage/training/assets/human-motion/catalog.json": "7ac6d0a7fa89178d56f5f4d60a212e24784cc63f6d310984d3322e73bd70048f",
+    "pipeline/passage/benchmark/receipts/transfer-straight-motion-source-v1-result-20261126.json": "914e5b0644340819b364224ec29c8ca26fcad4a9a50f963e7df79c28f272c87c",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/render-spec.json": "5b44612df9c71365cbefcba5151bfab45f0a7e56a58340c7407438fbc8a4f810",
+    "pipeline/passage/benchmark/receipts/transfer-walking-material-walk-v1-freeze-20261127.json": "9fd0ae11389107a9e8c8c888af6021304624581b3007b42994f104175d4ef770",
+    "pipeline/passage/benchmark/receipts/transfer-walking-material-calibration-v1-result-20261127.json": "e900e46d1f387ed48bf117f7c3881ac823a2e7b316e448ff56fa3bf53e81ff43",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk-case.json": "1d73615692bf249d257ea8d1767600ea9530bc38c317847fa198a9219cdfda4b",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/result.json": "4280d3b32b3101571a19d1025a2d9eecf128842aadd5856cfdbf7998f7146a54",
+    "pipeline/passage/experiment/transfer_feasibility/leg_floor_worker.py": "0bde4aaaee38d529916d20ddf31cccb4c1da0d3e00ed8cb67298aae9f7a0df58",
+    "pipeline/passage/experiment/transfer_feasibility/test_leg_floor_screen.py": "ab829782fb2e93bb5ac9fadd1f98de420c1999c35b1239680b137e68f0e242f2",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_gate.py": "09b4b6dfb25f91f66b6ff680c01dc0198345be10baa121996f8a3d14783969c4",
+    "pipeline/passage/experiment/contact_stepping/renderer_trial.py": "3e462abbb9496746de5a3feef029307e4fd156b904e0da6ff921f64a496c29d3",
+    "pipeline/passage/experiment/contact_stepping/plan.py": "ab0a54b572c5533bea074844d5f07f3a6363fb6da867f318dbec9a102fd52634",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk/actor-00.npz": "a63736a1a912a1997fd71c07d0cb27bee9bf67ad5e1fef75db7af380cdc463f6",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk/actor-01.npz": "434301a97825da4d3e4db850abdafba92bcdad3fda91fed49dda515f3c982449",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-screen-v1-freeze-20261127.json": "acc1f57ac6eb29b31e6bfa24959c3910e13f86052316f814507794e9d7f46506",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-screen-v1-result-20261127.json": "cb668ae08f690acb955e8f5bfe754c755c20db9d5233bac6d74759cd613f3351",
+    "pipeline/passage/benchmark/receipts/transfer-oblique-renderer-material-v1-freeze-20261127.json": "627e83faf6de823abc70066e13455bda0e08a4dfc52aa5bfd9b9965002d7a71e",
+    "pipeline/passage/benchmark/receipts/transfer-oblique-renderer-material-v1-result-20261127.json": "b6d3b9ca51d6477817ce182c0696ab176b3f9a9397422d8af091d64d4d71beb1",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive-case.json": "11de5ce1a1c21f81443184d3b131a92164f2e36b9dac900bb08b0e7cc6d6be34",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/result.json": "f02ad60c9386ac8c11d7c62743050de0ad874e88c53c79fbbe0382014076fac2",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/positive/render-spec.json": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+    "pipeline/passage/experiment/transfer_feasibility/leg_floor_screen.py": "6dc749d7336722d08baa9c97a2500ff52606ec951480ac89c98e89c722aa78f3",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-freeze-20261127.json": "3b034a2ce7bee5e6bcd39a159ca49af006986e65b73792e7e23098b9da27db2f",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/result.json": "796d126b6cc0620dc08836458499bd7480c1beffebaa55148f93bd8312e99599",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/corrections.json": "d5da9d1f1d6a2419957d54204e0f71895f400e16b6464129f28e53ac9092d8ef",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-00.npz": "a0ab134bf9f711ccf3a381b8a9c76312aa54715d5094306b5435e246d4b48e27",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-01.npz": "9a1dbfb5cd91240c525e80e5274d1c2b56cd30710f52d47dc3ea7874fe5caa2f"
+  }
+}

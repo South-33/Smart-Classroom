@@ -1,0 +1,201 @@
+{
+  "kind": "passage_100style_euclidean_support_v1_result",
+  "date": "2026-11-26",
+  "decision": "fixed_euclidean_material_witness_development_pass",
+  "reason": "Shared floor-safe regions built on all five consumed Neutral development crops. Fixed 1043/734 left ankle/toe and1084/711 right ankle/toe material points, including convex extrema and interval witnesses. All1325 native ticks supported; continuity164/180 first turn,180/180 second turn and each walk,600/600 idle; max consecutive gap6, floor minimum -9.999000002mm. 3572 points vs209086 dense walk-only surface samples (different calibration). Pass is volume-point capacity, not anatomical surface or independent motion validation.",
+  "next_action": "Freeze exact material points before opening reserved HandsInPockets_FW/TR1/ID. Acquire bound original skeleton assets from the pinned revision; apply unchanged source root/return/walk/idle geometry selection and unchanged material gates without re-fitting. If any fails, stop this fixed representation; diagnose whether full-body native capture or retarget mechanism should change rather than fit to reserve. If passes, assess anatomical surface, body clearance and independent gait/installed-view before counter comparison. No force truth or real score.",
+  "verification": {
+    "focused_tests": 3,
+    "bound_files": 22,
+    "native_ticks": 1325,
+    "passed_crops": 5,
+    "fixed_material_points": 3572
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-euclidean-support-v1-freeze-20261126.json",
+  "freeze_sha256": "e55e1ccb03fdcd5d59b9f5c7181ebf787437a2dd46b5fd5bf919ede4f4ae8b23",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-euclidean-support-v1/result.json",
+  "result_sha256": "f119bc74ad22554918ff3f8f323d6c5f3221b4349c3b045687a719ce19bede44",
+  "helper_revision": "572872e7539757b74126626340ad251100c0322d",
+  "helper_sha256": "42492a216d33a5197bd3e9bdd702279fc6d9814e9babb999ccd5b81b33ccb5ba",
+  "scope": "All five previously consumed fixed Neutral development crops. No reserved takes opened. Shared floor-safe regions constrained by all five; this is development capacity and a fixed finite point set, not generalization.",
+  "raw_decision": "fixed_euclidean_material_witness_development_pass",
+  "bound_files": 22,
+  "cases": [
+    {
+      "key": "turn-Neutral_TR1",
+      "witness_counts": {
+        "LeftAnkle": 99,
+        "LeftToe": 86,
+        "RightAnkle": 95,
+        "RightToe": 86
+      },
+      "min_foot_z_m": -0.009999000001357228,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 173,
+            "continuous_intervals": 101,
+            "min_z_m": -0.009999000001112271,
+            "max_lowest_z_m": 0.024841331451669557
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 160,
+            "continuous_intervals": 95,
+            "min_z_m": -0.009999000001357228,
+            "max_lowest_z_m": 0.039925126547802864
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 164,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 6,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "turn-Neutral_FW",
+      "witness_counts": {
+        "LeftAnkle": 114,
+        "LeftToe": 100,
+        "RightAnkle": 120,
+        "RightToe": 106
+      },
+      "min_foot_z_m": -0.009999000001089636,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 179,
+            "continuous_intervals": 117,
+            "min_z_m": -0.009999000000970294,
+            "max_lowest_z_m": 0.023634658518346507
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 181,
+            "continuous_intervals": 121,
+            "min_z_m": -0.009999000001089636,
+            "max_lowest_z_m": 0.01742597777299887
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "walk-first",
+      "witness_counts": {
+        "LeftAnkle": 122,
+        "LeftToe": 107,
+        "RightAnkle": 111,
+        "RightToe": 95
+      },
+      "min_foot_z_m": -0.009999000001038288,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 180,
+            "continuous_intervals": 122,
+            "min_z_m": -0.009999000001038288,
+            "max_lowest_z_m": 0.023769491237979334
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 180,
+            "continuous_intervals": 113,
+            "min_z_m": -0.009999000001000145,
+            "max_lowest_z_m": 0.021949666655125488
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "walk-second",
+      "witness_counts": {
+        "LeftAnkle": 121,
+        "LeftToe": 105,
+        "RightAnkle": 115,
+        "RightToe": 101
+      },
+      "min_foot_z_m": -0.009999000001055913,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 181,
+            "continuous_intervals": 122,
+            "min_z_m": -0.009999000001010006,
+            "max_lowest_z_m": 0.019119096485085474
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 179,
+            "continuous_intervals": 118,
+            "min_z_m": -0.009999000001055913,
+            "max_lowest_z_m": 0.021959128755589807
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "idle",
+      "witness_counts": {
+        "LeftAnkle": 600,
+        "LeftToe": 600,
+        "RightAnkle": 600,
+        "RightToe": 600
+      },
+      "min_foot_z_m": -0.009999000000552455,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 601,
+            "continuous_intervals": 600,
+            "min_z_m": -0.008675545777007743,
+            "max_lowest_z_m": -0.008309088067627923
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 601,
+            "continuous_intervals": 600,
+            "min_z_m": -0.009999000000552455,
+            "max_lowest_z_m": -0.00973699332299341
+          }
+        },
+        "ticks": 601,
+        "supported_ticks": 601,
+        "continuous_intervals": 600,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    }
+  ],
+  "limits": "Convex combinations may be interior points, not necessarily exterior material; optimistic volume-point witness. Separate source segments and sides not a connected anatomical foot. Source scale known, no measured force, gait, collisions, installed visibility or count score. No production change."
+}

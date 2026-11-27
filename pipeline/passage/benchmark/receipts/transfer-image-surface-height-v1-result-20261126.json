@@ -1,0 +1,1367 @@
+{
+  "kind": "passage_image_surface_height_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_tested_image_height_intervals_for_event_settlement",
+  "reason": "Four fixed20-epoch CUDA fits completed, reciprocal dense layouts (130107/110395 query samples per arm,5100/4320 steps), separate positive-scene calibration within training layout. Full native evaluation2682408 stock-mask pixel instances,2596265 verified hits. Geometry vs image height MAE175.106/146.757mm, validity FP84184/25670, FN7359/6762, calibrated valid-pixel interval coverage2088809/2075842. Interval root coverage1214/1206 of1267, definite969/959, both2 wrong; actor interval8/0/0 vs6/0/2, midpoint7/1/1 vs5/1/3. Both negative scenes zero events. Point arms both7/1/1 actor and8/0/0 midpoint, root coverage615/541 and6/5 wrong sides. Neither interval meets frozen gate despite image reducing pixel errors; no full solver replay. Two dense layout source limitation, not a claim that all RGB height models fail. Preflight initially rejected local module alias shadowing; corrected before freeze. No model or threshold selection.",
+  "next_action": "Close repeated per-pixel height/contact and scalar root estimation branches at the tested source scope. Prioritize direct episode-level transfer evidence and the missing matched genuine-turn/retreat/continuous-negative source qualification. Inspect existing corrected installed-view review and gait/contact source failures before any new rendering or training; build a physically plausible matched return/retreat source on installed optics using a qualified motion source, with independent pixel review before acquisition. On consumed training, first test direct time-resolved anonymous episode transfer representation rather than compress into one root or side estimate per row, use P065 and prior chain-clearance control on identical settled intervals, retain explicit null/duplicate and counterflow competition. Reserve independent synthetic layouts, then frozen real replay only after qualification. No more height-loss sweep. Canonical paths/admission remain privileged.",
+  "verification": {
+    "focused_tests": 3,
+    "bindings": 512,
+    "folds": 2,
+    "models": 4,
+    "stock_mask_pixel_instances": 2682408,
+    "verified_hits": 2596265,
+    "canonical_rows": 1267,
+    "geometry_interval_covered": 1214,
+    "image_interval_covered": 1206,
+    "geometry_interval_wrong": 2,
+    "image_interval_wrong": 2,
+    "geometry_interval_actor": [
+      8,
+      0,
+      0
+    ],
+    "geometry_interval_midpoint": [
+      7,
+      1,
+      1
+    ],
+    "image_interval_actor": [
+      6,
+      0,
+      2
+    ],
+    "image_interval_midpoint": [
+      5,
+      1,
+      3
+    ]
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-image-surface-height-v1-freeze-20261126.json",
+  "freeze_sha256": "07c0fd31212eaacbcc58bfa3574623d55c21cee55ee09a07ace892899f7b1173",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/result.json",
+  "result_sha256": "e2c57c83d31438adedce96b244cdff1d5cb51c0b53adccf758697eb0bc7c93c3",
+  "helper_revision": "b4f2b572704684c165479ca21be05f578a570532",
+  "helper_sha256": "2d46c9c9f6cfb10c59647d6d68523281cd06effc398ec1f690e25474a13d3922",
+  "scope": "Six consumed dense scenes with verified native XYZ labels; reciprocal complete-layout held evaluation, train negative+counterflow and calibrate separate positive scene in opposite layout. Only two distinct layouts have usable full native ray exports in this cache. No new source render/detector forward, external12 or real evaluation.",
+  "raw_decision": "image_height_interval_not_qualified",
+  "bound_files": 512,
+  "summary": {
+    "geometry": {
+      "pixel": {
+        "total": 2682408,
+        "valid": 2596265,
+        "tp": 2588906,
+        "fp": 84184,
+        "fn": 7359,
+        "abs_error": 454620.93157703243,
+        "interval_covered": 2088809
+      },
+      "point": {
+        "rows": 1267,
+        "nonempty": 1218,
+        "covered": 615,
+        "definite": 1161,
+        "wrong": 6,
+        "scores": {
+          "actor_interval125": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "gate": false
+      },
+      "interval": {
+        "rows": 1267,
+        "nonempty": 1264,
+        "covered": 1214,
+        "definite": 969,
+        "wrong": 2,
+        "scores": {
+          "actor_interval125": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "midpoint500": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          }
+        },
+        "gate": false
+      }
+    },
+    "image": {
+      "pixel": {
+        "total": 2682408,
+        "valid": 2596265,
+        "tp": 2589503,
+        "fp": 25670,
+        "fn": 6762,
+        "abs_error": 381020.1987587182,
+        "interval_covered": 2075842
+      },
+      "point": {
+        "rows": 1267,
+        "nonempty": 1233,
+        "covered": 541,
+        "definite": 1164,
+        "wrong": 5,
+        "scores": {
+          "actor_interval125": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "gate": false
+      },
+      "interval": {
+        "rows": 1267,
+        "nonempty": 1267,
+        "covered": 1206,
+        "definite": 959,
+        "wrong": 2,
+        "scores": {
+          "actor_interval125": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 2
+          },
+          "midpoint500": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 3
+          }
+        },
+        "gate": false
+      }
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-00-counterflow.json",
+      "sha256": "5d07a6ef7fd0fb14813a803da4a00a328e82c6da710ae2abb2f8985220d67e5e",
+      "arms": {
+        "geometry": {
+          "pixel": {
+            "total": 571210,
+            "valid": 559127,
+            "tp": 558245,
+            "fp": 11914,
+            "fn": 882,
+            "abs_error": 100955.4316819869,
+            "interval_covered": 433777
+          },
+          "point": {
+            "summary": {
+              "rows": 154,
+              "nonempty": 145,
+              "covered": 79,
+              "definite": 132,
+              "wrong": 2
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 1562.5,
+                  "hi_ms": 1875.0,
+                  "timestamp_ms": 1718.75,
+                  "anchors": [
+                    46,
+                    120
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1312.5,
+                  "hi_ms": 2812.5,
+                  "timestamp_ms": 2062.5,
+                  "anchors": [
+                    119,
+                    71
+                  ]
+                }
+              ]
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 154,
+              "nonempty": 151,
+              "covered": 147,
+              "definite": 90,
+              "wrong": 2
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 1,
+                "fp": 1,
+                "fn": 1
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 625.0,
+                  "hi_ms": 1875.0,
+                  "timestamp_ms": 1250.0,
+                  "anchors": [
+                    20,
+                    120
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1312.5,
+                  "hi_ms": 2750.0,
+                  "timestamp_ms": 2031.25,
+                  "anchors": [
+                    119,
+                    69
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "image": {
+          "pixel": {
+            "total": 571210,
+            "valid": 559127,
+            "tp": 557343,
+            "fp": 4277,
+            "fn": 1784,
+            "abs_error": 81559.01320843957,
+            "interval_covered": 410680
+          },
+          "point": {
+            "summary": {
+              "rows": 154,
+              "nonempty": 149,
+              "covered": 81,
+              "definite": 135,
+              "wrong": 2
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 1562.5,
+                  "hi_ms": 1875.0,
+                  "timestamp_ms": 1718.75,
+                  "anchors": [
+                    46,
+                    120
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1312.5,
+                  "hi_ms": 2625.0,
+                  "timestamp_ms": 1968.75,
+                  "anchors": [
+                    119,
+                    65
+                  ]
+                }
+              ]
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 154,
+              "nonempty": 154,
+              "covered": 148,
+              "definite": 88,
+              "wrong": 2
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 1,
+                "fp": 1,
+                "fn": 1
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 625.0,
+                  "hi_ms": 1875.0,
+                  "timestamp_ms": 1250.0,
+                  "anchors": [
+                    20,
+                    120
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1312.5,
+                  "hi_ms": 3125.0,
+                  "timestamp_ms": 2218.75,
+                  "anchors": [
+                    119,
+                    81
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-00-negative.json",
+      "sha256": "0c753d6fc75812344f13ff0a6a32cdb752f8dee6bcb15094b0647013e8d06c60",
+      "arms": {
+        "geometry": {
+          "pixel": {
+            "total": 234125,
+            "valid": 219110,
+            "tp": 217829,
+            "fp": 14079,
+            "fn": 1281,
+            "abs_error": 16558.98003621772,
+            "interval_covered": 201234
+          },
+          "point": {
+            "summary": {
+              "rows": 267,
+              "nonempty": 265,
+              "covered": 208,
+              "definite": 260,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 267,
+              "nonempty": 267,
+              "covered": 264,
+              "definite": 250,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          }
+        },
+        "image": {
+          "pixel": {
+            "total": 234125,
+            "valid": 219110,
+            "tp": 218813,
+            "fp": 4793,
+            "fn": 297,
+            "abs_error": 24296.029760584235,
+            "interval_covered": 191225
+          },
+          "point": {
+            "summary": {
+              "rows": 267,
+              "nonempty": 267,
+              "covered": 21,
+              "definite": 260,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 267,
+              "nonempty": 267,
+              "covered": 264,
+              "definite": 238,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-00-positive.json",
+      "sha256": "8e2a886b415fd37a69aa05f87a385007b7ef33668dbe829e5e8da2344511c413",
+      "arms": {
+        "geometry": {
+          "pixel": {
+            "total": 482272,
+            "valid": 468639,
+            "tp": 467113,
+            "fp": 12869,
+            "fn": 1526,
+            "abs_error": 52357.42544262111,
+            "interval_covered": 417631
+          },
+          "point": {
+            "summary": {
+              "rows": 172,
+              "nonempty": 161,
+              "covered": 116,
+              "definite": 143,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 312.5,
+                  "hi_ms": 1562.5,
+                  "timestamp_ms": 937.5,
+                  "anchors": [
+                    156,
+                    27
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 687.5,
+                  "hi_ms": 1812.5,
+                  "timestamp_ms": 1250.0,
+                  "anchors": [
+                    168,
+                    41
+                  ]
+                }
+              ]
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 172,
+              "nonempty": 172,
+              "covered": 172,
+              "definite": 125,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 500.0,
+                  "hi_ms": 1750.0,
+                  "timestamp_ms": 1125.0,
+                  "anchors": [
+                    162,
+                    38
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 62.5,
+                  "hi_ms": 2250.0,
+                  "timestamp_ms": 1156.25,
+                  "anchors": [
+                    148,
+                    57
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "image": {
+          "pixel": {
+            "total": 482272,
+            "valid": 468639,
+            "tp": 467271,
+            "fp": 2894,
+            "fn": 1368,
+            "abs_error": 48883.65956771001,
+            "interval_covered": 421686
+          },
+          "point": {
+            "summary": {
+              "rows": 172,
+              "nonempty": 167,
+              "covered": 90,
+              "definite": 154,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 437.5,
+                  "hi_ms": 1375.0,
+                  "timestamp_ms": 906.25,
+                  "anchors": [
+                    159,
+                    23
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 687.5,
+                  "hi_ms": 1687.5,
+                  "timestamp_ms": 1187.5,
+                  "anchors": [
+                    168,
+                    36
+                  ]
+                }
+              ]
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 172,
+              "nonempty": 172,
+              "covered": 172,
+              "definite": 122,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 2
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 2
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-02-counterflow.json",
+      "sha256": "6bce774ffd224b5350ab04b833aa23efe8fc64a1939bd9f089b900ce0d4c4f51",
+      "arms": {
+        "geometry": {
+          "pixel": {
+            "total": 615261,
+            "valid": 603418,
+            "tp": 600957,
+            "fp": 11836,
+            "fn": 2461,
+            "abs_error": 127151.02801000886,
+            "interval_covered": 477442
+          },
+          "point": {
+            "summary": {
+              "rows": 172,
+              "nonempty": 164,
+              "covered": 46,
+              "definite": 155,
+              "wrong": 4
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 1,
+                "fp": 1,
+                "fn": 1
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 1562.5,
+                  "hi_ms": 1750.0,
+                  "timestamp_ms": 1656.25,
+                  "anchors": [
+                    45,
+                    139
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 2000.0,
+                  "hi_ms": 2750.0,
+                  "timestamp_ms": 2375.0,
+                  "anchors": [
+                    146,
+                    82
+                  ]
+                }
+              ]
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 172,
+              "nonempty": 172,
+              "covered": 163,
+              "definite": 105,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 562.5,
+                  "hi_ms": 3250.0,
+                  "timestamp_ms": 1906.25,
+                  "anchors": [
+                    18,
+                    167
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1687.5,
+                  "hi_ms": 3250.0,
+                  "timestamp_ms": 2468.75,
+                  "anchors": [
+                    138,
+                    98
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "image": {
+          "pixel": {
+            "total": 615261,
+            "valid": 603418,
+            "tp": 602627,
+            "fp": 2968,
+            "fn": 791,
+            "abs_error": 92818.6678815782,
+            "interval_covered": 483785
+          },
+          "point": {
+            "summary": {
+              "rows": 172,
+              "nonempty": 168,
+              "covered": 91,
+              "definite": 157,
+              "wrong": 3
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 1,
+                "fp": 1,
+                "fn": 1
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 1250.0,
+                  "hi_ms": 1812.5,
+                  "timestamp_ms": 1531.25,
+                  "anchors": [
+                    36,
+                    140
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 2000.0,
+                  "hi_ms": 2250.0,
+                  "timestamp_ms": 2125.0,
+                  "anchors": [
+                    146,
+                    65
+                  ]
+                }
+              ]
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 172,
+              "nonempty": 172,
+              "covered": 166,
+              "definite": 111,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 937.5,
+                  "hi_ms": 2562.5,
+                  "timestamp_ms": 1750.0,
+                  "anchors": [
+                    30,
+                    156
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1375.0,
+                  "hi_ms": 3187.5,
+                  "timestamp_ms": 2281.25,
+                  "anchors": [
+                    133,
+                    96
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-02-negative.json",
+      "sha256": "0c8a7685a171a3d0ef3f2ef29834546e63407e63ed6b32fddd175832696d62e0",
+      "arms": {
+        "geometry": {
+          "pixel": {
+            "total": 317356,
+            "valid": 295475,
+            "tp": 295423,
+            "fp": 21845,
+            "fn": 52,
+            "abs_error": 34842.211618706584,
+            "interval_covered": 274059
+          },
+          "point": {
+            "summary": {
+              "rows": 325,
+              "nonempty": 315,
+              "covered": 116,
+              "definite": 309,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 325,
+              "nonempty": 325,
+              "covered": 298,
+              "definite": 248,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          }
+        },
+        "image": {
+          "pixel": {
+            "total": 317356,
+            "valid": 295475,
+            "tp": 294395,
+            "fp": 8093,
+            "fn": 1080,
+            "abs_error": 39457.76902497187,
+            "interval_covered": 250052
+          },
+          "point": {
+            "summary": {
+              "rows": 325,
+              "nonempty": 307,
+              "covered": 177,
+              "definite": 291,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 325,
+              "nonempty": 325,
+              "covered": 287,
+              "definite": 255,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-02-positive.json",
+      "sha256": "9c6b86910dd019e857e584f72968e9317296e944544467d53ff89dc270e252e8",
+      "arms": {
+        "geometry": {
+          "pixel": {
+            "total": 462184,
+            "valid": 450496,
+            "tp": 449339,
+            "fp": 11641,
+            "fn": 1157,
+            "abs_error": 122755.85478749126,
+            "interval_covered": 284666
+          },
+          "point": {
+            "summary": {
+              "rows": 177,
+              "nonempty": 168,
+              "covered": 50,
+              "definite": 162,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 812.5,
+                  "hi_ms": 1312.5,
+                  "timestamp_ms": 1062.5,
+                  "anchors": [
+                    170,
+                    24
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1250.0,
+                  "hi_ms": 1562.5,
+                  "timestamp_ms": 1406.25,
+                  "anchors": [
+                    180,
+                    34
+                  ]
+                }
+              ]
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 177,
+              "nonempty": 177,
+              "covered": 170,
+              "definite": 151,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 562.5,
+                  "hi_ms": 1437.5,
+                  "timestamp_ms": 1000.0,
+                  "anchors": [
+                    161,
+                    29
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 875.0,
+                  "hi_ms": 1875.0,
+                  "timestamp_ms": 1375.0,
+                  "anchors": [
+                    171,
+                    45
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "image": {
+          "pixel": {
+            "total": 462184,
+            "valid": 450496,
+            "tp": 449054,
+            "fp": 2645,
+            "fn": 1442,
+            "abs_error": 94005.05931543431,
+            "interval_covered": 318414
+          },
+          "point": {
+            "summary": {
+              "rows": 177,
+              "nonempty": 175,
+              "covered": 81,
+              "definite": 167,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 625.0,
+                  "hi_ms": 1187.5,
+                  "timestamp_ms": 906.25,
+                  "anchors": [
+                    163,
+                    21
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1250.0,
+                  "hi_ms": 1562.5,
+                  "timestamp_ms": 1406.25,
+                  "anchors": [
+                    180,
+                    34
+                  ]
+                }
+              ]
+            }
+          },
+          "interval": {
+            "summary": {
+              "rows": 177,
+              "nonempty": 177,
+              "covered": 169,
+              "definite": 145,
+              "wrong": 0
+            },
+            "score": {
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 375.0,
+                  "hi_ms": 1625.0,
+                  "timestamp_ms": 1000.0,
+                  "anchors": [
+                    156,
+                    37
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 937.5,
+                  "hi_ms": 1812.5,
+                  "timestamp_ms": 1375.0,
+                  "anchors": [
+                    173,
+                    43
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "folds": [
+    {
+      "held": "continuation-00",
+      "train": "continuation-02",
+      "fit": {
+        "geometry": {
+          "samples": 130107,
+          "valid": 119499,
+          "steps": 5100,
+          "losses": [
+            0.31712690301423485,
+            0.2649158192459987,
+            0.2622169165074185,
+            0.2606020531407422,
+            0.2589011026114624,
+            0.257416371445918,
+            0.2558183380927723,
+            0.2542767656672745,
+            0.25222943385372465,
+            0.25056392337673905,
+            0.2476977828207171,
+            0.2439397121731339,
+            0.24036380818060185,
+            0.23599124228705923,
+            0.2321197127339939,
+            0.2280606061094873,
+            0.22404049316283386,
+            0.22023147112413916,
+            0.21602415892842414,
+            0.21281382319340034
+          ],
+          "weight": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-00-geometry.pt",
+          "weight_sha256": "2f3b50f721efbfeb830ae999385d156953fad8f3c61a01b0f8af90a25862e658"
+        },
+        "image": {
+          "samples": 130107,
+          "valid": 119499,
+          "steps": 5100,
+          "losses": [
+            0.20259333005237856,
+            0.07888789764169697,
+            0.05961256735293405,
+            0.05155047222582113,
+            0.04808042589140268,
+            0.04519786198291062,
+            0.04174052080600086,
+            0.04110392319117092,
+            0.03890446248598451,
+            0.03766908992692297,
+            0.036503192357927906,
+            0.03598287074579065,
+            0.035145964686655,
+            0.03428318622316353,
+            0.03306876057016558,
+            0.03188430370116608,
+            0.03135197831680943,
+            0.030037637303934293,
+            0.030267089258448534,
+            0.029290437794318964
+          ],
+          "weight": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-00-image.pt",
+          "weight_sha256": "2956d7aae37dedeb24853f3e2d808a347b29b44536f22937b79c97eefe906ec5"
+        }
+      },
+      "calibration": {
+        "scene": [
+          "continuation-02",
+          "positive"
+        ],
+        "samples": 462184,
+        "expansion": {
+          "geometry": 0.19245824217796326,
+          "image": 0.1769028902053833
+        }
+      }
+    },
+    {
+      "held": "continuation-02",
+      "train": "continuation-00",
+      "fit": {
+        "geometry": {
+          "samples": 110395,
+          "valid": 102081,
+          "steps": 4320,
+          "losses": [
+            0.3152975957382254,
+            0.25595275404361056,
+            0.2538861004933914,
+            0.2523898368350643,
+            0.2512490416366535,
+            0.250007081811986,
+            0.24880835036365628,
+            0.24721196160065295,
+            0.24611544801538376,
+            0.24494566548234542,
+            0.24366606598347662,
+            0.24168225144410221,
+            0.23989320217367152,
+            0.23720781734304597,
+            0.23487553962819888,
+            0.23203901375253605,
+            0.22902653212469878,
+            0.22555132170205985,
+            0.22177109200186992,
+            0.2185953710996412
+          ],
+          "weight": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-02-geometry.pt",
+          "weight_sha256": "bc967175abbda60c9b5835237c905f0d86883584e6eb184b76acd9a3797e4cc6"
+        },
+        "image": {
+          "samples": 110395,
+          "valid": 102081,
+          "steps": 4320,
+          "losses": [
+            0.2057460435050338,
+            0.0739884498544448,
+            0.05463489455508929,
+            0.04737118895412088,
+            0.043787201641427714,
+            0.041403974443313014,
+            0.03798466884175112,
+            0.0365282969986213,
+            0.0350991674876262,
+            0.033740599868227146,
+            0.031446798271766795,
+            0.03148441705740544,
+            0.031131815892041077,
+            0.029013989812808505,
+            0.028411231019924644,
+            0.02760667961685223,
+            0.027592360076793034,
+            0.026579737792268122,
+            0.02621699193283059,
+            0.024887029492269324
+          ],
+          "weight": "pipeline/passage/experiment/transfer_feasibility/output/image-surface-height-v1/continuation-02-image.pt",
+          "weight_sha256": "d6104bf574e6b5216cb53e07c1a85f2a638d9ad94f14863885d2fadf07527aef"
+        }
+      },
+      "calibration": {
+        "scene": [
+          "continuation-00",
+          "positive"
+        ],
+        "samples": 482272,
+        "expansion": {
+          "geometry": 0.2650532007217408,
+          "image": 0.20931890010833742
+        }
+      }
+    }
+  ],
+  "limits": "Only two dense layouts, fit and calibration separate scenes but same layout; native ray-hit validity is not equivalent to exact background label. Pixel calibration not a statistical guarantee. All stock observations evaluated, overlapping mask pixels counted per row; canonical admission and certified paths privileged. No event comparison against P065 on independent or real footage."
+}

@@ -1,0 +1,80 @@
+{
+  "kind": "passage_point_switch_attribution_v1_result",
+  "date": "2026-11-26",
+  "decision": "minority_pixel_contamination_and_visible_owner_changes",
+  "reason": "Historical helper digest exact; all four direction counts reproduce3/5 and3/1,12 correlated witnesses60 sampled points. Six constant visible passby tracks (each enters wrong majority mask as minority),five tracks change visible actor exactly at row97->98,one mixes passby/background. Exclusive row97 contains144 passby,1 first,22 background pixels; row98 contains4532 first,73 passby,290 background; row99 contains4205 first,25 passby,268 background. Even a visible-owner-preserving point tracker supports wrong majority-mask continuation. Changing visible owner cannot distinguish drift from occlusion without physical material truth. Prior dense pixel-set and short transport attempts failed; do not repeat them as prerequisite.",
+  "next_action": "Test ambiguity-aware event capacity with explicit unresolved/abstention resources on the raw short graph: measure whole-clock fork/merge neighborhoods and how much frozen event evidence survives withholding ambiguous links or observations, with both counterflows and negatives. Compare prior difficult-frame deletion control (8/0/0 under physical/owner privileges) without using owner credit to choose ambiguity. If insufficient, change source/measurement; if sufficient, anonymous competing settlement rather than forced complete per-frame segmentation or stricter tracker thresholds. Keep canonical and cross-role privileges explicit and do not transfer before independent synthetic settled P065 and physical/visual controls.",
+  "verification": {
+    "focused_tests": 1,
+    "bound_files": 696,
+    "paths": 2,
+    "direction_counts": [
+      [
+        3,
+        5
+      ],
+      [
+        3,
+        1
+      ]
+    ],
+    "witnesses": 12,
+    "samples": 60,
+    "constant_visible_actor": 6,
+    "changes_visible_actor": 5,
+    "actor_and_background": 1
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-point-switch-attribution-v1-freeze-20261126.json",
+  "freeze_sha256": "67c9ab54d7c2e61df0f50691ab2c4ef90f79807ac236e562d087daace62c8341",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/point-switch-attribution-v1/result.json",
+  "result_sha256": "51869f1c40c96ba54af5060ea62a238db6932016fd324a3156b089b508326d61",
+  "helper_revision": "ea176c753bc52a0bb9e80d46217c35a60e63de4d",
+  "helper_sha256": "7474238faaaf5a0aca5704a0c29c238020de22fc1a05b5a0eb8b2323e8bdf685",
+  "scope": "Two previously observed wrong five-row paths in consumed continuation-02 counterflow, same inside mask switch 97->98. Diagnostic only.",
+  "raw_decision": "point_switch_visible_pixel_attribution",
+  "bound_files": 696,
+  "summary": {
+    "constant_visible_actor": 6,
+    "changes_visible_actor": 5,
+    "actor_and_background": 1
+  },
+  "exclusive_pixel_census": {
+    "91": {
+      "None": 32,
+      "first": 0,
+      "passby": 278,
+      "second": 0
+    },
+    "93": {
+      "None": 54,
+      "first": 0,
+      "passby": 287,
+      "second": 0
+    },
+    "95": {
+      "None": 37,
+      "first": 3,
+      "passby": 203,
+      "second": 0
+    },
+    "97": {
+      "None": 22,
+      "first": 1,
+      "passby": 144,
+      "second": 0
+    },
+    "98": {
+      "None": 290,
+      "first": 4532,
+      "passby": 73,
+      "second": 0
+    },
+    "99": {
+      "None": 268,
+      "first": 4205,
+      "passby": 25,
+      "second": 0
+    }
+  },
+  "limits": "Visible pixel owner is not physical material identity. Changes can reflect occlusion or tracking drift; repeated seed paths are correlated. No new anonymous score, training or real footage."
+}

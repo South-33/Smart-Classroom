@@ -1,0 +1,180 @@
+{
+  "kind": "passage_point_history_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "point_history_capacity_not_qualified",
+  "reason": "First deciding cont02 counterflow,180 raw rows,173 seeded,6720 exclusive-mask corners;311/354 positive short edges retain bidirectional point support. Five consecutive rows:128/161 same-owner,2/13 wrong-owner,8/8 unknown paths have persistent witnesses both ways. Pair and triple wrong support also survives. Exact unrestricted reference reproduced; restricted privileged path replay retains146 vs152 rows and2/0/0 both. Frozen separation gate fails, stop1/6. No fitted threshold. Reject simple KLT exclusive-mask persistence as sufficient discriminator, not all point tracking. No anonymous selection.",
+  "next_action": "Do not sweep corner, cycle, or persistence thresholds. Inspect the two wrong witnessed paths and actual pixel ownership on consumed synthetic frames to distinguish detector overlap/contamination from point drift; use that attribution to decide independent anatomical/occlusion evidence versus a different association mechanism. Keep branching short links and frozen temporal reference; no real transfer until anonymous synthetic comparison, genuine turns and continuous occupied negatives qualify.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 692,
+    "completed_scenes": 1,
+    "planned_scenes": 6,
+    "seeded_rows": 173,
+    "seeds": 6720,
+    "supported_edges": 311,
+    "five_row_census": {
+      "same": {
+        "both": 128,
+        "none": 30,
+        "one": 3
+      },
+      "unknown": {
+        "both": 8
+      },
+      "wrong": {
+        "none": 7,
+        "both": 2,
+        "one": 4
+      }
+    },
+    "restricted": {
+      "retained": 146,
+      "events": [
+        {
+          "direction": "exit",
+          "timestamp_ms": 1875.0,
+          "actor_id": "second"
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 2000.0,
+          "actor_id": "first"
+        }
+      ],
+      "anonymous": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "owned": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-point-history-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "0f12c0410dfd41c0b677bcd5473a792388b551643ded58eb5605031f877e5467",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/point-history-capacity-v1/result.json",
+  "result_sha256": "8131c3c49bed515979f78055cc89ee0a4c5992a9d1e1a0428d483d2e6c4b9a3f",
+  "helper_revision": "95cf89348ba8be934f662f5bf88c688d38454c5f",
+  "helper_sha256": "f15045f888193121a597b45789a170d7b5deeee2be72fc3bbcf3dd1a2eafd01d",
+  "scope": "Six consumed dense synthetic scenes, deciding counterflow first. No fresh real footage or new fitting.",
+  "raw_decision": "point_history_capacity_not_qualified",
+  "bound_files": 692,
+  "cases": [
+    {
+      "freeze_sha256": "0f12c0410dfd41c0b677bcd5473a792388b551643ded58eb5605031f877e5467",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "rows": 180,
+      "seeded_rows": 173,
+      "seeds": 6720,
+      "edges": 354,
+      "supported_edges": 311,
+      "census": {
+        "2": {
+          "same": {
+            "both": 153,
+            "none": 18,
+            "one": 2
+          },
+          "unknown": {
+            "both": 4
+          },
+          "wrong": {
+            "one": 1,
+            "both": 2,
+            "none": 1
+          }
+        },
+        "3": {
+          "same": {
+            "both": 143,
+            "none": 29,
+            "one": 3
+          },
+          "unknown": {
+            "both": 6
+          },
+          "wrong": {
+            "none": 2,
+            "both": 2,
+            "one": 3
+          }
+        },
+        "5": {
+          "same": {
+            "both": 128,
+            "none": 30,
+            "one": 3
+          },
+          "unknown": {
+            "both": 8
+          },
+          "wrong": {
+            "none": 7,
+            "both": 2,
+            "one": 4
+          }
+        }
+      },
+      "reference": {
+        "retained": 152,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1812.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ],
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "restricted": {
+        "retained": 146,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1875.0,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 2000.0,
+            "actor_id": "first"
+          }
+        ],
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "gate": false,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/point-history-capacity-v1/continuation-02-counterflow.json",
+      "sha256": "90014868bb8fa8775a7ae46e45eb68a72c97d197a8fa99192f7a4f20731e383a"
+    }
+  ],
+  "limits": "Exclusive detector pixels are not guaranteed physical material or owner truth. Same-camera ephemeral point IDs only; no appearance descriptors, identity, cross-camera matching. Canonical membership and cross-role ownership remain privileged. Five-row consecutive paths do not cover gapped hypotheses; longest retention not event-optimal bound. No real or production change."
+}

@@ -1,0 +1,2350 @@
+{
+  "kind": "passage_structured_run_paths_v1_result",
+  "date": "2026-11-26",
+  "decision": "path_supervision_improves_association_but_exact_gate_not_qualified",
+  "reason": "All four240-update CUDA fits on15 scenes/five layouts completed; all four15/15 exact training covers. Full18-scene support116 runs,762 chronological paths (42 complete,405 mixed,315 pure fragments),20085 covers. Dense6 unchanged330 paths/12818 covers. Path versus cover objective held dense joins26/28 vs22/28 correct,2 vs6 wrong and missed,5/6 vs3/6 exact gates; anonymous8/0/0 vs6/1/2, owned8/0/0 vs5/2/3, mixed event paths0 vs2. Path arm exact on all four crossing scenes and continuation-02 negative; continuation-00 negative swaps two joins, margin -1.9782614707946777, no false event. Thus event-equivalent error does not satisfy frozen exact-association gate; do not select a new cutoff or claim qualification. Complete-cover loss fits training but generalizes worse. Fragment limit64 chosen by graph support before fit (48 exceeds20k); no cover truncation. Initial receipt derive requested per-case paths from summary-only workflow result, corrected before freeze without model change.",
+  "next_action": "Retain frozen path-classification checkpoints as diagnostic reference, not a qualified candidate; stop objective/architecture sweep on these geometry summaries. Investigate the negative swapped joins with observable same-view native mask transport and cross-view temporal competition; first inventory existing short-edge cached flow support and distinguish local motion measurement from missing cross-camera continuity. Test measurement on all competing joins without privileged feasibility or new learned cutoff, use frozen whole-path score as reference; if no reliable disambiguation, prioritize genuinely diverse return/retreat/continuous-negative source qualification before another fit. Independently check observable local run formation and optional admission capacity against canonical controls before full settlement. No external12 or real replay until independent synthetic candidate qualifies against P065. Keep genuine repeated crossings unqualified.",
+  "verification": {
+    "focused_tests": 2,
+    "bindings": 632,
+    "models": 4,
+    "steps_per_model": 240,
+    "training_exact_per_fit": 15,
+    "scenes": 18,
+    "runs": 116,
+    "paths": 762,
+    "covers": 20085,
+    "complete_paths": 42,
+    "mixed_paths": 405,
+    "fragment_paths": 315,
+    "path_correct": 26,
+    "path_wrong": 2,
+    "path_missed": 2,
+    "path_exact_scenes": 5,
+    "path_anonymous": [
+      8,
+      0,
+      0
+    ],
+    "path_owned": [
+      8,
+      0,
+      0
+    ],
+    "cover_correct": 22,
+    "cover_wrong": 6,
+    "cover_missed": 6,
+    "cover_exact_scenes": 3,
+    "cover_anonymous": [
+      6,
+      1,
+      2
+    ],
+    "cover_owned": [
+      5,
+      2,
+      3
+    ]
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-structured-run-paths-v1-freeze-20261126.json",
+  "freeze_sha256": "14f8559e3c532a0388530e606f98da5742e372717f4f3191da895d43ebc9704c",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/result.json",
+  "result_sha256": "e8e242bd49767ccd5f7d4740e26749f1b9c7822b51fbeb5b87419f04cdfeb469",
+  "helper_revision": "282bc8bdfdce533c79961735a7d1d1c0e64cdd1f",
+  "helper_sha256": "433774d482817a7abe7a37ffd76eecaf804b582906b82e96d1da6dd0370eabbd",
+  "scope": "18 consumed corrected development scenes, six dense graphs preserved exactly, non-dense12 observation-derived fragments. Reciprocal dense held-layout folds with other15 scenes/five layouts for training. All chronological paths and complete covers, no physical filtering. No external12, real footage or new detector.",
+  "raw_decision": "structured_run_paths_not_qualified",
+  "bound_files": 632,
+  "summary": {
+    "path": {
+      "correct": 26,
+      "wrong": 2,
+      "missed": 2,
+      "anonymous": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "owned": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "passed": 5,
+      "mixed_events": 0,
+      "gate": false
+    },
+    "cover": {
+      "correct": 22,
+      "wrong": 6,
+      "missed": 6,
+      "anonymous": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 2
+      },
+      "owned": {
+        "tp": 5,
+        "fp": 2,
+        "fn": 3
+      },
+      "passed": 3,
+      "mixed_events": 2,
+      "gate": false
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-00-negative.json",
+      "sha256": "89dc547702a92945b69ddd814707cfe3c65d369cce8a351b9a80c20e8dcf2555",
+      "arms": {
+        "path": {
+          "selected": [
+            [
+              0,
+              2,
+              4
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              5
+            ]
+          ],
+          "target": [
+            [
+              0,
+              2,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              5
+            ]
+          ],
+          "margin": -1.9782614707946777,
+          "value": -5.018475890159607,
+          "correct": 1,
+          "wrong": 2,
+          "missed": 2,
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": []
+          },
+          "gate": false
+        },
+        "cover": {
+          "selected": [
+            [
+              0,
+              2,
+              3
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              4
+            ]
+          ],
+          "target": [
+            [
+              0,
+              2,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              5
+            ]
+          ],
+          "margin": -0.6665191650390625,
+          "value": -390.0461730957031,
+          "correct": 2,
+          "wrong": 1,
+          "missed": 1,
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 0
+            },
+            "mixed_events": 1,
+            "events": [
+              {
+                "direction": "exit",
+                "timestamp_ms": 5125.0,
+                "actor_id": "__mixed__"
+              }
+            ]
+          },
+          "gate": false
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-00-positive.json",
+      "sha256": "265c0a34a66824c035aa922839318d4151cc463d3f6d89aa1e0cf4ced8058724",
+      "arms": {
+        "path": {
+          "selected": [
+            [
+              0,
+              3,
+              4,
+              5
+            ],
+            [
+              6,
+              2
+            ],
+            [
+              7,
+              8,
+              9,
+              1
+            ]
+          ],
+          "target": [
+            [
+              0,
+              3,
+              4,
+              5
+            ],
+            [
+              6,
+              2
+            ],
+            [
+              7,
+              8,
+              9,
+              1
+            ]
+          ],
+          "margin": 7.967459678649902,
+          "value": 7.315740585327148,
+          "correct": 7,
+          "wrong": 0,
+          "missed": 0,
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1062.5,
+                "actor_id": "first"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1187.5,
+                "actor_id": "second"
+              }
+            ]
+          },
+          "gate": true
+        },
+        "cover": {
+          "selected": [
+            [
+              0,
+              3,
+              4,
+              5
+            ],
+            [
+              6,
+              9,
+              2
+            ],
+            [
+              7,
+              8,
+              1
+            ]
+          ],
+          "target": [
+            [
+              0,
+              3,
+              4,
+              5
+            ],
+            [
+              6,
+              2
+            ],
+            [
+              7,
+              8,
+              9,
+              1
+            ]
+          ],
+          "margin": -43.08094787597656,
+          "value": -370.15130615234375,
+          "correct": 4,
+          "wrong": 3,
+          "missed": 3,
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 1,
+              "fp": 1,
+              "fn": 1
+            },
+            "mixed_events": 1,
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1312.5,
+                "actor_id": "__mixed__"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 937.5,
+                "actor_id": "second"
+              }
+            ]
+          },
+          "gate": false
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-00-counterflow.json",
+      "sha256": "e0a5106cfeb738d3d18edbc9433faee7b6cb70b679cb3cef083a241346227e2d",
+      "arms": {
+        "path": {
+          "selected": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              3
+            ]
+          ],
+          "target": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              3
+            ]
+          ],
+          "margin": 5.533160209655762,
+          "value": -23.199241518974304,
+          "correct": 3,
+          "wrong": 0,
+          "missed": 0,
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "timestamp_ms": 1937.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1937.5,
+                "actor_id": "first"
+              }
+            ]
+          },
+          "gate": true
+        },
+        "cover": {
+          "selected": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              3
+            ]
+          ],
+          "target": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              3
+            ]
+          ],
+          "margin": 0.16314697265625,
+          "value": -534.5333709716797,
+          "correct": 3,
+          "wrong": 0,
+          "missed": 0,
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "timestamp_ms": 1937.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1937.5,
+                "actor_id": "first"
+              }
+            ]
+          },
+          "gate": true
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-02-negative.json",
+      "sha256": "d35321365b2c98b2d430be505d75213b79a84b6ac84a0d0aba28c020b6dabbdc",
+      "arms": {
+        "path": {
+          "selected": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              5
+            ]
+          ],
+          "target": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              5
+            ]
+          ],
+          "margin": 9.153414368629456,
+          "value": -4.168102502822876,
+          "correct": 3,
+          "wrong": 0,
+          "missed": 0,
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": []
+          },
+          "gate": true
+        },
+        "cover": {
+          "selected": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              5
+            ]
+          ],
+          "target": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              5
+            ]
+          ],
+          "margin": 5.969932556152344,
+          "value": -286.9452133178711,
+          "correct": 3,
+          "wrong": 0,
+          "missed": 0,
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": []
+          },
+          "gate": true
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-02-positive.json",
+      "sha256": "5b34c896d25f227a31f4b606f0412dde5bf831065be8c86f392e37f8217c0771",
+      "arms": {
+        "path": {
+          "selected": [
+            [
+              0,
+              4
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              6,
+              7,
+              1,
+              3
+            ]
+          ],
+          "target": [
+            [
+              0,
+              4
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              6,
+              7,
+              1,
+              3
+            ]
+          ],
+          "margin": 10.722607016563416,
+          "value": -14.626421928405762,
+          "correct": 5,
+          "wrong": 0,
+          "missed": 0,
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1312.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1062.5,
+                "actor_id": "first"
+              }
+            ]
+          },
+          "gate": true
+        },
+        "cover": {
+          "selected": [
+            [
+              0,
+              4
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              6,
+              7,
+              1,
+              3
+            ]
+          ],
+          "target": [
+            [
+              0,
+              4
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              6,
+              7,
+              1,
+              3
+            ]
+          ],
+          "margin": 16.10405731201172,
+          "value": -371.0213623046875,
+          "correct": 5,
+          "wrong": 0,
+          "missed": 0,
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "timestamp_ms": 1312.5,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 1062.5,
+                "actor_id": "first"
+              }
+            ]
+          },
+          "gate": true
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-02-counterflow.json",
+      "sha256": "eee0160d6b125dfdd51e59bcee2e6773efee3a4d9a903419b09cf4ad28b1e2e5",
+      "arms": {
+        "path": {
+          "selected": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              6,
+              7,
+              8,
+              9,
+              3
+            ]
+          ],
+          "target": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              6,
+              7,
+              8,
+              9,
+              3
+            ]
+          ],
+          "margin": 10.115874290466309,
+          "value": -25.742733001708984,
+          "correct": 7,
+          "wrong": 0,
+          "missed": 0,
+          "score": {
+            "anonymous": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "owned": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "mixed_events": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "timestamp_ms": 1875.0,
+                "actor_id": "second"
+              },
+              {
+                "direction": "entry",
+                "timestamp_ms": 2000.0,
+                "actor_id": "first"
+              }
+            ]
+          },
+          "gate": true
+        },
+        "cover": {
+          "selected": [
+            [
+              0,
+              6,
+              7,
+              8,
+              9,
+              3
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              5
+            ]
+          ],
+          "target": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              6,
+              7,
+              8,
+              9,
+              3
+            ]
+          ],
+          "margin": -1.109588623046875,
+          "value": -365.0446319580078,
+          "correct": 5,
+          "wrong": 2,
+          "missed": 2,
+          "score": {
+            "anonymous": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "owned": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "mixed_events": 0,
+            "events": []
+          },
+          "gate": false
+        }
+      }
+    }
+  ],
+  "fits": [
+    {
+      "held": "continuation-00",
+      "arm": "path",
+      "train": [
+        [
+          "straight-00",
+          "positive"
+        ],
+        [
+          "straight-00",
+          "mixed"
+        ],
+        [
+          "straight-00",
+          "negative"
+        ],
+        [
+          "straight-02",
+          "positive"
+        ],
+        [
+          "straight-02",
+          "mixed"
+        ],
+        [
+          "straight-02",
+          "negative"
+        ],
+        [
+          "train-27",
+          "positive"
+        ],
+        [
+          "train-27",
+          "retreat"
+        ],
+        [
+          "train-27",
+          "counterflow"
+        ],
+        [
+          "train-15",
+          "positive"
+        ],
+        [
+          "train-15",
+          "retreat"
+        ],
+        [
+          "train-15",
+          "counterflow"
+        ],
+        [
+          "continuation-02",
+          "negative"
+        ],
+        [
+          "continuation-02",
+          "positive"
+        ],
+        [
+          "continuation-02",
+          "counterflow"
+        ]
+      ],
+      "steps": 240,
+      "losses": [
+        0.6954315304756165,
+        0.6916640400886536,
+        0.687528133392334,
+        0.6822227835655212,
+        0.679977297782898,
+        0.6749523282051086,
+        0.6675218343734741,
+        0.6609669327735901,
+        0.650070071220398,
+        0.6328598260879517,
+        0.6171842217445374,
+        0.5930126309394836,
+        0.5740648508071899,
+        0.5508134365081787,
+        0.522805392742157,
+        0.5024034976959229,
+        0.4982626140117645,
+        0.4798838496208191,
+        0.43276527523994446,
+        0.43694251775741577,
+        0.4034387767314911,
+        0.3760317862033844,
+        0.3787606656551361,
+        0.33824026584625244,
+        0.32261723279953003,
+        0.3318328261375427,
+        0.2939709722995758,
+        0.2611309587955475,
+        0.25690770149230957,
+        0.26692402362823486,
+        0.23013341426849365,
+        0.2040596306324005,
+        0.19886629283428192,
+        0.22403205931186676,
+        0.17853820323944092,
+        0.1616896092891693,
+        0.153758242726326,
+        0.15510474145412445,
+        0.19602042436599731,
+        0.1330263465642929,
+        0.21429520845413208,
+        0.12588047981262207,
+        0.12685829401016235,
+        0.20166431367397308,
+        0.1097683534026146,
+        0.2021816074848175,
+        0.12233089655637741,
+        0.5359185338020325,
+        0.710672914981842,
+        0.15218092501163483,
+        0.31647059321403503,
+        0.5176609754562378,
+        0.3168591558933258,
+        0.10170770436525345,
+        0.44843611121177673,
+        0.5144869089126587,
+        0.1296951025724411,
+        0.21390923857688904,
+        0.3404008150100708,
+        0.22644805908203125,
+        0.08795209228992462,
+        0.2979982793331146,
+        0.34461861848831177,
+        0.12038321793079376,
+        0.15362690389156342,
+        0.22568517923355103,
+        0.1579781472682953,
+        0.08392933011054993,
+        0.19872325658798218,
+        0.19162259995937347,
+        0.08188972622156143,
+        0.10875304788351059,
+        0.13830576837062836,
+        0.09535135328769684,
+        0.07228688150644302,
+        0.11340215802192688,
+        0.07945142686367035,
+        0.06459694355726242,
+        0.08389265090227127,
+        0.07861945033073425,
+        0.0544842891395092,
+        0.056086208671331406,
+        0.06712169945240021,
+        0.04634026065468788,
+        0.04323257878422737,
+        0.050482094287872314,
+        0.045352350920438766,
+        0.03420984745025635,
+        0.0345180444419384,
+        0.03876102343201637,
+        0.02991650253534317,
+        0.02623889409005642,
+        0.028838546946644783,
+        0.027942825108766556,
+        0.022748880088329315,
+        0.02019629441201687,
+        0.022102395072579384,
+        0.020717166364192963,
+        0.01687498204410076,
+        0.016353411599993706,
+        0.017059706151485443,
+        0.01586582139134407,
+        0.01351622398942709,
+        0.01269678957760334,
+        0.013223879039287567,
+        0.012288931757211685,
+        0.010609746910631657,
+        0.010160231962800026,
+        0.010255726985633373,
+        0.009684459306299686,
+        0.00857134535908699,
+        0.007868793793022633,
+        0.00780492415651679,
+        0.007524698507040739,
+        0.006741913501173258,
+        0.006149440538138151,
+        0.0059665353037416935,
+        0.005801346153020859,
+        0.005387585610151291,
+        0.004898973740637302,
+        0.004604906775057316,
+        0.0044850739650428295,
+        0.004297350998967886,
+        0.003970040474087,
+        0.0036728563718497753,
+        0.003510136157274246,
+        0.0034012040123343468,
+        0.0032455502077937126,
+        0.003035914618521929,
+        0.0028465399518609047,
+        0.002722758799791336,
+        0.0026371311396360397,
+        0.0025315452367067337,
+        0.0023957572411745787,
+        0.00226554530672729,
+        0.002168328268453479,
+        0.0020990362390875816,
+        0.002029328141361475,
+        0.00194759969599545,
+        0.0018595110159367323,
+        0.001782568171620369,
+        0.0017227852949872613,
+        0.0016708766343072057,
+        0.0016175750643014908,
+        0.0015590221155434847,
+        0.0015001252759248018,
+        0.0014476017095148563,
+        0.001404337352141738,
+        0.0013651407789438963,
+        0.0013258476974442601,
+        0.001285067293792963,
+        0.001243823324330151,
+        0.0012057168642058969,
+        0.0011724341893568635,
+        0.0011426095152273774,
+        0.0011134680826216936,
+        0.0010832950938493013,
+        0.0010538947535678744,
+        0.001025735167786479,
+        0.0009995123837143183,
+        0.0009755194187164307,
+        0.000952528731431812,
+        0.0009307112777605653,
+        0.0009086515638045967,
+        0.0008868277072906494,
+        0.0008665750501677394,
+        0.0008474774076603353,
+        0.0008290134719572961,
+        0.0008117265533655882,
+        0.0007941186777316034,
+        0.0007773659308440983,
+        0.0007607329753227532,
+        0.0007449380937032402,
+        0.0007301653968170285,
+        0.0007159864180721343,
+        0.0007020438788458705,
+        0.0006882784073241055,
+        0.0006749990279786289,
+        0.0006621584761887789,
+        0.0006496062851510942,
+        0.000637544842902571,
+        0.0006259477231651545,
+        0.0006147570093162358,
+        0.000603944412432611,
+        0.0005931996274739504,
+        0.0005828459397889674,
+        0.0005725090159103274,
+        0.0005628749495372176,
+        0.0005532227805815637,
+        0.0005440370878204703,
+        0.0005351356230676174,
+        0.000526381772942841,
+        0.0005176409031264484,
+        0.0005093831568956375,
+        0.0005013844929635525,
+        0.0004935607430525124,
+        0.00048584770411252975,
+        0.0004784745106007904,
+        0.0004710961366072297,
+        0.000463838194264099,
+        0.0004568271688185632,
+        0.00045002458500675857,
+        0.000443595286924392,
+        0.0004371891263872385,
+        0.00043083596392534673,
+        0.0004246738099027425,
+        0.0004184974532108754,
+        0.0004127015999983996,
+        0.00040706252912059426,
+        0.00040139962220564485,
+        0.0003959437308367342,
+        0.00039050288614816964,
+        0.00038532965118065476,
+        0.0003798801626544446,
+        0.0003751731710508466,
+        0.00037005855119787157,
+        0.00036528173950500786,
+        0.0003605383972171694,
+        0.000355874071829021,
+        0.0003513577685225755,
+        0.00034693724592216313,
+        0.0003426956245675683,
+        0.0003383152943570167,
+        0.00033416954101994634,
+        0.00033000617986544967,
+        0.00032597812241874635,
+        0.0003220056532882154,
+        0.0003180499479640275,
+        0.00031443635816685855,
+        0.00031072046840563416,
+        0.0003071963437832892,
+        0.000303468550555408,
+        0.0002998629061039537,
+        0.0002964016457553953,
+        0.0002931556955445558,
+        0.0002898170496337116,
+        0.00028654138441197574,
+        0.00028334950911812484,
+        0.0002802621165756136,
+        0.0002772117732092738
+      ],
+      "train_exact": 15,
+      "weight": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-00-path.pt",
+      "weight_sha256": "4ccdbf5c64b48dac1b88e80fdad22ca1a8e566cd90892085d2cd865996ca7506"
+    },
+    {
+      "held": "continuation-00",
+      "arm": "cover",
+      "train": [
+        [
+          "straight-00",
+          "positive"
+        ],
+        [
+          "straight-00",
+          "mixed"
+        ],
+        [
+          "straight-00",
+          "negative"
+        ],
+        [
+          "straight-02",
+          "positive"
+        ],
+        [
+          "straight-02",
+          "mixed"
+        ],
+        [
+          "straight-02",
+          "negative"
+        ],
+        [
+          "train-27",
+          "positive"
+        ],
+        [
+          "train-27",
+          "retreat"
+        ],
+        [
+          "train-27",
+          "counterflow"
+        ],
+        [
+          "train-15",
+          "positive"
+        ],
+        [
+          "train-15",
+          "retreat"
+        ],
+        [
+          "train-15",
+          "counterflow"
+        ],
+        [
+          "continuation-02",
+          "negative"
+        ],
+        [
+          "continuation-02",
+          "positive"
+        ],
+        [
+          "continuation-02",
+          "counterflow"
+        ]
+      ],
+      "steps": 240,
+      "losses": [
+        4.198790073394775,
+        4.0675201416015625,
+        3.8547146320343018,
+        3.4834039211273193,
+        2.948493003845215,
+        2.322532892227173,
+        1.7317122220993042,
+        1.2877917289733887,
+        1.023201823234558,
+        0.8815996646881104,
+        0.79449063539505,
+        0.7306678891181946,
+        0.6776536703109741,
+        0.6211877465248108,
+        0.5532206296920776,
+        0.4821658134460449,
+        0.4061335325241089,
+        0.3333081603050232,
+        0.27231547236442566,
+        0.22199758887290955,
+        0.1818079799413681,
+        0.15369313955307007,
+        0.1327413022518158,
+        0.1149037703871727,
+        0.10095622390508652,
+        0.08711090683937073,
+        0.07455088943243027,
+        0.05979614704847336,
+        0.0440012626349926,
+        0.02992655523121357,
+        0.01865946501493454,
+        0.01109924353659153,
+        0.005928548518568277,
+        0.003252156777307391,
+        0.0017181397415697575,
+        0.0008290609112009406,
+        0.0003855387622024864,
+        0.00018920899310614914,
+        0.00010681153071345761,
+        6.408691842807457e-05,
+        4.069010537932627e-05,
+        2.848307485692203e-05,
+        2.3396811229758896e-05,
+        1.7293295968556777e-05,
+        1.627604251552839e-05,
+        1.3224284884927329e-05,
+        1.1189778888365254e-05,
+        1.3224284884927329e-05,
+        1.2207032341393642e-05,
+        1.4241537428461015e-05,
+        1.2207032341393642e-05,
+        1.4241537428461015e-05,
+        1.4241537428461015e-05,
+        1.627604251552839e-05,
+        1.627604251552839e-05,
+        1.627604251552839e-05,
+        1.627604251552839e-05,
+        1.627604251552839e-05,
+        1.627604251552839e-05,
+        1.627604251552839e-05,
+        1.627604251552839e-05,
+        1.2207032341393642e-05,
+        1.2207032341393642e-05,
+        1.2207032341393642e-05,
+        1.0172526344831567e-05,
+        1.0172526344831567e-05,
+        1.0172526344831567e-05,
+        8.138021257764194e-06,
+        8.138021257764194e-06,
+        8.138021257764194e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        2.0345053144410485e-06,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "train_exact": 15,
+      "weight": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-00-cover.pt",
+      "weight_sha256": "25068d8deb988fde9cd87c3fc6e6a41bd7e19cf17bfb173d1f915a29bf33067d"
+    },
+    {
+      "held": "continuation-02",
+      "arm": "path",
+      "train": [
+        [
+          "straight-00",
+          "positive"
+        ],
+        [
+          "straight-00",
+          "mixed"
+        ],
+        [
+          "straight-00",
+          "negative"
+        ],
+        [
+          "straight-02",
+          "positive"
+        ],
+        [
+          "straight-02",
+          "mixed"
+        ],
+        [
+          "straight-02",
+          "negative"
+        ],
+        [
+          "train-27",
+          "positive"
+        ],
+        [
+          "train-27",
+          "retreat"
+        ],
+        [
+          "train-27",
+          "counterflow"
+        ],
+        [
+          "train-15",
+          "positive"
+        ],
+        [
+          "train-15",
+          "retreat"
+        ],
+        [
+          "train-15",
+          "counterflow"
+        ],
+        [
+          "continuation-00",
+          "negative"
+        ],
+        [
+          "continuation-00",
+          "positive"
+        ],
+        [
+          "continuation-00",
+          "counterflow"
+        ]
+      ],
+      "steps": 240,
+      "losses": [
+        0.6954014301300049,
+        0.6917060613632202,
+        0.687805712223053,
+        0.6828733086585999,
+        0.6806977987289429,
+        0.6752808690071106,
+        0.6683035492897034,
+        0.6614843010902405,
+        0.6495132446289062,
+        0.631596028804779,
+        0.613982081413269,
+        0.5892587304115295,
+        0.5666594505310059,
+        0.5458130240440369,
+        0.5183134078979492,
+        0.49102646112442017,
+        0.4717375636100769,
+        0.484666645526886,
+        0.46685877442359924,
+        0.4106515347957611,
+        0.4400172233581543,
+        0.3766539394855499,
+        0.40417617559432983,
+        0.3496411442756653,
+        0.37743330001831055,
+        0.3231737017631531,
+        0.340965211391449,
+        0.2962185740470886,
+        0.30979856848716736,
+        0.28188401460647583,
+        0.2715309262275696,
+        0.2665961980819702,
+        0.23593351244926453,
+        0.24588194489479065,
+        0.2150828093290329,
+        0.224428191781044,
+        0.2191491276025772,
+        0.19199661910533905,
+        0.22002474963665009,
+        0.17577171325683594,
+        0.18456612527370453,
+        0.1743936985731125,
+        0.15284523367881775,
+        0.15258599817752838,
+        0.14811156690120697,
+        0.13526542484760284,
+        0.12528018653392792,
+        0.12598055601119995,
+        0.1262633353471756,
+        0.10652971267700195,
+        0.09990447759628296,
+        0.10367711633443832,
+        0.09183676540851593,
+        0.0801195502281189,
+        0.0738944411277771,
+        0.07201734930276871,
+        0.06696554273366928,
+        0.0573183074593544,
+        0.05595394968986511,
+        0.05366076901555061,
+        0.0450434535741806,
+        0.04568132013082504,
+        0.04209151118993759,
+        0.03662226349115372,
+        0.03770393878221512,
+        0.031171411275863647,
+        0.03058445081114769,
+        0.02737869881093502,
+        0.02524973824620247,
+        0.02419092506170273,
+        0.02159440703690052,
+        0.021074306219816208,
+        0.018438374623656273,
+        0.018047811463475227,
+        0.016070660203695297,
+        0.015617657452821732,
+        0.013983079232275486,
+        0.013460453599691391,
+        0.012333226390182972,
+        0.011645765043795109,
+        0.010882498696446419,
+        0.010085678659379482,
+        0.00960704404860735,
+        0.008731280453503132,
+        0.008433769457042217,
+        0.007645292207598686,
+        0.007307843770831823,
+        0.006759751588106155,
+        0.006271715275943279,
+        0.0059444778598845005,
+        0.005416215863078833,
+        0.005149235017597675,
+        0.004752595443278551,
+        0.0044402191415429115,
+        0.004206542856991291,
+        0.0038677402772009373,
+        0.0036629640962928534,
+        0.0034271939657628536,
+        0.003182067070156336,
+        0.0030235089361667633,
+        0.002818184206262231,
+        0.0026425691321492195,
+        0.0025088952388614416,
+        0.002345958026126027,
+        0.002203119918704033,
+        0.0020968380849808455,
+        0.0019715637899935246,
+        0.0018603226635605097,
+        0.0017727575032040477,
+        0.0016776288393884897,
+        0.0015863022999837995,
+        0.0015162910567596555,
+        0.0014453851617872715,
+        0.0013719518901780248,
+        0.0013119021896272898,
+        0.0012567689409479499,
+        0.0011999699054285884,
+        0.0011463066330179572,
+        0.001100734923966229,
+        0.001057589310221374,
+        0.0010139774531126022,
+        0.0009730659076012671,
+        0.0009379444527439773,
+        0.0009033424430526793,
+        0.0008698743768036366,
+        0.0008391455048695207,
+        0.0008111379574984312,
+        0.0007844623760320246,
+        0.0007569354493170977,
+        0.0007323567406274378,
+        0.000710581720340997,
+        0.000688658095896244,
+        0.0006672933814115822,
+        0.0006477399147115648,
+        0.0006294046179391444,
+        0.0006122160120867193,
+        0.0005954286898486316,
+        0.0005790605209767818,
+        0.0005644743796437979,
+        0.0005504851578734815,
+        0.000536727427970618,
+        0.0005234177224338055,
+        0.0005109104095026851,
+        0.0004986092681065202,
+        0.00048713834257796407,
+        0.0004763415199704468,
+        0.0004652487114071846,
+        0.00045551088987849653,
+        0.0004457290342543274,
+        0.00043657401693053544,
+        0.00042731917346827686,
+        0.00041841191705316305,
+        0.00041016846080310643,
+        0.0004020968044642359,
+        0.0003943929623346776,
+        0.0003868726489599794,
+        0.0003795384836848825,
+        0.0003723512636497617,
+        0.0003657904453575611,
+        0.00035928015131503344,
+        0.0003530890098772943,
+        0.0003468755166977644,
+        0.0003408839402254671,
+        0.00033509632339701056,
+        0.00032959762029349804,
+        0.00032408061088062823,
+        0.00031905341893434525,
+        0.0003137833555229008,
+        0.00030891760252416134,
+        0.0003040872106794268,
+        0.00029933947371318936,
+        0.0002949741610791534,
+        0.00029026338597759604,
+        0.00028614100301638246,
+        0.00028181311790831387,
+        0.00027769655571319163,
+        0.0002735529560595751,
+        0.00026997795794159174,
+        0.0002659629099071026,
+        0.00026232749223709106,
+        0.0002586795890238136,
+        0.00025496448506601155,
+        0.00025156521587632596,
+        0.0002482494746800512,
+        0.0002449415624141693,
+        0.00024162857152987272,
+        0.00023860576038714498,
+        0.00023549230536445975,
+        0.00023239261645358056,
+        0.0002294513105880469,
+        0.00022651173640042543,
+        0.000223643277422525,
+        0.00022102895309217274,
+        0.0002182678581448272,
+        0.00021548278164118528,
+        0.00021295275655575097,
+        0.00021036808902863413,
+        0.00020798738114535809,
+        0.00020547499298118055,
+        0.00020323194621596485,
+        0.00020076801592949778,
+        0.00019838336447719485,
+        0.00019625501590780914,
+        0.00019392503600101918,
+        0.00019178185903001577,
+        0.000189556521945633,
+        0.00018744301632978022,
+        0.00018547227955423295,
+        0.00018333399202674627,
+        0.00018142252520192415,
+        0.0001795050484361127,
+        0.0001774840784491971,
+        0.00017565625603310764,
+        0.00017376674804836512,
+        0.0001719792780932039,
+        0.00017013371689245105,
+        0.00016837951261550188,
+        0.00016659704851917922,
+        0.00016484713705722243,
+        0.00016315474931616336,
+        0.0001614301436347887,
+        0.0001598190574441105,
+        0.00015830776828806847,
+        0.00015657414041925222,
+        0.0001550330634927377,
+        0.00015349707973655313,
+        0.00015198673645500094,
+        0.0001505100808572024,
+        0.00014894708874635398,
+        0.00014757255848962814,
+        0.00014610137441195548,
+        0.00014467674191109836,
+        0.00014335451123770326,
+        0.00014195096446201205,
+        0.0001406277879141271,
+        0.0001391910482198,
+        0.0001378898450639099,
+        0.00013670585758518428,
+        0.00013535948528442532,
+        0.00013408251106739044
+      ],
+      "train_exact": 15,
+      "weight": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-02-path.pt",
+      "weight_sha256": "b34520bab501566920eabb025fd21bae119fc1c6e518a07ba28f1fba00f57457"
+    },
+    {
+      "held": "continuation-02",
+      "arm": "cover",
+      "train": [
+        [
+          "straight-00",
+          "positive"
+        ],
+        [
+          "straight-00",
+          "mixed"
+        ],
+        [
+          "straight-00",
+          "negative"
+        ],
+        [
+          "straight-02",
+          "positive"
+        ],
+        [
+          "straight-02",
+          "mixed"
+        ],
+        [
+          "straight-02",
+          "negative"
+        ],
+        [
+          "train-27",
+          "positive"
+        ],
+        [
+          "train-27",
+          "retreat"
+        ],
+        [
+          "train-27",
+          "counterflow"
+        ],
+        [
+          "train-15",
+          "positive"
+        ],
+        [
+          "train-15",
+          "retreat"
+        ],
+        [
+          "train-15",
+          "counterflow"
+        ],
+        [
+          "continuation-00",
+          "negative"
+        ],
+        [
+          "continuation-00",
+          "positive"
+        ],
+        [
+          "continuation-00",
+          "counterflow"
+        ]
+      ],
+      "steps": 240,
+      "losses": [
+        4.134812831878662,
+        4.008166790008545,
+        3.8010199069976807,
+        3.440504789352417,
+        2.924996852874756,
+        2.3308355808258057,
+        1.7825038433074951,
+        1.383296251296997,
+        1.1560255289077759,
+        1.0412452220916748,
+        0.9718847274780273,
+        0.9195852279663086,
+        0.8627674579620361,
+        0.8011255264282227,
+        0.7295377254486084,
+        0.6471354365348816,
+        0.5540148615837097,
+        0.4607223868370056,
+        0.3695839047431946,
+        0.28269094228744507,
+        0.20450924336910248,
+        0.13939565420150757,
+        0.09245148301124573,
+        0.06400807946920395,
+        0.04600677639245987,
+        0.03300578147172928,
+        0.02336069941520691,
+        0.01621246337890625,
+        0.010964457876980305,
+        0.007285563740879297,
+        0.004730733577162027,
+        0.0030685425736010075,
+        0.0020273844711482525,
+        0.0013585409615188837,
+        0.0009328206651844084,
+        0.0006469726795330644,
+        0.0004587809380609542,
+        0.00033162435283884406,
+        0.00024210613628383726,
+        0.00018107098003383726,
+        0.0001373291015625,
+        0.00010681153071345761,
+        8.341472130268812e-05,
+        6.510417006211355e-05,
+        5.39143911737483e-05,
+        4.374186391942203e-05,
+        3.560384357115254e-05,
+        3.0517578125e-05,
+        2.6448569769854657e-05,
+        2.0345052689663135e-05,
+        1.831054760259576e-05,
+        1.52587890625e-05,
+        1.4241537428461015e-05,
+        1.3224284884927329e-05,
+        1.1189778888365254e-05,
+        1.0172526344831567e-05,
+        1.0172526344831567e-05,
+        1.0172526344831567e-05,
+        8.138021257764194e-06,
+        8.138021257764194e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        6.103516170696821e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06,
+        4.069010628882097e-06
+      ],
+      "train_exact": 15,
+      "weight": "pipeline/passage/experiment/transfer_feasibility/output/structured-run-paths-v1/continuation-02-cover.pt",
+      "weight_sha256": "24931a0d4a466e68fe432ae4bdbb40e3a9a81983c0585bc06b95b23b8275a4d5"
+    }
+  ],
+  "support": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "runs": 4,
+      "paths": 8,
+      "covers": 7,
+      "complete": 2,
+      "mixed": 2,
+      "fragments": 4
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "runs": 3,
+      "paths": 5,
+      "covers": 3,
+      "complete": 2,
+      "mixed": 1,
+      "fragments": 2
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "runs": 2,
+      "paths": 2,
+      "covers": 1,
+      "complete": 2,
+      "mixed": 0,
+      "fragments": 0
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "runs": 4,
+      "paths": 7,
+      "covers": 5,
+      "complete": 2,
+      "mixed": 1,
+      "fragments": 4
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "runs": 4,
+      "paths": 8,
+      "covers": 7,
+      "complete": 2,
+      "mixed": 2,
+      "fragments": 4
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "runs": 3,
+      "paths": 4,
+      "covers": 2,
+      "complete": 2,
+      "mixed": 0,
+      "fragments": 2
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "runs": 8,
+      "paths": 55,
+      "covers": 435,
+      "complete": 2,
+      "mixed": 31,
+      "fragments": 22
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "runs": 8,
+      "paths": 55,
+      "covers": 435,
+      "complete": 2,
+      "mixed": 31,
+      "fragments": 22
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "runs": 8,
+      "paths": 55,
+      "covers": 435,
+      "complete": 2,
+      "mixed": 31,
+      "fragments": 22
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "runs": 9,
+      "paths": 99,
+      "covers": 3622,
+      "complete": 2,
+      "mixed": 56,
+      "fragments": 41
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "runs": 8,
+      "paths": 49,
+      "covers": 476,
+      "complete": 2,
+      "mixed": 25,
+      "fragments": 22
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "runs": 9,
+      "paths": 85,
+      "covers": 1839,
+      "complete": 2,
+      "mixed": 49,
+      "fragments": 34
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "runs": 6,
+      "paths": 23,
+      "covers": 60,
+      "complete": 3,
+      "mixed": 12,
+      "fragments": 8
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "runs": 10,
+      "paths": 108,
+      "covers": 7432,
+      "complete": 3,
+      "mixed": 75,
+      "fragments": 30
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "runs": 6,
+      "paths": 14,
+      "covers": 27,
+      "complete": 3,
+      "mixed": 5,
+      "fragments": 6
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "runs": 6,
+      "paths": 18,
+      "covers": 27,
+      "complete": 3,
+      "mixed": 7,
+      "fragments": 8
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "runs": 8,
+      "paths": 34,
+      "covers": 255,
+      "complete": 3,
+      "mixed": 13,
+      "fragments": 18
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "runs": 10,
+      "paths": 133,
+      "covers": 5017,
+      "complete": 3,
+      "mixed": 64,
+      "fragments": 66
+    }
+  ],
+  "limits": "Canonical admission and local run construction remain privileged; non-dense fragments are derived from correct owner membership, not independent anonymous tracks. No raw optical flow or appearance identity; run summaries compress intra-run evidence. Complete cover retains singleton resources but does not test unused raw detections. Consumed synthetic only; genuine returns, continuous negatives, independent settled P065 comparison not qualified."
+}

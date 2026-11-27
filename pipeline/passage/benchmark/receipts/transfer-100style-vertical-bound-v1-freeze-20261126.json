@@ -1,0 +1,27 @@
+{
+  "kind": "passage_100style_vertical_bound_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_vertical_bound.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-vertical-bound-v1/result.json",
+  "parent": "pipeline/passage/benchmark/receipts/transfer-100style-material-contact-v1-result-20261126.json",
+  "capture": "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/turn-Neutral_TR1.npz",
+  "scope": "Consumed first fixed Neutral_TR1 crop only, exact material cache, no correction applied.",
+  "target": "Determine whether any time-varying whole-body vertical translation can satisfy the unchanged geometric support gate. Original landmarks retain ball motion but retarget geometry changes height. Real target pool 17 duplicate/wrong-direction FP and 12 close FN; recovery unknown.",
+  "method": "Replay cached parent. At every native tick choose the independent minimum floor-safe translation -0.01 minus mesh minimum. Any feasible translation is pointwise greater or equal; near-ground memberships can only shrink and XY speeds are invariant. Evaluate unchanged any-foot shared-material gate on this optimistic bound once. Report minimum correction range, velocity and acceleration as diagnostics, not a candidate.",
+  "gate": "Exact parent replay; unchanged 90% support and continuity and <=6 consecutive missing ticks/intervals, 20mm band, .2m/s speed. Failure rules out all vertical translations for this crop. Pass establishes geometric capacity only; no smoothness, gait or transfer claim. On pass evaluate a source-conditioned fixed correction on distinct development and reserved motion, retaining full contact and body-clearance gates. On fail change retarget mechanism or source.",
+  "limits": "No measured force, no actual pose correction or render, no vertical smoothness requirement in upper bound, no counter fit, real score or production change.",
+  "bindings": {
+    "helper_sha256": "ef4017a34f5f52302679b168df499936364816f9acbb8721b32277a3b656d58b",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-100style-material-contact-v1-result-20261126.json": "06acfc53ed6514531080b8e449c3e82f405fc127fb35e9c1ae9f36ac12633921",
+      "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/turn-Neutral_TR1.npz": "716dec504e1f3814a1b4bace18c71d2d2e18ebfcb045a8c99556335d5e9c39bb",
+      "pipeline/passage/benchmark/receipts/transfer-100style-landmark-v1-result-20261126.json": "6c8dca822456de221f78de296bec9d6bd8031afa1909b1f78e920d8bb175de70",
+      "pipeline/passage/benchmark/receipts/transfer-100style-floor-reference-v1-result-20261126.json": "ac1d474b33ec00c0e6b6d396e565540a85a7dfd45ee691fafc638e111c65a86a",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_style_vertical_bound.py": "643820745a86e5832ccb44207191e42559d77c0a5791362f4ae59d2f3a2cff76"
+    }
+  },
+  "revision": "793895930a50d553608245c66362e677835bb2f2"
+}

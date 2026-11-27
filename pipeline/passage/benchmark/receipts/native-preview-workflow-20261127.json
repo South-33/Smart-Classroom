@@ -1,0 +1,84 @@
+{
+  "kind": "passage_native_preview_workflow_trial",
+  "date": "2026-11-27",
+  "decision": "adopt_direct_native_body_geometry_preview",
+  "scope": "Three previously numerically passing consumed controls, not new scientific qualification. Exact cache replay, native30Hz, original SOMA USD topology, no retargeting or inference.",
+  "reason": "Prior numerical gates had no direct native body visual evidence. Export audited float32 coordinates once, render exact vertex order with fixed full and floor-side cameras, and losslessly compose every paired frame with native index. Eliminates rig conversion and sparse montage-only inspection; no manual camera tracking or source interpolation. Representative trial covers straight58, moving retreat58, occupied343 ticks, original18056 vertices and18054 faces. All918 source PNG hashes checked and459 paired frames decoded exactly. Full body bounding-box margins remain positive. All video files below100MB.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-motionbricks-raw-probe-v1-result-20261127.json": "503af40e2c82693c36d8ec8f5d4efdc49a53c23b25e4a4ac2e6d55126484898f",
+    "pipeline/passage/benchmark/receipts/transfer-motionbricks-endpoint-v1-result-20261127.json": "c8f14d414b96bb554f45872102e80ce7798df6e06d6afdb05537ac369f62baf5",
+    "pipeline/passage/benchmark/receipts/transfer-motionbricks-chain-v1-result-20261127.json": "50676ff8ca0e94369f4c7fe2a46d52f749bf6196a40dd425df4d02a0121ebedf",
+    "pipeline/passage/benchmark/receipts/transfer-motionbricks-context-v1-result-20261127.json": "c7c5fdca68abe8d10e967e8a4ba43278605bb8c973808fcb7a1ac3fcda648776",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_base_skel_minimal_no_root.usd": "4ab93d78a0f1c06d3bcbedee5ceebb5d9d5b002fd0a88638e9399ed80b61871d",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/straight.npy": "4107c56342043d9b2e1ee05b85abe3685ee6eaf55ddd158f5009c4effaed58eb",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/straight/paired.mp4": "e3ef4a33afccce936ea23c326746b37d13199900d5616c8cce0f796cb371c5a4",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/straight/render.json": "da084dcd144ea0d92858cc196675fcbc7bb588b88d01d71b4ba264e23f44ce7d",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/retreat.npy": "ec9347569ae3a90ef7b67d9ae5fe2004fff072ad777dfc5f975b3b058115abd5",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/retreat/paired.mp4": "19156dfa6389df938ae9dff6189cdfd8d83cff8977cc961f3880522334e27d4a",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/retreat/render.json": "28257d7a97df5e124e4ce9502b41956090916d64a278d39556a3e290c2ce0cef",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied.npy": "024f186c11128bae6b7e2d28dff313faa3ff6f18f3a0b3e7207cf1e7dd8e6d4d",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied/paired.mp4": "08f9730569fcecca1278bb28ee2dc230ca6527d8034ee97bdb9877342ca321d2",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied/render.json": "8511f88fa55a0b342fa181d05d34545560703285f485c085c058ea9349c1bae8",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/geometry.json": "390f885800e31e014f659a5703203cc8b1eb5eb238b80e02add8b119f46ecaa0",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/media.json": "42526e31a6e24a6cc7124133521525958e3dc3754c0451cabda9fc4c1b2973d6",
+    "pipeline/passage/experiment/contact_stepping/native_preview.py": "a510d875b89e43b167cf65d5e0a8139e30e6af2800568785618f7cbf4e3103be",
+    "pipeline/passage/experiment/contact_stepping/native_preview_blender.py": "0c643c5d4e39eca0e1850831c650793737b62b6d52a972951b3cf9d6d24685a4",
+    "pipeline/passage/experiment/contact_stepping/test_native_preview.py": "2d3c54ec5b7a33fc2580596d5d9916bcd4a034c729da0a6ec9d80abcefa22c4b"
+  },
+  "measurements": {
+    "cases": [
+      {
+        "key": "straight",
+        "native_ticks": 58,
+        "render_seconds": 7.326663100015139,
+        "clip_bytes": 5230985,
+        "min_full_margin": 0.05185554176568985,
+        "max_float32_error_m": 8.899800419849582e-08,
+        "clip": "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/straight/paired.mp4",
+        "clip_sha256": "e3ef4a33afccce936ea23c326746b37d13199900d5616c8cce0f796cb371c5a4",
+        "pixel_parity": true
+      },
+      {
+        "key": "retreat",
+        "native_ticks": 58,
+        "render_seconds": 7.998579699982656,
+        "clip_bytes": 5370963,
+        "min_full_margin": 0.09314064681529999,
+        "max_float32_error_m": 8.496356515995897e-08,
+        "clip": "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/retreat/paired.mp4",
+        "clip_sha256": "19156dfa6389df938ae9dff6189cdfd8d83cff8977cc961f3880522334e27d4a",
+        "pixel_parity": true
+      },
+      {
+        "key": "occupied",
+        "native_ticks": 343,
+        "render_seconds": 43.20728620002046,
+        "clip_bytes": 14857635,
+        "min_full_margin": 0.09924975037574768,
+        "max_float32_error_m": 7.24100727216949e-08,
+        "clip": "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied/paired.mp4",
+        "clip_sha256": "08f9730569fcecca1278bb28ee2dc230ca6527d8034ee97bdb9877342ca321d2",
+        "pixel_parity": true
+      }
+    ],
+    "preparation_seconds": 4.912925800017547,
+    "render_seconds": 58.53252900001826,
+    "packaging_seconds": 10.651671100000385,
+    "total_measured_stage_seconds": 74.09712590003619,
+    "total_native_ticks": 459,
+    "source_pngs": 918,
+    "paired_video_bytes": 25459583,
+    "geometry_bytes": 99452832,
+    "focused_tests": 1
+  },
+  "visual_spotcheck": [
+    "retreat/full-0028.png",
+    "retreat/feet-0028.png",
+    "straight/full-0028.png",
+    "occupied/feet-0171.png"
+  ],
+  "preflight_issues": "Blender bundled Python lacks Shapely from audit dependency; use renderer-neutral vertex export rather than duplicate skinning or install extra packages. Initial empty-scene render lacked a World; create it explicitly, retry successful.",
+  "limits": "No controlled comparison to prior renderer wall time; measured stage time excludes process launch, initial errors, and independent review. Source preview is not full installed classroom rendering, masks or gait acceptance. Floor-side view can self-occlude a foot and intentionally crops upper body; floor plane can hide below-ground vertices so use unchanged numerical gates. Full body mesh is an untextured native mannequin; apparent straight pose has extended arms in sampled frame, natural motion not established. No counter training, real scoring or production changes.",
+  "next_action": "Review exact paired videos independently for gait and source visual plausibility before installed-view rendering. Reuse export_geometry and worker/package on future validated local native poses via same geometry manifest; current preparation command replays these three specific receipt-bound controls. Preserve source-native timing, room clearance, correct installed cameras and independent source gates. Reject visual failures without admitting to training."
+}

@@ -1,0 +1,123 @@
+{
+  "kind": "passage_native_review_packaging_workflow",
+  "date": "2026-11-27",
+  "decision": "adopt_direct_native_paired_review_packaging_with_endpoint_holds",
+  "reason": "The native preview owner can now compose review-ready videos directly from exact source renders, at quarter speed with explicit endpoint holds, no intermediate native-rate video or additional retime step required. On previously reviewed retreat and occupied controls all401 source frames match historical decoded hashes; 433 total video frames verified. The independently reviewed retreat now explicitly reports source F0..57 instead of F3..56, same rejection decision, so no additional boundary inspection needed for reported extent on this trial. The paired floor and body views remain unchanged. Standing control packaging only; no repeated review. No new source admission.",
+  "next_action": "For future native previews use native_preview --package GEOMETRY.json --review-output NEW_FOLDER [--case KEY] after render, with prompt specifying quarter-speed playback and labeled endpoint holds. Bind media manifest and video to independent_video review; require explicit source range and no material view limits for acceptance. Default native-rate packaging retained when needed.",
+  "cases": [
+    {
+      "key": "retreat",
+      "source_frames": 58,
+      "review_frames": 74,
+      "playback_fps": 7.5,
+      "endpoint_hold_frames_each": 8,
+      "video_bytes": 5377936,
+      "packaging_seconds": 2.9360964000225067,
+      "source_frame_hash_parity": true,
+      "decoded_review_pixel_parity": true
+    },
+    {
+      "key": "occupied",
+      "source_frames": 343,
+      "review_frames": 359,
+      "playback_fps": 7.5,
+      "endpoint_hold_frames_each": 8,
+      "video_bytes": 14865284,
+      "packaging_seconds": 14.646258099994157,
+      "source_frame_hash_parity": true,
+      "decoded_review_pixel_parity": true
+    }
+  ],
+  "review": {
+    "previous": {
+      "decision": "reject",
+      "defects": [
+        {
+          "first_frame": 3,
+          "last_frame": 56,
+          "observation": "Abnormal arm pose and upper body motion: both arms remain rigidly locked in an abducted, elbow-bent posture with fixed hands and zero natural arm swing, relaxation, or secondary balance movement relative to the torso throughout the 180-degree turn.",
+          "severity": "clear"
+        }
+      ],
+      "first_frame_seen": 3,
+      "foot_contact": "plausible",
+      "gait_plausibility": "plausible",
+      "last_frame_seen": 56,
+      "motion_description": "Synthetic mannequin in a continuous crouch performs a two-step 180-degree turn from facing forward-right to facing away from the camera.",
+      "reason": "Clear unnatural upper body motion: the arms and hands remain completely frozen in a rigid, unnatural abducted posture with no dynamic movement or relaxation across the entire turn (F0003 to F0056).",
+      "reviewed_full_clip": true,
+      "upper_body_motion": "implausible",
+      "view_limitations": "Both synchronized views provide clear, unobstructed observation of the full body and foot-floor contact throughout the clip."
+    },
+    "current": {
+      "decision": "reject",
+      "defects": [
+        {
+          "first_frame": 25,
+          "last_frame": 33,
+          "observation": "Abrupt and unnaturally rapid 180-degree turn with stiff, flaring arm posture lacking natural human torso-arm coordination.",
+          "severity": "clear"
+        },
+        {
+          "first_frame": 25,
+          "last_frame": 40,
+          "observation": "Foot sliding, unnatural pivoting, and skating across the floor during the turn without plausible foot plant or weight transfer.",
+          "severity": "clear"
+        },
+        {
+          "first_frame": 48,
+          "last_frame": 55,
+          "observation": "Abrupt stop into a rigid crouched stance lacking natural deceleration and momentum dampening.",
+          "severity": "clear"
+        }
+      ],
+      "first_frame_seen": 0,
+      "foot_contact": "implausible",
+      "gait_plausibility": "implausible",
+      "last_frame_seen": 57,
+      "motion_description": "The mannequin starts in a crouched stance, initiates an abrupt 180-degree spin between F0025 and F0033 with stiff flaring arms, executes awkward stepping turns, and stops abruptly by F0055 in a hunched position.",
+      "reason": "The motion exhibits clear physical defects including an excessively abrupt spin, foot sliding/skating during turning, unnatural upper body stiffness, and abrupt stopping dynamics that are not credible for ordinary human motion at 30 Hz.",
+      "reviewed_full_clip": true,
+      "upper_body_motion": "implausible",
+      "view_limitations": "None; synchronized full-body and floor-side views provide clear visibility throughout the clip."
+    },
+    "previous_reported_frames": 54,
+    "current_reported_frames": 58,
+    "trace_verified": true,
+    "new_review_seconds": 120.55897939999704
+  },
+  "verification": {
+    "focused_tests": 2,
+    "source_frame_hashes": 401,
+    "decoded_video_frames": 433,
+    "bound_files": 25
+  },
+  "limits": "One actual repeated review, prompt changed as well as endpoint holds; no causal claim about holds alone, no proof of every-frame review or general time savings. Direct packaging times include lossless encoding and verification, not Blender or independent review; historical stream-copy retime already inexpensive. Standing control not re-reviewed. Historical gait rejection unchanged. No production or real data changes.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/native-preview-workflow-20261127.json": "7596865fa78de415df22debf0652e35c412384f463138f9911e9cca518860e96",
+    "pipeline/passage/benchmark/receipts/native-soma-blind-visual-source-screen-20261127.json": "55e90ea714e69b35caa670b04748329914e5b10d0693fa4574de00e0aef74c17",
+    "pipeline/passage/experiment/contact_stepping/native_preview.py": "2bafe3fc18f5f3cc4f2ca3a0e3c5cfc8377f850fc9df8b6f90f364f2a4db16e9",
+    "pipeline/passage/experiment/contact_stepping/test_native_preview.py": "48649607ada4325336da68243877a68c6a5d0b30111e50b5bf465e516d0f37a3",
+    "pipeline/passage/review/independent_video.py": "253eb27391dad544dfc52fba32e8c5e135000b6e45978e074281a4dd9c057e3e",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/geometry.json": "390f885800e31e014f659a5703203cc8b1eb5eb238b80e02add8b119f46ecaa0",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/media.json": "42526e31a6e24a6cc7124133521525958e3dc3754c0451cabda9fc4c1b2973d6",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/retreat/render.json": "28257d7a97df5e124e4ce9502b41956090916d64a278d39556a3e290c2ce0cef",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied/render.json": "8511f88fa55a0b342fa181d05d34545560703285f485c085c058ea9349c1bae8",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/retreat.npy": "ec9347569ae3a90ef7b67d9ae5fe2004fff072ad777dfc5f975b3b058115abd5",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied.npy": "024f186c11128bae6b7e2d28dff313faa3ff6f18f3a0b3e7207cf1e7dd8e6d4d",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-workflow-v1/media.json": "914c73d8bd5799d51588e6dd5b9d60a0358f685bf65e7e8b2e32356680879da5",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-workflow-v1/retreat.mp4": "11ec5f171d9069c19000ae8513420f4b2beb1a3809f88ac58b219b2d437954a9",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/retreat/paired.mp4": "19156dfa6389df938ae9dff6189cdfd8d83cff8977cc961f3880522334e27d4a",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-occupied-workflow-v1/media.json": "50c327440184773c0fce2892beee54b3ecd4917e2af1855bc9a55a60f475b6af",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-occupied-workflow-v1/occupied.mp4": "2d8836043f966c557c57201b5c8f922f0960a95b5f5e6d406dc49cff24eba834",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied/paired.mp4": "08f9730569fcecca1278bb28ee2dc230ca6527d8034ee97bdb9877342ca321d2",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-workflow-v1/review-manifest.json": "0fd63631bca3f273449f4d2f11b2a2ec5ff94dc7b79a3c86678466047db8a213",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/schema.json": "65078d61f8346f772f2538db0ee7530d273f6eed668447edaa2c305d14010cce",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-workflow-v1/independent/case-01/receipt.json": "045e7f62e15475a199d6fc5bf3f7d5c570e36603c0948a34d38ed3316a3e8b5f",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-workflow-v1/independent/case-01/events.ndjson": "36eeb0bf2997362e3bc3eb792f96550febe33785b3ce84c8da5e76a96166ec9b",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-workflow-v1/independent/case-01/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/experiment/contact_stepping/output/native-review-packaging-workflow-v1/independent/case-01/invocation.json": "f5ada34f31b10e93d8fd47a25a61ccc0f2f1a2126d2d0622f5988c679e1d1a81",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-01/receipt.json": "435237fe61a8e07d65acd19d3b769bac8c3c813cb8d7de1e4213371dae79c9ef",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/manifest.json": "666d5e0557fd11eef49e90b6758d3112839a47f743a36155a8a49a0e0ddd298c"
+  }
+}

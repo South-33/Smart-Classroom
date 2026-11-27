@@ -1,0 +1,1127 @@
+{
+  "kind": "passage_motionbricks_position_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_direct_position_aim_as_sufficient",
+  "reason": "All11 cached segments replayed, all4 complete baseline chains exactly match parent. Root transforms, local bone translations, clock and crossing truth retained. Pre-endpoint mean foot discrepancy falls in every request; on return35.60->22.67mm but worst211.79->211.93mm (vertical residual -200.69mm). Cross-return floor -96.695->-69.335mm and continuity106->103/171; retreat -19.686->-18.864mm and92->94/114; straight -6.071->-7.438mm and52->49/57 (contact now fails, speed still fails); occupied -7.419->-9.784mm and342->337/342 passes but worsens. No moving chain rescued. This rejects direct greedy position aiming, not all inverse kinematics or physical contact-aware motion. Preliminary coordinate check included corrected NumPy indexing, no frozen-run error.",
+  "next_action": "Switch away from reconstruction-only corrections of consumed static guides. Use a genuinely moving context and target pose sequence from physically qualified native motion for fixed new requests, preserving source clock and material checks; compare against static context only if independently planned. No guide target/position weight/contact sweep. In parallel qualify the original occupied control and physically qualified straight motion visually in installed views; not independent return population. Consider separate representation/source if motion-aware generation fails. No counter fit until relevant source and held-layout settled synthetic P065 gates pass.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 57,
+    "segments": 11,
+    "unique_request_keys": 11,
+    "case_ticks": 688,
+    "checkpoint_sha256": {
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/approach.json": "a3e46c1069640919a14760c4a1e276da61752355e058c435b808043db3d06ff4",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/cross.json": "ccabd5835ca03c6e265c2f8dc342c24a3ebcf854e4f1b1a32cf76915945c41b7",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/return.json": "4bfa790ebc9a24101c839b6a7c0137fce8d610cffd5a411f5154e5e272c69270",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/retreat.json": "fdf61a5d04e0fdee327b5aecdb747ebc44d0699be102500fdc487e97561a646e",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/straight.json": "eab51a86aed80e2f1b6e85b95fa1a5d6f6d3cfa4d16e51e6705bfa7454d066dd",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/occupied-0.json": "f76922423cda7c3cdec9e05581187544fa707864ec74863730df19e2354ed0e1",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/occupied-1.json": "8ae7334e5529ed413b14c6962073911a0c11c17d9f1a0f3b00df3b2799e7ba68",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/occupied-2.json": "8012264d9f27dee2b2c0e4ac840c7341c29d8f0fb2759c3722caec76c70bb661",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/occupied-3.json": "612c2281a79f047dc5bb5f091d4cfe5cd415b1b9c9781046edddfe0db45e603a",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/occupied-4.json": "ea500ef6517d52a4c14c830cd21c1372199768fbc42454e35ce04f88b87f7d01",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/occupied-5.json": "f6e416e9e3d830385251397a9157b10db20b7fb4bfdfcaa8614c0987f6858555",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/cross-return.json": "b874c663c43ac07abf537ae52ac22c03c0dba75d77b8557870b50d5fe3c9596c",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/same-side-retreat.json": "c4fcccd90ad793399ffae20a44704c1249374da1f7a1c29e61e5a67225e325d7",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/straight-control.json": "3ab21263240c823691bd4e379fd75f8e9e5319f78554d674c9e118a3642fe6c8",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/occupied-control.json": "d04d074caf6fcea8013e868d2a76088168bbdbf203cdb26ff994741479e772a7"
+    },
+    "baseline_replays": 4,
+    "pre_freeze_exploratory_position_read": true
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-motionbricks-position-v1-freeze-20261127.json",
+  "freeze_sha256": "24ec176a543ffbab1fc984668ace7c62b24925235a84ed6323d2edbf96709eb7",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-position-v1/result.json",
+  "result_sha256": "30dd185910daee62e98ca2fceed37e1622f4d579f4c9e64ea18949b4e63e255c",
+  "helper_revision": "06ccd44ff124ae56ed56d7a2091df6c5b38ff196",
+  "helper_sha256": "b52f245f3be7399d0d48a3f7620cab312d729c54d34b5bc4655f02a662ef4043",
+  "scope": "Exact 11 consumed static-guide requests, four fixed chains. Preliminary descriptive check on five moving requests established root-ground-relative output positions (mean discrepancy13..26mm). No new inference or source selection.",
+  "raw_decision": "reject_direct_position_aim_as_sufficient",
+  "bound_files": 57,
+  "cases": [
+    {
+      "key": "cross-return",
+      "position": {
+        "ticks": 172,
+        "duration_s": 5.7,
+        "min_mesh_z_m": -0.06933468578333069,
+        "floor_violating_ticks": 13,
+        "worst_floor_tick": 135,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 164,
+              "continuous_intervals": 87,
+              "min_z_m": -0.042982078712710585,
+              "max_lowest_z_m": 0.0571692647448937
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 156,
+              "continuous_intervals": 47,
+              "min_z_m": -0.06933468578333069,
+              "max_lowest_z_m": 0.12765056747666814
+            }
+          },
+          "ticks": 172,
+          "supported_ticks": 170,
+          "continuous_intervals": 103,
+          "longest_unsupported_ticks": 2,
+          "longest_discontinuous_intervals": 33,
+          "passed": false
+        },
+        "max_root_speed_mps": 1.61444369312371,
+        "root_x_extent": [
+          -0.8500076406120666,
+          0.45
+        ],
+        "crossings": [
+          {
+            "time_s": 2.774701249373348,
+            "direction": "entry",
+            "transverse_m": -0.009618113697117483
+          },
+          {
+            "time_s": 4.701687501461537,
+            "direction": "exit",
+            "transverse_m": 0.1248598016471583
+          }
+        ],
+        "settled_sides": [
+          -1,
+          1,
+          -1
+        ],
+        "return_gap_s": 1.9269862520881889,
+        "seams": [
+          {
+            "tick": 57,
+            "max_matrix_error": 1.5543122344752192e-15,
+            "speed_before_mps": 0.02465030929707563,
+            "speed_after_mps": 0.03334853840132394,
+            "velocity_jump_mps": 0.021086121831708562
+          },
+          {
+            "tick": 114,
+            "max_matrix_error": 1.5543122344752192e-15,
+            "speed_before_mps": 0.050886525025617996,
+            "speed_after_mps": 0.033981817261102776,
+            "velocity_jump_mps": 0.0816042133225895
+          }
+        ],
+        "checks": {
+          "floor": false,
+          "contact": false,
+          "speed": true,
+          "events": true,
+          "settled": true,
+          "duration": true,
+          "return_gap": true
+        },
+        "passed": false
+      }
+    },
+    {
+      "key": "same-side-retreat",
+      "position": {
+        "ticks": 115,
+        "duration_s": 3.8,
+        "min_mesh_z_m": -0.0188640488536911,
+        "floor_violating_ticks": 17,
+        "worst_floor_tick": 87,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 115,
+              "continuous_intervals": 70,
+              "min_z_m": -0.01882900047768218,
+              "max_lowest_z_m": 0.015898851459821384
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 115,
+              "continuous_intervals": 40,
+              "min_z_m": -0.0188640488536911,
+              "max_lowest_z_m": 0.005801694205943595
+            }
+          },
+          "ticks": 115,
+          "supported_ticks": 115,
+          "continuous_intervals": 94,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 8,
+          "passed": false
+        },
+        "max_root_speed_mps": 0.7141864994220145,
+        "root_x_extent": [
+          -0.8500076406120666,
+          -0.29999999999999993
+        ],
+        "crossings": [],
+        "settled_sides": [
+          -1
+        ],
+        "return_gap_s": null,
+        "seams": [
+          {
+            "tick": 57,
+            "max_matrix_error": 1.7763568394002505e-15,
+            "speed_before_mps": 0.02465030929707563,
+            "speed_after_mps": 0.023104753697803498,
+            "velocity_jump_mps": 0.04767535956235036
+          }
+        ],
+        "checks": {
+          "floor": false,
+          "contact": false,
+          "speed": true,
+          "events": true,
+          "settled": true,
+          "duration": true,
+          "return_gap": true
+        },
+        "passed": false
+      }
+    },
+    {
+      "key": "straight-control",
+      "position": {
+        "ticks": 58,
+        "duration_s": 1.9,
+        "min_mesh_z_m": -0.007438490122135227,
+        "floor_violating_ticks": 0,
+        "worst_floor_tick": 10,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 45,
+              "continuous_intervals": 36,
+              "min_z_m": -0.005082984535854552,
+              "max_lowest_z_m": 0.10797739446941815
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 47,
+              "continuous_intervals": 38,
+              "min_z_m": -0.007438490122135227,
+              "max_lowest_z_m": 0.27181802138499134
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 54,
+          "continuous_intervals": 49,
+          "longest_unsupported_ticks": 4,
+          "longest_discontinuous_intervals": 7,
+          "passed": false
+        },
+        "max_root_speed_mps": 2.080127804802465,
+        "root_x_extent": [
+          -0.6519086933547729,
+          0.65
+        ],
+        "crossings": [
+          {
+            "time_s": 0.9798983060901251,
+            "direction": "entry",
+            "transverse_m": -0.17219165099865272
+          }
+        ],
+        "settled_sides": [
+          -1,
+          1
+        ],
+        "return_gap_s": null,
+        "seams": [],
+        "checks": {
+          "floor": true,
+          "contact": false,
+          "speed": false,
+          "events": true,
+          "settled": true,
+          "duration": true,
+          "return_gap": true
+        },
+        "passed": false
+      }
+    },
+    {
+      "key": "occupied-control",
+      "position": {
+        "ticks": 343,
+        "duration_s": 11.4,
+        "min_mesh_z_m": -0.009783943565352796,
+        "floor_violating_ticks": 0,
+        "worst_floor_tick": 268,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 343,
+              "continuous_intervals": 342,
+              "min_z_m": -0.009783943565352796,
+              "max_lowest_z_m": -0.00033549242124769407
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 343,
+              "continuous_intervals": 337,
+              "min_z_m": -0.009610608192010263,
+              "max_lowest_z_m": -0.00029747260731612503
+            }
+          },
+          "ticks": 343,
+          "supported_ticks": 343,
+          "continuous_intervals": 337,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        },
+        "max_root_speed_mps": 0.015792685418402123,
+        "root_x_extent": [
+          -0.6511594813819322,
+          -0.6482717953001353
+        ],
+        "crossings": [],
+        "settled_sides": [
+          -1
+        ],
+        "return_gap_s": null,
+        "seams": [
+          {
+            "tick": 57,
+            "max_matrix_error": 1.6653345369377348e-15,
+            "speed_before_mps": 0.003508578382541923,
+            "speed_after_mps": 0.012915572562555735,
+            "velocity_jump_mps": 0.016423753268714262
+          },
+          {
+            "tick": 114,
+            "max_matrix_error": 1.6466693601585505e-15,
+            "speed_before_mps": 0.008939021209437622,
+            "speed_after_mps": 0.01579268541840203,
+            "velocity_jump_mps": 0.021469282151471265
+          },
+          {
+            "tick": 171,
+            "max_matrix_error": 1.9012569296705806e-15,
+            "speed_before_mps": 0.0035085783825421933,
+            "speed_after_mps": 0.01467749641231729,
+            "velocity_jump_mps": 0.01815445771939386
+          },
+          {
+            "tick": 228,
+            "max_matrix_error": 1.7763568394002505e-15,
+            "speed_before_mps": 0.007500478162281284,
+            "speed_after_mps": 0.014141167381137036,
+            "velocity_jump_mps": 0.01981664284467557
+          },
+          {
+            "tick": 285,
+            "max_matrix_error": 2.192690473634684e-15,
+            "speed_before_mps": 0.001437454031810026,
+            "speed_after_mps": 0.014677496412317375,
+            "velocity_jump_mps": 0.015529154826794286
+          }
+        ],
+        "checks": {
+          "floor": true,
+          "contact": true,
+          "speed": true,
+          "events": true,
+          "settled": true,
+          "duration": true,
+          "return_gap": true
+        },
+        "passed": true
+      }
+    }
+  ],
+  "segments": [
+    {
+      "key": "approach",
+      "raw_error": {
+        "mean_m": 0.012535175728969618,
+        "foot_mean_m": 0.012627619338312055,
+        "foot_max_m": 0.025725409174910157,
+        "foot_vertical_min_m": -0.021033551437355996
+      },
+      "position_error": {
+        "mean_m": 0.011148290044228714,
+        "foot_mean_m": 0.00530666571288985,
+        "foot_max_m": 0.01710147805792361,
+        "foot_vertical_min_m": -0.01655145031558175
+      },
+      "baseline": {
+        "floor_min_m": -0.009169547426292389,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 27,
+              "min_z_m": -0.009169547426292389,
+              "max_lowest_z_m": 0.002973554702645282
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 8,
+              "min_z_m": -0.009112953667975036,
+              "max_lowest_z_m": 0.002122825947914216
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 35,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 7,
+          "passed": false
+        }
+      },
+      "position": {
+        "floor_min_m": -0.013505167004067896,
+        "floor_bad_ticks": 4,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 30,
+              "min_z_m": -0.013505167004067896,
+              "max_lowest_z_m": 0.005882574460848878
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 10,
+              "min_z_m": -0.0065126520017126195,
+              "max_lowest_z_m": 0.004120535402685151
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 38,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 8,
+          "passed": false
+        }
+      }
+    },
+    {
+      "key": "cross",
+      "raw_error": {
+        "mean_m": 0.01272720285248768,
+        "foot_mean_m": 0.015380086737669304,
+        "foot_max_m": 0.03763632129232071,
+        "foot_vertical_min_m": -0.03251026929884032
+      },
+      "position_error": {
+        "mean_m": 0.01127269730701318,
+        "foot_mean_m": 0.00688066843433567,
+        "foot_max_m": 0.030720052326691654,
+        "foot_vertical_min_m": -0.022294269890708762
+      },
+      "baseline": {
+        "floor_min_m": -0.021406296730381195,
+        "floor_bad_ticks": 10,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 19,
+              "min_z_m": -0.021406296730381195,
+              "max_lowest_z_m": 0.0012937470386362691
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 13,
+              "min_z_m": -0.008340863542321693,
+              "max_lowest_z_m": 0.008983033082683037
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 24,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 33,
+          "passed": false
+        }
+      },
+      "position": {
+        "floor_min_m": -0.006649194947399599,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 19,
+              "min_z_m": -0.006649194947399599,
+              "max_lowest_z_m": 0.014159539756246325
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 9,
+              "min_z_m": -0.0024080924297925797,
+              "max_lowest_z_m": 0.012680521103750234
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 22,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 33,
+          "passed": false
+        }
+      }
+    },
+    {
+      "key": "return",
+      "raw_error": {
+        "mean_m": 0.024718995592195276,
+        "foot_mean_m": 0.03560301679714397,
+        "foot_max_m": 0.21178732339214174,
+        "foot_vertical_min_m": -0.2013233087086444
+      },
+      "position_error": {
+        "mean_m": 0.022287834535621515,
+        "foot_mean_m": 0.022670845772221893,
+        "foot_max_m": 0.21192817288999516,
+        "foot_vertical_min_m": -0.2006866561124508
+      },
+      "baseline": {
+        "floor_min_m": -0.09669474389789173,
+        "floor_bad_ticks": 7,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 52,
+              "continuous_intervals": 41,
+              "min_z_m": -0.04303939943640201,
+              "max_lowest_z_m": 0.07076064260802643
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 45,
+              "continuous_intervals": 33,
+              "min_z_m": -0.09669474389789173,
+              "max_lowest_z_m": 0.12937480132230547
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 56,
+          "continuous_intervals": 47,
+          "longest_unsupported_ticks": 2,
+          "longest_discontinuous_intervals": 8,
+          "passed": false
+        }
+      },
+      "position": {
+        "floor_min_m": -0.06933468578333069,
+        "floor_bad_ticks": 9,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 50,
+              "continuous_intervals": 38,
+              "min_z_m": -0.042982078712710585,
+              "max_lowest_z_m": 0.0571692647448937
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 42,
+              "continuous_intervals": 28,
+              "min_z_m": -0.06933468578333069,
+              "max_lowest_z_m": 0.12765056747666814
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 56,
+          "continuous_intervals": 43,
+          "longest_unsupported_ticks": 2,
+          "longest_discontinuous_intervals": 8,
+          "passed": false
+        }
+      }
+    },
+    {
+      "key": "retreat",
+      "raw_error": {
+        "mean_m": 0.017378281834376005,
+        "foot_mean_m": 0.02138668396369087,
+        "foot_max_m": 0.14324232416460508,
+        "foot_vertical_min_m": -0.025731897518398605
+      },
+      "position_error": {
+        "mean_m": 0.016274007648615772,
+        "foot_mean_m": 0.016431841039242254,
+        "foot_max_m": 0.06719614626979478,
+        "foot_vertical_min_m": -0.042995197784104947
+      },
+      "baseline": {
+        "floor_min_m": -0.019685894271658302,
+        "floor_bad_ticks": 15,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 43,
+              "min_z_m": -0.013017663781583267,
+              "max_lowest_z_m": 0.015300699742125397
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 30,
+              "min_z_m": -0.019685894271658302,
+              "max_lowest_z_m": 0.003930332233596074
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      "position": {
+        "floor_min_m": -0.0188640488536911,
+        "floor_bad_ticks": 13,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 40,
+              "min_z_m": -0.01882900047768218,
+              "max_lowest_z_m": 0.015898851459821384
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 30,
+              "min_z_m": -0.0188640488536911,
+              "max_lowest_z_m": 0.005801694205943595
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 56,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        }
+      }
+    },
+    {
+      "key": "straight",
+      "raw_error": {
+        "mean_m": 0.01291076170222041,
+        "foot_mean_m": 0.01699194863630691,
+        "foot_max_m": 0.0518179584669121,
+        "foot_vertical_min_m": -0.03631694159326253
+      },
+      "position_error": {
+        "mean_m": 0.011254172357638951,
+        "foot_mean_m": 0.007699978264750802,
+        "foot_max_m": 0.036481345211531936,
+        "foot_vertical_min_m": -0.021503253076749163
+      },
+      "baseline": {
+        "floor_min_m": -0.006070977736257258,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 48,
+              "continuous_intervals": 40,
+              "min_z_m": -0.0040035547192704395,
+              "max_lowest_z_m": 0.10117733694820064
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 46,
+              "continuous_intervals": 41,
+              "min_z_m": -0.006070977736257258,
+              "max_lowest_z_m": 0.2774182846466846
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 55,
+          "continuous_intervals": 52,
+          "longest_unsupported_ticks": 3,
+          "longest_discontinuous_intervals": 5,
+          "passed": true
+        }
+      },
+      "position": {
+        "floor_min_m": -0.007438490122135227,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 45,
+              "continuous_intervals": 36,
+              "min_z_m": -0.005082984535854552,
+              "max_lowest_z_m": 0.10797739446941815
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 47,
+              "continuous_intervals": 38,
+              "min_z_m": -0.007438490122135227,
+              "max_lowest_z_m": 0.27181802138499134
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 54,
+          "continuous_intervals": 49,
+          "longest_unsupported_ticks": 4,
+          "longest_discontinuous_intervals": 7,
+          "passed": false
+        }
+      }
+    },
+    {
+      "key": "occupied-0",
+      "raw_error": {
+        "mean_m": 0.01087679996416513,
+        "foot_mean_m": 0.009414707833035597,
+        "foot_max_m": 0.023280466820430338,
+        "foot_vertical_min_m": -0.008962887305332345
+      },
+      "position_error": {
+        "mean_m": 0.009909223818158975,
+        "foot_mean_m": 0.003877163428013381,
+        "foot_max_m": 0.011155347522208103,
+        "foot_vertical_min_m": -0.008167877647009103
+      },
+      "baseline": {
+        "floor_min_m": -0.006597566133625547,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.005267981551537597,
+              "max_lowest_z_m": -0.0001808265159601287
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006597566133625547,
+              "max_lowest_z_m": -0.00045780189335351115
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      "position": {
+        "floor_min_m": -0.007827740844394719,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.007827740844394719,
+              "max_lowest_z_m": -0.0004578018933527983
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 56,
+              "min_z_m": -0.0077741044236760305,
+              "max_lowest_z_m": -0.00045780189335329306
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 56,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        }
+      }
+    },
+    {
+      "key": "occupied-1",
+      "raw_error": {
+        "mean_m": 0.01076989644427933,
+        "foot_mean_m": 0.009736358500104316,
+        "foot_max_m": 0.023663390487964033,
+        "foot_vertical_min_m": -0.0084942225613856
+      },
+      "position_error": {
+        "mean_m": 0.009812011775745377,
+        "foot_mean_m": 0.004150062853968176,
+        "foot_max_m": 0.012609786137802519,
+        "foot_vertical_min_m": -0.007603185062725615
+      },
+      "baseline": {
+        "floor_min_m": -0.005973605935815508,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.005206363888039466,
+              "max_lowest_z_m": -4.124936168836651e-05
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.005973605935815508,
+              "max_lowest_z_m": -0.00045780189335327414
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      "position": {
+        "floor_min_m": -0.00694822106212181,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.00694822106212181,
+              "max_lowest_z_m": -0.0003640933497709699
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 56,
+              "min_z_m": -0.006486975886764851,
+              "max_lowest_z_m": -0.00029747260731612503
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 56,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        }
+      }
+    },
+    {
+      "key": "occupied-2",
+      "raw_error": {
+        "mean_m": 0.01087679996416513,
+        "foot_mean_m": 0.009414707833035597,
+        "foot_max_m": 0.023280466820430338,
+        "foot_vertical_min_m": -0.008962887305332345
+      },
+      "position_error": {
+        "mean_m": 0.009909223818158975,
+        "foot_mean_m": 0.003877163428013381,
+        "foot_max_m": 0.011155347522208103,
+        "foot_vertical_min_m": -0.008167877647009103
+      },
+      "baseline": {
+        "floor_min_m": -0.006597566133625547,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.005267981551537597,
+              "max_lowest_z_m": -0.0001808265159601287
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006597566133625547,
+              "max_lowest_z_m": -0.00045780189335351115
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      "position": {
+        "floor_min_m": -0.007827740844394719,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.007827740844394719,
+              "max_lowest_z_m": -0.0004578018933527983
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 56,
+              "min_z_m": -0.0077741044236760305,
+              "max_lowest_z_m": -0.00045780189335329306
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 56,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        }
+      }
+    },
+    {
+      "key": "occupied-3",
+      "raw_error": {
+        "mean_m": 0.010782204265431708,
+        "foot_mean_m": 0.009673556840292124,
+        "foot_max_m": 0.023804691889873584,
+        "foot_vertical_min_m": -0.008576109828978329
+      },
+      "position_error": {
+        "mean_m": 0.009791475557581608,
+        "foot_mean_m": 0.003959252214340175,
+        "foot_max_m": 0.011939431866504563,
+        "foot_vertical_min_m": -0.007638809263181723
+      },
+      "baseline": {
+        "floor_min_m": -0.006241288532002263,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.00498718536913012,
+              "max_lowest_z_m": -1.5049843169132692e-05
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006241288532002263,
+              "max_lowest_z_m": -0.0004578018933532622
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      "position": {
+        "floor_min_m": -0.007114566659740514,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.007114566659740514,
+              "max_lowest_z_m": -0.00033549242124769407
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 56,
+              "min_z_m": -0.007058963205357651,
+              "max_lowest_z_m": -0.0004578018933533744
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 56,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        }
+      }
+    },
+    {
+      "key": "occupied-4",
+      "raw_error": {
+        "mean_m": 0.010450118264125261,
+        "foot_mean_m": 0.009266623265991349,
+        "foot_max_m": 0.024159271205619656,
+        "foot_vertical_min_m": -0.008829767077814299
+      },
+      "position_error": {
+        "mean_m": 0.009499066093499445,
+        "foot_mean_m": 0.0038949883849847596,
+        "foot_max_m": 0.01062235305680088,
+        "foot_vertical_min_m": -0.007574003715842936
+      },
+      "baseline": {
+        "floor_min_m": -0.0074186064321707205,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.007267586636507783,
+              "max_lowest_z_m": -0.00028619464429352205
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.0074186064321707205,
+              "max_lowest_z_m": -0.0004578018933535029
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      "position": {
+        "floor_min_m": -0.009783943565352796,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.009783943565352796,
+              "max_lowest_z_m": -0.00045780189335351565
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.009610608192010263,
+              "max_lowest_z_m": -0.000457801893353257
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "key": "occupied-5",
+      "raw_error": {
+        "mean_m": 0.010782204265431708,
+        "foot_mean_m": 0.009673556840292124,
+        "foot_max_m": 0.023804691889873584,
+        "foot_vertical_min_m": -0.008576109828978329
+      },
+      "position_error": {
+        "mean_m": 0.009791475557581608,
+        "foot_mean_m": 0.003959252214340175,
+        "foot_max_m": 0.011939431866504563,
+        "foot_vertical_min_m": -0.007638809263181723
+      },
+      "baseline": {
+        "floor_min_m": -0.006241288532002263,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.00498718536913012,
+              "max_lowest_z_m": -1.5049843169132692e-05
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006241288532002263,
+              "max_lowest_z_m": -0.0004578018933532622
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      "position": {
+        "floor_min_m": -0.007114566659740514,
+        "floor_bad_ticks": 0,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.007114566659740514,
+              "max_lowest_z_m": -0.00033549242124769407
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 56,
+              "min_z_m": -0.007058963205357651,
+              "max_lowest_z_m": -0.0004578018933533744
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 56,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        }
+      }
+    }
+  ],
+  "limits": "Consumed cached outputs, greedy direction alignment, not globally optimized inverse kinematics or actual load-bearing contact. Preliminary exploratory check before freeze; not independent qualification. No source visual or installed-view qualification, no counter fit/real transfer."
+}

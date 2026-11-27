@@ -1,0 +1,1171 @@
+{
+  "kind": "passage_replay_semantic_parity_workflow",
+  "date": "2026-11-27",
+  "decision": "adopt_strict_replay_parity_modulo_anonymous_track_labels",
+  "question": "Can separately generated replay records be compared without manually reverse engineering process-dependent anonymous track IDs?",
+  "reason": "The actual train-27 positive replay previously required manual ID offset diagnosis. The comparator accepts it with a slot-local bijection over three tracks, all246 observations,354 camera samples,3 boundaries and1 event equal after ID mapping. Full ordered tape semantics, censored births, event fields and score records remain exact. 26 historical self-comparisons verify compatibility over5129 observations and19 settled events. Focused tests reject merges, splits, changed boxes/clocks/lifecycle, wrong or unmapped event support, score changes and record hash mismatch.",
+  "next_action": "Use benchmark.settlement_trace compare_replay with receipt-bound replay records or CLI --reference PATH SHA256 --candidate PATH SHA256 when separately generated P065 tapes differ only in local ID allocation. Keep live source and artifact freeze checks unchanged; do not use semantic parity to waive a failed source preflight. Reuse existing read_tape and track_audit_snapshot rather than writing new loaders and credit readers.",
+  "actual_pair": {
+    "reference": "pipeline/passage/experiment/transfer_feasibility/output/native-p065-control-v1/train-27-positive.json",
+    "candidate": "pipeline/passage/experiment/transfer_feasibility/output/occupied-p065-control-v1/positive-parity.json",
+    "report": {
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": false,
+      "exact_events": false,
+      "observations": 246,
+      "boundaries": 3,
+      "camera_samples": 354,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 1,
+          "reference_id": 14
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 2,
+          "reference_id": 15
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 4,
+          "reference_id": 17
+        }
+      ]
+    },
+    "seconds": 0.011106599995400757
+  },
+  "historical_self_checks": {
+    "cases": 26,
+    "observations": 5129,
+    "camera_samples": 4628,
+    "events": 19,
+    "seconds": 0.35791610000887886
+  },
+  "checks": [
+    {
+      "key": [
+        "train-00",
+        "counterflow"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 158,
+      "boundaries": 3,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 1,
+          "reference_id": 1
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 2,
+          "reference_id": 2
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 4,
+          "reference_id": 4
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-00",
+        "positive"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 147,
+      "boundaries": 4,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 9,
+          "reference_id": 9
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 11,
+          "reference_id": 11
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 6,
+          "reference_id": 6
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 7,
+          "reference_id": 7
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-00",
+        "retreat"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 164,
+      "boundaries": 3,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 15,
+          "reference_id": 15
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 12,
+          "reference_id": 12
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 13,
+          "reference_id": 13
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-04",
+        "counterflow"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 270,
+      "boundaries": 8,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 16,
+          "reference_id": 16
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 17,
+          "reference_id": 17
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 19,
+          "reference_id": 19
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 20,
+          "reference_id": 20
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 23,
+          "reference_id": 23
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 27,
+          "reference_id": 27
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 18,
+          "reference_id": 18
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 21,
+          "reference_id": 21
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 246,
+      "boundaries": 6,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 28,
+          "reference_id": 28
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 29,
+          "reference_id": 29
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 30,
+          "reference_id": 30
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 32,
+          "reference_id": 32
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 33,
+          "reference_id": 33
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 34,
+          "reference_id": 34
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-04",
+        "retreat"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 269,
+      "boundaries": 7,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 39,
+          "reference_id": 39
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 40,
+          "reference_id": 40
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 41,
+          "reference_id": 41
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 43,
+          "reference_id": 43
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 46,
+          "reference_id": 46
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 48,
+          "reference_id": 48
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 44,
+          "reference_id": 44
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-08",
+        "counterflow"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 223,
+      "boundaries": 5,
+      "camera_samples": 178,
+      "events": 2,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 49,
+          "reference_id": 49
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 50,
+          "reference_id": 50
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 52,
+          "reference_id": 52
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 51,
+          "reference_id": 51
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 54,
+          "reference_id": 54
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-08",
+        "positive"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 229,
+      "boundaries": 5,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 55,
+          "reference_id": 55
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 59,
+          "reference_id": 59
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 61,
+          "reference_id": 61
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 56,
+          "reference_id": 56
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 57,
+          "reference_id": 57
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-08",
+        "retreat"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 221,
+      "boundaries": 5,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 62,
+          "reference_id": 62
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 66,
+          "reference_id": 66
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 63,
+          "reference_id": 63
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 64,
+          "reference_id": 64
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 67,
+          "reference_id": 67
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-12",
+        "counterflow"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 158,
+      "boundaries": 5,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 68,
+          "reference_id": 68
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 71,
+          "reference_id": 71
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 69,
+          "reference_id": 69
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 70,
+          "reference_id": 70
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 74,
+          "reference_id": 74
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-12",
+        "positive"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 164,
+      "boundaries": 6,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 75,
+          "reference_id": 75
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 76,
+          "reference_id": 76
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 77,
+          "reference_id": 77
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 78,
+          "reference_id": 78
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 79,
+          "reference_id": 79
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 80,
+          "reference_id": 80
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-12",
+        "retreat"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 158,
+      "boundaries": 5,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 81,
+          "reference_id": 81
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 82,
+          "reference_id": 82
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 83,
+          "reference_id": 83
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 84,
+          "reference_id": 84
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 88,
+          "reference_id": 88
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-16",
+        "counterflow"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 152,
+      "boundaries": 4,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 89,
+          "reference_id": 89
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 94,
+          "reference_id": 94
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 90,
+          "reference_id": 90
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 92,
+          "reference_id": 92
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-16",
+        "positive"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 132,
+      "boundaries": 5,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 98,
+          "reference_id": 98
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 101,
+          "reference_id": 101
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 102,
+          "reference_id": 102
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 95,
+          "reference_id": 95
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 96,
+          "reference_id": 96
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-16",
+        "retreat"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 155,
+      "boundaries": 4,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 109,
+          "reference_id": 109
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 103,
+          "reference_id": 103
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 104,
+          "reference_id": 104
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 107,
+          "reference_id": 107
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-20",
+        "counterflow"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 154,
+      "boundaries": 4,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 110,
+          "reference_id": 110
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 115,
+          "reference_id": 115
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 111,
+          "reference_id": 111
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 114,
+          "reference_id": 114
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-20",
+        "positive"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 150,
+      "boundaries": 4,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 116,
+          "reference_id": 116
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 117,
+          "reference_id": 117
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 120,
+          "reference_id": 120
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 123,
+          "reference_id": 123
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-20",
+        "retreat"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 154,
+      "boundaries": 4,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 124,
+          "reference_id": 124
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 125,
+          "reference_id": 125
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 129,
+          "reference_id": 129
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 128,
+          "reference_id": 128
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-24",
+        "counterflow"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 320,
+      "boundaries": 6,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 130,
+          "reference_id": 130
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 131,
+          "reference_id": 131
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 132,
+          "reference_id": 132
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 136,
+          "reference_id": 136
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 133,
+          "reference_id": 133
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 138,
+          "reference_id": 138
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-24",
+        "positive"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 325,
+      "boundaries": 6,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 139,
+          "reference_id": 139
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 140,
+          "reference_id": 140
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 145,
+          "reference_id": 145
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 147,
+          "reference_id": 147
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 141,
+          "reference_id": 141
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 142,
+          "reference_id": 142
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-24",
+        "retreat"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 327,
+      "boundaries": 6,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 148,
+          "reference_id": 148
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 149,
+          "reference_id": 149
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 154,
+          "reference_id": 154
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 150,
+          "reference_id": 150
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 151,
+          "reference_id": 151
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 155,
+          "reference_id": 155
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-28",
+        "counterflow"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 153,
+      "boundaries": 6,
+      "camera_samples": 178,
+      "events": 2,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 156,
+          "reference_id": 156
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 158,
+          "reference_id": 158
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 162,
+          "reference_id": 162
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 157,
+          "reference_id": 157
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 159,
+          "reference_id": 159
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 161,
+          "reference_id": 161
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-28",
+        "positive"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 151,
+      "boundaries": 4,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 163,
+          "reference_id": 163
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 164,
+          "reference_id": 164
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 166,
+          "reference_id": 166
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 167,
+          "reference_id": 167
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-28",
+        "retreat"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 146,
+      "boundaries": 6,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 169,
+          "reference_id": 169
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 170,
+          "reference_id": 170
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 175,
+          "reference_id": 175
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 178,
+          "reference_id": 178
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 174,
+          "reference_id": 174
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 177,
+          "reference_id": 177
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-negative-00",
+        "negative"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 163,
+      "boundaries": 3,
+      "camera_samples": 178,
+      "events": 1,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 179,
+          "reference_id": 179
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 180,
+          "reference_id": 180
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 181,
+          "reference_id": 181
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-negative-04",
+        "negative"
+      ],
+      "equal": true,
+      "difference": null,
+      "exact_tape_hash": true,
+      "exact_events": true,
+      "observations": 240,
+      "boundaries": 4,
+      "camera_samples": 178,
+      "events": 0,
+      "track_mapping": [
+        {
+          "slot_id": "A",
+          "candidate_id": 183,
+          "reference_id": 183
+        },
+        {
+          "slot_id": "A",
+          "candidate_id": 184,
+          "reference_id": 184
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 185,
+          "reference_id": 185
+        },
+        {
+          "slot_id": "B",
+          "candidate_id": 188,
+          "reference_id": 188
+        }
+      ]
+    }
+  ],
+  "focused_tests_passed": 4,
+  "limits": "One actual distinct replay pair, 26 self-comparisons (not reruns), no claimed general speedup. This is exact parsed runtime tape and P065 event/score semantics under a slot-local bijection, not raw byte equivalence, arbitrary event schema normalization, source equivalence, or scientific validity. Unmapped lifecycle/event IDs fail closed; no fuzzy alignment. Timing excludes Python startup, single trial. No real data, training, production change, or altered historical receipts.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-occupied-p065-control-v1-result-20261127.json": "45116927af937ff9b98201b615d3687a082906b9af9577e8ef17d7b0ec194668",
+    "pipeline/passage/benchmark/receipts/transfer-p065-rendered-control-v1-result-20261126.json": "3f8d0341fc7a8cd2119df9140e2ccdcaf8a09bceb80ea5cf055ab84c788100c2",
+    "pipeline/passage/benchmark/receipts/transfer-occupied-p065-control-v1-freeze-20261127.json": "1018a5696417b128c84e83933f200fb5b894c59133cc0af9e2f2521bf0d68a88",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/result.json": "7e880fa397bf8b11ab4f6f0a0631cb91531094a39332603d17e6e70fc4e7abdc",
+    "pipeline/passage/benchmark/settlement_trace.py": "77dcc991998e667c3f80b77eaf4bfcec7a3966778f8dac269d193ed3b20b7422",
+    "pipeline/passage/benchmark/test/test_settlement_trace.py": "d45598ee78746a400ac0a373090243ff4702952e296d25aecb8ff12498a30e4e",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-p065-control-v1/train-27-positive.json": "aecd7a750f7274bf9166a2a1250613d586626aafd1ace2b3308ced7d2d00ab32",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-p065-control-v1/train-27-positive-tape.json": "a8ad88558491726866b3036a5f4e4a33876fbfedf6b2bfce88188b5ef9626868",
+    "pipeline/passage/experiment/transfer_feasibility/output/occupied-p065-control-v1/positive-parity.json": "c5e179c11535268ad3452d6703492afdad46771df80adc2e974d47ede2413df6",
+    "pipeline/passage/experiment/transfer_feasibility/output/occupied-p065-control-v1/positive-parity-tape.json": "be03a6b27df125a5582a2795daef38e1e0f2e1a76907830b7fa2cbb0d231b4b6",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-counterflow.json": "e5c6597d4a557d6acbba8db7beb6f326396ab4a49ce9f3eb2c99cf7ad7c6f8fe",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-counterflow-tape.json": "797c5889ff844b1811bd8d3a9881c93e501b3ababe4a5b968ffdfc3ba50f4afc",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-positive.json": "f1abc0667290bfcca0b0ef117121809e7d87da0dc552f560a4656e1fd7eb056d",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-positive-tape.json": "f88fa039a806a02c99cf354879d215f79823e5f292471c6dcb0610daaa9bd0ee",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-retreat.json": "fa00c2ab6842bccd56ffeed51660eb85a6be982a5796b564a7e7b2b8cca6c0f3",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-retreat-tape.json": "9599293f1780de47a42e438bc4bbcc679584a01ba2c1378e740a78f38d216084",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-counterflow.json": "4dda7b3b3d54f01b6369531ae48fb2414a254bc60258d5a807b4158aee02db50",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-counterflow-tape.json": "bcc066f7e995f8fcea83e7a4ca4896bc1e4019c02cb035fd5165b124ab7184fa",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-positive.json": "1ca45f38a700a3476a9863fbf488dc835544c984e96e29c6235ea69737ea40f9",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-positive-tape.json": "f5030e11a04580f5ebc559c3f65864c2c16a04b44e50be7cf2c42cad26c2e339",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-retreat.json": "b8e1d0e9f4c8ee2ba0167b4b894fce7964d167b1d22562be54aff9d2334a036b",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-retreat-tape.json": "e4d1f555a86fdb4ffe717443f13b93f65b00c245607683d000b5582e078e9a45",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-counterflow.json": "2593d7e32584fa37fa20648ff58519b5ce9bdd7bff6cff9bf12ce679b7c629f5",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-counterflow-tape.json": "cb691ffb26834c5bb729b735918588d46676d48664f7b14cc28b677b7a28500a",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-positive.json": "efe1a3ef016cd3ad7e858cd30337b6894e3c64342b6b165ce7186165730b176e",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-positive-tape.json": "6078b80617476cc1d586a9db211c01fd052a6037cbff1755b913372f30ee412b",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-retreat.json": "46fe2c6d3c2dc8ea5ac62ed3ab4e3c9fc7b410b7479c781c67fb92ad2c2738e7",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-retreat-tape.json": "3f3b0a64e01b3a66135cbd55e65dba9ce2dda3eb10adfe3856ff95a4050a7864",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-counterflow.json": "0d3da470c37cf230707bb69914d2b446b2da84118c2efaa06504c438a5a614e8",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-counterflow-tape.json": "be609bd2ee727fd1ff84498f52da3d876ec7b11e85ce5f057ca53bd1f9f84ed1",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-positive.json": "8649ee2823e4bda025a16ef9b38a44301fd55d4f40f41c52ea24cea9f83c82e0",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-positive-tape.json": "db8ebfe75a81a2b602aca5dd8b592f2ef820cc40fab22fc5a069939cf31bdd6d",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-retreat.json": "8697b087d8dbd657a28ec5805cee4dc6601cc5c9a451463147d00a7e2386e23c",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-retreat-tape.json": "d358cd8e8d04c7946c3100a734804d9be7a79b2bf8e6a8ea58ee3e2a37ab6adc",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-counterflow.json": "2e5e9146686e4c6276c5a708ef12d0a63128e0bbfdaa0e235ba2a2ca3a84d697",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-counterflow-tape.json": "d4553ff3331e689130c126fff099273fed2cd0976506c2472709d1d15d757c56",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-positive.json": "a99341517c7c9d4dbbe7f607c00afcbb4d5abded2cf6ff9e1932ce6c6c9075fd",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-positive-tape.json": "eec640a4c748c3b00e2bf11e5b9bdbc6de85d6f31737a5ee86e5e788c686ebd3",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-retreat.json": "95f34c92a4684966c46b6270183f5d10f06a0fbe042121e97c708b6d3215a966",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-retreat-tape.json": "ad67c4dc2858c031a521b05f10eca38e3bab9c94fb490ba80947c73aba93f8c9",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-counterflow.json": "f543765ff85103269c2d0c0a66f38786734f8ee10a40afef07c3a00b40d75655",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-counterflow-tape.json": "c0142072dda5d92d11900e0dd9d2085d19184227aca3e665035e7032d9ffe146",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-positive.json": "e5bbd42c08619ca21e852ddcd52818ea21afc5e10937e6149efb9401f0a11c7f",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-positive-tape.json": "a7cd760eaf2722a57ef588b101c78c103f28a7c59f56862fa4f3c492aad8ee95",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-retreat.json": "f331c3d3d4811ba0a9fd5a2471e8d27771d3f8fd84342a584c0874a8e55f8547",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-retreat-tape.json": "e0b9f75eaa2983ee69a6da82f65a63aa6a72ce386caa93e84e4a59379182c197",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-counterflow.json": "b490a726dfef10019edb0bdde95843d41f0c30d50e465eb8a619db9be29a5e62",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-counterflow-tape.json": "9d1ca1f70d1d887bea55aa540ce72303ba3d665d26f871d087b9cc2aa9ee4f20",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-positive.json": "d13ad95c2560ef9c6be18447ab554bdc51b3352ae1b3bd14988d9eb2436ca692",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-positive-tape.json": "0d12e69f06c7e631986caa8ca36d9ddd6d9a0bd09d5657ba7a92c37833035fef",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-retreat.json": "313922281190fb99bf15135c89c8fb9ffc5e479604168ccfdc927975b1a79a8c",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-retreat-tape.json": "3a0164d557fc2fb979e8102beedfa4ddfa264355c58b422899fa245647ea275a",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-counterflow.json": "72ae74f64064212e65c11733d8589d2a52ba9e3c346724a4abdb88624404fe66",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-counterflow-tape.json": "7710111ced6d1307e99713f67bc0746a753e02902e3aafb0f84d399e54f602eb",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-positive.json": "f4107673d3e7f35076b04e25eb35517838218d5193c0c4e827fc198982e4b957",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-positive-tape.json": "985647b8a7de42d620b062b07c8f1e4298868f0eacf7d2492df4e286044db744",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-retreat.json": "0f3c25b6d7b3b00a15b74f59807b6c3ef7cdf588647990e6b273240186c3a7ff",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-retreat-tape.json": "4cf13aec23889d24465b29a7a4b4be82b9f990932f4ea0bf1976113cca9b4ce2",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-00-negative.json": "54f9fc55ab54f4af9405f160ab2b4590f4b39bba7075047ddbc67d64943447f5",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-00-negative-tape.json": "f8131a3d1c4feb6b130b8e0e6ff748d10954f61fa2731adbad8356a09c9024bd",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-04-negative.json": "e1e5e3fb2b3857eea27510d877a1c422e78998248f29ef0d1fb6e78923fa09b3",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-04-negative-tape.json": "832bfbbf55a4dede41254002545c51ff4e3c3678918ec5e62631e25e316cbc40"
+  }
+}

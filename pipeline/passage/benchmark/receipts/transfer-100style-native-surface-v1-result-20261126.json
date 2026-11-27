@@ -1,0 +1,178 @@
+{
+  "kind": "passage_100style_native_surface_v1_result",
+  "date": "2026-11-26",
+  "decision": "fixed_native_surface_development_reject",
+  "reason": "Fixed four convex segment surfaces constructed from first walk and idle only. Both calibration crops pass. Both development transfer turns and second walk pass Euclidean continuity (164/180,180/180,180/180) but fail floor clearance (minimum z -25.080,-44.249,-24.173mm vs -10mm limit). All1325 ticks supported; no transfer crop passes joint gate. This rejects maximal calibration-safe convex surface, not every smaller surface or source articulation. Dense face sampling generated 101857/107229 fixed points per foot, larger than necessary; use convex extrema/interval feasibility or streamed compact points before another test.",
+  "next_action": "Do not repeat morphology or floor offset sweep. Measure exact Euclidean support feasibility of the common floor-safe native convex regions using projected interval convex polygons or compact fixed witnesses, with all five crops development-only and no transfer claim. If sufficient, use the full Neutral development repertoire to construct one fixed source-scale surface and freeze before any reserved HandsInPockets checks; if insufficient, close this rigid segment representation and change source/measurement. Independent body clearance, gait, installed-view visibility, continuous occupied negatives, counterflow and settled synthetic P065 gates remain open.",
+  "verification": {
+    "focused_tests": 1,
+    "bound_files": 18,
+    "native_ticks": 1325,
+    "calibration_passed": 2,
+    "development_transfer_passed": 0,
+    "continuity_passed": 5,
+    "floor_passed": 2
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-native-surface-v1-freeze-20261126.json",
+  "freeze_sha256": "6d6da145221dcfeae46ada495888516f061b94ffe939c22e12c7a69436a38b1c",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-native-surface-v1/result.json",
+  "result_sha256": "152abf26b104f27bf4cf16a4a5c3d1b4edf4d2a4882d25a29e2ae06de566259e",
+  "helper_revision": "39079a3086b8798da863421ce6d413abfb6aa9a5",
+  "helper_sha256": "3034dcea94089f621efbefb0f246b354ee7e44c330af4fd339dea8f996d11dd0",
+  "scope": "Previously fixed five Neutral development crops. Only walk-first and idle calibrate fixed segment surfaces. Both turns and walk-second are development transfer checks, already consumed by earlier optimistic bound but never used to construct the surfaces.",
+  "raw_decision": "fixed_native_surface_development_reject",
+  "bound_files": 18,
+  "cases": [
+    {
+      "key": "turn-Neutral_TR1",
+      "calibration": false,
+      "min_foot_z_m": -0.025080151060495437,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 101857,
+            "support_ticks": 176,
+            "continuous_intervals": 102,
+            "min_z_m": -0.019907177230515577,
+            "max_lowest_z_m": 0.02456767243029992
+          },
+          "Right": {
+            "vertices": 107229,
+            "support_ticks": 161,
+            "continuous_intervals": 95,
+            "min_z_m": -0.025080151060495437,
+            "max_lowest_z_m": 0.03908312635393871
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 164,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 6,
+        "passed": true
+      },
+      "passed": false
+    },
+    {
+      "key": "turn-Neutral_FW",
+      "calibration": false,
+      "min_foot_z_m": -0.044248905056667676,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 101857,
+            "support_ticks": 180,
+            "continuous_intervals": 117,
+            "min_z_m": -0.023055197994991665,
+            "max_lowest_z_m": 0.022551252021419665
+          },
+          "Right": {
+            "vertices": 107229,
+            "support_ticks": 181,
+            "continuous_intervals": 121,
+            "min_z_m": -0.044248905056667676,
+            "max_lowest_z_m": 0.016247034393487375
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": false
+    },
+    {
+      "key": "walk-first",
+      "calibration": true,
+      "min_foot_z_m": -0.009999000081096054,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 101857,
+            "support_ticks": 180,
+            "continuous_intervals": 122,
+            "min_z_m": -0.00999900008052565,
+            "max_lowest_z_m": 0.020621617663441005
+          },
+          "Right": {
+            "vertices": 107229,
+            "support_ticks": 180,
+            "continuous_intervals": 113,
+            "min_z_m": -0.009999000081096054,
+            "max_lowest_z_m": 0.021941196158421744
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "walk-second",
+      "calibration": false,
+      "min_foot_z_m": -0.024172692669110193,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 101857,
+            "support_ticks": 181,
+            "continuous_intervals": 122,
+            "min_z_m": -0.024172692669110193,
+            "max_lowest_z_m": 0.017354520853112898
+          },
+          "Right": {
+            "vertices": 107229,
+            "support_ticks": 179,
+            "continuous_intervals": 118,
+            "min_z_m": -0.016779706172109214,
+            "max_lowest_z_m": 0.021203191584877407
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": false
+    },
+    {
+      "key": "idle",
+      "calibration": true,
+      "min_foot_z_m": -0.009999000051102519,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 101857,
+            "support_ticks": 601,
+            "continuous_intervals": 600,
+            "min_z_m": -0.009999000050898543,
+            "max_lowest_z_m": -0.009761476064957364
+          },
+          "Right": {
+            "vertices": 107229,
+            "support_ticks": 601,
+            "continuous_intervals": 600,
+            "min_z_m": -0.009999000051102519,
+            "max_lowest_z_m": -0.00977283329945311
+          }
+        },
+        "ticks": 601,
+        "supported_ticks": 601,
+        "continuous_intervals": 600,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    }
+  ],
+  "limits": "Not a connected anatomical foot, mesh skin or full body; generous convex boxes can include nonanatomical material. Calibration only neutral motion, source scale known. Transfer crops consumed by prior bound, not blind. No force, gait, collision, camera or counting validation. No real score or production change."
+}

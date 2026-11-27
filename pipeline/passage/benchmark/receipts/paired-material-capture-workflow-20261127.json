@@ -1,0 +1,166 @@
+{
+  "kind": "passage_paired_material_capture_workflow",
+  "date": "2026-11-27",
+  "decision": "adopt_paired_original_and_corrected_material_capture",
+  "reason": "The correction already obtains full unmodified world-space vertices before applying articulation. Retain their original root, bounds, weighted foot material and mesh hashes in the same native-clock pass. On oblique-00 positive all148 actor ticks, original and corrected arrays match previous independent captures and fresh two-pass control exactly; full correction records and gate results match. One paired capture saves3.415s (31.8%) versus two passes in the measured trial. Actual runner also succeeds with an explicit empty historical reference list and reports historical_baseline_verified=false; known references require exact arrays/dtypes/fields, not just mesh hashes.",
+  "next_action": "Freeze remaining oblique-00 mixed/counterflow/negative with baselines=[] and the new helper/worker hashes; paired original and corrected captures both remain bound. Use historical references when available and do not mislabel paired original as independent replay parity. Preserve original material, correction, visual and settled P065 gates. No new numerical correction parameter or model selection.",
+  "trial": {
+    "two_pass_seconds": 10.733214000007138,
+    "baseline_seconds": 4.605735099990852,
+    "correction_seconds": 6.1274789000162855,
+    "paired_seconds": 7.317867300007492,
+    "saved_seconds": 3.4153466999996454,
+    "reduction_fraction": 0.3182035408962659,
+    "exact_correction_rows": true,
+    "cases": [
+      {
+        "actor": 0,
+        "ticks": 74,
+        "baseline": "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/baseline-00.npz",
+        "corrected": "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/actor-00.npz",
+        "exact_parity": true,
+        "material": {
+          "actor_id": "first",
+          "capture": "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/actor-00.npz",
+          "capture_sha256": "a0ab134bf9f711ccf3a381b8a9c76312aa54715d5094306b5435e246d4b48e27",
+          "root_error_m": 1.2072552587000315e-07,
+          "min_mesh_z_m": -0.005000074859708548,
+          "contact": {
+            "feet": {
+              "l": {
+                "vertices": 105,
+                "support_ticks": 51,
+                "continuous_intervals": 38,
+                "min_z_m": -0.005000074859708548,
+                "max_lowest_z_m": 0.0769694373011589
+              },
+              "r": {
+                "vertices": 105,
+                "support_ticks": 50,
+                "continuous_intervals": 35,
+                "min_z_m": -0.005000062752515078,
+                "max_lowest_z_m": 0.07700558006763458
+              }
+            },
+            "ticks": 74,
+            "supported_ticks": 74,
+            "continuous_intervals": 73,
+            "longest_unsupported_ticks": 0,
+            "longest_discontinuous_intervals": 0,
+            "passed": true
+          },
+          "passed": true
+        },
+        "correction": {
+          "reachable": true,
+          "max_root_delta_m": 0.0,
+          "max_ankle_delta_m": 0.016429781916460277,
+          "max_knee_delta_m": 0.01759313232431414,
+          "max_ankle_correction_speed_m_s": 0.21022534370422363,
+          "max_segment_rotation_deg": 4.19269155833164,
+          "max_length_error_m": 1.8590448092048462e-07,
+          "max_target_error_m": 4.995779578161303e-07,
+          "max_hip_error_m": 2.4027400458748785e-07,
+          "max_knee_flexion_deg": 87.6377952404076,
+          "min_ankle_separation_m": 0.2255052106705995,
+          "passed": true
+        }
+      },
+      {
+        "actor": 1,
+        "ticks": 74,
+        "baseline": "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/baseline-01.npz",
+        "corrected": "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/actor-01.npz",
+        "exact_parity": true,
+        "material": {
+          "actor_id": "second",
+          "capture": "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/actor-01.npz",
+          "capture_sha256": "9a1dbfb5cd91240c525e80e5274d1c2b56cd30710f52d47dc3ea7874fe5caa2f",
+          "root_error_m": 1.942818861276136e-07,
+          "min_mesh_z_m": -0.005000105127692223,
+          "contact": {
+            "feet": {
+              "l": {
+                "vertices": 105,
+                "support_ticks": 55,
+                "continuous_intervals": 40,
+                "min_z_m": -0.004999865312129259,
+                "max_lowest_z_m": 0.09481792151927948
+              },
+              "r": {
+                "vertices": 105,
+                "support_ticks": 47,
+                "continuous_intervals": 32,
+                "min_z_m": -0.005000105127692223,
+                "max_lowest_z_m": 0.09509627521038055
+              }
+            },
+            "ticks": 74,
+            "supported_ticks": 74,
+            "continuous_intervals": 68,
+            "longest_unsupported_ticks": 0,
+            "longest_discontinuous_intervals": 1,
+            "passed": true
+          },
+          "passed": true
+        },
+        "correction": {
+          "reachable": true,
+          "max_root_delta_m": 0.0,
+          "max_ankle_delta_m": 0.02085223795423134,
+          "max_knee_delta_m": 0.0229846183914957,
+          "max_ankle_correction_speed_m_s": 0.2616529465017136,
+          "max_segment_rotation_deg": 4.395251490338946,
+          "max_length_error_m": 2.2851360093056883e-07,
+          "max_target_error_m": 8.249646744529253e-07,
+          "max_hip_error_m": 3.4240261593687705e-07,
+          "max_knee_flexion_deg": 87.85791857697876,
+          "min_ankle_separation_m": 0.2818432425529219,
+          "passed": true
+        }
+      }
+    ]
+  },
+  "verification": {
+    "actor_ticks": 148,
+    "focused_tests": 2,
+    "actual_no_reference_screen": true,
+    "baseline_and_corrected_parity": true,
+    "bound_files": 32
+  },
+  "limits": "One geometry on this laptop; sequential single timing trial including Blender process startup and capture writes, excluding extra validation outside the worker. Timing is not a general rendering speedup. Paired original captures are directly measured before modification, not independently rerendered on new scenes. Correction mechanism and gates unchanged. No RGB, real data, training or production changes.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-freeze-20261127.json": "3b034a2ce7bee5e6bcd39a159ca49af006986e65b73792e7e23098b9da27db2f",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-result-20261127.json": "31240d30c09acfeb3282a95f192b8976636cbf191332dd20fcbe1a88e949e413",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/positive/render-spec.json": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/result.json": "796d126b6cc0620dc08836458499bd7480c1beffebaa55148f93bd8312e99599",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-00.npz": "a0ab134bf9f711ccf3a381b8a9c76312aa54715d5094306b5435e246d4b48e27",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-oblique-v1/capture/actor-01.npz": "9a1dbfb5cd91240c525e80e5274d1c2b56cd30710f52d47dc3ea7874fe5caa2f",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+    "pipeline/passage/experiment/transfer_feasibility/leg_floor_worker.py": "ebeebd7ea0c86d6237d0e6e2ca2756054c6cf2853a0ec2a4aa922eeccc14a71b",
+    "pipeline/passage/experiment/transfer_feasibility/leg_floor_screen.py": "dd808a137992d8e60e57b450f2a9cee1bb98fb48c5a371726af2bdc08c2e52cb",
+    "pipeline/passage/experiment/transfer_feasibility/test_leg_floor_screen.py": "e38f5056b61dd2d68b3519e438d3bbc407ab032e891f36a9b0b725f405d18dd3",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py": "92335695a46e9c2caa7b5fa0e27cbe012863eb156801d4db2c36145634a7be0e",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_gate.py": "09b4b6dfb25f91f66b6ff680c01dc0198345be10baa121996f8a3d14783969c4",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/two-pass-times.json": "169adaf838660922dbd8a83e08366e7076919f06352cdd1be126a8963e40d249",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/trial.json": "d0ac0871b9cc8c0358bd621cdae4111ef43328c2284871bc914bbfa017d116d1",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/no-reference-check.json": "5fd6b7678f0774ec346ae5dceed125758480218b41380ec3f1505e28e84c9549",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/no-reference/result.json": "636b56406a5b45cda3ac8b4c96d1ea43f440f450d354872ccaaaac2ab8455f1f",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/baseline/actor-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/baseline/actor-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/correction/actor-00.npz": "a0ab134bf9f711ccf3a381b8a9c76312aa54715d5094306b5435e246d4b48e27",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/correction/actor-01.npz": "9a1dbfb5cd91240c525e80e5274d1c2b56cd30710f52d47dc3ea7874fe5caa2f",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/correction/corrections.json": "d5da9d1f1d6a2419957d54204e0f71895f400e16b6464129f28e53ac9092d8ef",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/actor-00.npz": "a0ab134bf9f711ccf3a381b8a9c76312aa54715d5094306b5435e246d4b48e27",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/actor-01.npz": "9a1dbfb5cd91240c525e80e5274d1c2b56cd30710f52d47dc3ea7874fe5caa2f",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/baseline-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/baseline-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/paired/corrections.json": "d5da9d1f1d6a2419957d54204e0f71895f400e16b6464129f28e53ac9092d8ef",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/no-reference/capture/actor-00.npz": "a0ab134bf9f711ccf3a381b8a9c76312aa54715d5094306b5435e246d4b48e27",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/no-reference/capture/actor-01.npz": "9a1dbfb5cd91240c525e80e5274d1c2b56cd30710f52d47dc3ea7874fe5caa2f",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/no-reference/capture/baseline-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/no-reference/capture/baseline-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-material-workflow-v1/no-reference/capture/corrections.json": "d5da9d1f1d6a2419957d54204e0f71895f400e16b6464129f28e53ac9092d8ef"
+  }
+}

@@ -1,0 +1,1493 @@
+{
+  "kind": "passage_anonymous_position_count_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_minimum_crossing_conservation_as_sole_counter",
+  "reason": "Exact anonymous observed XY and privileged observed-population upper bound force29/38 directional counts versus36/38 exact-owner observed lower bound; all19 observable double-crossing truths retained, counterflow6/12, mixed2/4, retreat2/2. With one extra possible actor only9/38 directional counts forced, joint total11. All8 negatives zero by construction under relaxed cover, not a measured precision claim. Four owner-parity losses: straight-00 mixed and three counterflows. Post-result piecewise-linear interpolation of selected minimum-total witnesses shows three meet center wall .2m/pair .4m within shared observed spans, one fails pair separation; train-27 has sharp velocity change, continuation-03 has low finite-difference velocity change and long gap. These witnesses do not establish physically valid alternate full histories.",
+  "next_action": "Do not train a count-only or population-upper-bound estimator as a complete counter, or sweep graph limits on this cohort. Need independent observable motion evidence beyond XY point sets, and realistic matched counterflow/retreat/return, occupied negatives and complete-clock settled P065 comparison. In particular the continuation-03 witness leaves open a same-side alternative even with generous center clearance; examine what appearance-free directional articulation/visibility evidence can discriminate it before a fit. Continue independent chronological real review; next source20261126_145521_e38261aa.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-anonymous-position-count-v1-freeze-20261127.json",
+  "freeze_sha256": "30b4f1f0ad65667472b1348ac2c9f91a43d93322610297852e7e764c6aeddadd",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/result.json",
+  "result_sha256": "c785420c3a6f1c48cd63fdc2d1e7b18043fb5bece8d75498c5da13c2747255d7",
+  "helper_revision": "07e6642085df47cd9d398c1e7ca55f0d9882ba0c",
+  "helper_sha256": "3907c0b78d044e0a503c9196b4517e41a9a6933e9a7c7e5911c14c18a0bb6f50",
+  "summary": {
+    "known_upper": {
+      "all": {
+        "scenes": 30,
+        "truth": 38,
+        "owner": 36,
+        "directional_lower": 29,
+        "total_lower": 29,
+        "exact_direction": 24,
+        "owner_parity": 26
+      },
+      "positive": {
+        "scenes": 10,
+        "truth": 20,
+        "owner": 19,
+        "directional_lower": 19,
+        "total_lower": 19,
+        "exact_direction": 9,
+        "owner_parity": 10
+      },
+      "mixed": {
+        "scenes": 4,
+        "truth": 4,
+        "owner": 3,
+        "directional_lower": 2,
+        "total_lower": 2,
+        "exact_direction": 2,
+        "owner_parity": 3
+      },
+      "counterflow": {
+        "scenes": 6,
+        "truth": 12,
+        "owner": 12,
+        "directional_lower": 6,
+        "total_lower": 6,
+        "exact_direction": 3,
+        "owner_parity": 3
+      },
+      "negative": {
+        "scenes": 8,
+        "truth": 0,
+        "owner": 0,
+        "directional_lower": 0,
+        "total_lower": 0,
+        "exact_direction": 8,
+        "owner_parity": 8
+      },
+      "retreat": {
+        "scenes": 2,
+        "truth": 2,
+        "owner": 2,
+        "directional_lower": 2,
+        "total_lower": 2,
+        "exact_direction": 2,
+        "owner_parity": 2
+      }
+    },
+    "one_extra": {
+      "all": {
+        "scenes": 30,
+        "truth": 38,
+        "owner": 36,
+        "directional_lower": 9,
+        "total_lower": 11,
+        "exact_direction": 8,
+        "owner_parity": 9
+      },
+      "positive": {
+        "scenes": 10,
+        "truth": 20,
+        "owner": 19,
+        "directional_lower": 9,
+        "total_lower": 9,
+        "exact_direction": 0,
+        "owner_parity": 0
+      },
+      "mixed": {
+        "scenes": 4,
+        "truth": 4,
+        "owner": 3,
+        "directional_lower": 0,
+        "total_lower": 0,
+        "exact_direction": 0,
+        "owner_parity": 1
+      },
+      "counterflow": {
+        "scenes": 6,
+        "truth": 12,
+        "owner": 12,
+        "directional_lower": 0,
+        "total_lower": 2,
+        "exact_direction": 0,
+        "owner_parity": 0
+      },
+      "negative": {
+        "scenes": 8,
+        "truth": 0,
+        "owner": 0,
+        "directional_lower": 0,
+        "total_lower": 0,
+        "exact_direction": 8,
+        "owner_parity": 8
+      },
+      "retreat": {
+        "scenes": 2,
+        "truth": 2,
+        "owner": 2,
+        "directional_lower": 0,
+        "total_lower": 0,
+        "exact_direction": 0,
+        "owner_parity": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-positive.json",
+      "sha256": "85dd7a7e5dc8e8fba1d0ce0fdb8a830c0cab6f86ca7634928cd254714e4f5d3c",
+      "truth": [
+        2,
+        0
+      ],
+      "owner": [
+        2,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 106,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            2,
+            0
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            1,
+            0
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-mixed.json",
+      "sha256": "c7c83f921940b94a5fcee830084a4577e9bc9b7962f06b2455582d0e77e14d2f",
+      "truth": [
+        1,
+        0
+      ],
+      "owner": [
+        1,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 79,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-negative.json",
+      "sha256": "bf966c3bbbf68a739db89083d35b837ec16fc29b2e695a6ed3caa6a5da632628",
+      "truth": [
+        0,
+        0
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 66,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-01-positive.json",
+      "sha256": "87db21f95fecab0448206a3febc8c2bd7a186790cd0e1e6915e369c39e9c990a",
+      "truth": [
+        0,
+        2
+      ],
+      "owner": [
+        0,
+        2
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 123,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            2
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            1
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-01-mixed.json",
+      "sha256": "4228d3bf8c19806aac77730032657b2d51801ce6e4aecf5f5e08bf2aa1ddd854",
+      "truth": [
+        0,
+        1
+      ],
+      "owner": [
+        0,
+        1
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 128,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            1
+          ],
+          "total_lower": 1
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-01-negative.json",
+      "sha256": "596148b39a5b56d8ed44587835820101660fdc70f08aa06b5698ec397d48a9d1",
+      "truth": [
+        0,
+        0
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 116,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-02-positive.json",
+      "sha256": "4ce3f827c4627b2dcbfce73f351069594e6fcee36b63fc471d2c9f1e18b17792",
+      "truth": [
+        2,
+        0
+      ],
+      "owner": [
+        2,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 123,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            2,
+            0
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            1,
+            0
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-02-mixed.json",
+      "sha256": "5bf04290a611a96cf2c570e96c09977e2ce419a7c5223e1ce2eda0903d76f405",
+      "truth": [
+        1,
+        0
+      ],
+      "owner": [
+        1,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 116,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            1,
+            0
+          ],
+          "total_lower": 1
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-02-negative.json",
+      "sha256": "faba9357fc7f0c6246fbb6d3556f4860caedfcde1aa60ae9a7c11c8201cccf8c",
+      "truth": [
+        0,
+        0
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 124,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-03-positive.json",
+      "sha256": "2d4de4e709c0bf43e49b3c67466d206748e196004f907702431a4429b6089c97",
+      "truth": [
+        0,
+        2
+      ],
+      "owner": [
+        0,
+        1
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 86,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            1
+          ],
+          "total_lower": 1
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-03-mixed.json",
+      "sha256": "281f45ca49a1e047c7d66b257f22d7909f268ed3591dd09036dbcd2809e017ea",
+      "truth": [
+        0,
+        1
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 1,
+      "points": 63,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-03-negative.json",
+      "sha256": "852351aa9a2e804923de6989afc4b7d955556eec7fa20db7cca64b7d2190a237",
+      "truth": [
+        0,
+        0
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 47,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-positive.json",
+      "sha256": "cf7da2c8a14d8b16d7ffc15e36783bd1eba7ecf27412d164faccf9d628a84705",
+      "truth": [
+        0,
+        2
+      ],
+      "owner": [
+        0,
+        2
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 320,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            2
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            1
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-retreat.json",
+      "sha256": "cec344826bfa21c73e4de3d38d1c003b89d451617f8e026a0c3eff3757754c84",
+      "truth": [
+        0,
+        1
+      ],
+      "owner": [
+        0,
+        1
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 318,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            1
+          ],
+          "total_lower": 1
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-counterflow.json",
+      "sha256": "72c548ea5c18a1df8d53311a2fba199a08970f77dc188bc26938d66802886486",
+      "truth": [
+        1,
+        1
+      ],
+      "owner": [
+        1,
+        1
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 320,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-15-positive.json",
+      "sha256": "219d20cb8cb4c7cbebb02a993672be2d951bbff9a37323202d95e2597a395d2b",
+      "truth": [
+        2,
+        0
+      ],
+      "owner": [
+        2,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 317,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            2,
+            0
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            1,
+            0
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-15-retreat.json",
+      "sha256": "8b7db3ef84d8db2b701927336321c03779c81d100320f5136f1a04eaa6300269",
+      "truth": [
+        1,
+        0
+      ],
+      "owner": [
+        1,
+        0
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 328,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            1,
+            0
+          ],
+          "total_lower": 1
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-15-counterflow.json",
+      "sha256": "3143678b5c96ff710f69116c1d27cb49b2c331ef266f8a9fb8027e9458489dc1",
+      "truth": [
+        1,
+        1
+      ],
+      "owner": [
+        1,
+        1
+      ],
+      "population": 2,
+      "peak_simultaneous": 2,
+      "points": 320,
+      "arms": {
+        "known_upper": {
+          "population": 2,
+          "lower": [
+            1,
+            1
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-negative.json",
+      "sha256": "31383013799e84ab54313c0847f05c9346fb06bd3fde241ef83523df20bd9ef3",
+      "truth": [
+        0,
+        0
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 267,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-01-negative.json",
+      "sha256": "e006030d8fe6bc57cb5c13364f5ee6fa85867f9d6540f03164a0397f51e7fcc1",
+      "truth": [
+        0,
+        0
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 273,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-02-negative.json",
+      "sha256": "accc0692560591a612a3617829d192e36230a3903ffb3ea2d0cf231e66440c7e",
+      "truth": [
+        0,
+        0
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 325,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-negative.json",
+      "sha256": "5ab04e10179adbaf9239f4e65e4ca41d2a4841e7299e5a23db92fff9db1bcb94",
+      "truth": [
+        0,
+        0
+      ],
+      "owner": [
+        0,
+        0
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 252,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-positive.json",
+      "sha256": "43cc6fb9f9df2a8dbbb862451b4d55e4d5db0ca399899015b71512a889627e72",
+      "truth": [
+        2,
+        0
+      ],
+      "owner": [
+        2,
+        0
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 172,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            2,
+            0
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            1,
+            0
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-counterflow.json",
+      "sha256": "3e298df1253bcec892f072e2e558a157bca0191e7a2758be92e055b7b9e22731",
+      "truth": [
+        1,
+        1
+      ],
+      "owner": [
+        1,
+        1
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 154,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-01-positive.json",
+      "sha256": "b31028da44a084750b4541a811a6e16c53c85ada03e4911a25994bbbaeab2957",
+      "truth": [
+        0,
+        2
+      ],
+      "owner": [
+        0,
+        2
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 178,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            0,
+            2
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            1
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-01-counterflow.json",
+      "sha256": "2f9ecfbbb92fc037ca17d937805293f2da2aadbe1bc9f03afab9bd16fcdcb0a5",
+      "truth": [
+        1,
+        1
+      ],
+      "owner": [
+        1,
+        1
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 183,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            1,
+            1
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-02-positive.json",
+      "sha256": "b4e4a9b1e8b21ee2770c572a7546d55c594133ae6942e32aa8b506143f4609fd",
+      "truth": [
+        2,
+        0
+      ],
+      "owner": [
+        2,
+        0
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 177,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            2,
+            0
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            1,
+            0
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-02-counterflow.json",
+      "sha256": "7b2a6afd2e56b2a6a82adbbff75a8888f95a030760f882e57a7bca7a38027176",
+      "truth": [
+        1,
+        1
+      ],
+      "owner": [
+        1,
+        1
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 172,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            1,
+            1
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-positive.json",
+      "sha256": "44e981df33163b29305d317da94810380bc2360c99d30f7f7eba7b2901941cc9",
+      "truth": [
+        0,
+        2
+      ],
+      "owner": [
+        0,
+        2
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 154,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            0,
+            2
+          ],
+          "total_lower": 2
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            1
+          ],
+          "total_lower": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-counterflow.json",
+      "sha256": "4419df349187f9bb1447bcfe1ef7cedc29efcadf28990e86906e54499008df11",
+      "truth": [
+        1,
+        1
+      ],
+      "owner": [
+        1,
+        1
+      ],
+      "population": 3,
+      "peak_simultaneous": 3,
+      "points": 140,
+      "arms": {
+        "known_upper": {
+          "population": 3,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        },
+        "one_extra": {
+          "population": 4,
+          "lower": [
+            0,
+            0
+          ],
+          "total_lower": 0
+        }
+      }
+    }
+  ],
+  "post_result_witness": {
+    "method": "Ad hoc characterization only, no model selection or new gate: follow saved known_upper minimum-total successor matching into paths, interpolate XY linearly between observed ticks; test polyline containment and boundary distance on reference walkable floor, exact swept pair separation on common spans using union of knots and minimum of each linear relative segment, maximum segment speed and adjacent segment velocity change divided by average interval. No extrapolation, body, acceleration or collision certification; finite differences not acceleration bounds.",
+    "cases": [
+      {
+        "key": [
+          "straight-00",
+          "mixed"
+        ],
+        "paths": 2,
+        "min_wall_m": 0.4042705707222681,
+        "contained": true,
+        "min_pair_m": 1.3170346359159928,
+        "max_speed_m_s": 0.9250000000000043,
+        "max_gap_s": 1.5,
+        "adjacent_velocity_change_m_s2": 1.9475578899509014,
+        "observed_spans": [
+          [
+            0,
+            64
+          ],
+          [
+            28,
+            64
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-27",
+          "counterflow"
+        ],
+        "paths": 2,
+        "min_wall_m": 0.28,
+        "contained": true,
+        "min_pair_m": 0.8185937742263291,
+        "max_speed_m_s": 1.3683536000000025,
+        "max_gap_s": 1.125,
+        "adjacent_velocity_change_m_s2": 19.03213056000004,
+        "observed_spans": [
+          [
+            0,
+            176
+          ],
+          [
+            0,
+            176
+          ]
+        ]
+      },
+      {
+        "key": [
+          "continuation-00",
+          "counterflow"
+        ],
+        "paths": 3,
+        "min_wall_m": 0.25,
+        "contained": true,
+        "min_pair_m": 0.07704451879295338,
+        "max_speed_m_s": 1.3980144236613727,
+        "max_gap_s": 0.6875,
+        "adjacent_velocity_change_m_s2": 5.574034937288392,
+        "observed_spans": [
+          [
+            0,
+            50
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            0,
+            64
+          ]
+        ]
+      },
+      {
+        "key": [
+          "continuation-03",
+          "counterflow"
+        ],
+        "paths": 3,
+        "min_wall_m": 0.2093750000000001,
+        "contained": true,
+        "min_pair_m": 1.001556220354215,
+        "max_speed_m_s": 0.7000000000000028,
+        "max_gap_s": 1.75,
+        "adjacent_velocity_change_m_s2": 1.1555972672144683,
+        "observed_spans": [
+          [
+            0,
+            64
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            6,
+            64
+          ]
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "bound_files": 139,
+    "focused_tests": 4,
+    "actual_adapter_smoke": 1,
+    "owner_lower_count_parity_cases": 30,
+    "completed_scenes": 30
+  },
+  "limits": "Optimistic relaxed lower bound conditional on privileged admission, exact XY, deduplication and supplied population upper bound; separate marginal minima need not occur in same cover; selected path witnesses may violate physical body, acceleration or simultaneous clearance constraints. Count only, no timing or runtime claim, no fit, no fresh or real predictions. One actual adapter smoke discarded.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+    "pipeline/passage/benchmark/receipts/transfer-straight-motion-source-v1-result-20261126.json": "914e5b0644340819b364224ec29c8ca26fcad4a9a50f963e7df79c28f272c87c",
+    "pipeline/passage/benchmark/receipts/transfer-all-clock-motion-v1-result-20261126.json": "1afaaf240b2b49e4f6a10e2fec56f3cf046da8197fae0f0f74b798f80b875fad",
+    "pipeline/passage/benchmark/receipts/transfer-native-cadence-bound-v1-result-20261126.json": "8a327c7b70e95b7a82fcdc91bbc2e0d744b91a9a00a3d87efd9815a1f5329730",
+    "pipeline/passage/benchmark/receipts/transfer-dense-native-graph-v1-result-20261126.json": "ece76e2d4d5f23a807f4f03f01bceda8d2562297916c6769341247ae70042d2f",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+    "pipeline/passage/benchmark/output/mask-observations/3af5c7e5ccd5dea490624e41ff9751ef920b7ca5c5d8edc2eb12973a2b25afdc.npz": "b3f129e499d09fca502200cee78abc87e2e23cdb8b05d6002bcd187e68b5f6af",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/91f10770de6f679ffa6de01bd145baf2b2d871ef7f8f4615696c2e2e36e1de6d.json": "6bc46fc83b6fc0e172c60a70ac48d8e9f63d70547ea7bcda79e76342e11d4d36",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/mixed/render-spec.json": "f748f670ce639c8722e63c33e8ea2ed237869df7193cb601f90de92f5d7ea1e8",
+    "pipeline/passage/benchmark/output/mask-observations/eae8bf95162543766c0cece4626ec333e09123dd0e71fd9109e717d021909570.npz": "76365609e2fec8be543482ecbc769b130a831413a53758190af550f777c2ba62",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/1c8c6a6573f0e0b1753cbcba5006f25a68ddf5b5a09d1b15148d57b47a5f04d4.json": "8df97f45c9ff3407c8d521b6a8caf8504190b739c218e21a15e9939de9e72b7f",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/negative/render-spec.json": "0ef50b0075efb1ba88e43f9a37b36b1923b5ba5e6ec02b1850a0d9802a00ce48",
+    "pipeline/passage/benchmark/output/mask-observations/7fc938c5d5b7159b0369ff9ca4deb24f334e2fb7a44df049947ab24ab2c5784c.npz": "62aac810c51218be16e3ab3b1f8c04566828a4f6b8dce00f34faef90e34b5609",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/4e6351fc755859942c14cedf90f3dbbe9964f0025612da1226c07f5630a6b0d8.json": "a61d8a4056a99acbc6f433ece55d54501609500e101641a444a0180d4931f1f1",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/positive/render-spec.json": "451c102223ea60bd3c301ae091abbdd921baf5ba1d66273964ad09c1e50f530a",
+    "pipeline/passage/benchmark/output/mask-observations/08e3b1086a5b403245c1d7bdb5352efd9f8d05b78940193307d9b4859c38efd2.npz": "9a2a00b77cd1f250c61d49fbbd45eac01a0ffb52d8e03e2d250254a5260d3dbc",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/39e2e964f8c414a74e368dc943baa83fee01a29829762f96b61d1bea6daabc4c.json": "653fb84a3b18ef54805df820fc016f57e85fd7279648ec7a0d0f2996fe1fbdb4",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/mixed/render-spec.json": "883ae4063d8e8d8e4e122eaf3fed7bfa4657782f73b2b3119f7dd2798d22812b",
+    "pipeline/passage/benchmark/output/mask-observations/1525c193b3e2b57b47c3999e5f9856565f6f455719bda563f5eeb68160004faf.npz": "ba8031904684e62c62d6100aaa0594f097574e938d659ca708a9e5593d648039",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/035a41414483906eec0d90057a179334589654ea67ad684c05aa29a8e9c4ed7d.json": "76b702b94e2d601bed5597d58e033f7895587e0f19a5cdeab56ea2d5e2ddea78",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/negative/render-spec.json": "1998dee44197040090300183503a80bf645005023551529f2ea6f88984bef46c",
+    "pipeline/passage/benchmark/output/mask-observations/d3d31123e6c53148035cf42bff06f03a8bb0eb84cb6ad9fa7e2590a477b37241.npz": "189ac808c98396ce122b7f86050a972803249b601780f66eb93c19e94105d7c3",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/09dac5a30d3f4b7a18f304283baeb853484921e08301c26acc9bc0b91db1b001.json": "45ac2fd58a1f8b7956e7e5730588ebb652fb47a9a956358c6663f5486ebaff84",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/positive/render-spec.json": "05cbb70df41a0d22ba9685007a37eb0e94dc2bf8345a2110a2035d71cb6d9fd9",
+    "pipeline/passage/benchmark/output/mask-observations/2b15594fa7fa817684ae4b4759b2d4c6e290f81c1e5db5aaa4f19f010a0aca10.npz": "82096e896fa10ecb91970af57e7ac3db6ae70ee7f844fa4c2844f8d12dfa38f0",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/cace247083f6ca669d3b2c4eb81f034e6d80e25cde6c7a054e57e258a8abece7.json": "a322960640d7a55a5b4520e0a0dd48b8efdf25ebb9ad0970d9843fd465a01f77",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/mixed/render-spec.json": "00687b04d85e840c0ab56fa585b885268db643b8cc71c7193c499993a988491f",
+    "pipeline/passage/benchmark/output/mask-observations/de4093e2b441f615cd6d4e48afc729175ea8e81b8339cc8f1e5053253b2ece82.npz": "a102f34c8edd0c9254b738bbd90391011f767eb98edefe687326e099d489609f",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/5c284dd2a183ae5ca2f34d461b5bd29a7f9e35b0d84c27d7eb11f60c5b0fe0e3.json": "fd15400a3f3fb3e750234d96fbe53908b02e557d7be2718a335fe73bf8b9b978",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/negative/render-spec.json": "d8cce06a5062b4401c267f7730bb555c502019615dfc70cd612366ca27668fe7",
+    "pipeline/passage/benchmark/output/mask-observations/33f790621540be0bcdaeddec149d8b0fabd30cd0a02585dfb298d7be667f6fc6.npz": "b9884d6b402a6f10764a66a4d58b5f6b7120dd8cd858f60ccbcc3cd44691b540",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/cc429f47abb06669724fc39d195a46fa6787d417fcbc31e4feab8f3c362c60d8.json": "2cc329ed1f2330db2edd27de2ec03116109504f8212c9d898c7ddd53a04ea557",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/positive/render-spec.json": "7af72275236ac662043a883ef0fa78a16e5831c35043eb7aed7616f9086a35c0",
+    "pipeline/passage/benchmark/output/mask-observations/2b84e1b8ea1c1eb948a46ee48475b48bed86901010390b9d972e0b414381a21c.npz": "67ef591dc639576b7b3ed85c398d4ebda941e67e55333307ccdfb9f29d45fad5",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/ccfdeb890adb4557c97135b454de0c03e52b58dedbeaff156af10e862a64d31c.json": "b972cee54defe832452e4dca24de6e5ae434063f31df7b1ae972f59b6a8b5073",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/mixed/render-spec.json": "677d96d751c63f923616729f045d4afe140fb3a2a6e93bdfcb7d7b86fca31523",
+    "pipeline/passage/benchmark/output/mask-observations/f5c236b234f12117b6284461e00b1c661b98364d108153b720de20e7ef38399a.npz": "1bfb0288dd8b391d133cb66e0a50a8cb67d368ad14c98577a7eb22388817bda5",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/d215b7a7ddcc5c94afe15e54ae3636d1f686a1b6bd2440dbfe93b7df94b370f3.json": "54e509cfc4a524c5d3006e8d3933bb3c04ef0ab93daebe1e8433c3b793a07abe",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/negative/render-spec.json": "452b0f0858cf8106d8a40b5e4b8e0d3ea1f3d80e5cf2f8ff5793f0ad2831ef7d",
+    "pipeline/passage/benchmark/output/mask-observations/f6ab23d069b8b0ad110cc3b508e90a5b48355f00ae30e5a774a3f26fe645aa1c.npz": "944cc5f39e80a27c5c4438458c6209aa3bef8c39ccf13e9a7afeab2640c77a76",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/4d4e2bc5848ff51c74dd3ee2290ac721d89bfa4a4db3cfaf1fd64c4053011106.json": "45c95beea5db1fb789365bde9e93adbeff6d2d63b6705b100a7fc70dabfcd871",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/positive/render-spec.json": "6a89d975f17828fd8f7f4b1c97eb7f20a6758757861bfd5bf2e4a4c1bc94e910",
+    "pipeline/passage/benchmark/output/mask-observations/25b095ff34eaa78c542a5adac2fad1be1be9791c0d296c7ec1ad620ccf62bf8f.npz": "62c99559e2062eb6c4f0fb9a995c26bbf17ae061835778b2929bc8ddfb0d8484",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/1b8a63f6856069880203a123ceb20011c7c245e3a04e08e0c0e950214ea59189.json": "ded41643371c2fdd84d5428f8a647695f434e8db5ff701b9959eb81299bfb073",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/retreat/render-spec.json": "5023708e7f97cc2fb97b56c434b7f8a8c7088374b932d64365faeb3197fc4c11",
+    "pipeline/passage/benchmark/output/mask-observations/0c511c6b380b7395d40f1a63d1664e6dde7532f4d4ad9a03803e0f07362439a9.npz": "7d70a8685074c99f14bef72fd34e17f6f75d2119a2c483f45ddd3c54e4513a0e",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/f1fefccd7decde7242dba257310ef33658c31f373df44cb712a7d592deb615fc.json": "e02e5e2ec570c109456ff5042d77048f9f1448ea9d27263df64e6556f389704c",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/counterflow/render-spec.json": "c4c6c1480f40b40c6c6c8966ac3d96292eb376dc891680aa68b29c0d5f34f9ec",
+    "pipeline/passage/benchmark/output/mask-observations/ddfddd894ca84a01d7a01acf8919382778982dc103a98f3948b91703cd4c5c3c.npz": "83829cb84daad283c2bdcf1e4cbd3955a381024a77ac116d7d94715f55290c04",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/e8bc889f6f0b9db8726a82cc08bb2f3f9596b53b94f511fc6ccf2ed395760e5c.json": "6c0a4cf5f65f61688b20f7679e1e1cb1be7b2550cb6bec7b7333c0c7ad201f3e",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/positive/render-spec.json": "5841ee2f676cde23c0879924fc2aaa76d3ff72ab0b8985c4d86c0caa1b7299f6",
+    "pipeline/passage/benchmark/output/mask-observations/132620a1fdc479f8ae90f1e5f8d052f60c3670f240158ebb219fb7d5674d1c25.npz": "0e4d9f011d36d0d1b653f08d56c74eb26516066f500059c9e559cf728da2ec98",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/30cc3e8a1f56639f0a3fd9ec7965c0bc6051f54965c667fb52db24b9ff935e27.json": "8130fad39878dc89763add789fde2d99f0af62e673d9d87ba0540bd6515c811e",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/retreat/render-spec.json": "7a64351799a93f81405bbdd923797d0b313b007db7b14a1b733b23a612d25a0a",
+    "pipeline/passage/benchmark/output/mask-observations/786ad29d7eb4590cede9c5123bb2cba36965328be281bf7de872881a25546e0b.npz": "c7dafe01c98ac6a464814fe360d5d9a4800947035bdc8c05eb670a154abb9834",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/2c8b6778f6963298946a487e550a9965fc506d1dbc27af0907dd4d7826871189.json": "10802265b8b825c4b95ac91db33bf72208e142473a4aa51570e7e7cb389c2a21",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/counterflow/render-spec.json": "f4e8a0b9ca2d47fd744629fec6dafe96ad4995b9cfd43cb86581df828f6b2191",
+    "pipeline/passage/benchmark/output/mask-observations/371c21444b6dfdf53842397bee1124904b414c4c9aa3f92a029135cd49ad58d0.npz": "7b40efdd8482602a81b1424376b622a5036042f4194323fda35902027ad3b5da",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/0273ec38050f7841d26b8ce9b41011c02baa7d0b7a87b76048df717606cadaed.json": "efbdb8bb2ca9265d8188bbfbf4f91105fdc1d0d9adbdf4f0948c7f6aa5ed337c",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/negative/render-spec.json": "cb42d3d68058157d57ff67068a7fb706ce161242e65622e75c4557b66ab138a3",
+    "pipeline/passage/benchmark/output/mask-observations/7ab3f5b91cb698c910387613ba7804786c33e09d531f8ea9c14b0ebd0ea3b6bd.npz": "8f3d9c88b31e3ab47b7cdac17d8e9839a142b798c48b650445aae6224df1517d",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/815e99a6782be582016f72bea0fd088d10e785d7c6b4647c4566b3c958617c6b.json": "aacaf8244cf88af5d6e63c286af5e81f9317afee873f29ab38a89780b4dad81d",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/negative/render-spec.json": "230ad3bf399acc51bebe14d74a28d18ab70c1eefc83e1195be81be296f13459e",
+    "pipeline/passage/benchmark/output/mask-observations/732b0ffcb2ab7175d8f8e9bdba98a95c2c646e9d912d69ffde95c47594ca90be.npz": "a0de8b8c915466d0c8100ce4c2c606baa1c9eefdccd98a7ae93e4bde6af03eea",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/f7f5403626602b9d4e1d83c62a2e75b350bbccafcc33bf46292a70b073e8e61c.json": "0f4aa01bf85171e18bd3fb1dc2188b13ecebefa69e4c36e7a2f1272a0f7ccdee",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/negative/render-spec.json": "a3e48b7f902396009aaf17a8c217d1b440391f8ff46279c4ea403aafde61f188",
+    "pipeline/passage/benchmark/output/mask-observations/ffcfc50f5a7b183120e451d11f1577267f072df6635de41826102d1eb10a01ee.npz": "2a1398bde68c91639dc4f33179bc199a28ec6aeb47598d4729b6100eef34bca4",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/32a7fb7d2d66f138cba0b12b098c57efeb97474bf2db06409099dc902e99e715.json": "3d29acb71ee6778cea8756b010b53294670d820eeed62582aa619cf1de0eb8a8",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/negative/render-spec.json": "8b4eb6d3274d73d52edb9edd77de02a003d5abd03ee59efdb1f64c88bf8b00be",
+    "pipeline/passage/benchmark/output/mask-observations/f4c73e809fb034cbccf9e09abbe340196571a04ccd33f4886213535af9187ae8.npz": "d7b6066151cf2846a00f097cf8a73885208620b27799abeba3dc35b2f6bc7cb1",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/a664995d77cc2cf5582059b26a696dca92f5b70d3ddbe40c727252a8f8b5080b.json": "5d7a2f8808774a0e136aac45b8d97e047456224e6c00e3f967a723f6276032cb",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/positive/render-spec.json": "cfd930909b0421d87056766d793a704889c08e817e3df1deeafc26a5097f3f50",
+    "pipeline/passage/benchmark/output/mask-observations/9f0bd6e9173d0e858a648ee6bd5accd7215bc141a5c7be05015dc5f7323fe8b9.npz": "fa88fcdfdded0bef958dd0eca8febe4d9135484a6c6b0b32918cbafe4e0428fe",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/fc5b55bac35adbfd567300b17817ade3b35e6dd735c94ae51c3bb893f6f60357.json": "801b064916d4b34fd75f641a0d46af62414d0bafe6ec09ec4b7c052723572848",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/counterflow/render-spec.json": "cdd50195bd29f39b73271aa5601c7def310a9afb73242f0bcc35ef126e7d960b",
+    "pipeline/passage/benchmark/output/mask-observations/44b3e644f58e4fe15041a7a0646754831bfb7a139f705fc77a98f1f58873caf8.npz": "fb991dc1d93c80a808c5b647badedccc49a0bd695138d625461a07f861c15b4b",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/cf72b4906d1760db23013077f21f465121cee93192a5b48174286f5be48064aa.json": "67672eed4be9e5e737f41e092d9511dfd35234479fa546d45fbbb80486adb7a9",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/positive/render-spec.json": "f49c989188644702b270e82ff338886b70b7813abeab9258c3291a345d4bf92e",
+    "pipeline/passage/benchmark/output/mask-observations/8d3f2e1b896165e7c958b414d5df9c988af7fa99b56ea525b764a30f614f3ea4.npz": "799dd01b31e46de77be01ab9e8ac71b196d71b20dde1416d801c41c92c572049",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/9f7bb7e59215d01320b02ff8b5403c32056076eeffb8a15f9fe65f90987a1250.json": "b7dd58294b550c81065ab71fe2e7e13775bdc5c2bc6be479505d9c8ca28c83ed",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/counterflow/render-spec.json": "29448675013d8ddc75ac9c7454825adbd2afe2cf287173fcc0547fd02e1745ca",
+    "pipeline/passage/benchmark/output/mask-observations/04e578644f362afcea4ffee9fd62e79f87b3cf1d28632dbe663c928d4b7fa609.npz": "59f45a8ffcc84c9751aed83e7aeb99301ae926b833dc037e893c584f151720f0",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/a332c2fb461f589060c6be6dbb36089c0ede5f3b1c20a251bfcd7283b9852e18.json": "5e35e0808629f946d6c2e21274c34875941acb9dc177e115fdbfb6b426e9cad0",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/positive/render-spec.json": "9fd668043a1a2281d0ea47c6bd1051e1b94bd472fbd0f9294efaf685b7273e42",
+    "pipeline/passage/benchmark/output/mask-observations/4c305cb5b5285540412bce1a4ec8c084252da09ae18d05209670e06ed34acda3.npz": "a47b09ed7ceb24492531517f1513b8f6cae76e518c154fde4b29b38548416509",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/830d4902e9ffecccdb67d6047bd7dec22958ac7aca8522a95252b10ea9a1726d.json": "eb7c39eeb57528e8349962cf09e02dada92a8eb4ba0e31acd1224c567836da7b",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/counterflow/render-spec.json": "61721303daefdad5ee1d315cffd50d8e7ebc8f15ff12965ea5fe83190f641afa",
+    "pipeline/passage/benchmark/output/mask-observations/2e3992bc38fef724390ddcb1a84a7b30713efcb4570fc91bb9da3c0d2efc78ac.npz": "7b9c41f475369c5429007818485d19ba749da6103bf70e40c4cbd38359d25c26",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/d6896be5aab4e1d0428dfeda84433b87787cd69465d42ddf7b1bf77cfb1772b4.json": "cf409fa421dba3c4867a1b225f0abc06a993e42535cd9fc23fc4d8a4ea780a8a",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/positive/render-spec.json": "58d5b5a2d73dd0314f2209f16a8c1d2f703f1cbe30604ebf50e15ae31547eb0b",
+    "pipeline/passage/benchmark/output/mask-observations/cd59ad7cc6537e792aa27ac214aa9edbc6ebbbc5c38a97bd43c8530b978df4ae.npz": "05caa078cb8a7a4bbfb5be92a42370e7b86fdd316c62b978df98c4c90d7f372e",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/416be6dface3c9bdb75b177a1a3c0d653ad60dbf9f0e355ac2a26ea6e071e373.json": "e9298b6762bd0cd5ab7db3061937882eddc18dbbf20809d951da7c5d37e65af8",
+    "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/counterflow/render-spec.json": "d075028e2709bd18d29c5de958eb0234b339cdabe2e99779a3c80b121e115ff7",
+    "pipeline/passage/benchmark/output/mask-observations/8e788f8062460400ab599f0bcbefda421db875af9464d0b6f2ec040cfe617a93.npz": "e27f06898dbc7e0a70ca66f0bf84c899ba180803e3cf99e98d64bba6afcb9f76",
+    "pipeline/passage/benchmark/output/mask-audit-evidence/114bf0038f6294e0e7be51e35afc4772da62dd8297e8cdeb5fd741893abbdefd.json": "b80e08ea8d25926f066012bbfd51570cabb2b635e64bab237c222dc665ecb91b",
+    "pipeline/passage/experiment/transfer_feasibility/test_anonymous_position_count.py": "8b83958fd2f5533eb77f37d3e092d8953fa01dc34aaf9269ccb9d5b66275158d",
+    "pipeline/passage/experiment/transfer_feasibility/native_interval_capacity.py": "a2207600412547ff2963602b7102228161eeccf5427c91e64b2fb10f5768c401",
+    "pipeline/passage/experiment/transfer_feasibility/native_mask_cohort.py": "902ff88163b96b97a474fb036a4f68b5bd0209be7e27c553dc0d5e56f8eb8173",
+    "pipeline/passage/experiment/transfer_feasibility/motion_source.py": "c2506f143563649ab9873d0befc9d5e7b6c7879fb81f359e66943216e2e16781",
+    "pipeline/passage/benchmark/receipts/transfer-censored-state-capacity-v1-result-20261127.json": "d421d255aed356a00eb989899470717ebf506c1229382d4703f9aac6156c2e22",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/benchmark/verified_mask_scene.py": "acdea47d0ce56f518780985c586f0d539c132532543c398859b14b2e2c86a28c",
+    "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+    "pipeline/passage/experiment/transfer_feasibility/anonymous_position_count.py": "3907c0b78d044e0a503c9196b4517e41a9a6933e9a7c7e5911c14c18a0bb6f50",
+    "pipeline/passage/benchmark/receipts/transfer-anonymous-position-count-v1-freeze-20261127.json": "30b4f1f0ad65667472b1348ac2c9f91a43d93322610297852e7e764c6aeddadd",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/result.json": "c785420c3a6f1c48cd63fdc2d1e7b18043fb5bece8d75498c5da13c2747255d7",
+    "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/result.json": "4f013b0f87ed89aa52761e94bd65499f7b5b96eb56e5dfde3de96a3f7e09c4ea",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-positive.json": "85dd7a7e5dc8e8fba1d0ce0fdb8a830c0cab6f86ca7634928cd254714e4f5d3c",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-mixed.json": "c7c83f921940b94a5fcee830084a4577e9bc9b7962f06b2455582d0e77e14d2f",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-negative.json": "bf966c3bbbf68a739db89083d35b837ec16fc29b2e695a6ed3caa6a5da632628",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-01-positive.json": "87db21f95fecab0448206a3febc8c2bd7a186790cd0e1e6915e369c39e9c990a",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-01-mixed.json": "4228d3bf8c19806aac77730032657b2d51801ce6e4aecf5f5e08bf2aa1ddd854",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-01-negative.json": "596148b39a5b56d8ed44587835820101660fdc70f08aa06b5698ec397d48a9d1",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-02-positive.json": "4ce3f827c4627b2dcbfce73f351069594e6fcee36b63fc471d2c9f1e18b17792",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-02-mixed.json": "5bf04290a611a96cf2c570e96c09977e2ce419a7c5223e1ce2eda0903d76f405",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-02-negative.json": "faba9357fc7f0c6246fbb6d3556f4860caedfcde1aa60ae9a7c11c8201cccf8c",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-03-positive.json": "2d4de4e709c0bf43e49b3c67466d206748e196004f907702431a4429b6089c97",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-03-mixed.json": "281f45ca49a1e047c7d66b257f22d7909f268ed3591dd09036dbcd2809e017ea",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-03-negative.json": "852351aa9a2e804923de6989afc4b7d955556eec7fa20db7cca64b7d2190a237",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-positive.json": "cf7da2c8a14d8b16d7ffc15e36783bd1eba7ecf27412d164faccf9d628a84705",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-retreat.json": "cec344826bfa21c73e4de3d38d1c003b89d451617f8e026a0c3eff3757754c84",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-counterflow.json": "72c548ea5c18a1df8d53311a2fba199a08970f77dc188bc26938d66802886486",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-15-positive.json": "219d20cb8cb4c7cbebb02a993672be2d951bbff9a37323202d95e2597a395d2b",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-15-retreat.json": "8b7db3ef84d8db2b701927336321c03779c81d100320f5136f1a04eaa6300269",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-15-counterflow.json": "3143678b5c96ff710f69116c1d27cb49b2c331ef266f8a9fb8027e9458489dc1",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-negative.json": "31383013799e84ab54313c0847f05c9346fb06bd3fde241ef83523df20bd9ef3",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-01-negative.json": "e006030d8fe6bc57cb5c13364f5ee6fa85867f9d6540f03164a0397f51e7fcc1",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-02-negative.json": "accc0692560591a612a3617829d192e36230a3903ffb3ea2d0cf231e66440c7e",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-negative.json": "5ab04e10179adbaf9239f4e65e4ca41d2a4841e7299e5a23db92fff9db1bcb94",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-positive.json": "43cc6fb9f9df2a8dbbb862451b4d55e4d5db0ca399899015b71512a889627e72",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-counterflow.json": "3e298df1253bcec892f072e2e558a157bca0191e7a2758be92e055b7b9e22731",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-01-positive.json": "b31028da44a084750b4541a811a6e16c53c85ada03e4911a25994bbbaeab2957",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-01-counterflow.json": "2f9ecfbbb92fc037ca17d937805293f2da2aadbe1bc9f03afab9bd16fcdcb0a5",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-02-positive.json": "b4e4a9b1e8b21ee2770c572a7546d55c594133ae6942e32aa8b506143f4609fd",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-02-counterflow.json": "7b2a6afd2e56b2a6a82adbbff75a8888f95a030760f882e57a7bca7a38027176",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-positive.json": "44e981df33163b29305d317da94810380bc2360c99d30f7f7eba7b2901941cc9",
+    "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-counterflow.json": "4419df349187f9bb1447bcfe1ef7cedc29efcadf28990e86906e54499008df11",
+    "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008"
+  }
+}

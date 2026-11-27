@@ -1,0 +1,56 @@
+{
+  "kind": "passage_raw_context_workflow",
+  "date": "2026-11-27",
+  "decision": "reuse_grouped_exact_context_extraction",
+  "representative_session": "20261126_103433_b239b52e",
+  "source_frames": 4487,
+  "clips": 3,
+  "sheets": 5,
+  "requested_frames": 29,
+  "historical_sheet_hashes": {
+    "start-context.png": "3b2fad5a516ee305e70fbe4765dc6e16ce8278e90b9f0bf51bb010d805dd17b4",
+    "overlap1-context.png": "1ff5b5fa4979d2e5202528e6a9785702cdd578f426353d93017b8ca2baed50fd",
+    "overlap2-context.png": "3bcae2177ed7614971518d48d3ad75cb98723b2d7d8a44100539290095d4a6ee",
+    "end-context.png": "768f7f1325b9cde4037855852344d4751e4a4e61433c72318f78fa73781659d2",
+    "passby-context.png": "304381c7ada62a617cd8579ef1b58238b857aa07debd9afae68d9c877f6534a8"
+  },
+  "new_ledger_sha256": "1adfd96b1c8b4d7fe8b9be4859ff61bb3fe880bc3e4fb0f5fa185bc5dbe74e99",
+  "trials": [
+    {
+      "manual_seconds": 4.349674199998844,
+      "new_seconds": 1.652987099980237,
+      "speedup": 2.631402386655558
+    },
+    {
+      "manual_seconds": 4.353020800015656,
+      "new_seconds": 1.6657042999868281,
+      "speedup": 2.6133214641098537
+    }
+  ],
+  "verification": {
+    "focused_tests": 2,
+    "static_analysis": "passed",
+    "all_sheet_bytes_identical": true,
+    "all_frame_digests_identical": true,
+    "historical_receipt_bindings_unchanged": 44
+  },
+  "bindings": {
+    "pipeline/passage/review/raw_context.py": "3eb7273f0c1dcac28f81b9a7f8b17fbce59a0f613d0a0c09a90fdee8613d1546",
+    "pipeline/passage/review/test/test_raw_context.py": "f539466a94e74c5b6b1529a4f76c2eeb5977e69af3aa19f069ed57827d1c5a6a",
+    "pipeline/passage/review/raw_video.py": "ee000b5a7b9ffae81b1a2e4880681d64e3875d51566d84d19a6b15af4aedd193",
+    "pipeline/passage/review/independent_video.py": "253eb27391dad544dfc52fba32e8c5e135000b6e45978e074281a4dd9c057e3e",
+    "pipeline/passage/benchmark/receipts/nov26-confirmation-batch07-truth-20261127.json": "53e50dda4691fae0292dbc76603c59b8cb60130cc3aa9fed9e988d6b89bb79cc",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/source.json": "e6042748ff51267fa401de51742f4175a9326df9f1c4f603bdde4e6eff3f1dbe",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/manifest.json": "ea9dad05d8c119eb7eb160d5307526ad30373d8ba5a1dbe3ecfb4582e803452c",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/boundary-context.json": "8f0befc2dda6c2ac4035249d929c3b8641a5235e772d9df07a8c8ee6112c3afd",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/start-context.png": "3b2fad5a516ee305e70fbe4765dc6e16ce8278e90b9f0bf51bb010d805dd17b4",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/overlap1-context.png": "1ff5b5fa4979d2e5202528e6a9785702cdd578f426353d93017b8ca2baed50fd",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/overlap2-context.png": "3bcae2177ed7614971518d48d3ad75cb98723b2d7d8a44100539290095d4a6ee",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/end-context.png": "768f7f1325b9cde4037855852344d4751e4a4e61433c72318f78fa73781659d2",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/passby-context.png": "304381c7ada62a617cd8579ef1b58238b857aa07debd9afae68d9c877f6534a8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/F0-1561.mp4": "b3a34a1e8a6adef7ab73cd46e4a07674d7842610c5b2be7551bd9ccd7e9caaba",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/F1462-3023.mp4": "f545a0e30e89cacab367d1b87fba25803c90cb9d541731cb7fdf6fb5f20ebd29",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch07-raw/F2924-4486.mp4": "1b3312386ff8a2c1774985a52da39474a5cf32db797b7082a2ead2655228efaa"
+  },
+  "limits": "Historical replay only; no new truth or predictions. Two warm same-machine paired trials, manual reference opens and seeks one capture per frame, new tool verifies bound manifest/clip bytes and PNG round trip in addition to matching all original pixels. New ledger adds sheet and row fields, compatible with existing negative verifier. One invocation for all chosen context sheets after independent review; refuses overwrites and caps sheet count of frames and viewer bytes. No measured independent review speedup or correctness guarantee for adjudication. Temporary trial outputs removed."
+}

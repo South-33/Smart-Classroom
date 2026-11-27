@@ -1,0 +1,36 @@
+{
+  "kind": "passage_experiment_receipt_merge_workflow_trial",
+  "date": "2026-11-27",
+  "decision": "adopt_multi_parent_derivation_with_explicit_legacy_compatibility",
+  "scope": "Actual two historical landmark experiment parents used by native foot-frame experiment; provenance workflow only, no new scientific score or changed original receipts.",
+  "reason": "Manual union and hash-refresh scripts were repeated for multi-parent experiments because derive accepted only one standardized parent. Repeatable parent options verify exact prior freeze/result/helper/inherited inputs, merge without conflicting digests, and accept explicitly declared legacy parents without inventing missing seal metadata. Historical claimed helper revision is checked against Git object bytes when freeze did not supply it.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-native-foot-frame-v1-freeze-20261127.json": "453f92e57b512e976ed78b7b2ff0ab4d1e7232f3f926f8e3dd44f04143106477",
+    "pipeline/passage/benchmark/receipts/transfer-100style-landmark-v1-result-20261126.json": "6c8dca822456de221f78de296bec9d6bd8031afa1909b1f78e920d8bb175de70",
+    "pipeline/passage/benchmark/receipts/transfer-100style-consumed-turn-landmark-v1-result-20261127.json": "4bf3aa67a52fcf68d154b8c12b9ec43d3dbb8dcb4a7a553f063484442e029c3b",
+    "pipeline/passage/benchmark/receipts/transfer-native-foot-frame-v1-result-20261127.json": "bcfd6fb3a1880ea80bfb30322d332c95fa23f59a99d62fda199f11385ee2ebb8",
+    "pipeline/passage/benchmark/experiment_receipt.py": "2f7e6cb2cbf544a3f9f8f48363a33fdcda74a5bcbe9679c6780efb9242f3d33b",
+    "pipeline/passage/benchmark/test/test_experiment_receipt.py": "0fa4fdf696e9c7c0b0b76b2875c6c2ebdb8abf170d695932759e354223476467",
+    "pipeline/passage/experiment/contact_stepping/output/receipt-merge-workflow-20261127/authored.json": "c5bca3bae382cc67ad74693383799bb56f75f3bcd5b27794ee0d5043ea77b7b7",
+    "pipeline/passage/experiment/contact_stepping/output/receipt-merge-workflow-20261127/derived.json": "48f023bd44b0f130140817c386ae66a7580c1faad8fed5f6ef8e61b43aac5e4a",
+    "pipeline/passage/experiment/contact_stepping/output/receipt-merge-workflow-20261127/legacy-revision-derived.json": "722d2b64e146e91d9379f46262bc41fbf127914ef4444549c3d591265c45139f",
+    "pipeline/passage/experiment/contact_stepping/output/receipt-merge-workflow-20261127/workflow-only-freeze.json": "7d823309f570373f6c784b6625bd0a8e75420abccefbb9d83221627eef71ee80"
+  },
+  "measurements": {
+    "historical_bindings": 79,
+    "exact_historical_bindings_preserved": 79,
+    "new_unique_parent_receipt": "pipeline/passage/benchmark/receipts/transfer-100style-consumed-turn-landmark-v1-result-20261127.json",
+    "derived_bindings": 80,
+    "sealed_bindings": 80,
+    "derive_cli_seconds": 0.7945619,
+    "legacy_revision_trial_bindings": 82,
+    "new_scientific_runs": 0
+  },
+  "tests": {
+    "receipt_tool_passed": 20,
+    "standard_seal_focused_tests_passed": 2,
+    "standard_seal_preflight_passed": true
+  },
+  "limits": "No controlled manual-versus-tool latency comparison. CLI wall time is a single representative measurement. Legacy receipt verification requires all exact historical bytes, not a guarantee of the original preflight or independent source admission. Explicit dependency discovery, checkpoint schema checks, scientific gate choice and interpretation remain author work. No experiment launch or result created from the workflow-only freeze.",
+  "next_action": "Use derive with repeated --parent / explicit --legacy-parent rather than hand-written inherited hash union, then standard seal, committed freeze, run and record. Do not use the workflow-only trial freeze for research."
+}

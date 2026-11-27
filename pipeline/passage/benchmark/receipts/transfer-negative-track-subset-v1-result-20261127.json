@@ -1,0 +1,464 @@
+{
+  "kind": "passage_negative_track_subset_v1_result",
+  "date": "2026-11-27",
+  "decision": "prioritize_cross_actor_event_ownership_over_fragment_suppression",
+  "reason": "All38 frozen replays completed; three unmodified controls exactly reproduce event records and scores. Moving negative train-negative-00 false entry at5925ms persists with A179+B180, two fully bbox-credited different actors; no singleton, no same-actor two exterior tracks. Original event uses later B181 fragment; removing it shifts source evidence5875->4625ms while event clock and arrival evidence6125ms unchanged; arrival has no explicit track. Fragment removal alone insufficient. Other negative zero events in all16 subsets. Positive train-04 retains one TP in full and5/6 leave-one-out replays, but two retained events have source and arrival tracks credited to different actors. Thus aggregate score does not guarantee support ownership. No candidate or training authorized.",
+  "next_action": "Measure event-conditioned joint ownership alternatives on credible complete-clock matched moving negatives/returns/counterflow. Preserve local pixel history and explicit missing-arrival uncertainty, do not use a hard direction or mandatory two-track/dual-view veto. The specific historical negative is a useful causal mechanism diagnostic, not an admitted gait source; do not repeat track subset sweeps or fit on rejected source. Need actual synthetic settled FP reproducer with qualified material before transfer.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-negative-track-subset-v1-freeze-20261127.json",
+  "freeze_sha256": "e16fb94d1929132c110248ccbc021e02d4bdc7b9331f1c38bef3e94620500969",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/negative-track-subset-v1/result.json",
+  "result_sha256": "015800a248852645ab6b65e242020eb137b8ef5223d2718254560f3e1fa491a8",
+  "helper_revision": "838bbb07f662814b216db83beaee4a951f344f07",
+  "helper_sha256": "e1fd02170a5fb600835927f2450f556b82c75f2c9b86415a0024ef97b314d317",
+  "cases": [
+    {
+      "key": [
+        "train-negative-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/negative-track-subset-v1/train-negative-00-negative.json",
+      "sha256": "8ef67d7655db0efc8c6f6f614c7558af7a5fdfad6f17e932c27f031aa3e098e3",
+      "attribution": [
+        {
+          "track": [
+            "A",
+            179
+          ],
+          "total": 84,
+          "credited": {
+            "second": 84
+          },
+          "unknown": 0,
+          "pure_owner": "second"
+        },
+        {
+          "track": [
+            "B",
+            180
+          ],
+          "total": 37,
+          "credited": {
+            "first": 37
+          },
+          "unknown": 0,
+          "pure_owner": "first"
+        },
+        {
+          "track": [
+            "B",
+            181
+          ],
+          "total": 42,
+          "credited": {
+            "first": 42
+          },
+          "unknown": 0,
+          "pure_owner": "first"
+        }
+      ],
+      "arms": 8,
+      "minimal_false_event_subsets": [
+        [
+          [
+            "A",
+            179
+          ],
+          [
+            "B",
+            180
+          ]
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-negative-04",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/negative-track-subset-v1/train-negative-04-negative.json",
+      "sha256": "a2c651f92a4f8098a97b9592303643fa7dbb01d2899a84659a49f3f6dc263e40",
+      "attribution": [
+        {
+          "track": [
+            "A",
+            183
+          ],
+          "total": 82,
+          "credited": {
+            "passby-2": 82
+          },
+          "unknown": 0,
+          "pure_owner": "passby-2"
+        },
+        {
+          "track": [
+            "A",
+            184
+          ],
+          "total": 81,
+          "credited": {
+            "second": 81
+          },
+          "unknown": 0,
+          "pure_owner": "second"
+        },
+        {
+          "track": [
+            "B",
+            185
+          ],
+          "total": 35,
+          "credited": {
+            "first": 35
+          },
+          "unknown": 0,
+          "pure_owner": "first"
+        },
+        {
+          "track": [
+            "B",
+            188
+          ],
+          "total": 42,
+          "credited": {
+            "first": 42
+          },
+          "unknown": 0,
+          "pure_owner": "first"
+        }
+      ],
+      "arms": 16,
+      "minimal_false_event_subsets": []
+    },
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/negative-track-subset-v1/train-04-positive.json",
+      "sha256": "7cfae25e81a51aaa4d60c85264bd4843b87c489ca1a630d3d129cb2538afb85c",
+      "attribution": [
+        {
+          "track": [
+            "A",
+            28
+          ],
+          "total": 65,
+          "credited": {
+            "passby-3": 65
+          },
+          "unknown": 0,
+          "pure_owner": "passby-3"
+        },
+        {
+          "track": [
+            "A",
+            29
+          ],
+          "total": 31,
+          "credited": {
+            "second": 31
+          },
+          "unknown": 0,
+          "pure_owner": "second"
+        },
+        {
+          "track": [
+            "A",
+            30
+          ],
+          "total": 32,
+          "credited": {
+            "first": 32
+          },
+          "unknown": 0,
+          "pure_owner": "first"
+        },
+        {
+          "track": [
+            "A",
+            32
+          ],
+          "total": 27,
+          "credited": {
+            "passby-2": 20
+          },
+          "unknown": 7,
+          "pure_owner": null
+        },
+        {
+          "track": [
+            "B",
+            33
+          ],
+          "total": 47,
+          "credited": {
+            "first": 47
+          },
+          "unknown": 0,
+          "pure_owner": "first"
+        },
+        {
+          "track": [
+            "B",
+            34
+          ],
+          "total": 44,
+          "credited": {
+            "second": 44
+          },
+          "unknown": 0,
+          "pure_owner": "second"
+        }
+      ],
+      "arms": 14,
+      "minimal_false_event_subsets": []
+    }
+  ],
+  "summary": [
+    {
+      "key": [
+        "train-negative-00",
+        "negative"
+      ],
+      "variants": 8,
+      "event_variants": 2,
+      "single_track_event_variants": 0,
+      "minimal_false_event_subsets": [
+        [
+          [
+            "A",
+            179
+          ],
+          [
+            "B",
+            180
+          ]
+        ]
+      ],
+      "cross_owner_event_variants": [],
+      "strict_credit_rows": 163,
+      "total_rows": 163
+    },
+    {
+      "key": [
+        "train-negative-04",
+        "negative"
+      ],
+      "variants": 16,
+      "event_variants": 0,
+      "single_track_event_variants": 0,
+      "minimal_false_event_subsets": [],
+      "cross_owner_event_variants": [],
+      "strict_credit_rows": 240,
+      "total_rows": 240
+    },
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "variants": 14,
+      "event_variants": 6,
+      "single_track_event_variants": 0,
+      "minimal_false_event_subsets": [],
+      "cross_owner_event_variants": [
+        {
+          "tracks": [
+            [
+              "A",
+              28
+            ],
+            [
+              "A",
+              30
+            ],
+            [
+              "A",
+              32
+            ],
+            [
+              "B",
+              33
+            ],
+            [
+              "B",
+              34
+            ]
+          ],
+          "owners": [
+            "first",
+            "second"
+          ],
+          "event": {
+            "event_id": "passage:train-04/positive:0",
+            "revision": 1,
+            "direction": "exit",
+            "status": "confirmed",
+            "timestamp_ms": 5675.0,
+            "emitted_at_ms": 6500.0,
+            "identity_label": null,
+            "confidence": 0.610917,
+            "reason": "joint_scene_crossing",
+            "settlement": "joint_scene",
+            "corroborating_evidence_ids": [],
+            "source": {
+              "camera_role": "inside",
+              "evidence_timestamp_ms": 4000.0,
+              "slot_id": "A",
+              "track_id": 30
+            },
+            "arrival": {
+              "camera_role": "outside",
+              "evidence_timestamp_ms": 5625.0,
+              "slot_id": "B",
+              "track_id": 34
+            },
+            "evidence_ids": [
+              "train-04/positive:joint-scene:primary:0:0"
+            ]
+          },
+          "scores": {
+            "canonical": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 2
+            },
+            "pairs": [
+              [
+                0,
+                1
+              ]
+            ],
+            "matched_truth": [
+              1
+            ]
+          }
+        },
+        {
+          "tracks": [
+            [
+              "A",
+              28
+            ],
+            [
+              "A",
+              29
+            ],
+            [
+              "A",
+              30
+            ],
+            [
+              "A",
+              32
+            ],
+            [
+              "B",
+              34
+            ]
+          ],
+          "owners": [
+            "first",
+            "second"
+          ],
+          "event": {
+            "event_id": "passage:train-04/positive:0",
+            "revision": 1,
+            "direction": "exit",
+            "status": "confirmed",
+            "timestamp_ms": 5550.0,
+            "emitted_at_ms": 6375.0,
+            "identity_label": null,
+            "confidence": 0.59478,
+            "reason": "joint_scene_crossing",
+            "settlement": "joint_scene",
+            "corroborating_evidence_ids": [],
+            "source": {
+              "camera_role": "inside",
+              "evidence_timestamp_ms": 4000.0,
+              "slot_id": "A",
+              "track_id": 30
+            },
+            "arrival": {
+              "camera_role": "outside",
+              "evidence_timestamp_ms": 5625.0,
+              "slot_id": "B",
+              "track_id": 34
+            },
+            "evidence_ids": [
+              "train-04/positive:joint-scene:primary:0:0"
+            ]
+          },
+          "scores": {
+            "canonical": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 2
+            },
+            "pairs": [
+              [
+                0,
+                1
+              ]
+            ],
+            "matched_truth": [
+              1
+            ]
+          }
+        }
+      ],
+      "strict_credit_rows": 219,
+      "total_rows": 246
+    }
+  ],
+  "verification": {
+    "bound_files": 29,
+    "completed_replays": 38,
+    "full_tape_exact_event_and_score_parity": 3,
+    "focused_tests": 2,
+    "actual_adapter_smoke": 1
+  },
+  "limits": "Historical consumed NLA sources have rejected gait qualification; use only post-perception causal input diagnostic, not qualified training source or rendered counterfactual. Deleting tracks changes scene context and may create impossible observation histories; minimal subsets describe model response, not causal human identity. Historical broad source digest differs; same four production artifacts and exact full replay parity required. Positive truth count retained for all ablations only as descriptive model response. Two tests and unchanged tape adapter smoke.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-p065-rendered-control-v1-result-20261126.json": "3f8d0341fc7a8cd2119df9140e2ccdcaf8a09bceb80ea5cf055ab84c788100c2",
+    "pipeline/passage/benchmark/receipts/transfer-p065-rendered-control-v1-freeze-20261126.json": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/result.json": "7e880fa397bf8b11ab4f6f0a0631cb91531094a39332603d17e6e70fc4e7abdc",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+    "pipeline/passage/experiment/transfer_feasibility/test_negative_track_subset.py": "ecb3d26054ef623c7b18926fdddb33f8c4d08390fe7b145b7fd4d14fac764cfa",
+    "pipeline/passage/experiment/transfer_feasibility/p065_rendered_control.py": "a1ae977cfdab193f90497f839f595249ed34c77c3f0f212f693831a259bd80dc",
+    "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-00-negative.json": "54f9fc55ab54f4af9405f160ab2b4590f4b39bba7075047ddbc67d64943447f5",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-00-negative-tape.json": "f8131a3d1c4feb6b130b8e0e6ff748d10954f61fa2731adbad8356a09c9024bd",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-negative-00/negative/render-spec.json": "0e5282a41c56a170a0f2d3c10c4e5dab3654cb1e6d4a7bd5ce632949efd72a7d",
+    "D:/Project/SmartCampus2/pipeline/passage/training/output/rendered-observation/joint-diverse-v1/train-negative-00/negative/render-manifest.json": "002cf365827eba55f2e9da9a5428e0f8657029b943c4185bda043bc8446e79c8",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-04-negative.json": "e1e5e3fb2b3857eea27510d877a1c422e78998248f29ef0d1fb6e78923fa09b3",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-04-negative-tape.json": "832bfbbf55a4dede41254002545c51ff4e3c3678918ec5e62631e25e316cbc40",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-negative-04/negative/render-spec.json": "ecb57fb29383a3cb6fa4c2f9596977e0edfda250c8f7129940610870135ec729",
+    "D:/Project/SmartCampus2/pipeline/passage/training/output/rendered-observation/joint-diverse-v1/train-negative-04/negative/render-manifest.json": "b85aa677da1fa769403a5b7836119e348758f9925e3409f625960fe6628835de",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-positive.json": "1ca45f38a700a3476a9863fbf488dc835544c984e96e29c6235ea69737ea40f9",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-positive-tape.json": "f5030e11a04580f5ebc559c3f65864c2c16a04b44e50be7cf2c42cad26c2e339",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-04/positive/render-spec.json": "bde4d10ee13e7b8f2ffa4937d3eb3ef6df6ecbe8460bb9a60eb5c25caed37795",
+    "D:/Project/SmartCampus2/pipeline/passage/training/output/rendered-observation/joint-diverse-v1/train-04/positive/render-manifest.json": "8f4791955455b971dbce71308977fd31eaa84ea7cfba8836a951c975e9389137",
+    "pipeline/passage/experiment/transfer_feasibility/negative_track_subset.py": "e1fd02170a5fb600835927f2450f556b82c75f2c9b86415a0024ef97b314d317",
+    "pipeline/passage/benchmark/receipts/transfer-negative-track-subset-v1-freeze-20261127.json": "e16fb94d1929132c110248ccbc021e02d4bdc7b9331f1c38bef3e94620500969",
+    "pipeline/passage/experiment/transfer_feasibility/output/negative-track-subset-v1/result.json": "015800a248852645ab6b65e242020eb137b8ef5223d2718254560f3e1fa491a8",
+    "pipeline/passage/experiment/transfer_feasibility/output/negative-track-subset-v1/train-negative-00-negative.json": "8ef67d7655db0efc8c6f6f614c7558af7a5fdfad6f17e932c27f031aa3e098e3",
+    "pipeline/passage/experiment/transfer_feasibility/output/negative-track-subset-v1/train-negative-04-negative.json": "a2c651f92a4f8098a97b9592303643fa7dbb01d2899a84659a49f3f6dc263e40",
+    "pipeline/passage/experiment/transfer_feasibility/output/negative-track-subset-v1/train-04-positive.json": "7cfae25e81a51aaa4d60c85264bd4843b87c489ca1a630d3d129cb2538afb85c"
+  }
+}

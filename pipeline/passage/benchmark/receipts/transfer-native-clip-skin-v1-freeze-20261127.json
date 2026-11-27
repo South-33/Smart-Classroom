@@ -1,0 +1,39 @@
+{
+  "kind": "passage_native_clip_skin_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/native_clip_skin.py",
+  "worker": "pipeline/passage/experiment/contact_stepping/style_material_worker.py",
+  "blender": "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe",
+  "blender_sha256": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+  "archive": "pipeline/passage/experiment/contact_stepping/output/kinemiq-native-v1/source.zip",
+  "body": "KinemIQ_Mannequin.glb",
+  "clip": "GLB/Walk_forwards.glb",
+  "ticks": 40,
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/kinemiq-walk-material-v1/result.json",
+  "source": {
+    "url": "https://github.com/Kinemiq/free-game-animations/releases/tag/v1.0",
+    "release": "v1.0",
+    "license": "CC0 1.0 per bundled README, Quaternius Universal Animation Library motion and supplied mannequin, cleaned/retargeted by KinemIQ"
+  },
+  "target": "Test native delivered forward travel on its matching supplied skin rather than impose another root trajectory or retarget. Source prerequisite for12 close FN and17 duplicate/wrong-direction FP, recovery unknown.",
+  "method": "Attach all original animation channels and original binary buffers to exact matching66-joint supplied skin, require equal hierarchy and unanimated transforms, preserve nonunit static scales. Compare exact source and attached pelvis, feet and balls at original40 samples30Hz; Blender pelvis within2mm of source. No resample, root translation, floor shift or deformation. Evaluate full mesh floor>=-10mm, existing contact support/continuity>=90% and max gap6, max horizontal pelvis speed<=2m/s. First ordinary forward walk from release, no crop search.",
+  "gate": "If material fails, reject this source as-is without visual expansion or tuning. Pass advances only to fixed-world independent visual review; short clip cannot alone certify full settlement clock, returns or collision. No P065 replay until complete source qualification.",
+  "limits": "One authored clip, not measured capture, provider already retargeted library motion. No new retarget in our attachment. Source skin/root exactness is not proof of gait or physical stance. Original length1.3s, no loop concatenation attempted. Earlier smoke rejected tiny static scales; exact scaled FK implemented before freeze, real two-tick adapter smoke passed and10 focused tests passed. Existing 60Hz/root defaults retained. No training or real data.",
+  "bindings": {
+    "helper_sha256": "95142cbee55f00c16bc95b05d4a4a90c0ec453e80f03ee79bfeb24a3cb324913",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/kinemiq-native-v1/source.zip": "64ca5ab4a92c9da079c5e88ca509391b0a58a24ccf2a1307b16e2f0fc6b23ffc",
+      "pipeline/passage/experiment/contact_stepping/style_material_worker.py": "03834636c492ecb9af255fe2552fb13ee31c75fefc67b374c3647488133d8f08",
+      "pipeline/passage/experiment/contact_stepping/test_native_clip_skin.py": "a76d76c72cf0906965e797475066b5b691957344a823c8a322bb64c64dfd7c88",
+      "pipeline/passage/experiment/contact_stepping/style_landmark_audit.py": "6db933db88330c15015465733c00d17b1603f28711eb25c1893b25333817aa07",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "a161daba910c4b82c3086ea642767b2b424719b08ad020531042f810f04cb202",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/training/inspection_view_blender.py": "060b6ba6431799951417eaa7660daacd1d962e40952a5710867fefe48edd270b",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_style_source_screen.py": "4f1d9ca82dfb017f82dd32e728aad7d103b26d7470c9a72c6e24c4b25eb154f4",
+      "pipeline/passage/experiment/contact_stepping/test_style_landmark_audit.py": "b176d8b200e9727d84633045937d7ca418141d581446b07d8c9454c6f5ba6c9e",
+      "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c"
+    }
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "kind": "passage_negative_adjudication_v1_freeze",
+  "date": "2026-11-27",
+  "scope": "All six consumed reviewed negative intervals containing seven P065 diagnostic FP; exact original half-open target with 45 available native frames of context each side. No fresh truth or model selection.",
+  "gate": "Retain historical labels and baseline unchanged. New reviewer receives raw pixels and target/context labels, no prior truth, event decisions or outcome times. Only source-bound review with full target and independently corroborated local motion supports a proposed label dispute; all unclear/disagreed cases quarantined, no score recomputation. Report proposed crossing/negative/unresolved separately. Context is not new truth.",
+  "parent": {
+    "path": "pipeline/passage/benchmark/receipts/p065-real-same-side-exposure-diagnosis-20261127.json",
+    "sha256": "7b7ccb33ffee7306cc171c29fe57cd7b2c15a9a08f36460874b481f0b335a1a5"
+  },
+  "manifest": {
+    "path": "pipeline/passage/review/output/negative-adjudication-v1/manifest.json",
+    "sha256": "b16b3dc40e0acb9cbca0e6f8c85d484534d289352b1ee9b97a584e326d4f5705"
+  },
+  "cases": [
+    {
+      "id": "case-01",
+      "session_id": "20260929_090435_14f9c903",
+      "negative_index": 0,
+      "target": [
+        995,
+        1146
+      ],
+      "context": [
+        950,
+        1191
+      ],
+      "truth": {
+        "path": "pipeline/passage/review/labels/passage_20260929_090435_14f9c903_blind.json",
+        "sha256": "52ea6461613cf4382a1df63185a579ac828d3d4494507cabc6a4cd78a5ba3840"
+      },
+      "fp_count": 1,
+      "pixels": {
+        "path": "pipeline/passage/review/output/negative-adjudication-v1/case-01-pixels.json",
+        "sha256": "aee00a7d1dfb177e2e6380f172ed339047dda6df85fdf1f2aab88843cc28b5bc"
+      }
+    },
+    {
+      "id": "case-02",
+      "session_id": "20260929_090435_14f9c903",
+      "negative_index": 1,
+      "target": [
+        2541,
+        2680
+      ],
+      "context": [
+        2496,
+        2725
+      ],
+      "truth": {
+        "path": "pipeline/passage/review/labels/passage_20260929_090435_14f9c903_blind.json",
+        "sha256": "52ea6461613cf4382a1df63185a579ac828d3d4494507cabc6a4cd78a5ba3840"
+      },
+      "fp_count": 1,
+      "pixels": {
+        "path": "pipeline/passage/review/output/negative-adjudication-v1/case-02-pixels.json",
+        "sha256": "e87d7d3c6e23d1657dc2c5c94fce3669acb42d3c4c34c9dcffe539fe1a4f6f06"
+      }
+    },
+    {
+      "id": "case-03",
+      "session_id": "20261001_072923_7c2c4d1d",
+      "negative_index": 0,
+      "target": [
+        0,
+        88
+      ],
+      "context": [
+        0,
+        133
+      ],
+      "truth": {
+        "path": "pipeline/passage/review/labels/passage_20261001_072923_7c2c4d1d_blind.json",
+        "sha256": "e03fe350c6adba864e11e1bb44ba76795ec4267b45352bd5f58428d9a4a13616"
+      },
+      "fp_count": 1,
+      "pixels": {
+        "path": "pipeline/passage/review/output/negative-adjudication-v1/case-03-pixels.json",
+        "sha256": "506ede2e33995b352574f184374d985925aef309eb85dbc5c5ac0c4950b8977c"
+      }
+    },
+    {
+      "id": "case-04",
+      "session_id": "20261001_101035_209a4a3d",
+      "negative_index": 1,
+      "target": [
+        1108,
+        1313
+      ],
+      "context": [
+        1063,
+        1358
+      ],
+      "truth": {
+        "path": "pipeline/passage/review/labels/passage_20261001_101035_209a4a3d_blind.json",
+        "sha256": "082ddda1f27cbcd650f35f520fc00933acc6b7724c9ae5177a45f95b541ef463"
+      },
+      "fp_count": 2,
+      "pixels": {
+        "path": "pipeline/passage/review/output/negative-adjudication-v1/case-04-pixels.json",
+        "sha256": "0d6fd4f6a6130d4c3876bf1aa074771ea69b952c2cf0c915610b23c21885eeb7"
+      }
+    },
+    {
+      "id": "case-05",
+      "session_id": "20261005_163546_c8d20d57",
+      "negative_index": 0,
+      "target": [
+        0,
+        230
+      ],
+      "context": [
+        0,
+        275
+      ],
+      "truth": {
+        "path": "pipeline/passage/review/labels/passage_20261005_163546_c8d20d57_blind.json",
+        "sha256": "09b885b35a36f423042a9a68c99ed464ad6c12a1db423b0b41ecf60af5e0cc0c"
+      },
+      "fp_count": 1,
+      "pixels": {
+        "path": "pipeline/passage/review/output/negative-adjudication-v1/case-05-pixels.json",
+        "sha256": "7a75b3f7cfa1b9c424bf5b1e74f89ae67746d19c7aa8624db8f5341ad88e3759"
+      }
+    },
+    {
+      "id": "case-06",
+      "session_id": "20261102_141627_6ef2fbcf",
+      "negative_index": 0,
+      "target": [
+        0,
+        86
+      ],
+      "context": [
+        0,
+        131
+      ],
+      "truth": {
+        "path": "pipeline/passage/review/labels/passage_20261102_141627_6ef2fbcf_blind.json",
+        "sha256": "b994627b2fff6f6a522209c56f2e90085631f935916ff06320510045292c982a"
+      },
+      "fp_count": 1,
+      "pixels": {
+        "path": "pipeline/passage/review/output/negative-adjudication-v1/case-06-pixels.json",
+        "sha256": "4a87181dffd222f5d30edf5288c3b5aad57b7280fa05b1056236d44a81c9946c"
+      }
+    }
+  ],
+  "helper": {
+    "path": "pipeline/passage/review/independent_video.py",
+    "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+  },
+  "limits": "Same-model independent invocation, not a separate ground-truth authority. No appearance correspondence. Source context at recording bounds may be clipped. No automatic truth promotion; no new real score."
+}

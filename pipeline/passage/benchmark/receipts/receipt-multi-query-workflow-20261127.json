@@ -1,0 +1,133 @@
+{
+  "kind": "passage_receipt_multi_query_workflow",
+  "date": "2026-11-27",
+  "decision": "reuse_single_scan_for_related_prior_mechanism_queries",
+  "reason": "Large research receipt library requires alternate query terms to avoid repeating previously rejected mechanisms. Batch scans preserve exact existing ranking and error reporting without persistent index or stale metadata.",
+  "next_action": "Before a new event-settlement bet, search several related failure and mechanism phrases in one invocation and open the relevant full decision receipts.",
+  "baseline_revision": "b95f7dbd17002400444d0fee5c4d5d4ca181eecb",
+  "baseline_helper_sha256": "66ceb909bec90c6af607bc53a6d0fe569f89f530e4f06b2f292ea5b16cd684c0",
+  "bindings": {
+    "pipeline/passage/benchmark/receipt_search.py": "b4c6baf24e47e22794922ceb37aca23d239369400ed07b684afcc8d74453c215",
+    "pipeline/passage/benchmark/test/test_receipt_search.py": "f43df4f08dab9d767c0bc8df53b0f7e0367d1989739d604eaede86ad3a3fd073"
+  },
+  "inventory": {
+    "files": 1846,
+    "bytes": 52156255,
+    "canonical_name_sha256_inventory_digest": "617a3fab7fb2952db29a359166b237698e09d23fb061bcb69ba32b3a4d87f7e5"
+  },
+  "queries": [
+    "close crossing",
+    "event settlement",
+    "same side retreat",
+    "fragmentation",
+    "missing view",
+    "co visibility"
+  ],
+  "limit": 8,
+  "trials": [
+    {
+      "separate_seconds": 2.8260860000154935,
+      "batch_seconds": 0.6775886999967042,
+      "speedup": 4.170798598071721
+    },
+    {
+      "separate_seconds": 2.735404800012475,
+      "batch_seconds": 0.48130870002205484,
+      "speedup": 5.683264815049326
+    },
+    {
+      "separate_seconds": 3.006075100012822,
+      "batch_seconds": 0.5218959999911021,
+      "speedup": 5.759912128209591
+    }
+  ],
+  "results": [
+    {
+      "query": "close crossing",
+      "matches": 47,
+      "returned_files": [
+        "p065-close-direction-error-audit-20261125.json",
+        "p065-historical-close-gap-visibility-followup-20261125.json",
+        "post-crossing-detector-echo-information-v1-result-20261108.json",
+        "post-crossing-detector-echo-information-v1-run-state-20261108.json",
+        "post-crossing-detector-echo-replication-v1-result-20261108.json",
+        "post-crossing-detector-echo-replication-v1-run-state-20261108.json",
+        "p065-missed-crossing-role-evidence-20261125.json",
+        "p065-peer-gap-overlap-diagnosis-20261111.json"
+      ]
+    },
+    {
+      "query": "event settlement",
+      "matches": 52,
+      "returned_files": [
+        "transfer-incomplete-view-settlement-v1-result-20261127.json",
+        "transfer-endpoint-event-capacity-v1-result-20261127.json",
+        "transfer-event-negative-coverage-v1-result-20261127.json",
+        "transfer-event-utility-expansion-v1-result-20261126.json",
+        "transfer-local-event-alternatives-v1-result-20261126.json",
+        "transfer-raw-event-packing-v1-result-20261126.json",
+        "joint-physical-field-v1-static-occupied-audit-20261125.json",
+        "rendered-p037-mpfb-reproduction-20261103.json"
+      ]
+    },
+    {
+      "query": "same side retreat",
+      "matches": 30,
+      "returned_files": [
+        "p065-real-same-side-exposure-diagnosis-20261127.json",
+        "transfer-paired-retreat-preflight-v1-result-20261126.json",
+        "anonymous-visible-physical-gate-oracle-result-20261124.json",
+        "joint-diverse-training-visibility-audit-result-20261125.json",
+        "tangential-edge-label-balance-20261103.json",
+        "transfer-bridge-continuity-v1-result-20261126.json",
+        "transfer-endpoint-clearance-v1-result-20261125.json",
+        "transfer-feasibility-tube-v1-result-20261125.json"
+      ]
+    },
+    {
+      "query": "fragmentation",
+      "matches": 15,
+      "returned_files": [
+        "joint-diverse-training-visibility-audit-result-20261125.json",
+        "matched-event-set-v1-result-20261110.json",
+        "post-crossing-fragment-duplicate-reproduction-v1-construction-abort-20261108.json",
+        "transfer-ambiguity-abstention-v1-result-20261126.json",
+        "transfer-anonymous-capacity-v1-result-20261125.json",
+        "transfer-event-mask-capacity-v1-result-20261126.json",
+        "transfer-ground-state-residuals-v1-result-20261126.json",
+        "transfer-joint-state-dynamics-v1-result-20261126.json"
+      ]
+    },
+    {
+      "query": "missing view",
+      "matches": 9,
+      "returned_files": [
+        "nov26-confirmation-geometry-preflight-20261127.json",
+        "transfer-event-negative-coverage-v1-result-20261127.json",
+        "transfer-local-multiplicity-v1-result-20261127.json",
+        "transfer-pixel-occlusion-diagnosis-v1-result-20261127.json",
+        "transfer-relative-ground-motion-v1-result-20261126.json",
+        "transfer-straight-motion-source-v1-result-20261126.json",
+        "transfer-image-surface-height-v1-result-20261126.json",
+        "transfer-side-free-geometry-v1-result-20261126.json"
+      ]
+    },
+    {
+      "query": "co visibility",
+      "matches": 1,
+      "returned_files": [
+        "transfer-local-multiplicity-v1-result-20261127.json"
+      ]
+    }
+  ],
+  "verification": {
+    "focused_tests": 6,
+    "static_analysis": "passed",
+    "exact_ranked_result_parity": true,
+    "inventory_unchanged": true,
+    "parse_errors": 0,
+    "scans_per_trial_before": 6,
+    "scans_per_trial_after": 1
+  },
+  "limits": "Warm laptop replay against exact previous Git implementation, six research queries, three paired trials; measures lookup not scientific reasoning or video review. File inventory digest describes trial inputs before this receipt was added; no persistent index or receipt content changed. Exact-word search semantics unchanged; synonyms remain separate queries. Historical helper bytes remain in Git. No real footage, training or production changes."
+}

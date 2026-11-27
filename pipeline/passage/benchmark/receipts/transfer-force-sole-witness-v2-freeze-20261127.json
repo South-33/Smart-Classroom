@@ -1,0 +1,41 @@
+{
+  "kind": "passage_force_sole_witness_v2_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/force_sole_witness.py",
+  "source_folder": "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1",
+  "reader_path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/force-sole-witness-v2/result.json",
+  "target": "Independent force reference for geometric contact proxy; source prerequisite for12 close FN and17 duplicate/wrong-direction FP, actual recovery unknown.",
+  "method": "Use first static frame, both heel/lateral/medial marker triangles projected vertically onto the common loaded static plate mean-height plane, only if both triangles are fully contained in that plate footprint. Subtract each assigned dynamic plate mean-height plane from transformed points during walking. Keep three resulting material proxy points fixed in that foot frame and transform by existing rigid_fit to both complete previously consumed walking trials. No fit to force or dynamic sole, no root warp or offset. Require measured loading >=20N at all four analog samples of each native optical tick, and both ticks loaded for adjacent interval. Verify assigned foot proximity via existing contact helper. Existing <=20mm near-floor and <=.2m/s same-point interval speed. Per-foot loaded interval sensitivity>=90%, loaded floor>=-10mm. Compare unprojected marker control. Complete both walks; no unloaded negatives (other ground uninstrumented).",
+  "gate": "All four foot/trial combinations must pass; otherwise reject fixed static plane proxy, no RGB or fit. A pass qualifies only geometric witness under measured loading, not surface or gait. No claim about true plantar contact or all-stance coverage.",
+  "limits": "Two consumed walks from same participant CC BY4.0 Horst et al DOI10.17632/svx74xcrjr.1. Native 250/1000Hz. Static projected markers not measured sole or support pressure. Adjacent sample force loading not independent per-point contact. Foot roll may require other surface points. No independent validation of source-body geometry, no new training or real school footage. Two focused tests and actual rigid-fit adapter smoke. UnderPressure skipped: Inria dataset CC BY-NC-SA4.0 https://entrepot.recherche.data.gouv.fr/dataset.xhtml?persistentId=doi%3A10.57745%2FFYXKXY; production rights incompatible absent permission. V1 failed before dynamic evaluation because both feet share one static plate. V2 assumes a static plane proxy, not independently confirmed individual static loading; all walking gates unchanged.",
+  "bindings": {
+    "helper_sha256": "10eef2072dd078262d2a24d11986963fdbd0d1538be2bd77035b338283f8a27c",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/metadata.json": "170a0dc3e10c55b11cffe5647f9943a232ade1821e6909003224b6dd1178cc61",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/acquisition.json": "b57c78e0213b10d2ec22b88b590da5056472b8a298a0a544a4874844018d48ea",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/static.c3d": "fe6be57589ac2c6fa94432c289dd57e23f17a6267b322ea1a4b4140eb6f4d24f",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/walk-1.c3d": "7e0f95ce56b00c4e6dcd9a4abbfe2d3e1c4b568fa8648d3a1ebf289e6eb8ee29",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/walk-2.c3d": "f6d3599b347d87ff1d90efd8af6ba76b82d1fbc0c13fcabac04940508b8d5260",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/__init__.py": "834bab177e12bb1b5b3923ada72a2db226fcae3da3aecc18bad1b971ff2bce3f",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/c3d.py": "3d82314daefbd92f42d16df5296655db832ed8607b3c79fdcdabee4acc24e9af",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_native_walk_source.py": "cef5acc874a26d524f9abd4b3dd3d9292045f03a0fa95e316c0d69e78e8647e3",
+      "pipeline/passage/benchmark/receipts/transfer-native-walk-source-v1-freeze-20261126.json": "07d15545e5a51aedfd68d26741ac10678e09c8a05f5de0e025247df6ac4fb971",
+      "pipeline/passage/benchmark/receipts/transfer-native-walk-source-v1-result-20261126.json": "fbb58bea62bf58441f0f310b17734451108bb46bd46826f68882aa232f80de81",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/result.json": "d669fa83ea1fa447ac206913a1b327465ed4b0fcdd427597214f037daf68cce3",
+      "pipeline/passage/experiment/contact_stepping/native_walk_source.py": "6deff99223e984bddb1af2a6894a3761265889070186e4378584ebb3c6c76561",
+      "pipeline/passage/experiment/contact_stepping/native_walk_clusters.py": "886ccd9b7d388e79c0eb4f5d55554918cf87e9b1de84dffdb925f71a12cc289e",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/test_force_sole_witness.py": "6053e1b150b19e997e4ad69fd24b453f1284d5ac23ab900ebf1837cffd7d1485",
+      "pipeline/passage/benchmark/receipts/transfer-force-sole-witness-v1-freeze-20261127.json": "1dd70d15678ff9a1a49fb796c279bf061098b9db479dc69e8f0d55cd19dd5f60",
+      "pipeline/passage/benchmark/receipts/transfer-force-sole-witness-v1-result-20261127.json": "022763e95624d54c3b4829104b2d2c8d4f269f17f850377702d6feeff37b264d"
+    }
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "kind": "passage_run_gap_transport_v1_result",
+  "date": "2026-11-26",
+  "decision": "transport_exchange_evidence_not_qualified",
+  "reason": "Six consumed dense scenes,103 chronological joins,50 same-camera joins (20 of28 true joins),53 cross-camera unknown,12818 full covers. Seven nonidentical endpoint-matched same-camera exchanges across three scenes. Direct wins5/ties1/loss1; composed adjacent flow wins6/ties1/loss0. Both favor true continuation-00 negative swap (true minus incorrect summed harmonic support .24099960657592612/.3236853934516203). The continuation-02 positive exchange removes (0,4),(1,3), adds (0,3),(1,4); all four edges have zero bidirectional harmonic support in both arms, so no discrimination. Neither satisfies strict positive margin over all comparable alternatives. No new selector, cutoff or weight fitted; cannot claim corrected association or event score. Only7 matched exchanges, no assessment of null/fragments or cross-camera joins. Useful complementary evidence but not sufficient to justify another fit on this single event-equivalent negative error.",
+  "next_action": "Keep frozen whole-path BCE model as diagnostic reference; stop tuning the negative swap. Inventory previous observable local-link and raw-admission tests, then evaluate a genuinely observable local-run formation mechanism on all1319 raw stock observations in six consumed dense scenes, with explicit optional/null and competing same-camera links; audit retained canonical observations, wrong-owner merges, duplicate/null and fragmentation, and downstream feasible event capacity before another learned fit. Use existing cached short-flow fractions where context and all-row extent verify; never import privileged height/owner feasibility as input. If observable local formation fails, change measurement or qualify diverse genuine-turn/retreat/continuous-negative sources. Require independent settled P065 comparison before frozen real replay. No cross-camera appearance identity, production or real-score change.",
+  "verification": {
+    "focused_tests": 2,
+    "bindings": 644,
+    "scenes": 6,
+    "joins": 103,
+    "same_view": 50,
+    "true_same_view": 20,
+    "unknown_cross_view": 53,
+    "covers": 12818,
+    "comparable": 7,
+    "direct": [
+      5,
+      1,
+      1
+    ],
+    "chain": [
+      6,
+      1,
+      0
+    ],
+    "swap_direct": 0.24099960657592612,
+    "swap_chain": 0.3236853934516203,
+    "gate": false
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-run-gap-transport-v1-freeze-20261126.json",
+  "freeze_sha256": "74f991ae3e4ecc63fa5c1528708bb99c2e0bc687825240ff6b5a6292f01dd7a8",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/run-gap-transport-v1/result.json",
+  "result_sha256": "acfcd34fcb37b81eb31ba72421af2c56d7bd2f930b65e1a4c58d5dee22c1f800",
+  "helper_revision": "595db859df914eb71be8e44d6fb9967580d0bc8a",
+  "helper_sha256": "8c40991eebb68415daf3e14c571ba5e50ffabb628aaeb5397e5d5a7a5a62964e",
+  "scope": "Six consumed dense scenes; all103 chronological joins and12818 full covers. Same-camera endpoint transport; cross-camera unknown. No new model fit, detector, external or real evaluation.",
+  "raw_decision": "transport_exchange_evidence_not_qualified",
+  "bound_files": 644,
+  "summary": {
+    "edges": 103,
+    "same_view": 50,
+    "true_same_view": 20,
+    "covers": 12818,
+    "comparable": 7,
+    "direct": {
+      "wins": 5,
+      "ties": 1,
+      "losses": 1
+    },
+    "chain": {
+      "wins": 6,
+      "ties": 1,
+      "losses": 0
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "summary": {
+        "edges": 11,
+        "same_view": 8,
+        "true_same_view": 3,
+        "covers": 60,
+        "comparable": 3,
+        "direct": {
+          "wins": 3,
+          "ties": 0,
+          "losses": 0
+        },
+        "chain": {
+          "wins": 3,
+          "ties": 0,
+          "losses": 0
+        }
+      },
+      "swap": {
+        "direct": 0.24099960657592612,
+        "chain": 0.3236853934516203
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/run-gap-transport-v1/continuation-00-negative.json",
+      "sha256": "38c19b41002aeb7c1d24a6939ba982c1cae839c7ede7b51c67379d8710786fd0"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "summary": {
+        "edges": 31,
+        "same_view": 11,
+        "true_same_view": 5,
+        "covers": 7432,
+        "comparable": 0,
+        "direct": {
+          "wins": 0,
+          "ties": 0,
+          "losses": 0
+        },
+        "chain": {
+          "wins": 0,
+          "ties": 0,
+          "losses": 0
+        }
+      },
+      "swap": {
+        "direct": null,
+        "chain": null
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/run-gap-transport-v1/continuation-00-positive.json",
+      "sha256": "d23a9c586c648ccc81a8638d71ececaafe61222152f25ae0231e1cd45652d13b"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "summary": {
+        "edges": 8,
+        "same_view": 4,
+        "true_same_view": 1,
+        "covers": 27,
+        "comparable": 0,
+        "direct": {
+          "wins": 0,
+          "ties": 0,
+          "losses": 0
+        },
+        "chain": {
+          "wins": 0,
+          "ties": 0,
+          "losses": 0
+        }
+      },
+      "swap": {
+        "direct": null,
+        "chain": null
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/run-gap-transport-v1/continuation-00-counterflow.json",
+      "sha256": "0ad755fbe384143224a56de56480a2d9fb5817eb618578fcdde991c974a77637"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "summary": {
+        "edges": 8,
+        "same_view": 8,
+        "true_same_view": 3,
+        "covers": 27,
+        "comparable": 3,
+        "direct": {
+          "wins": 2,
+          "ties": 0,
+          "losses": 1
+        },
+        "chain": {
+          "wins": 3,
+          "ties": 0,
+          "losses": 0
+        }
+      },
+      "swap": {
+        "direct": null,
+        "chain": null
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/run-gap-transport-v1/continuation-02-negative.json",
+      "sha256": "19277f3e3c2e5bc651de6c81b362070b8bb5fb3f19536ce867daa56fbbb986b1"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "summary": {
+        "edges": 16,
+        "same_view": 5,
+        "true_same_view": 3,
+        "covers": 255,
+        "comparable": 1,
+        "direct": {
+          "wins": 0,
+          "ties": 1,
+          "losses": 0
+        },
+        "chain": {
+          "wins": 0,
+          "ties": 1,
+          "losses": 0
+        }
+      },
+      "swap": {
+        "direct": null,
+        "chain": null
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/run-gap-transport-v1/continuation-02-positive.json",
+      "sha256": "e3223d60e3f195a51ec221e3ceae9df62093af8f9866adc71586674485816491"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "summary": {
+        "edges": 29,
+        "same_view": 14,
+        "true_same_view": 5,
+        "covers": 5017,
+        "comparable": 0,
+        "direct": {
+          "wins": 0,
+          "ties": 0,
+          "losses": 0
+        },
+        "chain": {
+          "wins": 0,
+          "ties": 0,
+          "losses": 0
+        }
+      },
+      "swap": {
+        "direct": null,
+        "chain": null
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/run-gap-transport-v1/continuation-02-counterflow.json",
+      "sha256": "b637a8475483de17345430cdec8093126960033d64738013c58be7be188c11bc"
+    }
+  ],
+  "limits": "Longer gap flow can drift or follow occluders; per-step cycle consistency does not certify identity. Endpoint-matched comparison does not resolve fragmentation, cross-camera joins, or general null assignment. No real score or production change."
+}

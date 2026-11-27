@@ -1,0 +1,755 @@
+{
+  "kind": "passage_incomplete_view_settlement_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_frozen_unary_readout_and_dual_support_only_settlement",
+  "reason": "Six consumed scenes, 5946 unique-per-arm queries summed across five interventions, exact selected legacy replay. Full raw 8/5/0 vs dual-support 6/0/2: removes all five FP but loses two TP. In both cont02 failure scenes the old maximal proposal pool restricted to dual support lacks even anonymous exact disjoint capacity (288/64 candidates; posthoc bound old hypotheses). Previously qualified clean interior witnesses all have dual reciprocal links and replay 8/0/0; no extra privileged search. Drop either role: raw 4/1/4 or 1/1/7, every event-bearing candidate has zero supported links and one row, including one singleton emitting two directions; all eight isolated clean witnesses become silent in both dropout arms. Silence cannot establish no crossing. One-second inside outage gives raw 5/7/3, dual 3/4/5 and clean witness 5/2/3, so failure is not just packing. Outside outage raw 8/1/0, dual 6/0/2, clean witness 8/0/0. Ten existing noncrossing reference paths remain silent under all arms (eight or two empty under total role loss); both standalone negative scenes zero FP. Full dual accounts 301 used/59 unresolved/959 unused of 1319 rows; unresolved rows are only disjoint event-bearing incomplete alternatives, unused rows are not negative truth.",
+  "next_action": "Do not tune the support threshold or treat unary frozen mass as evidence. Distinguish local motion/visibility status from physical transfer; qualify synthetic matched partial-body clipping and view outages with explicit unknown rather than negative crossing targets, actual rendered obstruction/false detections rather than deletion alone, genuine returns and persistent occupied negatives. Use interior proposals without new privileged capacity search; measure training-only label coverage and held-layout separability before a fit, keep raw/clean capacity and settled scores separate. Require independent settled synthetic P065 improvement before frozen real transfer.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 737,
+    "completed_scenes": 6,
+    "planned_scenes": 6,
+    "arms": 5,
+    "queries": 5946,
+    "clean_witnesses": 8,
+    "noncrossing_witnesses": 10,
+    "all_packing_complete": true,
+    "exact_selected_replay": true,
+    "initial_launch_failure": "Output directory absent at first checkpoint publication; created the ignored directory and retried unchanged sealed helper and receipt, no scores published by the failed launch."
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-incomplete-view-settlement-v1-freeze-20261127.json",
+  "freeze_sha256": "30912101f95508d25b6f87e5c5c1b21ecf4567bc13862e15a4d7d5072c9df558",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-view-settlement-v1/result.json",
+  "result_sha256": "e3d06091f1efc4b695df7aac3e22e69fcab13ab1d150c5904b56afa96c936de4",
+  "helper_revision": "72309d1e",
+  "helper_sha256": "f35b75d78d51d52d6ac6c9881c815b746de9773af1d43eb395a66779597b3638",
+  "scope": "Six consumed dense scenes; four two-event scenes including counterflow, two matched negatives, no new real evidence.",
+  "raw_decision": "incomplete_view_diagnostic_complete",
+  "summary": {
+    "scores": {
+      "full": {
+        "raw": {
+          "tp": 8,
+          "fp": 5,
+          "fn": 0
+        },
+        "dual_support": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "drop:inside": {
+        "raw": {
+          "tp": 4,
+          "fp": 1,
+          "fn": 4
+        },
+        "dual_support": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8
+        }
+      },
+      "drop:outside": {
+        "raw": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 7
+        },
+        "dual_support": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8
+        }
+      },
+      "outage:inside": {
+        "raw": {
+          "tp": 5,
+          "fp": 7,
+          "fn": 3
+        },
+        "dual_support": {
+          "tp": 3,
+          "fp": 4,
+          "fn": 5
+        }
+      },
+      "outage:outside": {
+        "raw": {
+          "tp": 8,
+          "fp": 1,
+          "fn": 0
+        },
+        "dual_support": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 2
+        }
+      }
+    },
+    "witnesses": {
+      "full": {
+        "crossing": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "paths": 8,
+          "event_paths": 8,
+          "linked_event_paths": 8,
+          "empty_paths": 0
+        },
+        "noncrossing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "paths": 10,
+          "event_paths": 0,
+          "linked_event_paths": 0,
+          "empty_paths": 0
+        }
+      },
+      "drop:inside": {
+        "crossing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "paths": 8,
+          "event_paths": 0,
+          "linked_event_paths": 0,
+          "empty_paths": 0
+        },
+        "noncrossing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "paths": 10,
+          "event_paths": 0,
+          "linked_event_paths": 0,
+          "empty_paths": 8
+        }
+      },
+      "drop:outside": {
+        "crossing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "paths": 8,
+          "event_paths": 0,
+          "linked_event_paths": 0,
+          "empty_paths": 0
+        },
+        "noncrossing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "paths": 10,
+          "event_paths": 0,
+          "linked_event_paths": 0,
+          "empty_paths": 2
+        }
+      },
+      "outage:inside": {
+        "crossing": {
+          "tp": 5,
+          "fp": 2,
+          "fn": 3,
+          "paths": 8,
+          "event_paths": 7,
+          "linked_event_paths": 7,
+          "empty_paths": 0
+        },
+        "noncrossing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "paths": 10,
+          "event_paths": 0,
+          "linked_event_paths": 0,
+          "empty_paths": 0
+        }
+      },
+      "outage:outside": {
+        "crossing": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "paths": 8,
+          "event_paths": 8,
+          "linked_event_paths": 8,
+          "empty_paths": 0
+        },
+        "noncrossing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "paths": 10,
+          "event_paths": 0,
+          "linked_event_paths": 0,
+          "empty_paths": 0
+        }
+      }
+    },
+    "resources": {
+      "full": {
+        "raw": {
+          "used": 354,
+          "unresolved": 0,
+          "unused": 965
+        },
+        "dual_support": {
+          "used": 301,
+          "unresolved": 59,
+          "unused": 959
+        }
+      },
+      "drop:inside": {
+        "raw": {
+          "used": 4,
+          "unresolved": 0,
+          "unused": 327
+        },
+        "dual_support": {
+          "used": 0,
+          "unresolved": 4,
+          "unused": 327
+        }
+      },
+      "drop:outside": {
+        "raw": {
+          "used": 2,
+          "unresolved": 0,
+          "unused": 986
+        },
+        "dual_support": {
+          "used": 0,
+          "unresolved": 2,
+          "unused": 986
+        }
+      },
+      "outage:inside": {
+        "raw": {
+          "used": 367,
+          "unresolved": 0,
+          "unused": 775
+        },
+        "dual_support": {
+          "used": 322,
+          "unresolved": 61,
+          "unused": 759
+        }
+      },
+      "outage:outside": {
+        "raw": {
+          "used": 287,
+          "unresolved": 0,
+          "unused": 988
+        },
+        "dual_support": {
+          "used": 284,
+          "unresolved": 3,
+          "unused": 988
+        }
+      }
+    },
+    "candidates": {
+      "full": {
+        "visible": 1319,
+        "queries": 2301,
+        "event_candidates": 1295,
+        "support_0": 9,
+        "support_1": 64,
+        "support_2": 1222
+      },
+      "drop:inside": {
+        "visible": 331,
+        "queries": 52,
+        "event_candidates": 4,
+        "support_0": 4,
+        "support_1": 0,
+        "support_2": 0
+      },
+      "drop:outside": {
+        "visible": 988,
+        "queries": 202,
+        "event_candidates": 2,
+        "support_0": 2,
+        "support_1": 0,
+        "support_2": 0
+      },
+      "outage:inside": {
+        "visible": 1142,
+        "queries": 1264,
+        "event_candidates": 642,
+        "support_0": 4,
+        "support_1": 55,
+        "support_2": 583
+      },
+      "outage:outside": {
+        "visible": 1275,
+        "queries": 2127,
+        "event_candidates": 1281,
+        "support_0": 3,
+        "support_1": 24,
+        "support_2": 1254
+      }
+    },
+    "posthoc_maximal_dual_capacity": [
+      {
+        "key": [
+          "continuation-02",
+          "positive"
+        ],
+        "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-event-packing-v1/continuation-02-positive.json",
+        "sha256": "be81abb63dd2feba7ae920fa69d625bf9de1a46476e98851bd3ca836853c290e",
+        "dual_supported_candidates": 288,
+        "disjoint_exact_anonymous_capacity": false
+      },
+      {
+        "key": [
+          "continuation-02",
+          "counterflow"
+        ],
+        "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-event-packing-v1/continuation-02-counterflow.json",
+        "sha256": "1d7312307cb49034399530c0737b63d16f580b300fd14c7090242f8e98bc6e00",
+        "dual_supported_candidates": 64,
+        "disjoint_exact_anonymous_capacity": false
+      }
+    ]
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-view-settlement-v1/continuation-00-counterflow.json",
+      "sha256": "57d723562a430d00a253c7b7fb3a0fb92620b49dba898f51d26e29f24b62d463",
+      "truth_count": 2,
+      "witnesses": 3,
+      "arms": {
+        "full": {
+          "raw": {
+            "tp": 2,
+            "fp": 3,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "raw": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "raw": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 2
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "outage:inside": {
+          "raw": {
+            "tp": 2,
+            "fp": 2,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "raw": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-view-settlement-v1/continuation-00-negative.json",
+      "sha256": "5b26771f570dcd10876b3ca1d6ca952318b40b061618e3a5a189bb2ad7bdad11",
+      "truth_count": 0,
+      "witnesses": 3,
+      "arms": {
+        "full": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-view-settlement-v1/continuation-00-positive.json",
+      "sha256": "9ea452e41e6a553b42eb5f6390d6bfae03f67fa08abda9749c844f609d863548",
+      "truth_count": 2,
+      "witnesses": 3,
+      "arms": {
+        "full": {
+          "raw": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "outage:inside": {
+          "raw": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        },
+        "outage:outside": {
+          "raw": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-view-settlement-v1/continuation-02-counterflow.json",
+      "sha256": "058289b421463dab4449e05b0a0b39e66fcabf38c3bf7c92767de1c3ab1cf909",
+      "truth_count": 2,
+      "witnesses": 3,
+      "arms": {
+        "full": {
+          "raw": {
+            "tp": 2,
+            "fp": 2,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:inside": {
+          "raw": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "raw": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "outage:inside": {
+          "raw": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "outage:outside": {
+          "raw": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-view-settlement-v1/continuation-02-negative.json",
+      "sha256": "2497fbccfc66f8bba9aac2f6642513c8ad2d959fbeabc9dc00e5b62edec4dc54",
+      "truth_count": 0,
+      "witnesses": 3,
+      "arms": {
+        "full": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-view-settlement-v1/continuation-02-positive.json",
+      "sha256": "cbaa9878f49e7911429981b6e108abaf96afa120f685e2c0331a9ba82645b76c",
+      "truth_count": 2,
+      "witnesses": 3,
+      "arms": {
+        "full": {
+          "raw": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:inside": {
+          "raw": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "raw": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "outage:inside": {
+          "raw": {
+            "tp": 1,
+            "fp": 2,
+            "fn": 1
+          },
+          "dual_support": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        },
+        "outage:outside": {
+          "raw": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "dual_support": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    }
+  ],
+  "limits": "Observation deletion is not rendered lens obstruction or partial-body clipping; no altered pixels or spurious masks. Motion link is reciprocal mask flow support, not physical crossing. Candidate graph, clock and temporal model unchanged. Prior clean interior witnesses only audited in isolation, not injected into raw packing. No genuine rapid-return or continuous occupied qualification, independent synthetic P065 or real transfer."
+}

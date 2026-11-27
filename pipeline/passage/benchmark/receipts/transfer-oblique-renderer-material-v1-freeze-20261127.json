@@ -1,0 +1,137 @@
+{
+  "kind": "passage_oblique_renderer_material_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/renderer_material_gate.py",
+  "worker": "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py",
+  "blender_sha256": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+  "rows": [
+    {
+      "key": [
+        "oblique-00",
+        "positive"
+      ],
+      "layout_sha256": "cfce090f3afef073e1f2520107891265152464f6dab889c56238e4686af92c4f",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1500.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 1500.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.22266697468081892,
+        "pair_m": 0.4249999999999998,
+        "speed_m_s": [
+          0.6529931086925803,
+          0.6529931086925803
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/positive/render-spec.json",
+      "spec_sha256": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f"
+    },
+    {
+      "key": [
+        "oblique-00",
+        "mixed"
+      ],
+      "layout_sha256": "cfce090f3afef073e1f2520107891265152464f6dab889c56238e4686af92c4f",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1500.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.22266697468081892,
+        "pair_m": 0.9703221114660843,
+        "speed_m_s": [
+          0.6529931086925803,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/mixed/render-spec.json",
+      "spec_sha256": "bc8a56df4764fb8a4eb4afd92b019ed5463f65890d609e1bd8f6d1cce66ce2b2"
+    },
+    {
+      "key": [
+        "oblique-00",
+        "counterflow"
+      ],
+      "layout_sha256": "cfce090f3afef073e1f2520107891265152464f6dab889c56238e4686af92c4f",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1500.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1500.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.22266697468081892,
+        "pair_m": 0.5499999999999998,
+        "speed_m_s": [
+          0.6529931086925803,
+          0.6529931086925803
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/counterflow/render-spec.json",
+      "spec_sha256": "cc1290254bb7c16f913ebbe6c01ddec367867e5bd6a2327802a616e4b5a8640d"
+    },
+    {
+      "key": [
+        "oblique-00",
+        "negative"
+      ],
+      "layout_sha256": "cfce090f3afef073e1f2520107891265152464f6dab889c56238e4686af92c4f",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.675,
+        "pair_m": 2.4000000000000004,
+        "speed_m_s": [
+          0.7,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/negative/render-spec.json",
+      "spec_sha256": "38dfce37f868df522ce0a2dc879fe93b2533e868168f05e183ef661f06751313"
+    }
+  ],
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/result.json",
+  "target": "Full-clock simultaneous exit and controls to reproduce synthetic failure pools for 12 close FN and17 duplicate/wrong-direction FP; recovery unknown. Test whether exact renderer material respects foot support before RGB. Competing explanation is physically implausible locomotion despite valid centers.",
+  "method": "Unmodified renderer pose loop intercepted at first camera per native tick; actual skinned vertices, foot material weights >.5 on foot/ball/ball_leaf groups, fixed vertex correspondence, root and full mesh bounds. No RGB, no model. Existing style_material_contact metrics using true native16Hz intervals: >=90% any-foot support <=20mm above floor and >=90% intervals with shared near-floor material moving <=.2m/s; max six missing ticks/intervals; root <=.1mm and mesh floor >=-10mm. Both actors per arm, stop at first failed arm. Existing contact proxy thresholds retained; native16Hz run-length six is less strict in time than prior60Hz use, so pass is necessary only.",
+  "gate": "All actors all four matched arms must pass before RGB/visual and body obstacle/pair intersection qualification. If first arm fails, no expansion or parameter sweep; inspect physical cause and reconsider motion asset/measurement. No training or score.",
+  "limits": "Contact proxy not force plate or independent natural gait verdict, native clock only; no body obstacle/pair mesh intersection or visual check performed if contact fails. Two-tick adapter smoke verified without retaining material or evaluating score. No real footage.",
+  "bindings": {
+    "helper_sha256": "09b4b6dfb25f91f66b6ff680c01dc0198345be10baa121996f8a3d14783969c4",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-oblique-full-clock-v1-plan-result-20261127.json": "5726af34fd8302fb4821b5f0e0482af4a3aeb7f94cf03ef6bf572b8eb2bb5082",
+      "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/plan.json": "aa8684430d7a4f238a9febf339659ed1586e5f02546aee5e2e00338fd27814a6",
+      "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py": "92335695a46e9c2caa7b5fa0e27cbe012863eb156801d4db2c36145634a7be0e",
+      "pipeline/passage/experiment/transfer_feasibility/test_renderer_material_gate.py": "c58e4d077dbd3e014390bbc77fea28b511be0288be1831a812f670f769489772",
+      "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c",
+      "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/positive/render-spec.json": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f",
+      "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/mixed/render-spec.json": "bc8a56df4764fb8a4eb4afd92b019ed5463f65890d609e1bd8f6d1cce66ce2b2",
+      "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/counterflow/render-spec.json": "cc1290254bb7c16f913ebbe6c01ddec367867e5bd6a2327802a616e4b5a8640d",
+      "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/negative/render-spec.json": "38dfce37f868df522ce0a2dc879fe93b2533e868168f05e183ef661f06751313"
+    }
+  }
+}

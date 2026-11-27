@@ -1,0 +1,248 @@
+{
+  "kind": "passage_pixel_set_spatial_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_spatial_set_v1_and_pivot_to_event_utility",
+  "reason": "Both matched reciprocal fits completed 1284 updates each,89861 parameters. Spatial vs balanced:27/28 of56 targets,11/13 of14 controls,910/913 exact active counts of1036,1043/1019 of1371 sample matches,258/324 unmatched groups,7021/8046 background assignments of44857,zero active slots on213 empty truth frames both. Spatial deciding-frame exact count22/35 vs34/35;10 of29 target misses on count-correct frames,8 purity-only,1 coverage-only,1 both/empty. Seen targets31/56 and controls13/14; recovered10/regressed6/neither19 against spatial held. No full or material gain, weak seen recovery persists. Reject this per-frame set family at tested budgets, not all possible spatial representations. Contamination totals on different missed groups are not directly comparable.",
+  "next_action": "Stop repeated dense per-frame ownership fits. Return to event-level observation utility with consumed development evidence. Audit which missing/contaminated native observations are necessary for a correct anonymous physical crossing/retreat partition under the already-qualified privileged split-union settlement, retaining canonical and full-union controls. Distinguish admission/geometry/association failure from pixel perfection; include genuine returns and continuous negatives before any independent event qualification. If imperfect masks suffice, focus observable trajectory hypotheses and null/duplicate competition rather than all-slot recovery. If essential masks remain unavailable, change observable representation or simulator evidence instead of another slot/loss fit. No external12 or real candidate replay without a new frozen synthetic qualification.",
+  "verification": {
+    "focused_tests": 3,
+    "folds": 2,
+    "steps_per_model": 1284,
+    "parameters": 89861,
+    "held_frames": 1036,
+    "native_frames": 35,
+    "targets": 27,
+    "controls": 11,
+    "count_exact": 910,
+    "empty_false": 0,
+    "seen_targets": 31,
+    "seen_controls": 13,
+    "material_gain": false
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-pixel-set-spatial-v1-freeze-20261126.json",
+  "freeze_sha256": "638f1e420c95112e1361fcbcafdb03b1c91ef9641a3b9c7cff3f7aa631e425bf",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-spatial-v1/result.json",
+  "result_sha256": "f0e2a7e1b30944c8490a28030625ba9dbe3d143396dc3054b28a0ae4ffed8194",
+  "helper_revision": "d87a0198803ed15374448c8d74fe808d057022c8",
+  "helper_sha256": "4b2611113bd0de0680db962f052fb8389a816747cda4a30c4a78698b9927b97f",
+  "scope": "Same original18 development scenes, reciprocal whole-layout15/3 scene folds,1036 held frames, full35 native deciding frames/56 omitted+14 represented slots. Prototype+XY only. Compare saved balanced and quality controls; both seen-layout audits failed. No external12 or real footage.",
+  "raw_decision": "spatial_set_not_qualified",
+  "bound_files": 568,
+  "summary": {
+    "frames": 1036,
+    "target": 56,
+    "target_qualified": 27,
+    "controls": 14,
+    "control_qualified": 11,
+    "active_count_exact": 910,
+    "group_count_exact": 907,
+    "true_detected": 1371,
+    "sample_matches": 1043,
+    "unmatched_groups": 258,
+    "background": 44857,
+    "background_assigned": 7021,
+    "empty_frames": 213,
+    "empty_false": 0
+  },
+  "cases": [
+    {
+      "layout": "continuation-00",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-spatial-v1/continuation-00.json",
+      "sha256": "689b8daad8c8bd1c4a215b6e13bdef9c6d861b5b6ef4751602c6c9a00af6c9ce",
+      "weight": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-spatial-v1/continuation-00.pt",
+      "weight_sha256": "d76736bada54cd2b7157ee5852b3fabe05b376c49114a413f1ef11534f56f5d5",
+      "fit": {
+        "frames": 3422,
+        "steps": 1284,
+        "losses": [
+          0.6647018868626383,
+          0.3224451618365974,
+          0.28085759882164724,
+          0.21126812658137148,
+          0.21498899514531616,
+          0.17658248103932983,
+          0.16693936181235633,
+          0.16569310463289988,
+          0.14627793133433,
+          0.14910699427127838,
+          0.13958995326404192,
+          0.12359810483379019
+        ],
+        "parameters": 89861
+      },
+      "summary": {
+        "frames": 518,
+        "target": 17,
+        "target_qualified": 8,
+        "controls": 3,
+        "control_qualified": 3,
+        "active_count_exact": 451,
+        "group_count_exact": 447,
+        "true_detected": 635,
+        "sample_matches": 494,
+        "unmatched_groups": 93,
+        "background": 19847,
+        "background_assigned": 2455,
+        "empty_frames": 146,
+        "empty_false": 0
+      }
+    },
+    {
+      "layout": "continuation-02",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-spatial-v1/continuation-02.json",
+      "sha256": "dc4d9b7d4c1a336ee5ff5a1166d62df7dcc8df78a3f1a351f33ec13bbdb40cf7",
+      "weight": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-spatial-v1/continuation-02.pt",
+      "weight_sha256": "c0d7726a6e63e39118f1238dbe19ff5a123cfec748415097f0fae1cde3ab1661",
+      "fit": {
+        "frames": 3422,
+        "steps": 1284,
+        "losses": [
+          0.6305074621751808,
+          0.26861280145385963,
+          0.2547483421918734,
+          0.19404624551447563,
+          0.17156803231710305,
+          0.15630820356113462,
+          0.1444210754647581,
+          0.17583680953253508,
+          0.16557436445559207,
+          0.13653823924928574,
+          0.1292849942467005,
+          0.1251152250186384
+        ],
+        "parameters": 89861
+      },
+      "summary": {
+        "frames": 518,
+        "target": 39,
+        "target_qualified": 19,
+        "controls": 11,
+        "control_qualified": 8,
+        "active_count_exact": 459,
+        "group_count_exact": 460,
+        "true_detected": 736,
+        "sample_matches": 549,
+        "unmatched_groups": 165,
+        "background": 25010,
+        "background_assigned": 4566,
+        "empty_frames": 67,
+        "empty_false": 0
+      }
+    },
+    {
+      "layout": "continuation-00",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-spatial-v1/continuation-00-seen.json",
+      "sha256": "a7e5f9ab0c32ce635ead4ce41820d7a7f59879e3532b945b7c4013d0d8967689",
+      "summary": {
+        "targets": {
+          "slots": 17,
+          "held": 8,
+          "seen": 6,
+          "recovered": 0,
+          "regressed": 2,
+          "neither": 9
+        },
+        "controls": {
+          "slots": 3,
+          "held": 3,
+          "seen": 3,
+          "recovered": 0,
+          "regressed": 0,
+          "neither": 0
+        }
+      }
+    },
+    {
+      "layout": "continuation-02",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-spatial-v1/continuation-02-seen.json",
+      "sha256": "eb0a66679e2dfffb256607f7bd2a313ec3baaf5dba2057d608f1129272a79b1f",
+      "summary": {
+        "targets": {
+          "slots": 39,
+          "held": 19,
+          "seen": 25,
+          "recovered": 10,
+          "regressed": 4,
+          "neither": 10
+        },
+        "controls": {
+          "slots": 11,
+          "held": 8,
+          "seen": 10,
+          "recovered": 2,
+          "regressed": 0,
+          "neither": 1
+        }
+      }
+    }
+  ],
+  "control_summary": {
+    "frames": 1036,
+    "target": 56,
+    "target_qualified": 28,
+    "controls": 14,
+    "control_qualified": 13,
+    "active_count_exact": 913,
+    "group_count_exact": 914,
+    "true_detected": 1371,
+    "sample_matches": 1019,
+    "unmatched_groups": 324,
+    "background": 44857,
+    "background_assigned": 8046,
+    "empty_frames": 213,
+    "empty_false": 0
+  },
+  "native": {
+    "frames": 35,
+    "count_exact": 22,
+    "union_pixels": 40596,
+    "targets": {
+      "slots": 56,
+      "qualified": 27,
+      "missed": 29,
+      "count_correct_misses": 10,
+      "purity_only": 8,
+      "coverage_only": 1,
+      "both_or_empty": 1,
+      "count_correct_miss_background_fp": 177,
+      "count_correct_miss_competing_fp": 2699,
+      "count_correct_miss_rescue_background": 0,
+      "count_correct_miss_rescue_competing": 7,
+      "count_correct_miss_rescue_all_fp": 8
+    },
+    "controls": {
+      "slots": 14,
+      "qualified": 11,
+      "missed": 3,
+      "count_correct_misses": 2,
+      "purity_only": 2,
+      "coverage_only": 0,
+      "both_or_empty": 0,
+      "count_correct_miss_background_fp": 90,
+      "count_correct_miss_competing_fp": 1603,
+      "count_correct_miss_rescue_background": 1,
+      "count_correct_miss_rescue_competing": 2,
+      "count_correct_miss_rescue_all_fp": 2
+    }
+  },
+  "seen": {
+    "targets": {
+      "slots": 56,
+      "held": 27,
+      "seen": 31,
+      "recovered": 10,
+      "regressed": 6,
+      "neither": 19
+    },
+    "controls": {
+      "slots": 14,
+      "held": 11,
+      "seen": 13,
+      "recovered": 2,
+      "regressed": 0,
+      "neither": 1
+    }
+  },
+  "material_gain": false,
+  "limits": "Consumed development only; fixed four slots, local 4x4 pooled context and sampled training/held non-target metrics. Spatial changes jointly affect context, anchors and scoring; not isolate one component. Seen results not independent. No event or real accuracy claim or production change."
+}

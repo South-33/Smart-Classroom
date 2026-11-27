@@ -1,0 +1,173 @@
+{
+  "kind": "passage_blind_confirmation_truth_batch",
+  "date": "2026-11-27",
+  "decision": "saved_and_verified_bounded_negative_interval",
+  "selection": "Chronological frozen Nov26 audit index21, source-ready and geometry checks passed, three trace-verified overlapping independent raw reviews and30 exact context frames; no predictions opened.",
+  "activity": {
+    "reported_passbys": [
+      {
+        "start_frame": 2074,
+        "end_frame": 2122
+      }
+    ],
+    "visible_people": true,
+    "context_frames": 30
+  },
+  "workflow": {
+    "preflight_passed": true,
+    "preflight_final_interval_parity": true,
+    "explicit_heldout_save": true,
+    "diagnostic_unchanged": true
+  },
+  "limits": "Visible no-crossing interval with one exterior corridor pass-by; exterior highlights clipped. Not proof unseen physical traffic is impossible, attended day or promotion hard-negative exposure. F0 outside independently reported coverage and deferred. No baseline or candidate predictions opened.",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov26_confirmation_batch14_20261127.json",
+  "manifest_sha256": "588b3233223b37420d5f10a4f7699b3378072ee7a7a78038633860c767863e44",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "session": "20261126_152414_be1c5a13",
+  "source_frames": 4484,
+  "source_elapsed_seconds": 299.870027,
+  "source_timestamp_span_seconds": 299.942,
+  "source_cadence": {
+    "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+    "cameras": {
+      "A": {
+        "distinct_source_frames": 4484,
+        "max_source_gap_ms": 167.00400000000081,
+        "measured_fps": 14.949810238953958,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      },
+      "B": {
+        "distinct_source_frames": 4484,
+        "max_source_gap_ms": 180.16799999999785,
+        "measured_fps": 14.949810238953958,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      }
+    },
+    "elapsed_seconds": 299.870027,
+    "verified": true
+  },
+  "truth_path": "pipeline/passage/review/labels/passage_20261126_152414_be1c5a13_blind.json",
+  "truth_sha256": "bbcbf6c20355e02cde68125be7d9a25521b076687ec486ba59df9abf5e11177b",
+  "observation_sha256": {
+    "camera_A.samples.jsonl.gz": "796f5316a6548300bd42096f0c39d9d674af47d4af0aacc44dcac5cc8440f32c",
+    "camera_B.samples.jsonl.gz": "6f77e338875c24005e1e526d8f825798e33ee89c55104a26772fdea2bfe6faf2",
+    "report.json": "d880af589862b6e57a899ceb87937281b29a9d812a2ec87d8373ed17f01095f0"
+  },
+  "source_hashes": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4484,
+      "sha256": "6bee81d6c0886f1e769d01e3a584bb5a1cc617ace3d27c5c3e7b2b32598f994c"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4484,
+      "sha256": "da871811d2d823ddd92eb3b3cee63322baf2f09885ac5537ccb2719dc90c9a11"
+    }
+  },
+  "intervals": [
+    {
+      "bounds": [
+        1,
+        4483
+      ],
+      "canonical_media_seconds": 298.8666666666667,
+      "endpoint_media_span_seconds": 298.8,
+      "recorded_timestamp_span_seconds": 299.875,
+      "max_timestamp_gap_ms": 168.0
+    }
+  ],
+  "deferred_bounds": [
+    [
+      0,
+      0
+    ]
+  ],
+  "review": {
+    "manifest_sha256": "f962f3fdaf2fe9b5cc0761a725fdd837a693d1350b2b4adc2c72359d642c12da",
+    "reported_ranges": [
+      [
+        1,
+        1558
+      ],
+      [
+        1462,
+        3019
+      ],
+      [
+        2923,
+        4483
+      ]
+    ],
+    "native_video_calls": [
+      1,
+      1,
+      2
+    ],
+    "zero_forbidden_calls": true,
+    "reviewed_all_reported": true
+  },
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "confirmed_attended_days": 0,
+    "promotion_hard_negative_seconds": 0,
+    "labeled_media_seconds": 298.8666666666667,
+    "endpoint_media_span_seconds": 298.8,
+    "recorded_timestamp_span_seconds": 299.875
+  },
+  "bindings": {
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_152414_be1c5a13/camera_a.mp4": "6bee81d6c0886f1e769d01e3a584bb5a1cc617ace3d27c5c3e7b2b32598f994c",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_152414_be1c5a13/camera_b.mp4": "da871811d2d823ddd92eb3b3cee63322baf2f09885ac5537ccb2719dc90c9a11",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_152414_be1c5a13/manifest.json": "a40d589ff8806721895d4a03dd2f70ef75871d813d644ec9dc4145162dbea457",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_152414_be1c5a13/remote-sha256.txt": "9fad1f4fa783d3be7b10927264974a352cffc34e5c07481a960e28267e8f50a9",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_152414_be1c5a13/timing.jsonl": "ca1cf9a074125cb33a1494a3a30e5fe5c8f3cbf4cb796c9e10e320d36349be43",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/source-clock.json": "5d0c0f3d7a8216802df8e11a015c7646f9952c9f389dddc1d98fa6b2e9255e3a",
+    "pipeline/passage/benchmark/receipts/nov26-confirmation-geometry-preflight-20261127.json": "9e1326b893c4df24b017439b90504be27f5e1f7e3aef6d934c2470973973be47",
+    "pipeline/passage/benchmark/receipts/nov26-clock-confirmation-freeze-20261127.json": "2fbefa5fb8cea2a3ec845a0b1dc069db25011f8203293ed3a7d55ad6cec4c38f",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_152414_be1c5a13.jpg": "93239488effc3ad742a6ad645c61c98e059f2760a2b6473d66c57a8dfc8158db",
+    "pipeline/passage/review/labels/passage_current_real_benchmark.json": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review-manifest.json": "9b65d2ab85b26182a25b885b9063243838a755b17989ba2f8624bcbb160e25c6",
+    "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_164736_5f0c831f/schema.json": "42ec4d2c0a62e0769d2b9f13d92312187cd75fe74f51551178500227c1f433e9",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/source.json": "401d826c49d3556528f881d2bce31a00bd03e030bc8e9b46ae0984adc07e2ba0",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/manifest.json": "f962f3fdaf2fe9b5cc0761a725fdd837a693d1350b2b4adc2c72359d642c12da",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/F0-1560.mp4": "fb3f70cbc3be17ccbd379a18a9b5c41642ec83dba360ee8ba0eac5ba94b046de",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F0-1560/receipt.json": "8e473a801bff554d28691045f7a2b860b5b1f421826ad499464fe9a5f4798f39",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F0-1560/invocation.json": "134bd5ed0268e42ce82543d37a37b5d4106604bf2f605e4323d9ea688645507d",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F0-1560/events.ndjson": "db1fb381e71b7e4eb32915533006f2d107ba3337b5a1966290b22b08b49b9f6c",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F0-1560/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/F1461-3021.mp4": "5bc6872ca3f1343d98140d55cb6f995aae416c801541d75c36266756ec925b86",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F1461-3021/receipt.json": "a2c2347504958fef4e057a25cc3b11ce70a4d2bed961a033eaa373a8fd9ffe08",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F1461-3021/invocation.json": "2997dfd259198575785c4fa7577524f825840f7b542dcc98e3f6fd6bad2beae9",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F1461-3021/events.ndjson": "a9b9cda20da4555c3203cb3f9fe742edd5056cfd60a407f415997d453a70b49c",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F1461-3021/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/F2922-4483.mp4": "6bb497923b73ad68cabd09f335c68dfa1f05c0b4bafa599e5ad44f6288ade851",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F2922-4483/receipt.json": "7f6054619585235fcbaefcc21dacca21706d5c48a5ed93c2161d53caf7054a07",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F2922-4483/invocation.json": "7bf8a6b7212fc46dfd68a4931e44c4049355fe15d9f07675d6347c5f27ce9ea5",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F2922-4483/events.ndjson": "24d8dedf5e0c4c8762954da820fbdfa228472d6d5af9129d80b1278bd53be875",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-independent/20261126_152414_be1c5a13-F2922-4483/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/boundary-context.json": "83c66f8292b56a08f9348b593c7af44e8ab1d9fcae9b26a090f1ebbb9862a0ab",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/end-context-context.png": "b7234a4676aa4823734cb840c4fe00cd0fb7292891119b0a38ab5dd88f32320e",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/overlap1-context-context.png": "12fc4ba003be517439912e6811c294029f0868953973ba0f68107b240c330fdc",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/overlap2-context-context.png": "806532068389902bfa712c9d2433440cfce31348934e9f51c5514e6aac2ca67e",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/passby-context-context.png": "9a3f097af2919a2867739326a335886e191006564fae13a614171e4e75ba9d08",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-raw/start-context-context.png": "98cd3e01fb4495a2794c33b91d511b7e88cea362d5903c598482fce92646b7f0",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-save-decisions.json": "7ea044aec7050a32cf07dc766fbffa8ad3c640242a7d746d17240f2c2b25fe3f",
+    "pipeline/passage/review/labels/passage_nov26_confirmation_batch14_20261127.json": "588b3233223b37420d5f10a4f7699b3378072ee7a7a78038633860c767863e44",
+    "pipeline/passage/review/labels/passage_20261126_152414_be1c5a13_blind.json": "bbcbf6c20355e02cde68125be7d9a25521b076687ec486ba59df9abf5e11177b",
+    "pipeline/passage/review/data/reviews/20261126_152414_be1c5a13/frozen_truth.json": "bbcbf6c20355e02cde68125be7d9a25521b076687ec486ba59df9abf5e11177b",
+    "pipeline/passage/review/data/reviews/20261126_152414_be1c5a13/review.json": "674125b4e0e80cfbfaba8f4a424b356941f5e5c1194840e480e77e89a9d82dc0",
+    "pipeline/passage/review/data/reviews/20261126_152414_be1c5a13/observations/camera_A.samples.jsonl.gz": "796f5316a6548300bd42096f0c39d9d674af47d4af0aacc44dcac5cc8440f32c",
+    "pipeline/passage/review/data/reviews/20261126_152414_be1c5a13/observations/camera_B.samples.jsonl.gz": "6f77e338875c24005e1e526d8f825798e33ee89c55104a26772fdea2bfe6faf2",
+    "pipeline/passage/review/data/reviews/20261126_152414_be1c5a13/observations/report.json": "d880af589862b6e57a899ceb87937281b29a9d812a2ec87d8373ed17f01095f0",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-preflight-decisions.json": "d21249c1a54ff4bb49f7456f2751ea85f836e47b02bca68aa9bbd62e9396f45f",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-verified.json": "f5f2ad875a6d980cf1ede2799a77cbe6fd5cc5d68db06d15ba439d2333a43133",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch14-preflight.json": "edf49cb9cabb783c45252aec9a5189bdee4a6bf9fd648ad0de49f26eb4185834",
+    "pipeline/passage/benchmark/receipts/raw-negative-preflight-workflow-20261127.json": "011422505bf43cca6dd7c5a6a6c322dee2b859dd79b36ded10af8f5eb9e6305b",
+    "pipeline/passage/benchmark/receipts/raw-context-workflow-20261127.json": "b734f274a3c8dce55645c7b0eb22a9c6d6649021cd9af4a33d50a45381d57cc0"
+  }
+}

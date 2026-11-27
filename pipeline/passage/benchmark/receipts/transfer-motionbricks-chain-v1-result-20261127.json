@@ -1,0 +1,785 @@
+{
+  "kind": "passage_motionbricks_chain_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_static_guide_motion_chain_preserve_occupied_control",
+  "reason": "All intended plane and settled side sequences reproduced; return gap1.927s, no sub1.2s claim. Return/retreat floor -96.695/-19.686mm and continuous material intervals106/171 and92/114, both fail; longest continuity breaks33 and7. Straight floor/contact pass but root2.0801m/s exceeds2m/s. Occupied11.4s passes floor -7.419mm, both-feet343/343 support and342/342 continuity, zero crossing. Shared prefix generated once; exact seam matrices within2e-15, low root velocity jumps <=.082m/s. Worst return floor tick135 lies21 ticks after seam114; segment attribution below is post-result descriptive replay, not a new gate. No source admission for failed moving sequences.",
+  "next_action": "Stop static-pose guide chain as a complete source. Diagnose the turn's internal generated pose discrepancy using cached positions/rotations, or change conditioning mechanism to motion-aware context and contact-consistent articulation (no target/threshold sweep). Retain the independently physically passing occupied control for gait and installed-view visual qualification; it has repeated relative request shapes, so is one control, not six independent negatives. Consider direct render of already qualified straight native synthetic sources combined with long occupied negative, without claiming return coverage. Keep held-layout and settled synthetic P065 gate before fit/real transfer.",
+  "verification": {
+    "focused_tests": 2,
+    "unique_requests": 11,
+    "completed_cases": 4,
+    "case_ticks": 688,
+    "verified_segment_caches": 11,
+    "checkpoint_hashes": {
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/cross-return.json": "cb9017a7c20fe6a9d62ec770a1bbc107cce391cf40e6f15c9f20cd039dfbcb9a",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/same-side-retreat.json": "d59562e462e51e03c13c5ac0ed4140d6a51df2cb306a7a1252599e1e72987a96",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/straight-control.json": "74a83588f8f45f4ac5229436f052ea471910c9261d99a37d7c626a0445520fd3",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-control.json": "9844a857a22546a6601b76c7e48cb01b8af7f4f8fa0d5924619cee0b80ce9c5a"
+    },
+    "segment_attribution_post_result": [
+      {
+        "key": "approach",
+        "floor_min_m": -0.009169547426292389,
+        "worst_floor_tick": 24,
+        "floor_bad_ticks": 0,
+        "interior_floor_bad_ticks": 0,
+        "max_root_speed_mps": 0.7141864994220145,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 27,
+              "min_z_m": -0.009169547426292389,
+              "max_lowest_z_m": 0.002973554702645282
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 8,
+              "min_z_m": -0.009112953667975036,
+              "max_lowest_z_m": 0.002122825947914216
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 35,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 7,
+          "passed": false
+        }
+      },
+      {
+        "key": "cross",
+        "floor_min_m": -0.021406296730381195,
+        "worst_floor_tick": 32,
+        "floor_bad_ticks": 10,
+        "interior_floor_bad_ticks": 10,
+        "max_root_speed_mps": 1.059762233963469,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 19,
+              "min_z_m": -0.021406296730381195,
+              "max_lowest_z_m": 0.0012937470386362691
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 13,
+              "min_z_m": -0.008340863542321693,
+              "max_lowest_z_m": 0.008983033082683037
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 24,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 33,
+          "passed": false
+        }
+      },
+      {
+        "key": "return",
+        "floor_min_m": -0.09669474389789173,
+        "worst_floor_tick": 21,
+        "floor_bad_ticks": 7,
+        "interior_floor_bad_ticks": 7,
+        "max_root_speed_mps": 1.61444369312371,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 52,
+              "continuous_intervals": 41,
+              "min_z_m": -0.04303939943640201,
+              "max_lowest_z_m": 0.07076064260802643
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 45,
+              "continuous_intervals": 33,
+              "min_z_m": -0.09669474389789173,
+              "max_lowest_z_m": 0.12937480132230547
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 56,
+          "continuous_intervals": 47,
+          "longest_unsupported_ticks": 2,
+          "longest_discontinuous_intervals": 8,
+          "passed": false
+        }
+      },
+      {
+        "key": "retreat",
+        "floor_min_m": -0.019685894271658302,
+        "worst_floor_tick": 35,
+        "floor_bad_ticks": 15,
+        "interior_floor_bad_ticks": 15,
+        "max_root_speed_mps": 0.7130223820986984,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 43,
+              "min_z_m": -0.013017663781583267,
+              "max_lowest_z_m": 0.015300699742125397
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 30,
+              "min_z_m": -0.019685894271658302,
+              "max_lowest_z_m": 0.003930332233596074
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      {
+        "key": "straight",
+        "floor_min_m": -0.006070977736257258,
+        "worst_floor_tick": 53,
+        "floor_bad_ticks": 0,
+        "interior_floor_bad_ticks": 0,
+        "max_root_speed_mps": 2.080127804802465,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 48,
+              "continuous_intervals": 40,
+              "min_z_m": -0.0040035547192704395,
+              "max_lowest_z_m": 0.10117733694820064
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 46,
+              "continuous_intervals": 41,
+              "min_z_m": -0.006070977736257258,
+              "max_lowest_z_m": 0.2774182846466846
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 55,
+          "continuous_intervals": 52,
+          "longest_unsupported_ticks": 3,
+          "longest_discontinuous_intervals": 5,
+          "passed": true
+        }
+      },
+      {
+        "key": "occupied-0",
+        "floor_min_m": -0.006597566133625547,
+        "worst_floor_tick": 30,
+        "floor_bad_ticks": 0,
+        "interior_floor_bad_ticks": 0,
+        "max_root_speed_mps": 0.015792685418402123,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.005267981551537597,
+              "max_lowest_z_m": -0.0001808265159601287
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006597566133625547,
+              "max_lowest_z_m": -0.00045780189335351115
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      {
+        "key": "occupied-1",
+        "floor_min_m": -0.005973605935815508,
+        "worst_floor_tick": 31,
+        "floor_bad_ticks": 0,
+        "interior_floor_bad_ticks": 0,
+        "max_root_speed_mps": 0.012915572562555737,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.005206363888039466,
+              "max_lowest_z_m": -4.124936168836651e-05
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.005973605935815508,
+              "max_lowest_z_m": -0.00045780189335327414
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      {
+        "key": "occupied-2",
+        "floor_min_m": -0.006597566133625547,
+        "worst_floor_tick": 30,
+        "floor_bad_ticks": 0,
+        "interior_floor_bad_ticks": 0,
+        "max_root_speed_mps": 0.01579268541840203,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.005267981551537597,
+              "max_lowest_z_m": -0.0001808265159601287
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006597566133625547,
+              "max_lowest_z_m": -0.00045780189335351115
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      {
+        "key": "occupied-3",
+        "floor_min_m": -0.006241288532002263,
+        "worst_floor_tick": 31,
+        "floor_bad_ticks": 0,
+        "interior_floor_bad_ticks": 0,
+        "max_root_speed_mps": 0.01467749641231729,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.00498718536913012,
+              "max_lowest_z_m": -1.5049843169132692e-05
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006241288532002263,
+              "max_lowest_z_m": -0.0004578018933532622
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      {
+        "key": "occupied-4",
+        "floor_min_m": -0.0074186064321707205,
+        "worst_floor_tick": 33,
+        "floor_bad_ticks": 0,
+        "interior_floor_bad_ticks": 0,
+        "max_root_speed_mps": 0.014285465735911227,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.007267586636507783,
+              "max_lowest_z_m": -0.00028619464429352205
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.0074186064321707205,
+              "max_lowest_z_m": -0.0004578018933535029
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      },
+      {
+        "key": "occupied-5",
+        "floor_min_m": -0.006241288532002263,
+        "worst_floor_tick": 31,
+        "floor_bad_ticks": 0,
+        "interior_floor_bad_ticks": 0,
+        "max_root_speed_mps": 0.014677496412317375,
+        "contact": {
+          "feet": {
+            "Left": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.00498718536913012,
+              "max_lowest_z_m": -1.5049843169132692e-05
+            },
+            "Right": {
+              "vertices": 1252,
+              "support_ticks": 58,
+              "continuous_intervals": 57,
+              "min_z_m": -0.006241288532002263,
+              "max_lowest_z_m": -0.0004578018933532622
+            }
+          },
+          "ticks": 58,
+          "supported_ticks": 58,
+          "continuous_intervals": 57,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 0,
+          "passed": true
+        }
+      }
+    ],
+    "segment_cache_hashes": {
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/approach.npz": "23d5a8bf2473fc4ffe18a1d5d8e32a70832c67a6e3e9c7b7129ba6205c0d1f4a",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/cross.npz": "2fee2a7cf029aecf8b99d03fd358d5ba1b710acac692140f8ea1e3e9245550b1",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/return.npz": "b5beee52d4c7bc145bdda8de681c96ef7c75e48b1cdf34d7c18a86c4c0a6753a",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/retreat.npz": "2cdc77077f6ef15d772b4fd9a20c6e648490cd49f1db5c7b3867edaf86dce0cc",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/straight.npz": "37ff13d45f3c5825e5ebe3e71feeffee49107d7e63a53a05ad9ac74d4f3d4d84",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-0.npz": "487bad0389f318a9035a3996899ed739fb9e6c43f72d0aaec0315779449ec55f",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-1.npz": "65ac52bfd90bb2ef1abaf1a93323a8af82e6753f4748ff2e589ca3ecc6d18c28",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-2.npz": "487bad0389f318a9035a3996899ed739fb9e6c43f72d0aaec0315779449ec55f",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-3.npz": "98c8f23b9c9c96b00bc4a9803c720a127e088d06e2d7bfe07ff11c71e81f5bad",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-4.npz": "bcd16df6c31c4d921a9e4a36a670a80f32dd2b8ba7f1cacbd06e0a07dcafc488",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-5.npz": "98c8f23b9c9c96b00bc4a9803c720a127e088d06e2d7bfe07ff11c71e81f5bad"
+    }
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-motionbricks-chain-v1-freeze-20261127.json",
+  "freeze_sha256": "dd34daf223c136ff57fe9db9681362a135ab22c398d19de3bb9ce1724c780e42",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/result.json",
+  "result_sha256": "bb48bab13f7ea651038b4adfa024e3c3f96c84a71e2bcd741153d64b86af8132",
+  "helper_revision": "dce9590531deb7faff08d8ec0c7bd6a5443506e9",
+  "helper_sha256": "7f9db5e1efe7f80dbe300a3db54b8947c0799ceaee3074fa571a5529d3fc1dde",
+  "scope": "New authored guide paths, fixed native 30Hz requests; one shared approach segment. Four separately meaningful physical controls, not a held-layout or independent visual source population.",
+  "raw_decision": "reject_static_guide_chain_as_complete_source",
+  "bound_files": 37,
+  "cases": [
+    {
+      "key": "cross-return",
+      "segments": [
+        "approach",
+        "cross",
+        "return"
+      ],
+      "ticks": 172,
+      "duration_s": 5.7,
+      "min_mesh_z_m": -0.09669474389789173,
+      "floor_violating_ticks": 17,
+      "worst_floor_tick": 135,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 166,
+            "continuous_intervals": 87,
+            "min_z_m": -0.04303939943640201,
+            "max_lowest_z_m": 0.07076064260802643
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 159,
+            "continuous_intervals": 54,
+            "min_z_m": -0.09669474389789173,
+            "max_lowest_z_m": 0.12937480132230547
+          }
+        },
+        "ticks": 172,
+        "supported_ticks": 170,
+        "continuous_intervals": 106,
+        "longest_unsupported_ticks": 2,
+        "longest_discontinuous_intervals": 33,
+        "passed": false
+      },
+      "max_root_speed_mps": 1.61444369312371,
+      "root_x_extent": [
+        -0.8500076406120666,
+        0.45
+      ],
+      "crossings": [
+        {
+          "time_s": 2.774701249373348,
+          "direction": "entry",
+          "transverse_m": -0.009618113697117483
+        },
+        {
+          "time_s": 4.701687501461537,
+          "direction": "exit",
+          "transverse_m": 0.1248598016471583
+        }
+      ],
+      "settled_sides": [
+        -1,
+        1,
+        -1
+      ],
+      "return_gap_s": 1.9269862520881889,
+      "seams": [
+        {
+          "tick": 57,
+          "max_matrix_error": 1.9845236565174673e-15,
+          "speed_before_mps": 0.02465030929707563,
+          "speed_after_mps": 0.03334853840132394,
+          "velocity_jump_mps": 0.021086121831708562
+        },
+        {
+          "tick": 114,
+          "max_matrix_error": 1.3006222795487335e-15,
+          "speed_before_mps": 0.050886525025617996,
+          "speed_after_mps": 0.033981817261102776,
+          "velocity_jump_mps": 0.0816042133225895
+        }
+      ],
+      "checks": {
+        "floor": false,
+        "contact": false,
+        "speed": true,
+        "events": true,
+        "settled": true,
+        "duration": true,
+        "return_gap": true
+      },
+      "passed": false
+    },
+    {
+      "key": "same-side-retreat",
+      "segments": [
+        "approach",
+        "retreat"
+      ],
+      "ticks": 115,
+      "duration_s": 3.8,
+      "min_mesh_z_m": -0.019685894271658302,
+      "floor_violating_ticks": 15,
+      "worst_floor_tick": 92,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 115,
+            "continuous_intervals": 70,
+            "min_z_m": -0.013017663781583267,
+            "max_lowest_z_m": 0.015300699742125397
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 115,
+            "continuous_intervals": 38,
+            "min_z_m": -0.019685894271658302,
+            "max_lowest_z_m": 0.003930332233596074
+          }
+        },
+        "ticks": 115,
+        "supported_ticks": 115,
+        "continuous_intervals": 92,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 7,
+        "passed": false
+      },
+      "max_root_speed_mps": 0.7141864994220145,
+      "root_x_extent": [
+        -0.8500076406120666,
+        -0.29999999999999993
+      ],
+      "crossings": [],
+      "settled_sides": [
+        -1
+      ],
+      "return_gap_s": null,
+      "seams": [
+        {
+          "tick": 57,
+          "max_matrix_error": 1.7362675641000925e-15,
+          "speed_before_mps": 0.02465030929707563,
+          "speed_after_mps": 0.023104753697803498,
+          "velocity_jump_mps": 0.04767535956235036
+        }
+      ],
+      "checks": {
+        "floor": false,
+        "contact": false,
+        "speed": true,
+        "events": true,
+        "settled": true,
+        "duration": true,
+        "return_gap": true
+      },
+      "passed": false
+    },
+    {
+      "key": "straight-control",
+      "segments": [
+        "straight"
+      ],
+      "ticks": 58,
+      "duration_s": 1.9,
+      "min_mesh_z_m": -0.006070977736257258,
+      "floor_violating_ticks": 0,
+      "worst_floor_tick": 53,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 48,
+            "continuous_intervals": 40,
+            "min_z_m": -0.0040035547192704395,
+            "max_lowest_z_m": 0.10117733694820064
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 46,
+            "continuous_intervals": 41,
+            "min_z_m": -0.006070977736257258,
+            "max_lowest_z_m": 0.2774182846466846
+          }
+        },
+        "ticks": 58,
+        "supported_ticks": 55,
+        "continuous_intervals": 52,
+        "longest_unsupported_ticks": 3,
+        "longest_discontinuous_intervals": 5,
+        "passed": true
+      },
+      "max_root_speed_mps": 2.080127804802465,
+      "root_x_extent": [
+        -0.6519086933547729,
+        0.65
+      ],
+      "crossings": [
+        {
+          "time_s": 0.9798983060901251,
+          "direction": "entry",
+          "transverse_m": -0.17219165099865272
+        }
+      ],
+      "settled_sides": [
+        -1,
+        1
+      ],
+      "return_gap_s": null,
+      "seams": [],
+      "checks": {
+        "floor": true,
+        "contact": true,
+        "speed": false,
+        "events": true,
+        "settled": true,
+        "duration": true,
+        "return_gap": true
+      },
+      "passed": false
+    },
+    {
+      "key": "occupied-control",
+      "segments": [
+        "occupied-0",
+        "occupied-1",
+        "occupied-2",
+        "occupied-3",
+        "occupied-4",
+        "occupied-5"
+      ],
+      "ticks": 343,
+      "duration_s": 11.4,
+      "min_mesh_z_m": -0.0074186064321707205,
+      "floor_violating_ticks": 0,
+      "worst_floor_tick": 261,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 343,
+            "continuous_intervals": 342,
+            "min_z_m": -0.007267586636507783,
+            "max_lowest_z_m": -1.5049843169132692e-05
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 343,
+            "continuous_intervals": 342,
+            "min_z_m": -0.0074186064321707205,
+            "max_lowest_z_m": -0.0004578018933532622
+          }
+        },
+        "ticks": 343,
+        "supported_ticks": 343,
+        "continuous_intervals": 342,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "max_root_speed_mps": 0.015792685418402123,
+      "root_x_extent": [
+        -0.6511594813819322,
+        -0.6482717953001353
+      ],
+      "crossings": [],
+      "settled_sides": [
+        -1
+      ],
+      "return_gap_s": null,
+      "seams": [
+        {
+          "tick": 57,
+          "max_matrix_error": 1.3103065396869875e-15,
+          "speed_before_mps": 0.003508578382541923,
+          "speed_after_mps": 0.012915572562555735,
+          "velocity_jump_mps": 0.016423753268714262
+        },
+        {
+          "tick": 114,
+          "max_matrix_error": 1.6466693601585505e-15,
+          "speed_before_mps": 0.008939021209437622,
+          "speed_after_mps": 0.01579268541840203,
+          "velocity_jump_mps": 0.021469282151471265
+        },
+        {
+          "tick": 171,
+          "max_matrix_error": 1.2670751947001147e-15,
+          "speed_before_mps": 0.0035085783825421933,
+          "speed_after_mps": 0.01467749641231729,
+          "velocity_jump_mps": 0.01815445771939386
+        },
+        {
+          "tick": 228,
+          "max_matrix_error": 1.7095699855751434e-15,
+          "speed_before_mps": 0.007500478162281284,
+          "speed_after_mps": 0.014141167381137036,
+          "velocity_jump_mps": 0.01981664284467557
+        },
+        {
+          "tick": 285,
+          "max_matrix_error": 1.27675647831893e-15,
+          "speed_before_mps": 0.001437454031810026,
+          "speed_after_mps": 0.014677496412317375,
+          "velocity_jump_mps": 0.015529154826794286
+        }
+      ],
+      "checks": {
+        "floor": true,
+        "contact": true,
+        "speed": true,
+        "events": true,
+        "settled": true,
+        "duration": true,
+        "return_gap": true
+      },
+      "passed": true
+    }
+  ],
+  "segments": [
+    {
+      "key": "approach",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/approach.npz",
+      "sha256": "23d5a8bf2473fc4ffe18a1d5d8e32a70832c67a6e3e9c7b7129ba6205c0d1f4a",
+      "frames": 58
+    },
+    {
+      "key": "cross",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/cross.npz",
+      "sha256": "2fee2a7cf029aecf8b99d03fd358d5ba1b710acac692140f8ea1e3e9245550b1",
+      "frames": 58
+    },
+    {
+      "key": "return",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/return.npz",
+      "sha256": "b5beee52d4c7bc145bdda8de681c96ef7c75e48b1cdf34d7c18a86c4c0a6753a",
+      "frames": 58
+    },
+    {
+      "key": "retreat",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/retreat.npz",
+      "sha256": "2cdc77077f6ef15d772b4fd9a20c6e648490cd49f1db5c7b3867edaf86dce0cc",
+      "frames": 58
+    },
+    {
+      "key": "straight",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/straight.npz",
+      "sha256": "37ff13d45f3c5825e5ebe3e71feeffee49107d7e63a53a05ad9ac74d4f3d4d84",
+      "frames": 58
+    },
+    {
+      "key": "occupied-0",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-0.npz",
+      "sha256": "487bad0389f318a9035a3996899ed739fb9e6c43f72d0aaec0315779449ec55f",
+      "frames": 58
+    },
+    {
+      "key": "occupied-1",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-1.npz",
+      "sha256": "65ac52bfd90bb2ef1abaf1a93323a8af82e6753f4748ff2e589ca3ecc6d18c28",
+      "frames": 58
+    },
+    {
+      "key": "occupied-2",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-2.npz",
+      "sha256": "487bad0389f318a9035a3996899ed739fb9e6c43f72d0aaec0315779449ec55f",
+      "frames": 58
+    },
+    {
+      "key": "occupied-3",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-3.npz",
+      "sha256": "98c8f23b9c9c96b00bc4a9803c720a127e088d06e2d7bfe07ff11c71e81f5bad",
+      "frames": 58
+    },
+    {
+      "key": "occupied-4",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-4.npz",
+      "sha256": "bcd16df6c31c4d921a9e4a36a670a80f32dd2b8ba7f1cacbd06e0a07dcafc488",
+      "frames": 58
+    },
+    {
+      "key": "occupied-5",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/occupied-5.npz",
+      "sha256": "98c8f23b9c9c96b00bc4a9803c720a127e088d06e2d7bfe07ff11c71e81f5bad",
+      "frames": 58
+    }
+  ],
+  "rig_parity": {
+    "rest_max_error_m": 3.6025043122044915e-07,
+    "bind_max_error_m": 6.80950233212497e-08,
+    "vertices": 18056,
+    "joints": 77,
+    "mesh_joints": 75
+  },
+  "limits": "Static guide context, one native body, fixed four controls, not independently visual-qualified or installed room clearance. Return gap gate does not establish sub1.2s rapid return coverage. No claim of full Warp runtime parity, real model accuracy or new deployment."
+}

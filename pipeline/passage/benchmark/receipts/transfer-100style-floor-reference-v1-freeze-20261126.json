@@ -1,0 +1,27 @@
+{
+  "kind": "passage_100style_floor_reference_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_floor_reference.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-floor-reference-v1/result.json",
+  "parent_result": "pipeline/passage/benchmark/receipts/transfer-100style-material-contact-v1-result-20261126.json",
+  "scope": "Consumed first fixed Neutral_TR1 crop only, exact cached native mesh/foot material evidence, no new render or fit.",
+  "target": "Resolve whether simple floor-origin mismatch rather than pose-specific material failure explains the first 100STYLE rejection. Source is intended to address reviewed 17 duplicate/wrong-direction FP and 12 close FN, recovery unknown.",
+  "method": "Replay original contact metrics exactly. Any constant vertical translation d satisfying min mesh z >= -0.01m must have d >= -0.01 - min mesh z. Larger d can only remove near-ground material memberships; XY speed and identities unchanged. Thus evaluate the original contact gate once at the minimum allowed d, an exact optimistic maximum for support and continuity. Do not change source.",
+  "gate": "Original support metrics and floor minimum replay exactly. At minimum translation, apply unchanged 90% tick and interval support, <=6 consecutive missing ticks/intervals, 20mm band, <=.2m/s same-material speed. Failure proves no constant vertical translation meets both gates for this crop; stop this correction branch. Success is only feasibility on consumed crop, no calibration from this turn.",
+  "limits": "No contact pressure truth, actual applied offset, root modification, body clearance or visual review. No source fitting, real accuracy, or production change.",
+  "bindings": {
+    "helper_sha256": "bc0cb5d796e259fb1e565aee02ccb83e82bd823f98ab4f6053a6a8b7ec0241eb",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-100style-material-contact-v1-result-20261126.json": "06acfc53ed6514531080b8e449c3e82f405fc127fb35e9c1ae9f36ac12633921",
+      "pipeline/passage/benchmark/receipts/transfer-100style-material-contact-v1-freeze-20261126.json": "345eb6a6a6366ffd690bc1ea83a5afbbeda4edcff11880fea1cb1673704aba39",
+      "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/result.json": "565491b9d9e9ce0b3887fc41894aad524f6be872128d9f6ae32996e138909e9a",
+      "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/turn-Neutral_TR1.npz": "716dec504e1f3814a1b4bace18c71d2d2e18ebfcb045a8c99556335d5e9c39bb",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_style_floor_reference.py": "016f33604e3cca591d3ce3e4388e5a348ffc5cfce202cabcb7a7a82c1a08af93"
+    }
+  },
+  "revision": "836e4dfa1eb8c1fce37c4a0700d8195ba2bc8bde"
+}

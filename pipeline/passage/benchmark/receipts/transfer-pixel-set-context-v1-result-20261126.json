@@ -1,0 +1,380 @@
+{
+  "kind": "passage_pixel_set_context_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualify_truth_independent_dense_set_context",
+  "reason": "18 original development scenes,3940 exact stock frames,1130 empty unions. All433958 existing query features match exactly. Every10918259 detector union pixels conserved in789105 fixed4x4 occupied-cell tokens, max963/frame. 18 NPZ caches89542984 bytes. Context is label independent and does not expose balanced supervision sampling or target count.",
+  "next_action": "Fit dense context-conditioned competing affine set decoder with explicit background/null and exact permutation-invariant matched training loss, reciprocal whole-layout holdouts; use existing native query labels only as supervision. Compare XY-only and prototype+XY, score full35 diagnostic frames and sampled held count/foreground/merge/duplicate proxies. No external12 until development gate.",
+  "verification": {
+    "focused_tests": 2,
+    "scenes": 18,
+    "frames": 3940,
+    "empty": 1130,
+    "population": 10918259,
+    "tokens": 789105,
+    "query_samples": 433958,
+    "max_tokens": 963,
+    "cache_bytes": 89542984
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-pixel-set-context-v1-freeze-20261126.json",
+  "freeze_sha256": "ee12c9788b747458d4a68ca6aa00f446f8aed3ddad5f1c0150a4888f338aed5b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/result.json",
+  "result_sha256": "0df40492d1e8db4bef9ba33a3f6c1a2a24e1f3f75233e6597d0bc6b1e9294009",
+  "helper_revision": "ec6428738d218db5063d4c14e0bc46d430993a41",
+  "helper_sha256": "a07f93cbcfd0330ee4b10279d9864110fa1104ed8ffe986bc475510bd4e3cdfb",
+  "scope": "Same18 original consumed development scenes,6 complete layouts,3940 frames; no external12. Reacquire exact stock detector union context on the same batches; all previous 433958 query pixels must have exact feature parity.",
+  "raw_decision": "observable_set_context_qualified",
+  "bound_files": 511,
+  "summary": {
+    "frames": 3940,
+    "empty": 1130,
+    "population": 10918259,
+    "tokens": 789105,
+    "query_samples": 433958,
+    "max_tokens": 963
+  },
+  "cases": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "layout": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "summary": {
+        "frames": 130,
+        "empty": 72,
+        "population": 348503,
+        "tokens": 25131,
+        "max_tokens": 692,
+        "query_samples": 9650
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/straight-00-positive.npz",
+      "sha256": "e9c2a0a0ac469b688ca56f97aaf10ae0ef0272befd212b5b87efe4cd19edddb3",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-00-positive.npz",
+      "query_sha256": "93688076dc398c7e4c6b416eb33816e42a866b9481f5c8962dbdd55da3d65028"
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "layout": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "summary": {
+        "frames": 130,
+        "empty": 51,
+        "population": 217949,
+        "tokens": 15819,
+        "max_tokens": 372,
+        "query_samples": 8021
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/straight-00-mixed.npz",
+      "sha256": "a0c3caf99dca3aa84696ca3261457217e4f64d1eba6fd0dce3cd596a47174d5c",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-00-mixed.npz",
+      "query_sha256": "f6c1a559d29738a5892c529f510e23b60c52982b6c886ce7125e3ce7640659d6"
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "layout": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "summary": {
+        "frames": 130,
+        "empty": 64,
+        "population": 224232,
+        "tokens": 15613,
+        "max_tokens": 590,
+        "query_samples": 6287
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/straight-00-negative.npz",
+      "sha256": "37436c2f957349e6f77afa3e5b5dc9a9db75516f429ae33f73a8948460692727",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-00-negative.npz",
+      "query_sha256": "72b606b1dfa572aaf75dba60e3beaf2c0e8002212c5998d09c4e03cb1bcf45c6"
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "layout": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "summary": {
+        "frames": 130,
+        "empty": 64,
+        "population": 301985,
+        "tokens": 22062,
+        "max_tokens": 494,
+        "query_samples": 11212
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/straight-02-positive.npz",
+      "sha256": "165e6f13bcf740105a921b8c76141fe0838f9a47ff39ca957abe80853bf189f3",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-02-positive.npz",
+      "query_sha256": "98eb9e000f049a430ee431621bc34659f8e865a8190d76997f65d90ce8d6379b"
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "layout": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "summary": {
+        "frames": 130,
+        "empty": 18,
+        "population": 260790,
+        "tokens": 19478,
+        "max_tokens": 333,
+        "query_samples": 12892
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/straight-02-mixed.npz",
+      "sha256": "949776b7a6b5ab0c8574c9bdf46d8c8de86288c759126a89278963424c318aee",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-02-mixed.npz",
+      "query_sha256": "4e1477f8a3913050640c8e9b413b213b31bc0e850b8769e9a204c0e3d74440e1"
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "layout": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "summary": {
+        "frames": 130,
+        "empty": 6,
+        "population": 266945,
+        "tokens": 20227,
+        "max_tokens": 268,
+        "query_samples": 13975
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/straight-02-negative.npz",
+      "sha256": "d1d3c182fbbd958076ae203efb1d0d177daf3b237c0e082fd6f7284f5daeda39",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/straight-02-negative.npz",
+      "query_sha256": "0e1fe534fb21fec1a6d7cee6dd7ad54df9314fd68cb6934f3c759dcb067d4a08"
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "layout": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "summary": {
+        "frames": 354,
+        "empty": 183,
+        "population": 982120,
+        "tokens": 71137,
+        "max_tokens": 517,
+        "query_samples": 30578
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/train-27-positive.npz",
+      "sha256": "630e54612eb1240323e20146960b18cb020ffbc524c9bb894a8295ff72e37758",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-27-positive.npz",
+      "query_sha256": "7f4a6b8a3c1741ce484c15c1e88aaef96966b383abb2a7acb1b75b03de5e24e3"
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "layout": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "summary": {
+        "frames": 354,
+        "empty": 120,
+        "population": 864986,
+        "tokens": 63773,
+        "max_tokens": 517,
+        "query_samples": 32585
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/train-27-retreat.npz",
+      "sha256": "b60183a0dc72ea8e441f70f86b25c0017ea127af487a76c741fa749044b419b0",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-27-retreat.npz",
+      "query_sha256": "d02c0a7e8b4449e62d88281439ebcd906313667c0b26b01c8831abf9522e86c5"
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "layout": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "summary": {
+        "frames": 354,
+        "empty": 34,
+        "population": 1002053,
+        "tokens": 72468,
+        "max_tokens": 434,
+        "query_samples": 37996
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/train-27-counterflow.npz",
+      "sha256": "c21e1f0b323184c1a28f4a649d4ad9215c42681dd01dc745c3b8aecbf8378cfc",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-27-counterflow.npz",
+      "query_sha256": "70e13e390cd94005b62fd112eb3e657b1e28cc45a705cfd0064b39a8d45ed966"
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "layout": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "summary": {
+        "frames": 354,
+        "empty": 166,
+        "population": 1237095,
+        "tokens": 86301,
+        "max_tokens": 747,
+        "query_samples": 31587
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/train-15-positive.npz",
+      "sha256": "a0bc77b80b541487c60f30a138a78f619c97f8a5bbdc8987da3e489282663590",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-15-positive.npz",
+      "query_sha256": "4ae3260a001833a2abc7f54ab6e78a9d14d0bf83ec8734799bb422ac4abdf627"
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "layout": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "summary": {
+        "frames": 354,
+        "empty": 91,
+        "population": 1399716,
+        "tokens": 97214,
+        "max_tokens": 632,
+        "query_samples": 36318
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/train-15-retreat.npz",
+      "sha256": "0a9f644a3bf9a96cd5f50ecf37e34b874282a65679165e566592e067c3a73c88",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-15-retreat.npz",
+      "query_sha256": "9929cd9d3d7ffba5feadce7860f4413c59d87b91c8f8e5208b1a7c98c658ff7d"
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "layout": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "summary": {
+        "frames": 354,
+        "empty": 39,
+        "population": 1138546,
+        "tokens": 81672,
+        "max_tokens": 846,
+        "query_samples": 39539
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/train-15-counterflow.npz",
+      "sha256": "82edde3289a89da59a1beff84333b5b539b104634367e8d2a6d9d6982ec8304e",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/train-15-counterflow.npz",
+      "query_sha256": "831c7e0fb0a031ef5d7949ab9692619bfdd6cd210f36215b559552fc5cd20274"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "layout": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "summary": {
+        "frames": 258,
+        "empty": 99,
+        "population": 232717,
+        "tokens": 19956,
+        "max_tokens": 366,
+        "query_samples": 34994
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/continuation-00-negative.npz",
+      "sha256": "7d673cbcc82757ead041930f1bcbae90f748f04e265a7d59812dab241309496a",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-00-negative.npz",
+      "query_sha256": "e1b8d8dd33132641abd2cbbd936b91e35eb1836c55059ae0b423960141a988e3"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "layout": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "summary": {
+        "frames": 258,
+        "empty": 25,
+        "population": 316080,
+        "tokens": 26637,
+        "max_tokens": 259,
+        "query_samples": 49008
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/continuation-02-negative.npz",
+      "sha256": "23373dbe175658dc647d22eeb7297a3b748ebd03f75bbe3d868f4bc168605b57",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-02-negative.npz",
+      "query_sha256": "13120dffa84adb4dfe28911d8c2720afa5638b3f6568fb8039136161607f18f6"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "layout": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "summary": {
+        "frames": 130,
+        "empty": 46,
+        "population": 479068,
+        "tokens": 34661,
+        "max_tokens": 866,
+        "query_samples": 15225
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/continuation-00-positive.npz",
+      "sha256": "1edbb0cc476ab5837deb11e1721be7eac02a88a26ae8afe37e56ac96cec33277",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-00-positive.npz",
+      "query_sha256": "5b9eb20845e4e930832f7fb6fe6701b0a275cef93361195060c98c482c00d772"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "layout": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "summary": {
+        "frames": 130,
+        "empty": 8,
+        "population": 571125,
+        "tokens": 40325,
+        "max_tokens": 963,
+        "query_samples": 18432
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/continuation-00-counterflow.npz",
+      "sha256": "f3bba789c8a76e82febbf51c2e14ecc0a719ff4e7626454806b3d90e84034f3c",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-00-counterflow.npz",
+      "query_sha256": "64a45101441b03a8e4f2b66a1aca459e8510a048a4ce253c3dc1adf4d522b628"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "layout": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "summary": {
+        "frames": 130,
+        "empty": 44,
+        "population": 461627,
+        "tokens": 33436,
+        "max_tokens": 884,
+        "query_samples": 23369
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/continuation-02-positive.npz",
+      "sha256": "1c6df6a49f54f2f18e6735cf60d868d94a64247b6d49c8e34713ff29effd6160",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-02-positive.npz",
+      "query_sha256": "98b806dc62c1456446433c027f21d2e1ae3aa091c9044ffba2aa60c173ba257e"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "layout": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "summary": {
+        "frames": 130,
+        "empty": 0,
+        "population": 612722,
+        "tokens": 43195,
+        "max_tokens": 756,
+        "query_samples": 22290
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-set-context-v1/continuation-02-counterflow.npz",
+      "sha256": "007c46041f62d1fe071be7d4d6023a46ad24d873fb7323f47655e1b099cf269b",
+      "query": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-evidence-v1/continuation-02-counterflow.npz",
+      "query_sha256": "f1a022ba5b693b6f0fb1b775993f9b82236a1ced3b57952cb0169b9e4c17bc37"
+    }
+  ],
+  "limits": "Cell pooling compresses native prototype variation; no guarantee of learnability or instance separation. This is observable input construction, not event or real score. No production change."
+}

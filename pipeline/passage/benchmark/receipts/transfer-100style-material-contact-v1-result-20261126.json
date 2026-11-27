@@ -1,0 +1,71 @@
+{
+  "kind": "passage_100style_material_contact_v1_result",
+  "date": "2026-11-26",
+  "decision": "material_support_proxy_reject",
+  "reason": "First fixed TR1 turn, all181 actual native timestamps, imported root max XY error .337 micrometres, 400 majority foot material vertices each. At least one near-floor vertex 181/181 ticks, stationary shared material 167/180 intervals, longest unsupported/discontinuous0/5; proxy continuity passes but full-body floor minimum -.06254661m violates -.01m. Early stop after 1/5 planned crops, zero qualified, no RGB. No constant correction fitted or applied.",
+  "next_action": "Determine whether any constant vertical floor translation can satisfy the unchanged penetration and support gates analytically: evaluate support/continuity at the minimum allowed upward translation, their monotone best case. If fails, reject constant floor offset; investigate native vs retarget material mismatch before any other fit. If passes, calibrate on a preselected separate development crop and qualify untouched take; do not fit to this turn. Body clearance, visual gait and installed-view/continuous occupancy gates remain open. No real or production change.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 15,
+    "completed_crops": 1,
+    "planned_crops": 5,
+    "native_ticks": 181,
+    "early_stop": true
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-material-contact-v1-freeze-20261126.json",
+  "freeze_sha256": "345eb6a6a6366ffd690bc1ea83a5afbbeda4edcff11880fea1cb1673704aba39",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/result.json",
+  "result_sha256": "565491b9d9e9ce0b3887fc41894aad524f6be872128d9f6ae32996e138909e9a",
+  "helper_revision": "ef3ba73b9f212cac6c1c834a34e1525c67da2747",
+  "helper_sha256": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+  "scope": "Five fixed 100STYLE Neutral native crops selected by completed center geometry screen, in order TR1 turn, FW turn repetition, two disjoint FW walks, idle first601 ticks. No rendered pixels, fitting or source substitution. Rigid horizontal placements do not alter contact, so evaluate once per native crop before joint surface clearance.",
+  "raw_decision": "material_support_proxy_reject",
+  "bound_files": 15,
+  "summary": {
+    "planned": 5,
+    "completed": 1,
+    "passed": 0
+  },
+  "cases": [
+    {
+      "key": "turn-Neutral_TR1",
+      "source": {
+        "key": "turn-Neutral_TR1",
+        "asset": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-engine.glb",
+        "start": 3744,
+        "end": 3924,
+        "idle": false
+      },
+      "capture": "pipeline/passage/experiment/contact_stepping/output/100style-material-v1/turn-Neutral_TR1.npz",
+      "sha256": "716dec504e1f3814a1b4bace18c71d2d2e18ebfcb045a8c99556335d5e9c39bb",
+      "root_error_m": 3.371747880871523e-07,
+      "min_mesh_z_m": -0.06254661083221436,
+      "contact": {
+        "feet": {
+          "l": {
+            "vertices": 400,
+            "support_ticks": 181,
+            "continuous_intervals": 93,
+            "min_z_m": -0.06030585616827011,
+            "max_lowest_z_m": 0.007698038127273321
+          },
+          "r": {
+            "vertices": 400,
+            "support_ticks": 181,
+            "continuous_intervals": 93,
+            "min_z_m": -0.06254661083221436,
+            "max_lowest_z_m": 0.008337417617440224
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 167,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 5,
+        "passed": true
+      },
+      "passed": false
+    }
+  ],
+  "limits": "No pressure or force labels; same near-ground point is an optimistic material support proxy, not true load-bearing contact or natural gait. No body obstacle or pair collision check, installed-view visibility, continuous occupied settlement, detector or counter comparison. Reserved HandsInPockets unopened. No real score, production unchanged."
+}

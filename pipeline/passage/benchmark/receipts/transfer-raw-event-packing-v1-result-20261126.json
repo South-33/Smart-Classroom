@@ -1,0 +1,251 @@
+{
+  "kind": "passage_raw_event_packing_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_global_raw_event_utility",
+  "reason": "Five of six consumed scenes before first frozen failure; 49/100/20/20/39 local paths,409/1156/84/84/389 candidate resource sets,313/806/0/0/97 event candidates. Exact packing completed all five in3/13/1/1/13 states. Close-entry scenes4/0/0, both negatives zero FP, cont02 counterflow2/2/0. Correct anonymous capacity exists in all evaluated scenes, but counterflow optimum utility4.155985 selects four disjoint resource sets: k31 (58 rows,57 second+1 first,exit1875ms), k49 (17 rows,15 passby+1 unknown+1 first,exit1812.5ms), k80 (one second row,entry1500ms), k84 (32 first rows,entry1500ms). Both truth events at2000ms. First anonymous capacity witness k80+k0 includes wrong-owner singleton at matching window boundary; follow-up audit of bound candidate/credit bytes finds ten pure first entry candidates, zero pure second exit candidates at500ms and no pure pair. Thus anonymous capacity is not proof of clean physical evidence. Reject utility-only global packing and do not claim maximal endpoint truncation fully qualified. No threshold tuning.",
+  "next_action": "Change objective and candidate representation rather than grow K or sweep utility cutoffs. First qualify clean event-support capacity from bounded observable interior start/end or fragment alternatives (pure owner audit only); then train a direct event-hypothesis verifier on synthetic full histories with explicit singleton, mixed-person, fragmented/duplicate and same-side negative counterfactuals, whole-layout held evaluation. Require observable motion-supported settlement and correct disjoint event selection, not just oracle event match. Preserve close entries and negatives; genuine turns, continuous occupied negatives and independent settled P065 comparison before real transfer.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 703,
+    "completed_scenes": 5,
+    "planned_scenes": 6,
+    "local_paths": 228,
+    "candidates": 2122,
+    "event_candidates": 1216,
+    "score": {
+      "tp": 6,
+      "fp": 2,
+      "fn": 0
+    },
+    "counterflow_pure_first_candidates": 10,
+    "counterflow_pure_second_candidates": 0,
+    "counterflow_pure_pairs": 0
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-raw-event-packing-v1-freeze-20261126.json",
+  "freeze_sha256": "5f64d57c777756552fe2c963de800303aaadb2a0489ad855cd3d7967b00bc3f2",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/raw-event-packing-v1/result.json",
+  "result_sha256": "283dea04a9c9d8377ab57c124776bab405d37bf91054e22b027e3108482aa533",
+  "helper_revision": "cfd249efdf43c76b2c1309573ad50045811a0bc5",
+  "helper_sha256": "22e034f8d7162a43b17ccf169a33d19583efdd76c3ef62fcdf89ab6aea3428a3",
+  "scope": "Six consumed dense synthetic scenes, close-entry first; raw observable graph without privileged row admission or path membership.",
+  "raw_decision": "raw_event_packing_not_qualified",
+  "bound_files": 703,
+  "cases": [
+    {
+      "freeze_sha256": "5f64d57c777756552fe2c963de800303aaadb2a0489ad855cd3d7967b00bc3f2",
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "local_paths": 49,
+      "candidates": 409,
+      "event_candidates": 313,
+      "selection": {
+        "complete": true,
+        "states": 3,
+        "utility": 2.987294463857733,
+        "chosen": [
+          105,
+          312
+        ]
+      },
+      "capacity": [
+        0,
+        312
+      ],
+      "score": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1437.5
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 1125.0
+        }
+      ],
+      "reference": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "gate": true,
+      "decision": "utility_pass",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-event-packing-v1/continuation-02-positive.json",
+      "sha256": "be81abb63dd2feba7ae920fa69d625bf9de1a46476e98851bd3ca836853c290e"
+    },
+    {
+      "freeze_sha256": "5f64d57c777756552fe2c963de800303aaadb2a0489ad855cd3d7967b00bc3f2",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "local_paths": 100,
+      "candidates": 1156,
+      "event_candidates": 806,
+      "selection": {
+        "complete": true,
+        "states": 13,
+        "utility": 4.495058997100998,
+        "chosen": [
+          161,
+          192
+        ]
+      },
+      "capacity": [
+        0,
+        323
+      ],
+      "score": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 875.0
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 1312.5
+        }
+      ],
+      "reference": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "gate": true,
+      "decision": "utility_pass",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-event-packing-v1/continuation-00-positive.json",
+      "sha256": "1f3dec0cba083655696d374d8a06abcc54c93aeaaac99232fd11e4f06460e192"
+    },
+    {
+      "freeze_sha256": "5f64d57c777756552fe2c963de800303aaadb2a0489ad855cd3d7967b00bc3f2",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "local_paths": 20,
+      "candidates": 84,
+      "event_candidates": 0,
+      "selection": {
+        "complete": true,
+        "states": 1,
+        "utility": 0.0,
+        "chosen": []
+      },
+      "capacity": [],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "events": [],
+      "reference": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "gate": true,
+      "decision": "utility_pass",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-event-packing-v1/continuation-02-negative.json",
+      "sha256": "628a83f5d46f3ea9abd1c1e2b0e12376addd7bf38c3d9945f4542f405cf8b7b4"
+    },
+    {
+      "freeze_sha256": "5f64d57c777756552fe2c963de800303aaadb2a0489ad855cd3d7967b00bc3f2",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "local_paths": 20,
+      "candidates": 84,
+      "event_candidates": 0,
+      "selection": {
+        "complete": true,
+        "states": 1,
+        "utility": 0.0,
+        "chosen": []
+      },
+      "capacity": [],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "events": [],
+      "reference": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "gate": true,
+      "decision": "utility_pass",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-event-packing-v1/continuation-00-negative.json",
+      "sha256": "6ba8a7facc9e34d3a533351c1ba23d7d78e9321bf1c81548b4e4e19bba7dc9e3"
+    },
+    {
+      "freeze_sha256": "5f64d57c777756552fe2c963de800303aaadb2a0489ad855cd3d7967b00bc3f2",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "local_paths": 39,
+      "candidates": 389,
+      "event_candidates": 97,
+      "selection": {
+        "complete": true,
+        "states": 13,
+        "utility": 4.155985351490774,
+        "chosen": [
+          31,
+          49,
+          80,
+          84
+        ]
+      },
+      "capacity": [
+        80,
+        0
+      ],
+      "score": {
+        "tp": 2,
+        "fp": 2,
+        "fn": 0
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "timestamp_ms": 1875.0
+        },
+        {
+          "direction": "exit",
+          "timestamp_ms": 1812.5
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 1500.0
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 1500.0
+        }
+      ],
+      "reference": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "gate": false,
+      "decision": "utility_wrong",
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-event-packing-v1/continuation-02-counterflow.json",
+      "sha256": "1d7312307cb49034399530c0737b63d16f580b300fd14c7090242f8e98bc6e00"
+    }
+  ],
+  "limits": "Candidate paths restricted to maximal endpoint alternatives, four per pair; no multi-fragment same-role join. Cross-role temporal feasibility broad, no physical constraints beyond clock. Disjoint raw rows not necessarily disjoint people/pixels. Original privileged padding extents retained for numerical parity. Truth used only for capacity audit and final score; consumed synthetic scenes, no independent accuracy or production change."
+}

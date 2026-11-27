@@ -1,0 +1,60 @@
+{
+  "kind": "passage_exact_window_batch_workflow_result",
+  "date": "2026-11-27",
+  "decision": "retain_batched_exact_window_inspection",
+  "reason": "Repeated exact diagnostic window inspection reopened and reverified each clip and clock. Shared reader retains identical window outputs, pixel hashes, contact sheets and clock mapping. Seven consumed diagnostic recordings,19 windows,288 frames,52 pages; three alternating warm replay trials, median1.4900s->1.1658s (21.8% reduction). All36 review-harness tests pass, including reordered, overlapping and invalid batch windows. Single-window interface delegates unchanged. Existing cache only; does not certify remote originals, optical coverage or new truth.",
+  "scope": "Previously selected consumed diagnostic windows; cached paired review media only, no new visual judgment or prediction access.",
+  "legacy_revision": "e33819dbab282ee017a67e1c1860cfc52bbbd882",
+  "legacy_helper_sha256": "52543d95f58ceed75f3fa67b994b62d8129a8bd0ca9cdc80f805b825bd440110",
+  "bindings": {
+    "pipeline/passage/review/output/exact-window-batch-v1/result.json": "b990b1b45c3385496bc9b9c9115bb1961389b79319b81aa9142b257869f609fd",
+    "pipeline/passage/review/package.py": "69e1d28785ff2df318e712bf31f5b7944297b68f9b61b6ae47a42d4b7282afea",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/followup-selection.json": "e6fab3a75fc60f4f8d0b79431b75e01e1b6ab53ada8c0ed63a69acd91adb6cb5",
+    "pipeline/passage/review/test/test_video_review_harness.py": "027e1e0b94b40c09d1d65af108ee8d205ee6de33abc2bd17fa5c89c89c68a833",
+    "pipeline/passage/review/output/video_reviews/20260923_090339_f1fc32d7/package.json": "4caa38ceada93524dcee234bb0f5e6ea05d35170383d188e09d53a9c5729ebee",
+    "pipeline/passage/review/output/video_reviews/20260923_090339_f1fc32d7/review-000-18fe81f7eceb8139.mp4": "1bb80688e19f020746661fcd2ee34bc4a801ebe25557d80ed27ae89efbffa25b",
+    "pipeline/passage/review/output/video_reviews/20260923_090339_f1fc32d7/source-clock.json": "f321076343c0364108ee0449834e311e5841d0d76d0edd9eb1cf8079bbebd1cc",
+    "pipeline/passage/review/output/video_reviews/20260926_083147_f264d15d/package.json": "2ff190ee139177f7e27a9dfe788c59b0bad175d7012c78944d240911baff6ecb",
+    "pipeline/passage/review/output/video_reviews/20260926_083147_f264d15d/review-000-01d058c79fd999ad.mp4": "0d7ba6cc6ce884aaec07d0cedb61b10ff11a9c5a249242e6cc5401589a4de563",
+    "pipeline/passage/review/output/video_reviews/20260926_083147_f264d15d/source-clock.json": "a2144081b2926b3efee44c7ace724a407932a8ebc5a63251afe7a8a5f1ebf213",
+    "pipeline/passage/review/output/video_reviews/20260926_095952_0f954166/package.json": "5f75c8520b9cbf463ab60e7896551ae7c73eed8afc194edb5783c67421c70cba",
+    "pipeline/passage/review/output/video_reviews/20260926_095952_0f954166/review-000-8228c28040806267.mp4": "809220b5a1a013af841ea462e709842d85d42c462ac8e0ff5c9815c9a8fcf9da",
+    "pipeline/passage/review/output/video_reviews/20260926_095952_0f954166/source-clock.json": "97034b6584f906b17067297c6d7d87193e73b1bc38cabe9ffe09f727c4ec1ec8",
+    "pipeline/passage/review/output/video_reviews/20260926_100059_24f86057/package.json": "78a853ea4c00ebba936f8248c9cbbc14da9f3774333fd9ec1e17fb88c6aff1e0",
+    "pipeline/passage/review/output/video_reviews/20260926_100059_24f86057/review-000-f94ca49069876570.mp4": "a8631c1280dfbd0cf0c42aa223152603e42c2191d7b2d499f806ef40b59c9aba",
+    "pipeline/passage/review/output/video_reviews/20260926_100059_24f86057/source-clock.json": "6a7a5b1296e2347b951ecaf08d5fad7595ed2964b8636a0f960d7a2f268b3fc7",
+    "pipeline/passage/review/output/video_reviews/20260929_084635_5a16453e/package.json": "732e20b3b56a0d6b327c96bf8ee1115122b8674314b18e50a020bf7a7743a4d2",
+    "pipeline/passage/review/output/video_reviews/20260929_084635_5a16453e/review-000-ef36cc8d0768202f.mp4": "ff4d2e9dee75654f67a0dda4d4a39128b5f933b3089a3bb6317bfe527bfc5ff7",
+    "pipeline/passage/review/output/video_reviews/20260929_084635_5a16453e/source-clock.json": "e3c6a6613818e9d913a071c0217b71d876b3f8e92d96c9472e990ef39f283160",
+    "pipeline/passage/review/output/video_reviews/20260929_102235_7652d850/package.json": "8c53d8daf561b87e99f195988a4ae92294f921d57bce3de192fb7a0e35195d30",
+    "pipeline/passage/review/output/video_reviews/20260929_102235_7652d850/review-000-6b97dbb6dd599673.mp4": "81d0fa6dea5069dfbcd5994f0021ba17c48de10627752c815567340781bc3c4b",
+    "pipeline/passage/review/output/video_reviews/20260929_102235_7652d850/source-clock.json": "0e8701e0cd48180e38a227ab5ae7d39746113f85a97b7217a8a2033c9c82f1c4",
+    "pipeline/passage/review/output/video_reviews/20261005_100113_d9a075a2/package.json": "b98200147cc82166d5428480f19b1d589ffcac92d1e6d0bf9ebc7fb6a5c159c0",
+    "pipeline/passage/review/output/video_reviews/20261005_100113_d9a075a2/review-000-4805b621aae60487.mp4": "49d115c3bc206052bb26fb3af8f558c22ec0e9b78185f1d1a9d7df70acca37fa",
+    "pipeline/passage/review/output/video_reviews/20261005_100113_d9a075a2/source-clock.json": "ed353acde32dd5bcdd4db37fea8e068639363a1a86d1ca21ab4bbd013d7cfe66"
+  },
+  "measurements": [
+    {
+      "old": 1.6267727999947965,
+      "new": 1.1657903000013903
+    },
+    {
+      "new": 1.1729075000039302,
+      "old": 1.49002319999272
+    },
+    {
+      "old": 1.4655221999855712,
+      "new": 1.1037632999941707
+    }
+  ],
+  "summary": {
+    "sessions": 7,
+    "windows": 19,
+    "frames": 288,
+    "pages": 52,
+    "legacy_median_seconds": 1.49002319999272,
+    "batch_median_seconds": 1.1657903000013903,
+    "exact_parity": true
+  },
+  "next_action": "Use review.package.inspect_source_windows(package_path, windows=[(inclusive_start,inclusive_end),...]) once per original single-clip package; intervals remain limited to24 consecutive retained source frames. Keep selection metadata separate from visual reviewer. Verify original-source readiness where required for new canonical truth; no new diagnosis or accuracy result."
+}

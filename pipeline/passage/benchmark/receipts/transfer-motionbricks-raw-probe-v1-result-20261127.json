@@ -1,0 +1,230 @@
+{
+  "kind": "passage_motionbricks_raw_probe_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_raw_motion_as_is_preserve_native_source",
+  "reason": "Published native SOMA mesh skinning agrees with independent USD rest evaluation to 0.361 micrometres over 18,056 vertices; bind reconstruction <=0.069 micrometres. Straight, turn and idle each58 native30Hz ticks: all support58/58 and continuity54/57,57/57,57/57; all fail unchanged full mesh floor limit -10mm (minima -21.237/-17.067/-13.320mm). Native reference rest/bind and authored static input independently replay at -0.458mm; this is not a static floor-offset defect. Turn changes heading178.558deg and travels .632m, but remains on same side of X=.30m (max X .041m); no true return. Straight crosses once, idle stays within .005m. CPU FP32 inference .049-.061s/request after load. Predicted contacts not physical proof. Raw prediction uses static bind-like guides, not official endpoint correction or chained engine; cannot reject full engine or infer all generated motion fails.",
+  "next_action": "Replay the exact three frozen ONNX outputs using the upstream engine's documented endpoint correction (no contact-based tuning); verify exact first/last guide pose and native skinning, retain unchanged floor/support gates. If it cannot qualify the consumed outputs, distinguish endpoint error from internal generated articulation before deciding on a contact-aware projection versus source pivot. Next independent planned source needs actual rapid returns, matched retreats, close/counterflow, >=10s occupied negatives, installed-view and independent gait/clearance. No fit or real transfer until these gates. Keep model weights and original native assets ignored locally; confirm applicable licensing before production use.",
+  "verification": {
+    "focused_tests": 2,
+    "completed_cases": 3,
+    "native_ticks": 174,
+    "verified_case_caches": 3,
+    "verified_case_checkpoints": 3,
+    "model_upstream_revision": "54fc563aeaaf819a753d72cc9fdc6713989cdd43",
+    "model_license": "NVIDIA Open Model Agreement; native USD asset CC-BY-4.0 per repository license",
+    "static_floor_post_result_diagnostic_m": {
+      "bind": -0.0004578018933534704,
+      "reference_rest": -0.0004578018951685587,
+      "authored_static_input": -0.00045780189335368587
+    },
+    "checkpoint_sha256": {
+      "straight": "86b94ac86b6ee1f34833770986db70c481ccc7797b839c42044093e32c198246",
+      "turn": "f5af6260c803400a2a3338a772ab542940ffb32031e294d3e9d3ab492405afe3",
+      "idle": "a241f90ba7c778a45ac679ac3880484e70d041fd6363d0a3c64036fbf271a899"
+    },
+    "preflight_issues": "First ignored extraction assumed identical mesh/skeleton joint orders; fixed explicit path mapping (75/77). First USD reference call used NumPy integer indices; converted to Python ints and succeeded. No generated predictions opened before sealed run. No counter fitting or real evaluation."
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-motionbricks-raw-probe-v1-freeze-20261127.json",
+  "freeze_sha256": "c26d434d7febdbef475a479348d8fb754bf0f4a2836fa498ebb30a7b6a84e1b6",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/result.json",
+  "result_sha256": "5a86610732a9ac7c8e6d9c40419b83134cca7238d2126585b67ef6f213d209e0",
+  "helper_revision": "c27f1c503b73e71e47eb7b8abbfad59105a43e0f",
+  "helper_sha256": "af5612347884da2a74d182cf404ae87753d2a823c457d9af92c70c5857b4c36c",
+  "scope": "First self-authored synthetic raw MotionBricks source probe; one 58-frame native30Hz trimmed prediction each, no data-driven selection, no real inputs. Published native SOMA USD body, no external retarget.",
+  "raw_decision": "raw_material_probe_failed",
+  "bound_files": 18,
+  "rig_parity": {
+    "rest_max_error_m": 3.6025043122044915e-07,
+    "bind_max_error_m": 6.80950233212497e-08,
+    "vertices": 18056,
+    "joints": 77,
+    "mesh_joints": 75
+  },
+  "onnxruntime": "1.31.1",
+  "load_seconds": 3.772442899993621,
+  "cases": [
+    {
+      "key": "straight",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/straight.npz",
+      "sha256": "8d0981ccd7e9b1f8c5df84b679ecbf930c9fcfbc258bbe58b3cd8fa2733dad6b",
+      "inference_seconds": 0.06044940001447685,
+      "ticks": 58,
+      "duration_s": 1.9,
+      "min_mesh_z_m": -0.02123712334333966,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 55,
+            "continuous_intervals": 44,
+            "min_z_m": -0.02123712334333966,
+            "max_lowest_z_m": 0.03182956973785547
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 51,
+            "continuous_intervals": 43,
+            "min_z_m": -0.01527255855019451,
+            "max_lowest_z_m": 0.10744870902933995
+          }
+        },
+        "ticks": 58,
+        "supported_ticks": 58,
+        "continuous_intervals": 54,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 3,
+        "passed": true
+      },
+      "root_start": [
+        -0.0019144716206938028,
+        0.9898167252540588,
+        0.0016540056094527245
+      ],
+      "root_end": [
+        1.171305775642395,
+        0.994806170463562,
+        0.022257044911384583
+      ],
+      "root_max_speed_mps": 1.9224486432221968,
+      "root_x_extent": [
+        -0.005084396339952946,
+        1.171305775642395
+      ],
+      "root_ground_excursion_m": 1.1734011393451689,
+      "endpoint_error_m": 0.036314385024008855,
+      "heading_change_deg": -1.8346071262199295,
+      "model_contact_fraction": [
+        0.7413793103448276,
+        0.7586206896551724,
+        0.603448275862069,
+        0.7241379310344828
+      ],
+      "crossings": [
+        {
+          "time_s": 0.8131545053926139,
+          "transverse_m": -0.006429893975191365
+        }
+      ],
+      "material_passed": false
+    },
+    {
+      "key": "turn",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/turn.npz",
+      "sha256": "e2db97b1109b2f45959eee85a697a89398f28e640b04f550709fa4aedb6f3b8f",
+      "inference_seconds": 0.050680400017881766,
+      "ticks": 58,
+      "duration_s": 1.9,
+      "min_mesh_z_m": -0.017067334345361437,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 58,
+            "continuous_intervals": 42,
+            "min_z_m": -0.012327466074182801,
+            "max_lowest_z_m": 0.009842244741610655
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 58,
+            "continuous_intervals": 53,
+            "min_z_m": -0.017067334345361437,
+            "max_lowest_z_m": -0.000924142919973326
+          }
+        },
+        "ticks": 58,
+        "supported_ticks": 58,
+        "continuous_intervals": 57,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "root_start": [
+        -0.0001989443990169093,
+        0.9922369122505188,
+        -0.00018508447101339698
+      ],
+      "root_end": [
+        0.01252639852464199,
+        0.9965165257453918,
+        0.6258096098899841
+      ],
+      "root_max_speed_mps": 0.7818585572578154,
+      "root_x_extent": [
+        -0.016604747623205185,
+        0.04094889760017395
+      ],
+      "root_ground_excursion_m": 0.6324905855254767,
+      "endpoint_error_m": 0.027241248753919263,
+      "heading_change_deg": 178.5579867462363,
+      "model_contact_fraction": [
+        0.6551724137931034,
+        0.7068965517241379,
+        0.7068965517241379,
+        0.7586206896551724
+      ],
+      "crossings": [],
+      "material_passed": false
+    },
+    {
+      "key": "idle",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/idle.npz",
+      "sha256": "cc6fb213e5cf5da7415af89f8e0d815c7f172700a97678bc77fe84b72bb31957",
+      "inference_seconds": 0.04900130000896752,
+      "ticks": 58,
+      "duration_s": 1.9,
+      "min_mesh_z_m": -0.013319729109946811,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 58,
+            "continuous_intervals": 57,
+            "min_z_m": -0.011261174149607327,
+            "max_lowest_z_m": -0.007121489430723722
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 58,
+            "continuous_intervals": 57,
+            "min_z_m": -0.013319729109946811,
+            "max_lowest_z_m": -0.007764767907565766
+          }
+        },
+        "ticks": 58,
+        "supported_ticks": 58,
+        "continuous_intervals": 57,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "root_start": [
+        -7.67559977248311e-05,
+        0.9912421107292175,
+        0.0007467480027116835
+      ],
+      "root_end": [
+        -0.003810569876804948,
+        0.9925788044929504,
+        -0.0024719696957618
+      ],
+      "root_max_speed_mps": 0.015348088732446835,
+      "root_x_extent": [
+        -0.00428756745532155,
+        -7.67559977248311e-05
+      ],
+      "root_ground_excursion_m": 0.004947987914128597,
+      "endpoint_error_m": 0.004542144533453109,
+      "heading_change_deg": -2.3480330209245532,
+      "model_contact_fraction": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "crossings": [],
+      "material_passed": false
+    }
+  ],
+  "limits": "Single synthetic body and 1.9s per arm, raw model not complete engine, static bind-like guide not independently validated gait. Predicted contacts are not force or surface truth. No 10s occupied negative, full-body collision or held-layout admission. Published model terms and asset attribution retained; no separately gated sample motion."
+}

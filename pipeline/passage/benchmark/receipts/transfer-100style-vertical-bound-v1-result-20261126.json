@@ -1,0 +1,80 @@
+{
+  "kind": "passage_100style_vertical_bound_v1_result",
+  "date": "2026-11-26",
+  "decision": "all_vertical_translations_impossible",
+  "reason": "Exact parent replay. Independently minimal floor-safe translation at each tick ranges 30.523 to 52.547mm. Even this optimistic maximal near-ground membership has 181/181 support and 160/180 continuity (88.889%, requires162), longest missing0/6. Any other floor-safe translation only removes memberships; no arbitrary vertical root trajectory can satisfy this crop's unchanged gate. Minimum-lift derivative maxima .593m/s and 46.349m/s2 are diagnostic only. No correction applied.",
+  "next_action": "Close vertical whole-body correction. Captured toe-ball motion is preserved; change material foot geometry or articulation if a source-independent physical mechanism is justified, or switch to independently articulated motion. First test source-scaled foot segment representation and support capacity without fitting to consumed turn, then separate development and reserved takes before rendering; no threshold or floor sweeps. Full-body clearance, gait, installed-view visibility, continuous occupied negatives and counterflow remain required. No independent synthetic settled P065 or real score.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 8,
+    "native_ticks": 181,
+    "exact_parent_replay": true,
+    "arbitrary_translation_upper_bound": true
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-vertical-bound-v1-freeze-20261126.json",
+  "freeze_sha256": "fed8695ccabe7e6f461f5cf59eb2ff8e0608de6547ceef746aa9d86b09341231",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-vertical-bound-v1/result.json",
+  "result_sha256": "8a6fef382ef796a0584681b491404f1d32005966b38a2d7c9ec29526f89c1383",
+  "helper_revision": "793895930a50d553608245c66362e677835bb2f2",
+  "helper_sha256": "ef4017a34f5f52302679b168df499936364816f9acbb8721b32277a3b656d58b",
+  "scope": "Consumed first fixed Neutral_TR1 crop only, exact material cache, no correction applied.",
+  "raw_decision": "all_vertical_translations_impossible",
+  "bound_files": 8,
+  "original": {
+    "feet": {
+      "l": {
+        "vertices": 400,
+        "support_ticks": 181,
+        "continuous_intervals": 93,
+        "min_z_m": -0.06030585616827011,
+        "max_lowest_z_m": 0.007698038127273321
+      },
+      "r": {
+        "vertices": 400,
+        "support_ticks": 181,
+        "continuous_intervals": 93,
+        "min_z_m": -0.06254661083221436,
+        "max_lowest_z_m": 0.008337417617440224
+      }
+    },
+    "ticks": 181,
+    "supported_ticks": 181,
+    "continuous_intervals": 167,
+    "longest_unsupported_ticks": 0,
+    "longest_discontinuous_intervals": 5,
+    "passed": true
+  },
+  "bound": {
+    "best_contact": {
+      "feet": {
+        "l": {
+          "vertices": 400,
+          "support_ticks": 156,
+          "continuous_intervals": 84,
+          "min_z_m": -0.010000000000000002,
+          "max_lowest_z_m": 0.052902627047151325
+        },
+        "r": {
+          "vertices": 400,
+          "support_ticks": 152,
+          "continuous_intervals": 85,
+          "min_z_m": -0.010000000000000002,
+          "max_lowest_z_m": 0.05353425793349743
+        }
+      },
+      "ticks": 181,
+      "supported_ticks": 181,
+      "continuous_intervals": 160,
+      "longest_unsupported_ticks": 0,
+      "longest_discontinuous_intervals": 6,
+      "passed": false
+    },
+    "minimum_lift_min_m": 0.030522776544094084,
+    "minimum_lift_max_m": 0.052546610832214354,
+    "minimum_lift_span_m": 0.02202383428812027,
+    "minimum_lift_max_abs_speed_m_s": 0.5933602688787185,
+    "minimum_lift_max_abs_acceleration_m_s2": 46.348655881983525,
+    "feasible": false
+  },
+  "limits": "No measured force, no actual pose correction or render, no vertical smoothness requirement in upper bound, no counter fit, real score or production change."
+}

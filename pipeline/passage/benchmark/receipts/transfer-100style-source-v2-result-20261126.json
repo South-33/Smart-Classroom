@@ -1,0 +1,169 @@
+{
+  "kind": "passage_100style_source_v2_result",
+  "date": "2026-11-26",
+  "decision": "source_coverage_candidate_only",
+  "reason": "All four frozen geometric source gates pass across 14489 native samples in Neutral_FW/TR1/ID. Common retarget scale 1.0207070664, max root error 0.247 micrometres, exact shared sample clocks. Five qualifying TR1 yaw/crop rows and two FW rows; earliest TR1 center 3834 yaw330 has 178.335deg heading change, 25/45cm return gaps 1.090/1.669s, transverse differences .435/.652m, matched retreat zero events, clearance >=.268m. Two nonoverlapping FW crops [420,600] and [750,930] support 250ms close crossings and simultaneous counterflow, swept center separation .609/.660m. First 601 idle ticks span 10.0002s, max excursion .017805m. This is source geometry only. Initial freeze failed on NumPy boolean serialization; retry changed serialization only and bound the failed output bytes.",
+  "next_action": "Evaluate the delivered skinned material foot vertices and root/heading fidelity on the fixed TR1 return, FW return repetition, two walk crops and idle, with prior contact/clearance gates unchanged. Keep native clock and rigid placements. If development passes, perform separate independent gait review, then apply same source gates to reserved HandsInPockets takes without fitting. Installed-view visibility/continuous negatives and independent synthetic settled P065 comparison remain required. If contact fails, diagnose source vs retarget before any repair; do not sweep morphology or gates.",
+  "verification": {
+    "focused_tests": 4,
+    "bound_files": 22,
+    "native_ticks": 14489,
+    "all_four_geometry_gates": true,
+    "serialization_only_retry": true
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-source-v2-freeze-20261126.json",
+  "freeze_sha256": "e980ea3a50692a5d68620c6e5da8745e5caec93f90227f74d240590fe2b5ec1a",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/result-v2.json",
+  "result_sha256": "bc451e32f1e1a9d5b92ffe126c00be2c2d41270f28d728949e85d8fa7a20b246",
+  "helper_revision": "443b0a9d94f61cf430c1c79766336cba8e84bdd1",
+  "helper_sha256": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+  "scope": "Preselected Neutral forward walking, transition and idle engine and original skeleton GLBs. Metadata, accessors and format inspected before freeze; no trajectory measurements opened. Separate HandsInPockets_FW/TR1/ID reserved for untouched transfer of source checks, not independent performer or model evaluation. Synthetic source qualification only.",
+  "raw_decision": "source_coverage_candidate_only",
+  "bound_files": 22,
+  "takes": {
+    "Neutral_FW": {
+      "frames": 7118,
+      "duration_s": 118.6190414428711,
+      "clock_drift_s": 0.0023752848307339036,
+      "root": {
+        "scale": 1.0207070664403968,
+        "offset": [
+          -2.8732777268558607e-10,
+          -2.351312478054979e-10
+        ],
+        "max_error_m": 2.466495075599444e-07,
+        "p95_error_m": 1.4987511263489653e-07
+      }
+    },
+    "Neutral_TR1": {
+      "frames": 6471,
+      "duration_s": 107.83548736572266,
+      "clock_drift_s": 0.0021586100260435614,
+      "root": {
+        "scale": 1.0207070664403968,
+        "offset": [
+          -3.017301408725359e-10,
+          2.1400288208184293e-09
+        ],
+        "max_error_m": 2.352764674578149e-07,
+        "p95_error_m": 1.40810156415476e-07
+      }
+    },
+    "Neutral_ID": {
+      "frames": 900,
+      "duration_s": 14.983633041381836,
+      "clock_drift_s": 0.00029970804850343313,
+      "root": {
+        "scale": 1.0207070664403968,
+        "offset": [
+          -6.542857367008992e-10,
+          5.100102562494158e-10
+        ],
+        "max_error_m": 1.2658167095553422e-07,
+        "p95_error_m": 9.164087520208952e-08
+      }
+    }
+  },
+  "independent_scale_estimates": {
+    "Neutral_FW": 1.0207070664403968,
+    "Neutral_TR1": 1.020707068242711
+  },
+  "gates": {
+    "root": true,
+    "return_geometry": true,
+    "paired_geometry": true,
+    "idle_geometry": true
+  },
+  "walk": {
+    "eligible_crops": 24,
+    "selected": {
+      "first": [
+        420,
+        600
+      ],
+      "second": [
+        750,
+        930
+      ],
+      "arms": {
+        "close": {
+          "pair_clearance_m": 0.6093114148430435,
+          "actors": [
+            {
+              "yaw_deg": -44.73101271051084,
+              "offset": [
+                2.577734407967195,
+                -0.7764300250460338
+              ],
+              "events": [
+                {
+                  "time_s": 1.375,
+                  "x_m": 2.04,
+                  "direction": "entry"
+                }
+              ],
+              "clearance_m": 0.40022477355417413
+            },
+            {
+              "yaw_deg": 122.0031560404487,
+              "offset": [
+                5.128756354603311,
+                1.4151049654825085
+              ],
+              "events": [
+                {
+                  "time_s": 1.6249999999999998,
+                  "x_m": 2.7,
+                  "direction": "entry"
+                }
+              ],
+              "clearance_m": 0.3499278452075726
+            }
+          ]
+        },
+        "counterflow": {
+          "pair_clearance_m": 0.6599949305761169,
+          "actors": [
+            {
+              "yaw_deg": -44.73101271051084,
+              "offset": [
+                2.5866796682305924,
+                -0.8883528298535587
+              ],
+              "events": [
+                {
+                  "time_s": 1.5,
+                  "x_m": 2.04,
+                  "direction": "entry"
+                }
+              ],
+              "clearance_m": 0.4075366075981788
+            },
+            {
+              "yaw_deg": 302.0031560404487,
+              "offset": [
+                0.26901171997804285,
+                -1.5428645345410372
+              ],
+              "events": [
+                {
+                  "time_s": 1.5,
+                  "x_m": 2.7,
+                  "direction": "exit"
+                }
+              ],
+              "clearance_m": 0.24310188314717274
+            }
+          ]
+        }
+      }
+    }
+  },
+  "idle": {
+    "ticks": 601,
+    "duration_s": 10.000200271606445,
+    "max_excursion_m": 0.017804755237722004,
+    "passed": true
+  },
+  "limits": "Only center paths and skeletal heading, not body clearance, measured contact, gait, native foot support, camera visibility or model performance. Same source dataset may have same performer. Idle duration is a 10s source proxy, not continuous installed-view occupancy or false-positive qualification. Native root fit can fail because extracted root is a different landmark; such failure is not proof of motion impossibility. No real labels or predictions. No production change."
+}

@@ -1,0 +1,616 @@
+{
+  "kind": "passage_sparse_joint_ownership_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_sparse_affine_support_as_sole_local_separator",
+  "reason": "All35 full cached frames reproduce exact full-witness assignments against original objective and aggregate pixel counts,56/56 target and14/14 controls. All105 solves converge. Fixed16-support query qualifies25/56 targets and13/14 controls,64-support35/56 and13/14; common unseen query25/56+12/14 versus35/56+13/14. Strict full-visible denominator without awarding support25/56+12/14 and32/56+13/14. Neither arm meets gate even with exact privileged support and count; larger support improves purity but is insufficient. The previous fixed affinity ranker reached36/56 with privileged foreground and seed ranking; different method and query scope, not a matched accuracy comparison. No threshold sweep.",
+  "next_action": "Change mechanism to dense frame-conditioned exclusive set prediction, not another sparse support or pair fit. Use existing 18-scene caches for a compact permutation-invariant set decoder with competing slots plus background and explicit null/cardinality, supervised with all available native sample labels and matched sets. The full-frame affine witness proves output representation on hard frames, so train a direct dense conditional coefficient generator rather than infer from sparse seeds. Compare against coordinate-only controls on reciprocal held-layout folds, using the existing fixed native35-frame gate and all held compact samples for count/merge/duplicate/background checks. Do not expose external12 until development qualifies; no new oracle-only parameter sweep. Exact height/validity and physical settlement remain privileged. Genuine turns/continuous negatives and independent settled synthetic P065/frozen real still required.",
+  "verification": {
+    "focused_tests": 3,
+    "frames": 35,
+    "targets": 56,
+    "controls": 14,
+    "solves": 105,
+    "converged": 105,
+    "full_qualified": 70,
+    "support16_targets": 25,
+    "support64_targets": 35,
+    "support16_controls": 13,
+    "support64_controls": 13,
+    "common16_targets": 25,
+    "common64_targets": 35,
+    "strict16_targets": 25,
+    "strict64_targets": 32
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-sparse-joint-ownership-v1-freeze-20261126.json",
+  "freeze_sha256": "600980b73bac78cfe142c13070c56b3779f4b026fdba73ef7dce3eda675f3a46",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/sparse-joint-ownership-v1/result.json",
+  "result_sha256": "25f82cfaa97114ba1d9183d9d8e8a66da1e5a05ca1b12b854ffc3cb4313bb21d",
+  "helper_revision": "829e44258816474311fbb4484fefe84dd80edf6e",
+  "helper_sha256": "83ac21ffee3bac936762c3277edddc3b9c58417fce289b8b7ebdb5b4906553c7",
+  "scope": "Same35 full native detector-union frames,56 previously omitted targets and14 represented controls across original consumed development layouts. No new inference or external12.",
+  "raw_decision": "sparse_local_joint_not_qualified",
+  "bound_files": 501,
+  "summary": {
+    "full": {
+      "targets": {
+        "slots": 56,
+        "qualified": 56,
+        "strict": 56,
+        "correct": 20071,
+        "assigned": 20440
+      },
+      "controls": {
+        "slots": 14,
+        "qualified": 14,
+        "strict": 14,
+        "correct": 15124,
+        "assigned": 15166
+      },
+      "converged": 35,
+      "frames": 35,
+      "support_pixels": 0,
+      "query_background_assigned": 276
+    },
+    "16": {
+      "targets": {
+        "slots": 56,
+        "qualified": 25,
+        "strict": 25,
+        "correct": 14246,
+        "assigned": 18957
+      },
+      "controls": {
+        "slots": 14,
+        "qualified": 13,
+        "strict": 12,
+        "correct": 11201,
+        "assigned": 11559
+      },
+      "converged": 35,
+      "frames": 35,
+      "support_pixels": 1680,
+      "query_background_assigned": 871,
+      "common_targets": {
+        "slots": 56,
+        "qualified": 25,
+        "strict": 15,
+        "correct": 12311,
+        "assigned": 16371
+      },
+      "common_controls": {
+        "slots": 14,
+        "qualified": 12,
+        "strict": 12,
+        "correct": 10691,
+        "assigned": 10968
+      }
+    },
+    "64": {
+      "targets": {
+        "slots": 56,
+        "qualified": 35,
+        "strict": 32,
+        "correct": 14314,
+        "assigned": 15711
+      },
+      "controls": {
+        "slots": 14,
+        "qualified": 13,
+        "strict": 13,
+        "correct": 12435,
+        "assigned": 12749
+      },
+      "converged": 35,
+      "frames": 35,
+      "support_pixels": 6660,
+      "query_background_assigned": 317,
+      "common_targets": {
+        "slots": 56,
+        "qualified": 35,
+        "strict": 32,
+        "correct": 14314,
+        "assigned": 15711
+      },
+      "common_controls": {
+        "slots": 14,
+        "qualified": 13,
+        "strict": 13,
+        "correct": 12435,
+        "assigned": 12749
+      }
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "summary": {
+        "full": {
+          "targets": {
+            "slots": 16,
+            "qualified": 16,
+            "strict": 16,
+            "correct": 5799,
+            "assigned": 5945
+          },
+          "controls": {
+            "slots": 2,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 1549,
+            "assigned": 1556
+          },
+          "converged": 9,
+          "frames": 9,
+          "support_pixels": 0,
+          "query_background_assigned": 91
+        },
+        "16": {
+          "targets": {
+            "slots": 16,
+            "qualified": 7,
+            "strict": 7,
+            "correct": 3967,
+            "assigned": 5144
+          },
+          "controls": {
+            "slots": 2,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 1223,
+            "assigned": 1233
+          },
+          "converged": 9,
+          "frames": 9,
+          "support_pixels": 432,
+          "query_background_assigned": 252,
+          "common_targets": {
+            "slots": 16,
+            "qualified": 7,
+            "strict": 5,
+            "correct": 3416,
+            "assigned": 4400
+          },
+          "common_controls": {
+            "slots": 2,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 1145,
+            "assigned": 1152
+          }
+        },
+        "64": {
+          "targets": {
+            "slots": 16,
+            "qualified": 10,
+            "strict": 10,
+            "correct": 4195,
+            "assigned": 4573
+          },
+          "controls": {
+            "slots": 2,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 1279,
+            "assigned": 1303
+          },
+          "converged": 9,
+          "frames": 9,
+          "support_pixels": 1704,
+          "query_background_assigned": 104,
+          "common_targets": {
+            "slots": 16,
+            "qualified": 10,
+            "strict": 10,
+            "correct": 4195,
+            "assigned": 4573
+          },
+          "common_controls": {
+            "slots": 2,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 1279,
+            "assigned": 1303
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/sparse-joint-ownership-v1/continuation-00-negative.json",
+      "sha256": "f671aea5fb757e2c6c365038a6724efccefc1c37bf10a1ae4167e8a3f0399b42"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "summary": {
+        "full": {
+          "targets": {
+            "slots": 33,
+            "qualified": 33,
+            "strict": 33,
+            "correct": 9749,
+            "assigned": 9941
+          },
+          "controls": {
+            "slots": 7,
+            "qualified": 7,
+            "strict": 7,
+            "correct": 3745,
+            "assigned": 3775
+          },
+          "converged": 20,
+          "frames": 20,
+          "support_pixels": 0,
+          "query_background_assigned": 160
+        },
+        "16": {
+          "targets": {
+            "slots": 33,
+            "qualified": 14,
+            "strict": 14,
+            "correct": 6608,
+            "assigned": 8399
+          },
+          "controls": {
+            "slots": 7,
+            "qualified": 7,
+            "strict": 6,
+            "correct": 2915,
+            "assigned": 3086
+          },
+          "converged": 20,
+          "frames": 20,
+          "support_pixels": 960,
+          "query_background_assigned": 466,
+          "common_targets": {
+            "slots": 33,
+            "qualified": 14,
+            "strict": 8,
+            "correct": 5483,
+            "assigned": 6909
+          },
+          "common_controls": {
+            "slots": 7,
+            "qualified": 6,
+            "strict": 6,
+            "correct": 2663,
+            "assigned": 2780
+          }
+        },
+        "64": {
+          "targets": {
+            "slots": 33,
+            "qualified": 21,
+            "strict": 19,
+            "correct": 6594,
+            "assigned": 7158
+          },
+          "controls": {
+            "slots": 7,
+            "qualified": 7,
+            "strict": 7,
+            "correct": 2904,
+            "assigned": 2962
+          },
+          "converged": 20,
+          "frames": 20,
+          "support_pixels": 3821,
+          "query_background_assigned": 159,
+          "common_targets": {
+            "slots": 33,
+            "qualified": 21,
+            "strict": 19,
+            "correct": 6594,
+            "assigned": 7158
+          },
+          "common_controls": {
+            "slots": 7,
+            "qualified": 7,
+            "strict": 7,
+            "correct": 2904,
+            "assigned": 2962
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/sparse-joint-ownership-v1/continuation-02-negative.json",
+      "sha256": "f1f7574b5e0bc3bd7da0f91663e9c3a9ea8d87fd850b7b9e1899a39d2c38dd3f"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "summary": {
+        "full": {
+          "targets": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 159,
+            "assigned": 164
+          },
+          "controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 2300,
+            "assigned": 2300
+          },
+          "converged": 1,
+          "frames": 1,
+          "support_pixels": 0,
+          "query_background_assigned": 0
+        },
+        "16": {
+          "targets": {
+            "slots": 1,
+            "qualified": 0,
+            "strict": 0,
+            "correct": 112,
+            "assigned": 365
+          },
+          "controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 1640,
+            "assigned": 1644
+          },
+          "converged": 1,
+          "frames": 1,
+          "support_pixels": 48,
+          "query_background_assigned": 13,
+          "common_targets": {
+            "slots": 1,
+            "qualified": 0,
+            "strict": 0,
+            "correct": 77,
+            "assigned": 317
+          },
+          "common_controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 1605,
+            "assigned": 1605
+          }
+        },
+        "64": {
+          "targets": {
+            "slots": 1,
+            "qualified": 0,
+            "strict": 0,
+            "correct": 90,
+            "assigned": 178
+          },
+          "controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 1972,
+            "assigned": 1972
+          },
+          "converged": 1,
+          "frames": 1,
+          "support_pixels": 187,
+          "query_background_assigned": 1,
+          "common_targets": {
+            "slots": 1,
+            "qualified": 0,
+            "strict": 0,
+            "correct": 90,
+            "assigned": 178
+          },
+          "common_controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 1972,
+            "assigned": 1972
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/sparse-joint-ownership-v1/continuation-00-counterflow.json",
+      "sha256": "df717310d169913d924837695c38da77939f6dab2c0091abefb0a0737ac7813e"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "summary": {
+        "full": {
+          "targets": {
+            "slots": 4,
+            "qualified": 4,
+            "strict": 4,
+            "correct": 3935,
+            "assigned": 3952
+          },
+          "controls": {
+            "slots": 3,
+            "qualified": 3,
+            "strict": 3,
+            "correct": 3687,
+            "assigned": 3692
+          },
+          "converged": 3,
+          "frames": 3,
+          "support_pixels": 0,
+          "query_background_assigned": 16
+        },
+        "16": {
+          "targets": {
+            "slots": 4,
+            "qualified": 3,
+            "strict": 3,
+            "correct": 3260,
+            "assigned": 3710
+          },
+          "controls": {
+            "slots": 3,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 2923,
+            "assigned": 3090
+          },
+          "converged": 3,
+          "frames": 3,
+          "support_pixels": 160,
+          "query_background_assigned": 78,
+          "common_targets": {
+            "slots": 4,
+            "qualified": 3,
+            "strict": 2,
+            "correct": 3106,
+            "assigned": 3509
+          },
+          "common_controls": {
+            "slots": 3,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 2813,
+            "assigned": 2964
+          }
+        },
+        "64": {
+          "targets": {
+            "slots": 4,
+            "qualified": 3,
+            "strict": 2,
+            "correct": 3171,
+            "assigned": 3330
+          },
+          "controls": {
+            "slots": 3,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 3187,
+            "assigned": 3417
+          },
+          "converged": 3,
+          "frames": 3,
+          "support_pixels": 628,
+          "query_background_assigned": 35,
+          "common_targets": {
+            "slots": 4,
+            "qualified": 3,
+            "strict": 2,
+            "correct": 3171,
+            "assigned": 3330
+          },
+          "common_controls": {
+            "slots": 3,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 3187,
+            "assigned": 3417
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/sparse-joint-ownership-v1/continuation-02-positive.json",
+      "sha256": "4d0ec6b268073984839685baeecb73842027afe4a334b7076c1a3ab576aa2b78"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "summary": {
+        "full": {
+          "targets": {
+            "slots": 2,
+            "qualified": 2,
+            "strict": 2,
+            "correct": 429,
+            "assigned": 438
+          },
+          "controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 3843,
+            "assigned": 3843
+          },
+          "converged": 2,
+          "frames": 2,
+          "support_pixels": 0,
+          "query_background_assigned": 9
+        },
+        "16": {
+          "targets": {
+            "slots": 2,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 299,
+            "assigned": 1339
+          },
+          "controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 2500,
+            "assigned": 2506
+          },
+          "converged": 2,
+          "frames": 2,
+          "support_pixels": 80,
+          "query_background_assigned": 62,
+          "common_targets": {
+            "slots": 2,
+            "qualified": 1,
+            "strict": 0,
+            "correct": 229,
+            "assigned": 1236
+          },
+          "common_controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 2465,
+            "assigned": 2467
+          }
+        },
+        "64": {
+          "targets": {
+            "slots": 2,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 264,
+            "assigned": 472
+          },
+          "controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 3093,
+            "assigned": 3095
+          },
+          "converged": 2,
+          "frames": 2,
+          "support_pixels": 320,
+          "query_background_assigned": 18,
+          "common_targets": {
+            "slots": 2,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 264,
+            "assigned": 472
+          },
+          "common_controls": {
+            "slots": 1,
+            "qualified": 1,
+            "strict": 1,
+            "correct": 3093,
+            "assigned": 3095
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/sparse-joint-ownership-v1/continuation-02-counterflow.json",
+      "sha256": "253a32b87dd6cd1cad8b458a222f921bae21c723d60c2d44ceca1db50df742f1"
+    }
+  ],
+  "limits": "True support labels, support sample selection and implicit class count are privileged. Empirical witness, not inference performance or mathematical upper bound. Support-subtracted coverage is easier than full visible coverage, so report strict coverage separately. No event accuracy or production change."
+}

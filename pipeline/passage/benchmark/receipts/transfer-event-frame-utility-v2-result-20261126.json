@@ -1,0 +1,1262 @@
+{
+  "kind": "passage_event_frame_utility_v2_result",
+  "date": "2026-11-26",
+  "decision": "qualify_event_utility_without_recovering_omitted_slots",
+  "reason": "Same six consumed development cases; canonical full and privileged split-union controls certify8/0/0 at both tolerances. Delete every canonical observation at the predetermined35 difficult camera/ticks:14 actual rows removed,1253 retained,1193->1179 definite side observations; 56 omitted targets were already absent. All six reduced partitions certify exact,8/0/0 at both tolerances and identical complete event records to full canonical. Minimum finite margin .16469281799282598 vs .16667725454246352, max133 candidate paths; 1207/1216 true local edges,0 wrong/skip/mixed,46 runs vs37 true. Both negative scenes remain zero events; four crossing scenes preserve all eight event times. Truth-association readout also8/0/0. Most deciding frames are negatives (29/35;49/56 targets); this is not a general close-crossing segmentation sufficiency claim. No new detector replay or fit. v1 aborted before any ablation because exact JSON path representation and about1e-11 numeric drift; v2 preserves exact discrete parity with fixed1e-8 absolute tolerance only for margin/objective.",
+  "next_action": "Stop pursuing all56 omitted-slot mask recovery as a prerequisite. Prioritize the remaining privileged canonical admission and height support. Develop a sparse event-useful evidence path: qualify observable side-anchor and trajectory geometry on canonical stock observations, retaining unknown state where support is insufficient. Then test optional/null admission and alternative association on all stock masks; keep genuine returns/continuous negatives and independent settled synthetic P065 comparison as gates. Avoid another dense set or pixel-loss sweep. No real transfer until synthetic qualification.",
+  "verification": {
+    "focused_tests": 3,
+    "bindings": 446,
+    "scenes": 6,
+    "certified_partitions": 6,
+    "targets": 56,
+    "frames": 35,
+    "removed": 14,
+    "retained": 1253,
+    "definite_before": 1193,
+    "definite_after": 1179,
+    "correct_local_links": 1207,
+    "desired_local_links": 1216,
+    "wrong_local_links": 0,
+    "identical_event_records": 6,
+    "min_finite_margin": 0.16469281799282598,
+    "max_paths": 133,
+    "oracle_passed": 6
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-event-frame-utility-v2-freeze-20261126.json",
+  "freeze_sha256": "55822abc1e659233b00470fe351c9d873db5391cbe1e346e54bcbc7ef013331b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/event-frame-utility-v1/result.json",
+  "result_sha256": "a97a235a32d06352bdfe79aba3ff291ea6df05cc6f285792905c6079fe91855b",
+  "helper_revision": "3a9773e235fc38c555baebd3b4c460f64f13204d",
+  "helper_sha256": "2abf43475715262e61f7d37659b2b8dbb08e2b2360fb26b9f9c10171afd505f2",
+  "scope": "Same six consumed dense development scenes, 1267 canonical observations; 56 unrepresented newly half-covered targets on35 camera frames. Compare original canonical and privileged split-union control against deleting every canonical observation on those35 camera frames. No new detector replay, fit, external scenes or real data.",
+  "raw_decision": "hard_frame_ablation_qualified",
+  "bound_files": 446,
+  "summary": {
+    "targets": 56,
+    "frames": 35,
+    "removed": 14,
+    "retained": 1253,
+    "full_definite": 1193,
+    "pruned_definite": 1179
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "targets": 16,
+      "frames": 9,
+      "removed": 2,
+      "retained": 265,
+      "full_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            2,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6400773643462774,
+        "objective": -11.11086695832152,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "split_score": {
+        "scored": true,
+        "paths": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "exact_partition": true,
+        "margin": null,
+        "objective": 0.17220926957777744,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "pruned_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            2,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6412925934393954,
+        "objective": -11.114290751462836,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "oracle": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "full_definite": 267,
+      "pruned_definite": 265,
+      "audit": {
+        "desired": 259,
+        "correct": 259,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "candidate_paths": 23,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/event-frame-utility-v1/continuation-00-negative.json",
+      "sha256": "772526dd89b89f83bc6cc9154c410f88db08a20fff224ea591df3120335213c9"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "targets": 33,
+      "frames": 20,
+      "removed": 7,
+      "retained": 318,
+      "full_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 1.0358240399875696,
+        "objective": -8.34653463509802,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "split_score": {
+        "scored": true,
+        "paths": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "exact_partition": true,
+        "margin": null,
+        "objective": 0.3566409092440112,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "pruned_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 1.0417287732792762,
+        "objective": -7.734578001906398,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "oracle": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "full_definite": 325,
+      "pruned_definite": 318,
+      "audit": {
+        "desired": 312,
+        "correct": 312,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "candidate_paths": 18,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/event-frame-utility-v1/continuation-02-negative.json",
+      "sha256": "33af2a71caf96fa1ff2c942d5477027a827a3454eb5759ea8fb785b56d3ec53a"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "targets": 1,
+      "frames": 1,
+      "removed": 1,
+      "retained": 153,
+      "full_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.16667725454246352,
+        "objective": -9.89197404034051,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              41,
+              133
+            ]
+          }
+        ]
+      },
+      "split_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.1514239933637036,
+        "objective": -16.890653080275154,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              133,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              42,
+              147
+            ]
+          }
+        ]
+      },
+      "pruned_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.16469281799282598,
+        "objective": -9.892706361815398,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              41,
+              133
+            ]
+          }
+        ]
+      },
+      "oracle": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              41,
+              133
+            ]
+          }
+        ]
+      },
+      "full_definite": 139,
+      "pruned_definite": 138,
+      "audit": {
+        "desired": 147,
+        "correct": 147,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "candidate_paths": 14,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/event-frame-utility-v1/continuation-00-counterflow.json",
+      "sha256": "78b964af9bc585ec3b2b201f2a3fa95d57b4fa2b86d4cf9bcf89f8f7689800b6"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "targets": 2,
+      "frames": 2,
+      "removed": 1,
+      "retained": 171,
+      "full_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            6,
+            7,
+            8,
+            9,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.7579586592753778,
+        "objective": -31.491169188406158,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 2250.0,
+            "timestamp_ms": 1750.0,
+            "anchors": [
+              131,
+              65
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1375.0,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 2000.0,
+            "anchors": [
+              39,
+              157
+            ]
+          }
+        ]
+      },
+      "split_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.397517644426671,
+        "objective": 19.1656401673956,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 2250.0,
+            "timestamp_ms": 1750.0,
+            "anchors": [
+              135,
+              61
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1375.0,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 2000.0,
+            "anchors": [
+              40,
+              165
+            ]
+          }
+        ]
+      },
+      "pruned_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            6,
+            7,
+            8,
+            9,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.757367924701466,
+        "objective": -31.490578453832246,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 2250.0,
+            "timestamp_ms": 1750.0,
+            "anchors": [
+              131,
+              65
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1375.0,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 2000.0,
+            "anchors": [
+              39,
+              157
+            ]
+          }
+        ]
+      },
+      "oracle": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 2250.0,
+            "timestamp_ms": 1750.0,
+            "anchors": [
+              131,
+              65
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1375.0,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 2000.0,
+            "anchors": [
+              39,
+              157
+            ]
+          }
+        ]
+      },
+      "full_definite": 141,
+      "pruned_definite": 140,
+      "audit": {
+        "desired": 165,
+        "correct": 161,
+        "missed": 4,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 10,
+        "true_runs": 6
+      },
+      "candidate_paths": 133,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/event-frame-utility-v1/continuation-02-counterflow.json",
+      "sha256": "4ca6fba7c4388d6a33697845d03d69309f79c55dfa9b940cb70c471bb826f317"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "targets": 0,
+      "frames": 0,
+      "removed": 0,
+      "retained": 172,
+      "full_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            3,
+            4,
+            5
+          ],
+          [
+            6,
+            2
+          ],
+          [
+            7,
+            8,
+            9,
+            1
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8500352041599335,
+        "objective": -3.780709619832532,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 937.5,
+            "anchors": [
+              163,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "split_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6135741721615897,
+        "objective": 0.7438373974844623,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 937.5,
+            "anchors": [
+              166,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              169,
+              28
+            ]
+          }
+        ]
+      },
+      "pruned_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            3,
+            4,
+            5
+          ],
+          [
+            6,
+            2
+          ],
+          [
+            7,
+            8,
+            9,
+            1
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8500352041599335,
+        "objective": -3.780709619832532,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 937.5,
+            "anchors": [
+              163,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "oracle": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 937.5,
+            "anchors": [
+              163,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "full_definite": 163,
+      "pruned_definite": 163,
+      "audit": {
+        "desired": 165,
+        "correct": 162,
+        "missed": 3,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 10,
+        "true_runs": 7
+      },
+      "candidate_paths": 108,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/event-frame-utility-v1/continuation-00-positive.json",
+      "sha256": "f03a59f382161d64c6cf974fcb3f926038b3c7a43233bbfbdf4de1ca437ef827"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "targets": 4,
+      "frames": 3,
+      "removed": 3,
+      "retained": 174,
+      "full_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            7,
+            1,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6755408472356663,
+        "objective": -20.873766489315123,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 500.0,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 843.75,
+            "anchors": [
+              159,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 750.0,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1156.25,
+            "anchors": [
+              168,
+              34
+            ]
+          }
+        ]
+      },
+      "split_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.1428280686856063,
+        "objective": -11.865799068937473,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 500.0,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 843.75,
+            "anchors": [
+              164,
+              20
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 750.0,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1156.25,
+            "anchors": [
+              173,
+              36
+            ]
+          }
+        ]
+      },
+      "pruned_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            7,
+            1,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6738416821919344,
+        "objective": -20.87222557155275,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 500.0,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 843.75,
+            "anchors": [
+              159,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 750.0,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1156.25,
+            "anchors": [
+              168,
+              34
+            ]
+          }
+        ]
+      },
+      "oracle": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 500.0,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 843.75,
+            "anchors": [
+              159,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 750.0,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1156.25,
+            "anchors": [
+              168,
+              34
+            ]
+          }
+        ]
+      },
+      "full_definite": 158,
+      "pruned_definite": 155,
+      "audit": {
+        "desired": 168,
+        "correct": 166,
+        "missed": 2,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 8,
+        "true_runs": 6
+      },
+      "candidate_paths": 34,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/event-frame-utility-v1/continuation-02-positive.json",
+      "sha256": "c1f25cfb262ddab5424510b3eb1d1b3382b021e9200d270702330336f0a42f5b"
+    }
+  ],
+  "scores": {
+    "full_score": {
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "split_score": {
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "pruned_score": {
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "oracle": {
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "passed": 6,
+  "oracle_passed": 6,
+  "limits": "Truth-selected deletion, canonical admission, height/root support and scoring truth remain privileged. Consumed training diagnostic; does not prove deletion policy or real improvement. Full-union control has privileged grouping. Exact partition gate stronger than event counts alone."
+}

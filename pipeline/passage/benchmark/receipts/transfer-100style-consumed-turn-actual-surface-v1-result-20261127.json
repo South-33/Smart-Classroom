@@ -1,0 +1,68 @@
+{
+  "kind": "transfer_100style_consumed_turn_actual_surface_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_consumed_delivered_turn_surface_as_is",
+  "reason": "Actual delivered mesh on the identical previously rejected HandsInPockets TR1 crop, 4238..4418: native root error 0.533 micrometres, 181/181 supported ticks, 180/180 continuous intervals, no unsupported runs, full mesh floor minimum -58.482mm vs -10mm limit. Earlier fixed native material proxy on same crop -23.144mm. Both fail floor gate; actual surface does not rescue rejected proxy. No correction applied.",
+  "next_action": "Use frozen landmark attribution on this exact capture to distinguish native movement from retarget geometry; do not render or train this failed source as-is.",
+  "verification": {
+    "bound_files": 67,
+    "focused_tests": 2,
+    "completed_crops": 1,
+    "native_ticks": 181
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-consumed-turn-actual-surface-v1-freeze-20261127.json",
+  "freeze_sha256": "405c202113f765e550687b1b518703c610597e6805c44f32c3fde05f0a38faa2",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-consumed-turn-actual-surface-v1/result.json",
+  "result_sha256": "602a5dd3a8de5ce1b7ad179621bb68a08f8f1fa9cc4cc9893fa6bdbf15392a7f",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_material_contact.py",
+  "helper_sha256": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+  "scope": "Only the previously failed exact HandsInPockets TR1 crop 4238..4418. Consumed source diagnosis; no new reserve, no alternate crop and no fit.",
+  "raw_decision": "material_support_proxy_reject",
+  "summary": {
+    "planned": 1,
+    "completed": 1,
+    "passed": 0
+  },
+  "cases": [
+    {
+      "key": "turn-HandsInPockets_TR1",
+      "source": {
+        "key": "turn-HandsInPockets_TR1",
+        "asset": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_TR1-engine.glb",
+        "start": 4238,
+        "end": 4418,
+        "idle": false
+      },
+      "capture": "pipeline/passage/experiment/contact_stepping/output/100style-consumed-turn-actual-surface-v1/turn-HandsInPockets_TR1.npz",
+      "sha256": "f35d631ea48e8b7ea50664ff4dcd5f8a2a12bcd475be0e08f9bddfd9788339ba",
+      "root_error_m": 5.331201499700045e-07,
+      "min_mesh_z_m": -0.05848214775323868,
+      "contact": {
+        "feet": {
+          "l": {
+            "vertices": 400,
+            "support_ticks": 181,
+            "continuous_intervals": 116,
+            "min_z_m": -0.05848214775323868,
+            "max_lowest_z_m": 0.00860616099089384
+          },
+          "r": {
+            "vertices": 400,
+            "support_ticks": 181,
+            "continuous_intervals": 104,
+            "min_z_m": -0.05745357275009155,
+            "max_lowest_z_m": 0.006439717020839453
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": false
+    }
+  ],
+  "limits": "Consumed exact crop, not independent source qualification. Majority foot/ball/toe weighted material, no load-bearing force or gait ground truth. No new render, training or deployment."
+}

@@ -1,0 +1,81 @@
+{
+  "kind": "passage_native_clip_skin_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_supplied_native_walk_surface_retain_exact_attachment_adapter",
+  "reason": "Pinned CC0 KinemIQ v1.0 GLB forward walk and supplied mannequin share66-joint hierarchy and unanimated transforms. All67 delivered motion channels attached without resampling, retargeting or geometry modification; original mesh/skin metadata and both binary buffers verified exact. All40 native30Hz pelvis/feet/ball landmark samples identical between source and attached asset; Blender pelvis max error .196 micrometres. Travel1.356468m, max speed1.608023m/s, support40/40 and continuity38/39 pass, floor -18.310mm fails. No shift, repeat-cycle concatenation, RGB or fitting. Reject this clip as delivered, not all library.",
+  "next_action": "Stop serial floor/stride calibration or additional similar retarget-source sweeps on consumed motion. Retain native clip attachment and static-scale-aware FK/capture defaults as reusable source adapters. Pivot next to a distinct observation-level controlled synthetic experiment: generate explicit anonymous competing crossing/retreat and fragmentation histories with bounded kinematics and observable side evidence, use synthetic-only corruption/occlusion assumptions, check whether a count-state estimator can distinguish the cases without access to actor identity. First test oracle identifiability, then require held actual rendered P065 tape comparison before real transfer; abstract simulation alone cannot qualify a candidate. Continue chronological blind index21 separately.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-clip-skin-v1-freeze-20261127.json",
+  "freeze_sha256": "d61481d2a832155dacd96a21a8694e9a9030f86e17d95f5bc3f091ffcd67b56d",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/kinemiq-walk-material-v1/result.json",
+  "result_sha256": "37179ce3b0280861d53bf8a511025a27549e3843abd7ce4b991593325fa1b17e",
+  "helper_revision": "babe715d234ea57f19626853f70f0354e186082a",
+  "helper_sha256": "95142cbee55f00c16bc95b05d4a4a90c0ec453e80f03ee79bfeb24a3cb324913",
+  "source": {
+    "url": "https://github.com/Kinemiq/free-game-animations/releases/tag/v1.0",
+    "release": "v1.0",
+    "license": "CC0 1.0 per bundled README, Quaternius Universal Animation Library motion and supplied mannequin, cleaned/retargeted by KinemIQ"
+  },
+  "summary": {
+    "native_joint_parity": true,
+    "ticks": 40,
+    "pelvis_parity_m": 1.9590252056518195e-07,
+    "travel_m": 1.3564675562663269,
+    "max_speed_m_s": 1.6080231631037984,
+    "min_mesh_z_m": -0.018310146406292915,
+    "contact": {
+      "feet": {
+        "l": {
+          "vertices": 400,
+          "support_ticks": 28,
+          "continuous_intervals": 21,
+          "min_z_m": -0.017879124730825424,
+          "max_lowest_z_m": 0.12667258083820343
+        },
+        "r": {
+          "vertices": 400,
+          "support_ticks": 26,
+          "continuous_intervals": 18,
+          "min_z_m": -0.018310146406292915,
+          "max_lowest_z_m": 0.1276273876428604
+        }
+      },
+      "ticks": 40,
+      "supported_ticks": 40,
+      "continuous_intervals": 38,
+      "longest_unsupported_ticks": 0,
+      "longest_discontinuous_intervals": 1,
+      "passed": true
+    },
+    "passed": false
+  },
+  "verification": {
+    "bound_files": 19,
+    "focused_tests": 10,
+    "actual_adapter_smoke": 1,
+    "native_ticks": 40,
+    "attached_channels": 67,
+    "mesh_skin_and_binary_parity": true
+  },
+  "limits": "One authored clip, not measured capture, provider already retargeted library motion. No new retarget in our attachment. Source skin/root exactness is not proof of gait or physical stance. Original length1.3s, no loop concatenation attempted. Earlier smoke rejected tiny static scales; exact scaled FK implemented before freeze, real two-tick adapter smoke passed and10 focused tests passed. Existing 60Hz/root defaults retained. No training or real data. One short authored source, no independent gait review or full-clock settlement. No claim that matched joint layout guarantees independently measured source anatomy or that other clips fail.",
+  "bindings": {
+    "pipeline/passage/experiment/contact_stepping/output/kinemiq-native-v1/source.zip": "64ca5ab4a92c9da079c5e88ca509391b0a58a24ccf2a1307b16e2f0fc6b23ffc",
+    "pipeline/passage/experiment/contact_stepping/style_material_worker.py": "03834636c492ecb9af255fe2552fb13ee31c75fefc67b374c3647488133d8f08",
+    "pipeline/passage/experiment/contact_stepping/test_native_clip_skin.py": "a76d76c72cf0906965e797475066b5b691957344a823c8a322bb64c64dfd7c88",
+    "pipeline/passage/experiment/contact_stepping/style_landmark_audit.py": "6db933db88330c15015465733c00d17b1603f28711eb25c1893b25333817aa07",
+    "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "a161daba910c4b82c3086ea642767b2b424719b08ad020531042f810f04cb202",
+    "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+    "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+    "pipeline/passage/training/inspection_view_blender.py": "060b6ba6431799951417eaa7660daacd1d962e40952a5710867fefe48edd270b",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/contact_stepping/test_style_source_screen.py": "4f1d9ca82dfb017f82dd32e728aad7d103b26d7470c9a72c6e24c4b25eb154f4",
+    "pipeline/passage/experiment/contact_stepping/test_style_landmark_audit.py": "b176d8b200e9727d84633045937d7ca418141d581446b07d8c9454c6f5ba6c9e",
+    "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c",
+    "pipeline/passage/experiment/contact_stepping/native_clip_skin.py": "95142cbee55f00c16bc95b05d4a4a90c0ec453e80f03ee79bfeb24a3cb324913",
+    "pipeline/passage/benchmark/receipts/transfer-native-clip-skin-v1-freeze-20261127.json": "d61481d2a832155dacd96a21a8694e9a9030f86e17d95f5bc3f091ffcd67b56d",
+    "pipeline/passage/experiment/contact_stepping/output/kinemiq-walk-material-v1/result.json": "37179ce3b0280861d53bf8a511025a27549e3843abd7ce4b991593325fa1b17e",
+    "pipeline/passage/experiment/contact_stepping/output/kinemiq-walk-material-v1/motion.glb": "24413d093c5affdfd60706282bcfcace7a4aa6446f8d2ccc4513d1e7e2bacc45",
+    "pipeline/passage/experiment/contact_stepping/output/kinemiq-walk-material-v1/native.glb": "1b328ec0d8d25a37dc49154bb77d2236fc97d8f39e1498273863f0058daf5417",
+    "pipeline/passage/experiment/contact_stepping/output/kinemiq-walk-material-v1/spec.json": "42a49f19365375a67420b9698745c18540eae46f8cf5ca83d79fbb84cce644b5",
+    "pipeline/passage/experiment/contact_stepping/output/kinemiq-walk-material-v1/capture.npz": "bc877bd3e03ea79e9aa4045e7ab8cc22473f1f12c6bdab4fc51458fe287a4517"
+  }
+}

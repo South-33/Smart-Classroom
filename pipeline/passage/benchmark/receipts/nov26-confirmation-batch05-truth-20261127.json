@@ -1,0 +1,160 @@
+{
+  "kind": "passage_blind_confirmation_truth_batch",
+  "date": "2026-11-27",
+  "decision": "saved_and_verified_bounded_negative_interval",
+  "selection": "Chronological frozen Nov26 audit index12; source readiness and three geometry samples verified; two overlapping independent raw reviews; coordinator raw context checked before save; no predictions opened.",
+  "activity": {
+    "reported_passby_bounds": [
+      3591,
+      3636
+    ],
+    "deferred_context_bounds": [
+      3550,
+      3656
+    ],
+    "visible_by_frame": 3590,
+    "still_clipped_at_frame": 3640,
+    "clear_by_frame": 3645,
+    "promotion_exposure_seconds": 0
+  },
+  "limits": "Two independent reviewers report zero crossings and one tail pass-by of two pedestrians. Coordinator samples show activity earlier and later than the reported range; limited post-activity context; defer F3581..3656. F0 outside reported coverage. No claim of per-frame perception, confirmed attended day or promotion exposure. Source readiness point-in-time; original diagnostic manifest unchanged. Recorder elapsed and timestamp span differ; retain both. Context image group transport failed once, all four sheets then viewed individually. New read-only verifier used; no predictions or observation contents opened. Raw videos remain protected cache.",
+  "bindings": {
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_101918_a05edda8/camera_a.mp4": "62c37555442fd62d12f0159942232d336419cc04e87cef749ecde79e14ebac3c",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_101918_a05edda8/camera_b.mp4": "7299d5ba713b15e30c94f95f6f39b18e00645d72fd75925dc250d985cab126d8",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_101918_a05edda8/manifest.json": "6c0b651f86c5911a2a3900bb2aca52b661ef870f76c604adc681d89808190da7",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_101918_a05edda8/remote-sha256.txt": "cc3cf251e3ece7c33b5fe2fcf90ce599789c05c075bd38a672a5fdeefc5c6d63",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_101918_a05edda8/timing.jsonl": "a0ae8caa0a18b7f35dba6343315c7b9d61566e29446c39cf4d14a5fb2fc3516e",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/source-clock.json": "3910abbc4d2d603edcbbc4ed087abb8343deb66b2fe751f2a803c24f75c51ca2",
+    "pipeline/passage/benchmark/receipts/nov26-confirmation-geometry-preflight-20261127.json": "9e1326b893c4df24b017439b90504be27f5e1f7e3aef6d934c2470973973be47",
+    "pipeline/passage/benchmark/receipts/nov26-clock-confirmation-freeze-20261127.json": "2fbefa5fb8cea2a3ec845a0b1dc069db25011f8203293ed3a7d55ad6cec4c38f",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_101918_a05edda8.jpg": "6945c480e9bcf01f7a78b8d146f7076881f4d330b1c7f86050fcb9706c15f2fc",
+    "pipeline/passage/review/labels/passage_current_real_benchmark.json": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review-manifest.json": "9b65d2ab85b26182a25b885b9063243838a755b17989ba2f8624bcbb160e25c6",
+    "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_164736_5f0c831f/schema.json": "42ec4d2c0a62e0769d2b9f13d92312187cd75fe74f51551178500227c1f433e9",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/source.json": "b73436931cdf45b843f5f5f9b0f803feceeba565f93f8d827fb2c7d420251b14",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/manifest.json": "00a54313f3c091599012ee6a3ce96657699a2ae3bbddf56809ac15f797b6d090",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/F0-1877.mp4": "263d9cd34a9c4bacd0bedd5891c0ef4879aefcd513b748bc4a654a7562e2fccc",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-independent/20261126_101918_a05edda8-F0-1877/receipt.json": "983e558531f1aafc5310430f1f0d45690d908a2f0d37517626d111e16943464a",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-independent/20261126_101918_a05edda8-F0-1877/invocation.json": "815a9636bbb5b42fd9da7a6bdc23afeb775d884a51cee5ad5fe70a8b7f7a25a8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-independent/20261126_101918_a05edda8-F0-1877/events.ndjson": "d50de904c78362d262935c33fdfd4b97bb0cfbd9f6fae8857aee37a699e81659",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-independent/20261126_101918_a05edda8-F0-1877/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/F1778-3656.mp4": "cacb6a6cc9b0ed482cff7e64714ef51da8c3774e246b1f4812c636521e060f3c",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-independent/20261126_101918_a05edda8-F1778-3656/receipt.json": "516a425fe3e48a3bf64c9ece4a8c13a1bc62ffa4edfe64c5a4a36089fa615aa8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-independent/20261126_101918_a05edda8-F1778-3656/invocation.json": "4d2d475e7c972905faf8de54133e4f4b577410a8fda75c12c8b232150e479e94",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-independent/20261126_101918_a05edda8-F1778-3656/events.ndjson": "fe6c12a6267ffe9ec23963e5616b862b07515f517b113787d4158c7278bfe882",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-independent/20261126_101918_a05edda8-F1778-3656/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/boundary-context.json": "d8bb42e1694f6e7f19e0c8bf239965861bb174e201a0ce843c5072c8aeff21b4",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/end-context.png": "c60229d62248d73191c7483af0ee0162642452bd45e966802f9acbc4efe1f414",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/overlap-context.png": "c0a4512c9b767d556cce33c9855bec318ea17e6857fa7956de6f131146535b88",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/start-context.png": "68cd847bbc50099fb579f59d5751013e14eafdc1412bdbcfa44ee1a4f3f711e3",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-raw/tail-context.png": "4986ef8dcff95384c0fd36376f672e15bbd852edcacccfbd212164111e4bd787",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-batch05-save-decisions.json": "e962770724b0b7150f9df1a45c73ad52ce8c3c05940a2093f447ecbf1bc1fe31",
+    "pipeline/passage/review/labels/passage_nov26_confirmation_batch05_20261127.json": "f3891d5a061b2f7e0b42d399846af60841e36e5dd353a7aac2db48e37e4326a4",
+    "pipeline/passage/review/labels/passage_20261126_101918_a05edda8_blind.json": "17edf84192022024882582156231c859d171c62fb0bd878a513e73d1329f2d72",
+    "pipeline/passage/review/data/reviews/20261126_101918_a05edda8/frozen_truth.json": "17edf84192022024882582156231c859d171c62fb0bd878a513e73d1329f2d72",
+    "pipeline/passage/review/data/reviews/20261126_101918_a05edda8/review.json": "a1ce20a2232393efdef746d753dfa7c219f6e44762b08705fa92f80e3818a38e",
+    "pipeline/passage/review/data/reviews/20261126_101918_a05edda8/observations/camera_A.samples.jsonl.gz": "8c1959f2af8e2011eafd11a7d97faec929c674e7ee19f9e66648ffcc0a0dbe67",
+    "pipeline/passage/review/data/reviews/20261126_101918_a05edda8/observations/camera_B.samples.jsonl.gz": "d6336bd779b4063831ff3926699790aa0b0afaa6c4c501697339203cf5b50373",
+    "pipeline/passage/review/data/reviews/20261126_101918_a05edda8/observations/report.json": "7c4db1911773f246faf35b95ecc0dba9e8b86b4610a751956b336553666e5bc0",
+    "pipeline/passage/review/raw_negative_batch.py": "d969d90dc042814e66c79c5e2d8bd238111c9842fbd122b6769c77e70b4e00fc"
+  },
+  "manifest_path": "pipeline/passage/review/labels/passage_nov26_confirmation_batch05_20261127.json",
+  "manifest_sha256": "f3891d5a061b2f7e0b42d399846af60841e36e5dd353a7aac2db48e37e4326a4",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "session": "20261126_101918_a05edda8",
+  "source_frames": 3657,
+  "source_elapsed_seconds": 239.982593,
+  "source_timestamp_span_seconds": 244.299,
+  "source_cadence": {
+    "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+    "cameras": {
+      "A": {
+        "distinct_source_frames": 3657,
+        "max_source_gap_ms": 333.82600000000093,
+        "measured_fps": 15.234438274446012,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      },
+      "B": {
+        "distinct_source_frames": 3657,
+        "max_source_gap_ms": 299.96899999998277,
+        "measured_fps": 15.234438274446012,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      }
+    },
+    "elapsed_seconds": 239.982593,
+    "verified": true
+  },
+  "truth_path": "pipeline/passage/review/labels/passage_20261126_101918_a05edda8_blind.json",
+  "truth_sha256": "17edf84192022024882582156231c859d171c62fb0bd878a513e73d1329f2d72",
+  "observation_sha256": {
+    "camera_A.samples.jsonl.gz": "8c1959f2af8e2011eafd11a7d97faec929c674e7ee19f9e66648ffcc0a0dbe67",
+    "camera_B.samples.jsonl.gz": "d6336bd779b4063831ff3926699790aa0b0afaa6c4c501697339203cf5b50373",
+    "report.json": "7c4db1911773f246faf35b95ecc0dba9e8b86b4610a751956b336553666e5bc0"
+  },
+  "source_hashes": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 3657,
+      "sha256": "62c37555442fd62d12f0159942232d336419cc04e87cef749ecde79e14ebac3c"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 3657,
+      "sha256": "7299d5ba713b15e30c94f95f6f39b18e00645d72fd75925dc250d985cab126d8"
+    }
+  },
+  "intervals": [
+    {
+      "bounds": [
+        1,
+        3580
+      ],
+      "canonical_media_seconds": 238.66666666666666,
+      "endpoint_media_span_seconds": 238.6,
+      "recorded_timestamp_span_seconds": 238.974,
+      "max_timestamp_gap_ms": 184.0
+    }
+  ],
+  "deferred_bounds": [
+    [
+      0,
+      0
+    ],
+    [
+      3581,
+      3656
+    ]
+  ],
+  "review": {
+    "manifest_sha256": "00a54313f3c091599012ee6a3ce96657699a2ae3bbddf56809ac15f797b6d090",
+    "reported_ranges": [
+      [
+        1,
+        1876
+      ],
+      [
+        1779,
+        3654
+      ]
+    ],
+    "native_video_calls": [
+      1,
+      1
+    ],
+    "zero_forbidden_calls": true,
+    "reviewed_all_reported": true
+  },
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "confirmed_attended_days": 0,
+    "promotion_hard_negative_seconds": 0,
+    "labeled_media_seconds": 238.66666666666666,
+    "endpoint_media_span_seconds": 238.6,
+    "recorded_timestamp_span_seconds": 238.974
+  }
+}

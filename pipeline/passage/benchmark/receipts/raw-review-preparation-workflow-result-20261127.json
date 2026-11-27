@@ -1,0 +1,91 @@
+{
+  "kind": "passage_raw_review_preparation_workflow_trial",
+  "date": "2026-11-27",
+  "decision": "adopt_direct_lossless_size_bounded_raw_review_preparation",
+  "scope": "The already reserved Nov26 09:33:46 recording, same 2,079 paired source frames, original source hashes and source clock, no baseline or challenger predictions opened. Comparison is preparation workflow, not model accuracy or a controlled reviewer-latency benchmark.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/nov26-confirmation-batch01-review-preflight-20261127.json": "548ee742f8235282e825da9cbdc2de18a7a0c6874e1ab0c943fad46ba3a37571",
+    "pipeline/passage/review/raw_video.py": "ee000b5a7b9ffae81b1a2e4880681d64e3875d51566d84d19a6b15af4aedd193",
+    "pipeline/passage/review/test/test_raw_video.py": "db08d23d91a9837b1e2f064407ea5b13fb509644a9f29cebd66098cc5570a8e1",
+    "pipeline/passage/review/independent_video.py": "253eb27391dad544dfc52fba32e8c5e135000b6e45978e074281a4dd9c057e3e",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-binding.json": "436f0f5b35e4e4740cc4631d4b63c105a24db02f94e6c3e67572508d7fd12e83",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-review-manifest.json": "18ec91ec001e3824f22d253c13566284797b514fb3604f97d5839591d057e691",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium.mp4": "ad396f20256e6c4194a663281b8fcf9304a6a5f56ae8a3846315c6894e399af4",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-unannotated-review-manifest.json": "9b65d2ab85b26182a25b885b9063243838a755b17989ba2f8624bcbb160e25c6",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-raw-binding.json": "22211a51fdc176b69c859a0dfcb2417f0fe8e62c2beb88abff439e6794e510c0",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-direct-raw/source.json": "5cf01fddcf3f8995521dc3f64d7f615ec7833196c87a0cf70680ff8be4878111",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-direct-raw/source-clock.json": "211bf886042ba5aac2fac43b5361ebadaf90a680e994c7ca726a33a9b76b0c9e",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-direct-raw/manifest.json": "ae417cd4508550578e65642c9086264aa7cadf6d629553884e82fb833d38b513",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-direct-raw/F0-2078.mp4": "ad396f20256e6c4194a663281b8fcf9304a6a5f56ae8a3846315c6894e399af4",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-unannotated.mp4": "871ba715ea78f5cc461920e2b74b5cf0cf4c9702f67290853b8c0266fe24af68",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-part1-unannotated.mp4": "016174bc4ef99b5a454e054d1c6aa22f2cc6acfc53db247f7fcd396e0a5f3740",
+    "pipeline/passage/review/output/fresh-clock-20261127/20261126_093346_ef0ea45e-part2-unannotated.mp4": "348204db19e5455ba32d4225103c79629ba62f9dbdd156b6bc6233cfbecfd3c2",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-review/20261126_093346_ef0ea45e/receipt.json": "b39d62271b0f40b31d8205ca31408b018da6c23b9bd8f286c693b8012d5cfcd4",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-review/20261126_093346_ef0ea45e/invocation.json": "fcd0fd4a9048441302ddb8635e6967c10c398744a548285ae5a6116522d6cb01",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-review/20261126_093346_ef0ea45e/events.ndjson": "2d9409d8dc3352bc4cf30c1b55633a4c75c888e3ca20325326380f5489f9bcf8",
+    "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-review/20261126_093346_ef0ea45e/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "source_hashes": {
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_093346_ef0ea45e/camera_a.mp4": "ee5d15c622710420c7d99227d5d113dedea5e25af68f39790f82a04c1026e109",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_093346_ef0ea45e/camera_b.mp4": "1c97b3edce9b6cb5847545c657be4d6310e898496e9bdc560b4e15a6da400cca",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_093346_ef0ea45e/timing.jsonl": "965c36c22f1719d16afc9f14d73caf180210f7346b8c65c2d2370e0e71ff2f94",
+    "pipeline/passage/review/output/fresh-clock-20261127/raw/20261126_093346_ef0ea45e/manifest.json": "bd7026aad850fbe07cad60a04b8706c0bd27b440e42284a3360a257ae8152068"
+  },
+  "measurements": {
+    "previous_full_video_bytes": 117171225,
+    "previous_two_chunk_bytes": [
+      52642042,
+      49886288
+    ],
+    "previous_full_plus_chunks_bytes": 219699555,
+    "prepared_clip_count": 1,
+    "prepared_clip_bytes": 96754022,
+    "prepared_video_storage_reduction_fraction": 0.5596075649766337,
+    "raw_direct_preparation_seconds": 12.279652900004294,
+    "verified_cached_cli_seconds": 0.4019564,
+    "transcode_trial_seconds": 10.0842299,
+    "full_frame_pixel_parity": true,
+    "prior_source_clock_byte_parity": true,
+    "direct_and_reviewed_video_byte_parity": true,
+    "source_frames": 2079,
+    "review_file_limit_bytes": 100000000,
+    "review_wall_seconds": 227.11009999999078,
+    "native_video_calls": 1,
+    "verified_review_receipts": 1
+  },
+  "tests": {
+    "focused_command": "dev.ps1 test pipeline/passage/review/test/test_raw_video.py -q",
+    "focused_passed": 3,
+    "coverage": [
+      "real lossless encode and decode parity against independently read original pixels",
+      "overlap and exact extent",
+      "cache reuse without encoding",
+      "remote hash mismatch",
+      "automatic size fallback with simulated encoder sizes",
+      "missing remote inventory",
+      "blank line in real inventory"
+    ],
+    "full_review_command": "dev.ps1 test pipeline/passage/review -q",
+    "full_review_passed": 185,
+    "full_review_warnings": 4,
+    "full_review_seconds": 167.89
+  },
+  "review": {
+    "manifest_path": "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-review-manifest.json",
+    "receipt_path": "pipeline/passage/review/output/fresh-clock-20261127/improve-lossless-medium-review/20261126_093346_ef0ea45e/receipt.json",
+    "first_frame_observed": 1,
+    "last_frame_observed": 2075,
+    "reported_crossings": 0,
+    "reported_hard_negative_intervals": 5,
+    "reported_unclear_intervals": 0,
+    "canonical_save": false
+  },
+  "limitations": [
+    "Initial lint failure (unused test import) corrected. Initial real-source preparation rejected a blank line in remote hash output; parser corrected, fixture extended and real preparation rerun successfully.",
+    "Direct package and separately reviewed compressed file are byte-identical, but the reviewer ran under the separately bound trial manifest and original raw prompt. No claim that the new generated manifest itself was executed.",
+    "Original 117 MB raw lossless encode exceeded native reader limit. The medium lossless preset fits this example; longer or harder-to-compress sources may still split. Splitting fallback tested with simulated encoded sizes and real overlap/pixel parity; no end-to-end multi-clip reviewer benchmark here.",
+    "Native review took 227 seconds; do not claim reviewer latency or throughput improvement. The measured gain is preparation automation, avoided oversized run, fewer files/seams for this source and fast cache reuse.",
+    "Whole source timestamp span 138.931 s vs recorder elapsed 138.893864 s remains a separate qualification issue. Reviewer reported first/last F1/F2075. The initial boundary and internal offscreen motion still need coordinator adjudication from raw pixels; do not treat a reviewer receipt as canonical truth. No truth, negative exposure, attendance, model score or production configuration changed."
+  ],
+  "next_action": "Reuse the verified full raw review receipt, not the preliminary annotated labels or superseded chunk review plan. Inspect raw boundary context and ambiguous offscreen motion as needed, qualify bounded clocks, and save only supported heldout truth; continue chronological queue. Use raw_video for later source packages."
+}

@@ -1,0 +1,816 @@
+{
+  "kind": "passage_ambiguity_abstention_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_blanket_conflict_abstention",
+  "reason": "Observable same-clock fork/merge groups426 identify577/2775 positive links, including196/199 known wrong,311/2429 same,70/147 unknown. Incident237 raw rows include206/1267 canonical. Six-scene frozen branch reference8/0/0, remove conflict links4/4/4 with831 rows, remove incident rows3/5/5 with742 rows, privileged rejoin all remaining canonical rows4/4/4 with1061 rows. Anonymous and owned identical. Both positive close-crossing scenes fail even after privileged rejoin; both negatives zero FP. Counterflow link-only and rejoined arms preserve4/0/0. Reject blanket withholding; missing observations/readout sensitivity, not fragmentation alone, limit capacity.",
+  "next_action": "Preserve competing observations and test event-equivalent local alternatives without requiring a unique owner partition. Start with the deciding close-entry scenes and compare counterfactual event predictions from alternative branch choices using the frozen decoder and explicit null resources. No hard conflict removal or flow threshold sweep; distinguish timing shifts from count/direction errors before another fit. Canonical admission/cross-role ownership privileges remain; independent settled synthetic P065, physically and visibly qualified genuine turns and continuous occupied negatives still required before real transfer.",
+  "verification": {
+    "rows": 1319,
+    "canonical": 1267,
+    "edges": 2775,
+    "conflict_groups": 426,
+    "conflicting_links": 577,
+    "withheld_rows": 237,
+    "withheld_canonical": 206,
+    "all_credit": {
+      "same": 2429,
+      "wrong": 199,
+      "unknown": 147
+    },
+    "conflict_credit": {
+      "same": 311,
+      "wrong": 196,
+      "unknown": 70
+    },
+    "arms": {
+      "links": {
+        "retained": 831,
+        "anonymous": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        },
+        "owned": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        }
+      },
+      "rows": {
+        "retained": 742,
+        "anonymous": {
+          "tp": 3,
+          "fp": 5,
+          "fn": 5
+        },
+        "owned": {
+          "tp": 3,
+          "fp": 5,
+          "fn": 5
+        }
+      },
+      "rows_rejoined": {
+        "retained": 1061,
+        "anonymous": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        },
+        "owned": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        }
+      }
+    }
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-ambiguity-abstention-v1-freeze-20261126.json",
+  "freeze_sha256": "d8b6c92da3240bb543d659596c53d0e80baea5e5dc1c7b19a815df21884f2803",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/ambiguity-abstention-v1/result.json",
+  "result_sha256": "402c03ae23cf5853468a03b218d39d6abfb7b5be446bf98b33a37396785e8dd3",
+  "helper_revision": "c3fcf1449a8ad1425e50c8450ebfd774ea9077a5",
+  "helper_sha256": "87dbd5b525e67dbff5ed7580ce1f889bd9d7d9515b8b353c98026b159c3c29e4",
+  "scope": "Six consumed dense synthetic scenes; no new training or real footage.",
+  "raw_decision": "abstention_capacity_not_qualified",
+  "bound_files": 692,
+  "summary": {
+    "rows": 1319,
+    "canonical": 1267,
+    "edges": 2775,
+    "conflict_groups": 426,
+    "conflicting_links": 577,
+    "withheld_rows": 237,
+    "withheld_canonical": 206,
+    "all_credit": {
+      "same": 2429,
+      "wrong": 199,
+      "unknown": 147
+    },
+    "conflict_credit": {
+      "same": 311,
+      "wrong": 196,
+      "unknown": 70
+    },
+    "arms": {
+      "links": {
+        "retained": 831,
+        "anonymous": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        },
+        "owned": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        }
+      },
+      "rows": {
+        "retained": 742,
+        "anonymous": {
+          "tp": 3,
+          "fp": 5,
+          "fn": 5
+        },
+        "owned": {
+          "tp": 3,
+          "fp": 5,
+          "fn": 5
+        }
+      },
+      "rows_rejoined": {
+        "retained": 1061,
+        "anonymous": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        },
+        "owned": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "freeze_sha256": "d8b6c92da3240bb543d659596c53d0e80baea5e5dc1c7b19a815df21884f2803",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "rows": 278,
+      "canonical": 267,
+      "edges": 592,
+      "conflict_groups": 75,
+      "conflicting_links": 98,
+      "withheld_rows": 34,
+      "withheld_canonical": 28,
+      "all_credit": {
+        "same": 517,
+        "wrong": 37,
+        "unknown": 38
+      },
+      "conflict_credit": {
+        "same": 46,
+        "wrong": 37,
+        "unknown": 15
+      },
+      "reference": {
+        "retained": 170,
+        "events": [],
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "arms": {
+        "links": {
+          "retained": 158,
+          "events": [],
+          "anonymous": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "rows": {
+          "retained": 154,
+          "events": [],
+          "anonymous": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "rows_rejoined": {
+          "retained": 239,
+          "events": [],
+          "anonymous": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/ambiguity-abstention-v1/continuation-00-negative.json",
+      "sha256": "293f340f3c918325a5d770f9f260981b8a1611810146524b3c0ea9b6e5a86eb3"
+    },
+    {
+      "freeze_sha256": "d8b6c92da3240bb543d659596c53d0e80baea5e5dc1c7b19a815df21884f2803",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "rows": 348,
+      "canonical": 325,
+      "edges": 717,
+      "conflict_groups": 45,
+      "conflicting_links": 67,
+      "withheld_rows": 28,
+      "withheld_canonical": 17,
+      "all_credit": {
+        "same": 632,
+        "unknown": 84,
+        "wrong": 1
+      },
+      "conflict_credit": {
+        "unknown": 48,
+        "same": 18,
+        "wrong": 1
+      },
+      "reference": {
+        "retained": 234,
+        "events": [],
+        "anonymous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "arms": {
+        "links": {
+          "retained": 229,
+          "events": [],
+          "anonymous": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "rows": {
+          "retained": 211,
+          "events": [],
+          "anonymous": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "rows_rejoined": {
+          "retained": 308,
+          "events": [],
+          "anonymous": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/ambiguity-abstention-v1/continuation-02-negative.json",
+      "sha256": "450a97d68669b0a7e22525b2f5989a244778372a86ed727c9c68aae92792f738"
+    },
+    {
+      "freeze_sha256": "d8b6c92da3240bb543d659596c53d0e80baea5e5dc1c7b19a815df21884f2803",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "rows": 177,
+      "canonical": 172,
+      "edges": 390,
+      "conflict_groups": 106,
+      "conflicting_links": 147,
+      "withheld_rows": 67,
+      "withheld_canonical": 62,
+      "all_credit": {
+        "wrong": 59,
+        "same": 331
+      },
+      "conflict_credit": {
+        "wrong": 59,
+        "same": 88
+      },
+      "reference": {
+        "retained": 144,
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1062.5,
+            "actor_id": "first"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1187.5,
+            "actor_id": "second"
+          }
+        ],
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "arms": {
+        "links": {
+          "retained": 88,
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1750.0,
+              "actor_id": "first"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1937.5,
+              "actor_id": "second"
+            }
+          ],
+          "anonymous": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        },
+        "rows": {
+          "retained": 73,
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1812.5,
+              "actor_id": "first"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1687.5,
+              "actor_id": "second"
+            }
+          ],
+          "anonymous": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        },
+        "rows_rejoined": {
+          "retained": 110,
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1750.0,
+              "actor_id": "first"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1875.0,
+              "actor_id": "second"
+            }
+          ],
+          "anonymous": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/ambiguity-abstention-v1/continuation-00-positive.json",
+      "sha256": "d2b33d6aef332aa960fcc3774b88142a3abc7a08f9a62388a80c53c885854680"
+    },
+    {
+      "freeze_sha256": "d8b6c92da3240bb543d659596c53d0e80baea5e5dc1c7b19a815df21884f2803",
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "rows": 155,
+      "canonical": 154,
+      "edges": 292,
+      "conflict_groups": 8,
+      "conflicting_links": 15,
+      "withheld_rows": 14,
+      "withheld_canonical": 13,
+      "all_credit": {
+        "same": 285,
+        "unknown": 3,
+        "wrong": 4
+      },
+      "conflict_credit": {
+        "same": 8,
+        "wrong": 4,
+        "unknown": 3
+      },
+      "reference": {
+        "retained": 135,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1937.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ],
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "arms": {
+        "links": {
+          "retained": 132,
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1875.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1937.5,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "rows": {
+          "retained": 108,
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1500.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2312.5,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "rows_rejoined": {
+          "retained": 141,
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1812.5,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1937.5,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/ambiguity-abstention-v1/continuation-00-counterflow.json",
+      "sha256": "c095ba58365ecc09fed3401230d1e1bcb2b30e9ba2c0913f0c41907db20cacee"
+    },
+    {
+      "freeze_sha256": "d8b6c92da3240bb543d659596c53d0e80baea5e5dc1c7b19a815df21884f2803",
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "rows": 181,
+      "canonical": 177,
+      "edges": 430,
+      "conflict_groups": 162,
+      "conflicting_links": 204,
+      "withheld_rows": 70,
+      "withheld_canonical": 68,
+      "all_credit": {
+        "same": 328,
+        "wrong": 88,
+        "unknown": 14
+      },
+      "conflict_credit": {
+        "same": 112,
+        "wrong": 88,
+        "unknown": 4
+      },
+      "reference": {
+        "retained": 151,
+        "events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1312.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1062.5,
+            "actor_id": "first"
+          }
+        ],
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "arms": {
+        "links": {
+          "retained": 91,
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 2187.5,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2125.0,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        },
+        "rows": {
+          "retained": 73,
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 2562.5,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2500.0,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        },
+        "rows_rejoined": {
+          "retained": 109,
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 2250.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2375.0,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "owned": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/ambiguity-abstention-v1/continuation-02-positive.json",
+      "sha256": "7b5ca747365b57ce344b1bf77e138fe12d4d448a78b9fe1c40570a26f5d56dee"
+    },
+    {
+      "freeze_sha256": "d8b6c92da3240bb543d659596c53d0e80baea5e5dc1c7b19a815df21884f2803",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "rows": 180,
+      "canonical": 172,
+      "edges": 354,
+      "conflict_groups": 30,
+      "conflicting_links": 46,
+      "withheld_rows": 24,
+      "withheld_canonical": 18,
+      "all_credit": {
+        "same": 336,
+        "unknown": 8,
+        "wrong": 10
+      },
+      "conflict_credit": {
+        "same": 39,
+        "wrong": 7
+      },
+      "reference": {
+        "retained": 152,
+        "events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1812.5,
+            "actor_id": "second"
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 1937.5,
+            "actor_id": "first"
+          }
+        ],
+        "anonymous": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "owned": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "arms": {
+        "links": {
+          "retained": 133,
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1875.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1937.5,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "rows": {
+          "retained": 123,
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 2000.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2562.5,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1
+          },
+          "owned": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1
+          }
+        },
+        "rows_rejoined": {
+          "retained": 154,
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 2000.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2000.0,
+              "actor_id": "first"
+            }
+          ],
+          "anonymous": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "owned": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/ambiguity-abstention-v1/continuation-02-counterflow.json",
+      "sha256": "de3a79d26c6463b94df9735baca99d6dffe86c73256ee15e76013689df766641"
+    }
+  ],
+  "limits": "All replay arms privileged canonical admission and cross-role ownership; rejoined arm additionally oracle same-owner association across gaps. No anonymous solver or independent accuracy claim. Longest coverage not event-optimal. No new production changes."
+}

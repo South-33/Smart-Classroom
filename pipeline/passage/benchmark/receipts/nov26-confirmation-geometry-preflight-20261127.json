@@ -1,0 +1,612 @@
+{
+  "kind": "passage_nov26_confirmation_geometry_preflight",
+  "date": "2026-11-27",
+  "decision": "classroom_view_restored_midday_preserve_mixed_and_missing_coverage",
+  "scope": "All 28 frozen Nov26 periodic audit recordings. Source readiness verified; three paired sample positions per recording, coordinator reviewed all 84 positions in seven lossless montage sheets. No event scoring or activity-based selection.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/nov26-clock-confirmation-freeze-20261127.json",
+  "freeze_sha256": "2fbefa5fb8cea2a3ec845a0b1dc069db25011f8203293ed3a7d55ad6cec4c38f",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/nov26-clock-confirmation-freeze-20261127.json": "2fbefa5fb8cea2a3ec845a0b1dc069db25011f8203293ed3a7d55ad6cec4c38f",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-source-status.json": "9a1bc77a40b1df6e47eacd44be8311b51507d4fccc84ef2e30d5d3218867b869",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-clock-catalog.json": "9cb72fb2940a607d6fb302f68e4eb273a51f8ad887522fb9d447e264241e41fe",
+    "pipeline/passage/review/source_readiness.py": "c8b58c4672ae11063fa63e635cf25429996e6e06d61abf5b9245928771e2f523",
+    "jetson/deploy/jetson.ps1": "ae0a773c1e97fcd9301a8f7e36f29b78b1752f98ef6da678ffb791d2f105a0b4",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-geometry-0.json": "f3aa92606bfec9a27fdcc74d9c44817ecba96ce4ba421001e01caa426d86e2d1",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/samples.json": "f3aa92606bfec9a27fdcc74d9c44817ecba96ce4ba421001e01caa426d86e2d1",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_080431_d1452ad9.jpg": "88f6d2abab964fd1fd7e641c64ead5cc11fe0468b52a5476d6753401201788fd",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_081841_3a5bd1d0.jpg": "5a7c71acd467487cc55b3345226b5e5507e6f4d79ef7f4605befc724cbaa995f",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_083430_44c0afc7.jpg": "8b600aff133fb0e74449efad4bd5c19c5a2e2466e2f5c1ab825cf5e8e14ce3c7",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_084855_f56aea5d.jpg": "e7b1dca9d3d4e10a47dd347e850605b7de7471e6916482d116690787462d2015",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_090057_4f9ff2bc.jpg": "8dbd04458e148404c5a316c926b36eaad36eb608977771a00d745f7aff5b6e97",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_091203_0af6493a.jpg": "2db3917daf958e59ee5c1b281bf8d09102f1a768ab1ff14d26adca4c73eaefe9",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_093105_b16314d9.jpg": "c8807e542d758e85b638b2035c85f2f1fa5a9b7a3ded49584e3488dee7e5aa49",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_093336_212cc32a.jpg": "02e25ed6200bc27cf6995e37c1d0e9751971f28ef94bccb11713899f4b29888e",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_093346_ef0ea45e.jpg": "0d17c82faded6de02b01145eac9f9746c36e6f0dba7980c449ae955637322de0",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_094722_7ac58fef.jpg": "4e57f3ab5f77b36f1ed8f4921313786d8da138cd71fbe67958517eb3b23309bd",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_100408_0eca81dc.jpg": "ca71b98b45b828ef5280617394034c4509ed17dc87f51739521b172395e104d4",
+    "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_100812_e81e2b02.jpg": "5da6da939ca7dea7ef19ad9ded8339e5e97a0416db92638a8faadca5276bb7c8",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-geometry-12.json": "2f35d90cd1ed00c9f873a21460c5450ab2c98af6fea1417797cc035aa1e7059d",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/samples.json": "2f35d90cd1ed00c9f873a21460c5450ab2c98af6fea1417797cc035aa1e7059d",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_101918_a05edda8.jpg": "6945c480e9bcf01f7a78b8d146f7076881f4d330b1c7f86050fcb9706c15f2fc",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_102323_c96d02fd.jpg": "d37097a759f6f1086b1b651369380f41063e253409f31a4de763160ba5614702",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_103433_b239b52e.jpg": "805e762edc0db964bb536723208f19be41c4baf54a7fd0751608cefe66f68346",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_105104_12e9a770.jpg": "733ec0055081670f5cdc1d81294e99a8890f31cad551985acd1cfbc478c0d912",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_141136_0b3d4881.jpg": "4ea30167e03a991f89eb5397b6478fb3eaa9a3e8cec21c615286908142d5ea1f",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_142204_4df49319.jpg": "182d8b04548b9fe42d16cb03f3181653665462a25547f5df99135d4b309b9a28",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_143657_785796bc.jpg": "53279977dc765a18ace13529547adf6aa70995bf53fc701491eec7dbba76e4e4",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_145521_e38261aa.jpg": "980fcb7ee1a1f788f787b11970670d6567bd71c0638f852fca167cb9c2884c2e",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_150951_934c5458.jpg": "230c31f58e9d4a68820c116c390da785981dd7866c2a3705099358fd86d5bb1e",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_152414_be1c5a13.jpg": "93239488effc3ad742a6ad645c61c98e059f2760a2b6473d66c57a8dfc8158db",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_154015_c0b1d1d2.jpg": "90978ca936b096d41262e3d1c387900a41f9ed6ada14c9e521a21f99c9f27aa2",
+    "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_155142_0dab5006.jpg": "bb9143aa5c25f59ba5bd5f7e5b20a6f3867a03ac35892e087240aa7b279e64ee",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-geometry-24.json": "fa5f87bf6d2fe43837d8537209aa1794ed9046f788469a3494eb859606bc3285",
+    "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/samples.json": "fa5f87bf6d2fe43837d8537209aa1794ed9046f788469a3494eb859606bc3285",
+    "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/20261126_160931_0e52eb9e.jpg": "4517ac84cd05be5d1e087416faa20e25fb7ed3f4c669d09508f3f4e02380ff0e",
+    "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/20261126_162752_be8348b3.jpg": "b3a7b35e0e26f37df99680c792cbb96208047200f105b0653ade59edc7c5e52f",
+    "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/20261126_164547_868d748a.jpg": "6ee4284ba42bd413f25066d9814ceed616bd30fd1ff98e9e0721a06af411174d",
+    "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/20261126_165037_dff2536b.jpg": "dbc8d583f6281292d21f3f85698ec64657256525ce16f3308779d87df2c094f9",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-inspection-00.png": "b024238564d44c355201eea796d5a012728921c4c81f0b01d78ed306bc07f4ab",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-inspection-04.png": "83b1ba97763ad501cd1d0213fb30c28d49c2fd7757861e1e03cfa334fb86e20d",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-inspection-08.png": "53463db9c0c18b36f4ff0e2af4fc4e7fbc40817cc2208671d7e011e37b0a5f1d",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-inspection-12.png": "581d3a94d135be5f77fa779a31f501f12311d98d69f2db2863c300a7a76ddf84",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-inspection-16.png": "18b33c2da854abb2414696bf4663916aa935f8e352f5627cd04a7ab0778a186d",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-inspection-20.png": "624d4b84d228891d6da0580873866d6bd9b0a63407f784730dd8ced0171aa99f",
+    "pipeline/passage/review/output/fresh-clock-20261127/nov26-inspection-24.png": "69a5f83325eba55ccd504b9721b6b3689f4a2fd929540131af94f9c4c129d700"
+  },
+  "summary": {
+    "ready": 28,
+    "sampled": 28,
+    "paired_positions": 84,
+    "counts": {
+      "no_classroom_view_at_all_samples": 6,
+      "mixed_geometry": 1,
+      "classroom_present_camera_nearfield_obstruction": 1,
+      "classroom_present_at_all_samples": 20
+    },
+    "nominal_seconds": {
+      "no_classroom_view_at_all_samples": 1800.0012990000002,
+      "mixed_geometry": 148.537083,
+      "classroom_present_camera_nearfield_obstruction": 8.765068,
+      "classroom_present_at_all_samples": 4934.526449999999
+    },
+    "new_truth_crossings": 0,
+    "new_negative_minutes": 0,
+    "new_hard_negative_minutes": 0,
+    "new_attended_days": 0
+  },
+  "sessions": [
+    {
+      "session_id": "20261126_080431_d1452ad9",
+      "sample_frames": [
+        0,
+        2243,
+        4485
+      ],
+      "source_frames": 4487,
+      "inside_geometry": [
+        "absent",
+        "absent",
+        "absent"
+      ],
+      "state": "no_classroom_view_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_080431_d1452ad9.jpg",
+      "sheet_sha256": "88f6d2abab964fd1fd7e641c64ead5cc11fe0468b52a5476d6753401201788fd",
+      "manifest_sha256": "d4975afc6e74e8cc847bd65def9efd154f04e03d912a4b24b4e80ed5677c8009",
+      "next_action": "defer_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261126_081841_3a5bd1d0",
+      "sample_frames": [
+        0,
+        2241,
+        4480
+      ],
+      "source_frames": 4482,
+      "inside_geometry": [
+        "absent",
+        "absent",
+        "absent"
+      ],
+      "state": "no_classroom_view_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_081841_3a5bd1d0.jpg",
+      "sheet_sha256": "5a7c71acd467487cc55b3345226b5e5507e6f4d79ef7f4605befc724cbaa995f",
+      "manifest_sha256": "abb61fb4c4a86ad5531dea2c400fbf02e125ff789a5d0e672ea104dc82d79b93",
+      "next_action": "defer_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261126_083430_44c0afc7",
+      "sample_frames": [
+        0,
+        2241,
+        4481
+      ],
+      "source_frames": 4483,
+      "inside_geometry": [
+        "absent",
+        "absent",
+        "absent"
+      ],
+      "state": "no_classroom_view_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_083430_44c0afc7.jpg",
+      "sheet_sha256": "8b600aff133fb0e74449efad4bd5c19c5a2e2466e2f5c1ab825cf5e8e14ce3c7",
+      "manifest_sha256": "c3a4324d8fe9c6f33ca1b265ddb550d4d6150c7e3208a7ffefd8108259af5b68",
+      "next_action": "defer_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261126_084855_f56aea5d",
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "source_frames": 4484,
+      "inside_geometry": [
+        "absent",
+        "absent",
+        "absent"
+      ],
+      "state": "no_classroom_view_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_084855_f56aea5d.jpg",
+      "sheet_sha256": "e7b1dca9d3d4e10a47dd347e850605b7de7471e6916482d116690787462d2015",
+      "manifest_sha256": "c613ed0d152436c6a147435bcb1298fdad15810f69f822d02c39a987ee2d5f20",
+      "next_action": "defer_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261126_090057_4f9ff2bc",
+      "sample_frames": [
+        0,
+        2242,
+        4483
+      ],
+      "source_frames": 4485,
+      "inside_geometry": [
+        "absent",
+        "absent",
+        "absent"
+      ],
+      "state": "no_classroom_view_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_090057_4f9ff2bc.jpg",
+      "sheet_sha256": "8dbd04458e148404c5a316c926b36eaad36eb608977771a00d745f7aff5b6e97",
+      "manifest_sha256": "a61346fdfcaa4e850de769d2894bf90219c43d5c02394e660f065e39c91d3dd2",
+      "next_action": "defer_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261126_091203_0af6493a",
+      "sample_frames": [
+        0,
+        2241,
+        4481
+      ],
+      "source_frames": 4483,
+      "inside_geometry": [
+        "absent",
+        "absent",
+        "absent"
+      ],
+      "state": "no_classroom_view_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_091203_0af6493a.jpg",
+      "sheet_sha256": "2db3917daf958e59ee5c1b281bf8d09102f1a768ab1ff14d26adca4c73eaefe9",
+      "manifest_sha256": "c75756cd447c8596237f39c8967b97f4ad36b633fe7c36dd449d963df55d0fb1",
+      "next_action": "defer_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261126_093105_b16314d9",
+      "sample_frames": [
+        0,
+        1109,
+        2216
+      ],
+      "source_frames": 2218,
+      "inside_geometry": [
+        "absent",
+        "absent",
+        "classroom_partly_obscured"
+      ],
+      "state": "mixed_geometry",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_093105_b16314d9.jpg",
+      "sheet_sha256": "c8807e542d758e85b638b2035c85f2f1fa5a9b7a3ded49584e3488dee7e5aa49",
+      "manifest_sha256": "c85b8dae7eb743a7792536001e195f2e8563d7ebe724d76a1f0c620238fea4bc",
+      "next_action": "defer_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261126_093336_212cc32a",
+      "sample_frames": [
+        0,
+        63,
+        125
+      ],
+      "source_frames": 127,
+      "inside_geometry": [
+        "classroom_partly_obscured",
+        "classroom_partly_obscured",
+        "classroom_present"
+      ],
+      "state": "classroom_present_camera_nearfield_obstruction",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_093336_212cc32a.jpg",
+      "sheet_sha256": "02e25ed6200bc27cf6995e37c1d0e9751971f28ef94bccb11713899f4b29888e",
+      "manifest_sha256": "97c365b0f6706b746835dfc965aa4070d30568996225d03ab50cfaaa367c476e",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_093346_ef0ea45e",
+      "sample_frames": [
+        0,
+        1039,
+        2077
+      ],
+      "source_frames": 2079,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_093346_ef0ea45e.jpg",
+      "sheet_sha256": "0d17c82faded6de02b01145eac9f9746c36e6f0dba7980c449ae955637322de0",
+      "manifest_sha256": "bd7026aad850fbe07cad60a04b8706c0bd27b440e42284a3360a257ae8152068",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_094722_7ac58fef",
+      "sample_frames": [
+        0,
+        2243,
+        4484
+      ],
+      "source_frames": 4486,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_094722_7ac58fef.jpg",
+      "sheet_sha256": "4e57f3ab5f77b36f1ed8f4921313786d8da138cd71fbe67958517eb3b23309bd",
+      "manifest_sha256": "f75969cab54d2c6915c8f351e86e1a8ed820aa02726148d3c71cac99d8622cf8",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_100408_0eca81dc",
+      "sample_frames": [
+        0,
+        1814,
+        3627
+      ],
+      "source_frames": 3629,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_100408_0eca81dc.jpg",
+      "sheet_sha256": "ca71b98b45b828ef5280617394034c4509ed17dc87f51739521b172395e104d4",
+      "manifest_sha256": "ed6f94b371a5a933bd6967923377af6417719cad999a8e1869c10a0e35b996f9",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_100812_e81e2b02",
+      "sample_frames": [
+        0,
+        416,
+        830
+      ],
+      "source_frames": 832,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8f19ad9216e544fa9e7cbaf623ca0eb2/20261126_100812_e81e2b02.jpg",
+      "sheet_sha256": "5da6da939ca7dea7ef19ad9ded8339e5e97a0416db92638a8faadca5276bb7c8",
+      "manifest_sha256": "1780cf18f783f76042981414e49af03700bf44d4d0559e674b3b480d6fcc886c",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_101918_a05edda8",
+      "sample_frames": [
+        0,
+        1828,
+        3655
+      ],
+      "source_frames": 3657,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_101918_a05edda8.jpg",
+      "sheet_sha256": "6945c480e9bcf01f7a78b8d146f7076881f4d330b1c7f86050fcb9706c15f2fc",
+      "manifest_sha256": "6c0b651f86c5911a2a3900bb2aca52b661ef870f76c604adc681d89808190da7",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_102323_c96d02fd",
+      "sample_frames": [
+        0,
+        406,
+        811
+      ],
+      "source_frames": 813,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_102323_c96d02fd.jpg",
+      "sheet_sha256": "d37097a759f6f1086b1b651369380f41063e253409f31a4de763160ba5614702",
+      "manifest_sha256": "0bc2b76f57fdff693546be63ad6e4a8d68228f3e1abe33713e9ce4d33527b4be",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_103433_b239b52e",
+      "sample_frames": [
+        0,
+        2243,
+        4485
+      ],
+      "source_frames": 4487,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_103433_b239b52e.jpg",
+      "sheet_sha256": "805e762edc0db964bb536723208f19be41c4baf54a7fd0751608cefe66f68346",
+      "manifest_sha256": "f854b2413757f067a14c3e96333aaa14371200576593db6b53bac925c12c6bed",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_105104_12e9a770",
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "source_frames": 4484,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_105104_12e9a770.jpg",
+      "sheet_sha256": "733ec0055081670f5cdc1d81294e99a8890f31cad551985acd1cfbc478c0d912",
+      "manifest_sha256": "bd359010f245d8559e12e29748f1e8a1a5920d2a7a2fb4b299b7eb70f4f473b7",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_141136_0b3d4881",
+      "sample_frames": [
+        0,
+        2243,
+        4485
+      ],
+      "source_frames": 4487,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_141136_0b3d4881.jpg",
+      "sheet_sha256": "4ea30167e03a991f89eb5397b6478fb3eaa9a3e8cec21c615286908142d5ea1f",
+      "manifest_sha256": "3aa83b1a4ec7b657429693523fc8d8e88088036a11e56b95d691b2b362726c96",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_142204_4df49319",
+      "sample_frames": [
+        0,
+        2240,
+        4479
+      ],
+      "source_frames": 4481,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_142204_4df49319.jpg",
+      "sheet_sha256": "182d8b04548b9fe42d16cb03f3181653665462a25547f5df99135d4b309b9a28",
+      "manifest_sha256": "72cd00ca9d51ff361a7c2f0a88813c5de9a5fd679196aaed291bedf6aaf27fff",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_143657_785796bc",
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "source_frames": 4484,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_143657_785796bc.jpg",
+      "sheet_sha256": "53279977dc765a18ace13529547adf6aa70995bf53fc701491eec7dbba76e4e4",
+      "manifest_sha256": "2c6a0059c6c1bc1afec12de2aa9082ef9db7b4e6d4e12f501466ac447fc12bd4",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_145521_e38261aa",
+      "sample_frames": [
+        0,
+        2241,
+        4481
+      ],
+      "source_frames": 4483,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_145521_e38261aa.jpg",
+      "sheet_sha256": "980fcb7ee1a1f788f787b11970670d6567bd71c0638f852fca167cb9c2884c2e",
+      "manifest_sha256": "593b9035abcda79ff417b8aba71e8b02da49d713c9088781945f4324e5084895",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_150951_934c5458",
+      "sample_frames": [
+        0,
+        2243,
+        4484
+      ],
+      "source_frames": 4486,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_150951_934c5458.jpg",
+      "sheet_sha256": "230c31f58e9d4a68820c116c390da785981dd7866c2a3705099358fd86d5bb1e",
+      "manifest_sha256": "2e4dc19b0597eb2e87cbcfaacda1f5dd7de0e974e1f73b4fdb47fd8f7d06e261",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_152414_be1c5a13",
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "source_frames": 4484,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_152414_be1c5a13.jpg",
+      "sheet_sha256": "93239488effc3ad742a6ad645c61c98e059f2760a2b6473d66c57a8dfc8158db",
+      "manifest_sha256": "a40d589ff8806721895d4a03dd2f70ef75871d813d644ec9dc4145162dbea457",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_154015_c0b1d1d2",
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "source_frames": 4484,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_154015_c0b1d1d2.jpg",
+      "sheet_sha256": "90978ca936b096d41262e3d1c387900a41f9ed6ada14c9e521a21f99c9f27aa2",
+      "manifest_sha256": "959371e7eb37d5c5f8db99c0c03f7f8274af7b475895191eacf665f584f75344",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_155142_0dab5006",
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "source_frames": 4484,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/5945b93173e14a688c72d3f1b6a37e15/20261126_155142_0dab5006.jpg",
+      "sheet_sha256": "bb9143aa5c25f59ba5bd5f7e5b20a6f3867a03ac35892e087240aa7b279e64ee",
+      "manifest_sha256": "c908c34e4696c612598037413e4cffdfbdb3d6fe64e2c3ceb3b49e8784f0f111",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_160931_0e52eb9e",
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "source_frames": 4484,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/20261126_160931_0e52eb9e.jpg",
+      "sheet_sha256": "4517ac84cd05be5d1e087416faa20e25fb7ed3f4c669d09508f3f4e02380ff0e",
+      "manifest_sha256": "8954e2382a1a7b927330c2331d278864de5ffa5307549db0824633a9844fdb3d",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_162752_be8348b3",
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "source_frames": 4484,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/20261126_162752_be8348b3.jpg",
+      "sheet_sha256": "b3a7b35e0e26f37df99680c792cbb96208047200f105b0653ade59edc7c5e52f",
+      "manifest_sha256": "153b31c07e642fc10eb7a6f6d4a2bb6dda23dfcab447a1962ef1ba184a3bd3ba",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_164547_868d748a",
+      "sample_frames": [
+        0,
+        2150,
+        4299
+      ],
+      "source_frames": 4301,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/20261126_164547_868d748a.jpg",
+      "sheet_sha256": "6ee4284ba42bd413f25066d9814ceed616bd30fd1ff98e9e0721a06af411174d",
+      "manifest_sha256": "f6431968f2f306f1a49d3ce899a32187958b63eaa90e14ee91d96eb9bc79ebfb",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    },
+    {
+      "session_id": "20261126_165037_dff2536b",
+      "sample_frames": [
+        0,
+        76,
+        151
+      ],
+      "source_frames": 153,
+      "inside_geometry": [
+        "classroom_present",
+        "classroom_present",
+        "classroom_present"
+      ],
+      "state": "classroom_present_at_all_samples",
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/03f3533dd95545249bb8babd1622b3ab/20261126_165037_dff2536b.jpg",
+      "sheet_sha256": "dbc8d583f6281292d21f3f85698ec64657256525ce16f3308779d87df2c094f9",
+      "manifest_sha256": "99de88517357057975b31522385c08ed4634e09f791d592b23a51f089698bf19",
+      "next_action": "independent_full_visual_review_in_chronological_order"
+    }
+  ],
+  "limits": "Sparse geometry samples are not continuous truth, do not certify cadence or stable view. First six recordings have no classroom view at all sampled ticks, seventh contains view change; defer all seven without excluding from denominator. Eighth has camera-nearfield obstruction and classroom partly visible; independently review with explicit deferred spans. Later 20 show classroom view in all sampled ticks; afternoon outside overexposure visible; independent review still required. Earlier catalog emitted activity fields but all retained periodic audit captures selected without using them; reviewer sees only bound unannotated video and no catalog. No new real score or configuration change."
+}

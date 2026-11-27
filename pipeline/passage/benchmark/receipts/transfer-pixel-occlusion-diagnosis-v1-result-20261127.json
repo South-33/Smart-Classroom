@@ -1,0 +1,948 @@
+{
+  "kind": "passage_pixel_occlusion_diagnosis_v1_result",
+  "date": "2026-11-27",
+  "decision": "missing_slots_explain_all_observed_readout_changes_in_matched_pixel_intervention",
+  "reason": "Six consumed native16Hz scenes, 24 image interventions, 360 changed camera frames. All 12 clean batch replays match saved masks/boxes/confidence exactly; baseline privileged 8/0/0. Actual and retention-only emitted event lists identical in 24/24 arms. Inside band 177->145 raw rows (139 credited,6 unknown),154->122 original canonical slots; actual/retention7/1/1 vs complete deletion4/5/4. Of 32 lost canonical slots 13 fully covered,16 partial and3 unchanged visible (posthoc verified mapping). cont02 close missed second loses5 completely covered and2 partly visible slots; cont02 negative false entry actor loses7 completely covered slots, so better detector alone cannot restore that actor's original observations. Full inside opacity 0 new rows and4/5/4: four late same-direction entry predictions beyond500ms (not four wrong-direction events) and one spurious negative entry at4625ms. Outside band all44 original canonical slots retained; both outside interventions8/0/0, but both positive scenes have no outside detections in the fixed window. No general outside robustness claim. No fit or selection.",
+  "next_action": "Prioritize censor-aware temporal readout and finite event settlement, not mask-shape augmentation alone. The fully covered negative cannot be fixed by detection rescue; use explicit per-view observation availability distinct from physical noncrossing. Before fitting, qualify a training-only matched censor/retreat/true-return population and observable supervision that preserves crossing interval uncertainty; do not turn full dropout or same-side ambiguity into negative truth. For partially visible loss, separately test detector rescue only if a fixed visible-slot oracle can restore the deciding close crossing. Preserve counterflow and continuous occupied negatives. Independent settled synthetic P065 gain before frozen real.",
+  "verification": {
+    "focused_tests": 2,
+    "actual_adapter_smoke": 3,
+    "clean_batch_parity": 12,
+    "bound_files": 742,
+    "completed_scenes": 6,
+    "planned_scenes": 6,
+    "interventions": 24,
+    "changed_frames": 360,
+    "exact_actual_retention_event_lists": 24,
+    "preflight_correction": "Full-clip observation_index rejected a partial single-role window; added native-clock subset index and repeated three consumed structural smoke checks before commit/freeze; no score used."
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-pixel-occlusion-diagnosis-v1-freeze-20261127.json",
+  "freeze_sha256": "627fb0a7d4b325fdb47a82909127e8ab7588e74a167972e2bd995b31b2d64028",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/result.json",
+  "result_sha256": "5b1b7ffbb6cdf4124c784427c4603d9ce9b3b027f456f1df9e98ea6bbd05d4a7",
+  "helper_revision": "e38decf83277f02e0c859af5085729e4002d0793",
+  "helper_sha256": "aa8fea061cea360590e4dd2662aa5b1d33d68f796c7d727b5a473e566eba8619",
+  "scope": "Six consumed corrected native16Hz synthetic dense scenes, eight crossing truths and two moving negative controls; both roles independently, four image interventions per scene, no fresh real footage.",
+  "raw_decision": "pixel_occlusion_diagnostic_complete",
+  "summary": {
+    "inside:band": {
+      "counts": {
+        "changed_frames": 90,
+        "original_rows": 177,
+        "new_rows": 145,
+        "canonical_affected": 154,
+        "canonical_retained": 122,
+        "credited": 139,
+        "same_score_retention_actual": 6,
+        "same_events_retention_actual": 6,
+        "unknown": 6
+      },
+      "scores": {
+        "drop": {
+          "tp": 4,
+          "fp": 5,
+          "fn": 4
+        },
+        "retention": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 1
+        },
+        "actual": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 1
+        }
+      },
+      "visibility": {
+        "invisible_original": 87,
+        "invisible_original_credited": 0,
+        "unchanged_visible": 95,
+        "unchanged_visible_credited": 77,
+        "partially_covered": 67,
+        "partially_covered_credited": 48,
+        "fully_covered": 21,
+        "fully_covered_credited": 0
+      }
+    },
+    "inside:opaque": {
+      "counts": {
+        "changed_frames": 90,
+        "original_rows": 177,
+        "new_rows": 0,
+        "canonical_affected": 154,
+        "canonical_retained": 0,
+        "same_score_retention_actual": 6,
+        "same_events_retention_actual": 6
+      },
+      "scores": {
+        "drop": {
+          "tp": 4,
+          "fp": 5,
+          "fn": 4
+        },
+        "retention": {
+          "tp": 4,
+          "fp": 5,
+          "fn": 4
+        },
+        "actual": {
+          "tp": 4,
+          "fp": 5,
+          "fn": 4
+        }
+      },
+      "visibility": {
+        "invisible_original": 87,
+        "invisible_original_credited": 0,
+        "fully_covered": 183,
+        "fully_covered_credited": 0
+      }
+    },
+    "outside:band": {
+      "counts": {
+        "changed_frames": 90,
+        "original_rows": 44,
+        "new_rows": 44,
+        "canonical_affected": 44,
+        "canonical_retained": 44,
+        "credited": 44,
+        "same_score_retention_actual": 6,
+        "same_events_retention_actual": 6
+      },
+      "scores": {
+        "drop": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "retention": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "actual": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "visibility": {
+        "invisible_original": 221,
+        "invisible_original_credited": 0,
+        "unchanged_visible": 40,
+        "unchanged_visible_credited": 35,
+        "partially_covered": 9,
+        "partially_covered_credited": 9
+      }
+    },
+    "outside:opaque": {
+      "counts": {
+        "changed_frames": 90,
+        "original_rows": 44,
+        "new_rows": 0,
+        "canonical_affected": 44,
+        "canonical_retained": 0,
+        "same_score_retention_actual": 6,
+        "same_events_retention_actual": 6
+      },
+      "scores": {
+        "drop": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "retention": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "actual": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "visibility": {
+        "invisible_original": 221,
+        "invisible_original_credited": 0,
+        "fully_covered": 49,
+        "fully_covered_credited": 0
+      }
+    }
+  },
+  "posthoc_inside_canonical_visibility": {
+    "total": {
+      "unchanged_retained": 77,
+      "partial_lost": 16,
+      "partial_retained": 45,
+      "covered_lost": 13,
+      "unchanged_lost": 3
+    },
+    "cases": [
+      {
+        "key": [
+          "continuation-00",
+          "counterflow"
+        ],
+        "counts": {
+          "unchanged_retained": 16
+        },
+        "actors": {
+          "second": {
+            "unchanged_retained": 1
+          },
+          "passby": {
+            "unchanged_retained": 15
+          },
+          "first": {}
+        },
+        "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-00-counterflow.json",
+        "sha256": "928ba60d70087823656465dafcbf61649af6225d53c4081346de488d1de16d69"
+      },
+      {
+        "key": [
+          "continuation-00",
+          "negative"
+        ],
+        "counts": {
+          "unchanged_retained": 13,
+          "partial_lost": 10,
+          "partial_retained": 3
+        },
+        "actors": {
+          "first": {
+            "unchanged_retained": 13
+          },
+          "second": {
+            "partial_lost": 10,
+            "partial_retained": 3
+          },
+          "passby": {}
+        },
+        "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-00-negative.json",
+        "sha256": "f8cb08fead1e2e0873fb9e7f66483055bd273230e75a3d2fd85ab8acea0ec80b"
+      },
+      {
+        "key": [
+          "continuation-00",
+          "positive"
+        ],
+        "counts": {
+          "unchanged_retained": 20,
+          "partial_retained": 17,
+          "partial_lost": 1,
+          "covered_lost": 1
+        },
+        "actors": {
+          "passby": {
+            "unchanged_retained": 9
+          },
+          "first": {
+            "unchanged_retained": 11,
+            "partial_retained": 4
+          },
+          "second": {
+            "partial_retained": 13,
+            "partial_lost": 1,
+            "covered_lost": 1
+          }
+        },
+        "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-00-positive.json",
+        "sha256": "d7b0b0f3851829977cca248955aa5762df1b3371455e32df50faaeef7c19943c"
+      },
+      {
+        "key": [
+          "continuation-02",
+          "counterflow"
+        ],
+        "counts": {
+          "unchanged_retained": 22
+        },
+        "actors": {
+          "second": {
+            "unchanged_retained": 2
+          },
+          "passby": {
+            "unchanged_retained": 14
+          },
+          "first": {
+            "unchanged_retained": 6
+          }
+        },
+        "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-02-counterflow.json",
+        "sha256": "fb3aab898ed4ef32cc7a7026b6ad13edb86d78843585da4771701878a29aa512"
+      },
+      {
+        "key": [
+          "continuation-02",
+          "negative"
+        ],
+        "counts": {
+          "covered_lost": 7,
+          "partial_retained": 11
+        },
+        "actors": {
+          "second": {
+            "covered_lost": 7
+          },
+          "first": {
+            "partial_retained": 11
+          },
+          "passby": {}
+        },
+        "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-02-negative.json",
+        "sha256": "d5169d79762382fb08ad4fd7afff127360e042031c22d17317c9f408e3f04002"
+      },
+      {
+        "key": [
+          "continuation-02",
+          "positive"
+        ],
+        "counts": {
+          "unchanged_lost": 3,
+          "unchanged_retained": 6,
+          "partial_retained": 14,
+          "partial_lost": 5,
+          "covered_lost": 5
+        },
+        "actors": {
+          "passby": {
+            "unchanged_lost": 3
+          },
+          "second": {
+            "unchanged_retained": 1,
+            "partial_retained": 7,
+            "partial_lost": 2,
+            "covered_lost": 5
+          },
+          "first": {
+            "unchanged_retained": 5,
+            "partial_retained": 7,
+            "partial_lost": 3
+          }
+        },
+        "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-02-positive.json",
+        "sha256": "3493abc8c63b7ca8a066815e0f3234dabb0f3b8f144a4d26d6621c3ae7abdb0e"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-00-counterflow.json",
+      "sha256": "928ba60d70087823656465dafcbf61649af6225d53c4081346de488d1de16d69",
+      "truth_count": 2,
+      "arms": {
+        "inside:band": {
+          "original_rows": 16,
+          "new_rows": 16,
+          "credit_counts": {
+            "credited": 16
+          },
+          "canonical_affected": 16,
+          "canonical_retained": 16,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "inside:opaque": {
+          "original_rows": 16,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 16,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:band": {
+          "original_rows": 10,
+          "new_rows": 10,
+          "credit_counts": {
+            "credited": 10
+          },
+          "canonical_affected": 10,
+          "canonical_retained": 10,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:opaque": {
+          "original_rows": 10,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 10,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-00-negative.json",
+      "sha256": "f8cb08fead1e2e0873fb9e7f66483055bd273230e75a3d2fd85ab8acea0ec80b",
+      "truth_count": 0,
+      "arms": {
+        "inside:band": {
+          "original_rows": 28,
+          "new_rows": 18,
+          "credit_counts": {
+            "credited": 16,
+            "unknown": 2
+          },
+          "canonical_affected": 26,
+          "canonical_retained": 16,
+          "drop": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "inside:opaque": {
+          "original_rows": 28,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 26,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:band": {
+          "original_rows": 0,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 0,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:opaque": {
+          "original_rows": 0,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 0,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-00-positive.json",
+      "sha256": "d7b0b0f3851829977cca248955aa5762df1b3371455e32df50faaeef7c19943c",
+      "truth_count": 2,
+      "arms": {
+        "inside:band": {
+          "original_rows": 42,
+          "new_rows": 40,
+          "credit_counts": {
+            "credited": 40
+          },
+          "canonical_affected": 39,
+          "canonical_retained": 37,
+          "drop": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "inside:opaque": {
+          "original_rows": 42,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 39,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        },
+        "outside:band": {
+          "original_rows": 0,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 0,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:opaque": {
+          "original_rows": 0,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 0,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-02-counterflow.json",
+      "sha256": "fb3aab898ed4ef32cc7a7026b6ad13edb86d78843585da4771701878a29aa512",
+      "truth_count": 2,
+      "arms": {
+        "inside:band": {
+          "original_rows": 29,
+          "new_rows": 29,
+          "credit_counts": {
+            "credited": 28,
+            "unknown": 1
+          },
+          "canonical_affected": 22,
+          "canonical_retained": 22,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "inside:opaque": {
+          "original_rows": 29,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 22,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:band": {
+          "original_rows": 19,
+          "new_rows": 19,
+          "credit_counts": {
+            "credited": 19
+          },
+          "canonical_affected": 19,
+          "canonical_retained": 19,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:opaque": {
+          "original_rows": 19,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 19,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-02-negative.json",
+      "sha256": "d5169d79762382fb08ad4fd7afff127360e042031c22d17317c9f408e3f04002",
+      "truth_count": 0,
+      "arms": {
+        "inside:band": {
+          "original_rows": 28,
+          "new_rows": 18,
+          "credit_counts": {
+            "credited": 18
+          },
+          "canonical_affected": 18,
+          "canonical_retained": 11,
+          "drop": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "inside:opaque": {
+          "original_rows": 28,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 18,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "outside:band": {
+          "original_rows": 15,
+          "new_rows": 15,
+          "credit_counts": {
+            "credited": 15
+          },
+          "canonical_affected": 15,
+          "canonical_retained": 15,
+          "drop": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:opaque": {
+          "original_rows": 15,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 15,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-occlusion-diagnosis-v1/continuation-02-positive.json",
+      "sha256": "3493abc8c63b7ca8a066815e0f3234dabb0f3b8f144a4d26d6621c3ae7abdb0e",
+      "truth_count": 2,
+      "arms": {
+        "inside:band": {
+          "original_rows": 34,
+          "new_rows": 24,
+          "credit_counts": {
+            "credited": 21,
+            "unknown": 3
+          },
+          "canonical_affected": 33,
+          "canonical_retained": 20,
+          "drop": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "retention": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "actual": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "inside:opaque": {
+          "original_rows": 34,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 33,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "retention": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          },
+          "actual": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 2
+          }
+        },
+        "outside:band": {
+          "original_rows": 0,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 0,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outside:opaque": {
+          "original_rows": 0,
+          "new_rows": 0,
+          "credit_counts": {},
+          "canonical_affected": 0,
+          "canonical_retained": 0,
+          "drop": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "retention": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "actual": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    }
+  ],
+  "limits": "Opaque image-plane compositing, not physically rendered lens/hand optics or natural body/gait occlusion; prior motion source limitations remain. Partial clipping is fixed globally and may miss actors. Retention-only oracle isolates changed features at previously credited slots; newly visible slots, duplicate and unknown observations not sent to readout, no anonymous event claim. No real accuracy score, no independent settled comparison, genuine rapid returns and continuous occupied negatives still required."
+}

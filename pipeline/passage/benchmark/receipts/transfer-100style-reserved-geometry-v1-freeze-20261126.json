@@ -1,0 +1,84 @@
+{
+  "kind": "passage_100style_reserved_geometry_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/style_source_screen.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/geometry-result.json",
+  "metadata": "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/metadata.jsonl",
+  "takes": {
+    "HandsInPockets_FW": {
+      "engine": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_FW-engine.glb",
+      "skeleton": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_FW-skeleton.glb"
+    },
+    "HandsInPockets_TR1": {
+      "engine": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_TR1-engine.glb",
+      "skeleton": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_TR1-skeleton.glb"
+    },
+    "HandsInPockets_ID": {
+      "engine": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_ID-engine.glb",
+      "skeleton": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_ID-skeleton.glb"
+    }
+  },
+  "return_takes": [
+    "HandsInPockets_TR1",
+    "HandsInPockets_FW"
+  ],
+  "walk_take": "HandsInPockets_FW",
+  "idle_take": "HandsInPockets_ID",
+  "scope": "Reserved HandsInPockets three takes, fixed revision, first geometry inspection. No refit, substitute take or contact selection. Require both return controls for subsequent five-crop material replay.",
+  "target": "Potentially address reviewed 17 duplicate/wrong-direction FP and 12 close-crossing FN; recoverable count unknown. Competing explanation: realistic-looking retarget still distorts contact and installed-view observability, or native motion lacks matched physical coverage. Reject incomplete source before mesh work.",
+  "method": "Use all delivered native samples of three Neutral takes, exact common clocks and metadata lengths; estimate one constant root scale from FW, check TR1 independently and all three at shared scale with per-take constant offset. Source Hips rotation horizontal heading. Use nominal 60Hz for geometry and record exact clock duration and drift, no playback warp. Fixed 24 yaw angles, three-second complete crops at every native local longitudinal minimum with endpoints at least .55m above minimum; first passing by center then yaw, TR1 before FW. Walk crops every .5s, disjoint first qualifying pair, rigid lane placements at fixed .25s gap and simultaneous counterflow; first 601 idle ticks. No source substitution or extra search after scoring.",
+  "gate": "Clock equal source/engine and <=4ms from native nominal 60Hz; source/engine constant retarget scales .8 to 1.2, active-take scale spread <=.01, all max root errors <=.01m. Matched 25/45cm returns and 10cm retreat counts 2/2/0, center wall clearance >=.20m, first return gap <=1.3s, transverse difference >=.25m and native heading change >=120deg. Two nonoverlapping walk crops, speed .65-1.2m/s, lateral excursion <=.35m, close and counterflow with each one correctly directed event, wall >=.20m, swept pair >=.4m. Idle first 601 ticks excursion <=.20m. All four component gates required before contact/mesh. If any fail, stop and diagnose rather than retarget or fit.",
+  "limits": "Only center paths and skeletal heading, not body clearance, measured contact, gait, native foot support, camera visibility or model performance. Same source dataset may have same performer. Idle duration is a 10s source proxy, not continuous installed-view occupancy or false-positive qualification. Native root fit can fail because extracted root is a different landmark; such failure is not proof of motion impossibility. No real labels or predictions. No production change. This is same-family reserved source validation, not independent performer. Material representation already fixed by bound Neutral result.",
+  "source": {
+    "dataset": "The 100STYLE Dataset - Ian Mason",
+    "official": "https://www.ianxmason.com/100style/",
+    "archive": "https://zenodo.org/records/8127870",
+    "paper": "https://arxiv.org/abs/2201.04439",
+    "license": "CC BY 4.0; character Quaternius Universal Base Characters CC0 1.0",
+    "repack": "https://huggingface.co/datasets/codepawl/100style-glb",
+    "revision": "964ff0f96f1aeb87aa4256d19b2fe1bfd6497583",
+    "reserved": [
+      "HandsInPockets_FW",
+      "HandsInPockets_TR1",
+      "HandsInPockets_ID"
+    ]
+  },
+  "bindings": {
+    "helper_sha256": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/README.md": "4de8ebb58cec0bab5fa0e4fa718902e07db67f6e7cdc7ede6660b18dec25d770",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/LICENSES.md": "ce35ac896e438cc98d97292bac7ded5ed6b1322e59d27d503cd688f5cb29ec78",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/metadata.jsonl": "e636a9291d9ec133e271a046e6704a573c0f35e7e89235241c878e309e54e0ef",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-engine.glb": "d81126f5b46b2e66b579aa3dd624bb5e4e3da579925b16403d380cd3b8129721",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_FW-skeleton.glb": "2b224973d59f6a9df456c4722cba238db26837e6d66b1ab6e95f906355ffdd81",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-engine.glb": "4e5bcfa68146f035109b3f5e25ffe21c9db97ceb7d9d097cf943be07935f6cac",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_TR1-skeleton.glb": "04d47069830e9c8d3414f2ed86cd23c79d438faabb6831e3e51bd8cd6e8a8e10",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_ID-engine.glb": "976a02874101bf8d40c031898a84bc612e2ab6365736512c7506914744e644b3",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/Neutral_ID-skeleton.glb": "d9e1f51f4e8f9ca471d018005eb8144abaf0439402b4a3e1fcd92f75415828fe",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/benchmark/receipts/physical-source-frontier-workflow-20261126.json": "0c90b1781d0635f167b0995a7a126db4a1aae8a94dd7cde6499206fdbf90f73a",
+      "pipeline/passage/benchmark/receipts/transfer-raw-local-formation-v1-result-20261126.json": "7799d9a1b40598f97359d62dcb7ae601780234cda0f0220168eb5cbf5792dacb",
+      "pipeline/passage/benchmark/receipts/transfer-100style-source-v1-freeze-20261126.json": "8dbe59a34367f194278d0ae86297230252b879cdb2151768edb94ff2078882b8",
+      "pipeline/passage/experiment/contact_stepping/output/100style-source-v1/result.json": "361227591640857cd425324a9985cb37958c7453ffac42f45303fb0eac6b2f1d",
+      "pipeline/passage/experiment/contact_stepping/test_style_source_screen.py": "4f1d9ca82dfb017f82dd32e728aad7d103b26d7470c9a72c6e24c4b25eb154f4",
+      "pipeline/passage/benchmark/receipts/transfer-100style-source-v2-freeze-20261126.json": "e980ea3a50692a5d68620c6e5da8745e5caec93f90227f74d240590fe2b5ec1a",
+      "pipeline/passage/benchmark/receipts/transfer-100style-euclidean-support-v1-result-20261126.json": "cb676a703cb8112bd639bb799937013bee704a5d89fa3d29893b59da38047c12",
+      "pipeline/passage/experiment/contact_stepping/output/100style-euclidean-support-v1/result.json": "f119bc74ad22554918ff3f8f323d6c5f3221b4349c3b045687a719ce19bede44",
+      "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/acquisition-plan.json": "8455adbea7d29d4df5f5d9f559ae99ff1f224215312f38059b1138005a517504",
+      "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_FW-engine.glb": "a370b50f74371a82d2896296b21405da80f4bb65a59c52e272b94acf776bc194",
+      "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_FW-skeleton.glb": "e90ab9cd44190dac7ca5e0638cd303225f95841600c3477bc1f0888431190340",
+      "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_TR1-engine.glb": "1de6ee0365e876bbcdd13993ca4f89d17812627279f501bb8de9d5fd5eaf2978",
+      "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_TR1-skeleton.glb": "b1e976e52353c16d85d0f9c11fa2d43e4b2c7773e142a7bfacf5cc962f03c977",
+      "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_ID-engine.glb": "62c130b82157411bfe32c55643e13f696e3590e240d8d980d660b77a56b93825",
+      "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/HandsInPockets_ID-skeleton.glb": "8b75ca748dd8df76a433225775f3661a60e2d80e912a4e7f11e0bc3432809834"
+    }
+  },
+  "revision": "bf3f9a537b60acd61726d274410885b8114b9656"
+}

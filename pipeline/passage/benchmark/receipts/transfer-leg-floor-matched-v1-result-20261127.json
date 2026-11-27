@@ -1,0 +1,610 @@
+{
+  "kind": "passage_leg_floor_matched_v1_result",
+  "date": "2026-11-27",
+  "decision": "advance_oblique_00_matched_family_to_visual_qualification",
+  "reason": "All six additional actors on mixed/counterflow/negative pass unchanged material and correction gates at native16Hz,444 actor ticks. Together with qualified positive, full matched family8 actors592 supported ticks, worst floor near -5.000124mm, min continuity68/73; five planned crossing truths on full clocks. Same-pass original measurement on new arms, no historical reference claim. No gait or perception qualification yet.",
+  "next_action": "Reuse exact correction hook in inspection-only full-body and installed optics, check actual corrected mesh hashes before rendering. Independently review gait, wall/body intersections, crossing and pass-by visibility before scoring unchanged P065. No new layouts until this family establishes source utility; no fit on consumed sources.",
+  "prior_positive": "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-result-20261127.json",
+  "cases": [
+    {
+      "arm": "mixed",
+      "freeze_path": "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-mixed-v1-freeze-20261127.json",
+      "freeze_sha256": "54146cac849aa2707c32d8e961bc63c4a7dac8d884d244b675340868c30a3bd4",
+      "result_path": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/result.json",
+      "result_sha256": "1cee491df0f586ad04c96c744459c3c5cfa525e05baf7ccea3bb5030a2a2127f",
+      "actors": [
+        {
+          "baseline": {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/baseline-00.npz",
+            "capture_sha256": "432750379812568970326a41999636938d1fb5ecba7433af8ab28d8cffa9e832",
+            "root_error_m": 1.2072552587000315e-07,
+            "min_mesh_z_m": -0.021429691463708878,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 51,
+                  "continuous_intervals": 41,
+                  "min_z_m": -0.021429691463708878,
+                  "max_lowest_z_m": 0.0769694373011589
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 50,
+                  "continuous_intervals": 38,
+                  "min_z_m": -0.021239081397652626,
+                  "max_lowest_z_m": 0.07700558006763458
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 73,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 0,
+              "passed": true
+            },
+            "passed": false
+          },
+          "historical_baseline_verified": false,
+          "material": {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/actor-00.npz",
+            "capture_sha256": "52c6832aaf13b605d85c198898f760671295c62d72c113bed3fb945485881186",
+            "root_error_m": 1.2072552587000315e-07,
+            "min_mesh_z_m": -0.005000074859708548,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 51,
+                  "continuous_intervals": 38,
+                  "min_z_m": -0.005000074859708548,
+                  "max_lowest_z_m": 0.0769694373011589
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 50,
+                  "continuous_intervals": 35,
+                  "min_z_m": -0.005000062752515078,
+                  "max_lowest_z_m": 0.07700558006763458
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 73,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 0,
+              "passed": true
+            },
+            "passed": true
+          },
+          "correction": {
+            "reachable": true,
+            "max_root_delta_m": 0.0,
+            "max_ankle_delta_m": 0.016429781916460277,
+            "max_knee_delta_m": 0.01759313232431414,
+            "max_ankle_correction_speed_m_s": 0.21022534370422363,
+            "max_segment_rotation_deg": 4.19269155833164,
+            "max_length_error_m": 1.8590448092048462e-07,
+            "max_target_error_m": 4.995779578161303e-07,
+            "max_hip_error_m": 2.4027400458748785e-07,
+            "max_knee_flexion_deg": 87.6377952404076,
+            "min_ankle_separation_m": 0.2255052106705995,
+            "passed": true
+          },
+          "passed": true
+        },
+        {
+          "baseline": {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/baseline-01.npz",
+            "capture_sha256": "13d8a0184a57ebfe14b5c86313186fa11c48383c43555f1b8f90d4b97ff049f6",
+            "root_error_m": 2.870939867748757e-07,
+            "min_mesh_z_m": -0.025639772415161133,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 55,
+                  "continuous_intervals": 44,
+                  "min_z_m": -0.025639772415161133,
+                  "max_lowest_z_m": 0.09358606487512589
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 49,
+                  "continuous_intervals": 37,
+                  "min_z_m": -0.024876242503523827,
+                  "max_lowest_z_m": 0.09433425962924957
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 71,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": false
+          },
+          "historical_baseline_verified": false,
+          "material": {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/actor-01.npz",
+            "capture_sha256": "1ee53d0ce6380960efe0d55252da726e4493fe4b28f57cd78e80f4aa8d2536bd",
+            "root_error_m": 2.870939867748757e-07,
+            "min_mesh_z_m": -0.005000075325369835,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 55,
+                  "continuous_intervals": 41,
+                  "min_z_m": -0.005000075325369835,
+                  "max_lowest_z_m": 0.09358606487512589
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 49,
+                  "continuous_intervals": 35,
+                  "min_z_m": -0.004999988712370396,
+                  "max_lowest_z_m": 0.09433425962924957
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 71,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": true
+          },
+          "correction": {
+            "reachable": true,
+            "max_root_delta_m": 0.0,
+            "max_ankle_delta_m": 0.02063980698860917,
+            "max_knee_delta_m": 0.02298527463186924,
+            "max_ankle_correction_speed_m_s": 0.30212283142287355,
+            "max_segment_rotation_deg": 4.379403317030401,
+            "max_length_error_m": 2.400439414462774e-07,
+            "max_target_error_m": 4.3622497225715063e-07,
+            "max_hip_error_m": 2.1490760299348766e-07,
+            "max_knee_flexion_deg": 87.99910541731211,
+            "min_ankle_separation_m": 0.278245600082215,
+            "passed": true
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "arm": "counterflow",
+      "freeze_path": "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-counterflow-v1-freeze-20261127.json",
+      "freeze_sha256": "7ceb04375d5d1b24c4fc794cac8b7ca5b635d2593a2f49a00d96ffc4513e8f56",
+      "result_path": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/result.json",
+      "result_sha256": "da520866a66566d8e764c52cfcba6d53dc31930293b05636b6c43d22a7d348c4",
+      "actors": [
+        {
+          "baseline": {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/baseline-00.npz",
+            "capture_sha256": "8e778ed45422f8a5771bd5e8cd9b950ed269c61586c2e7eb519969d54f10148f",
+            "root_error_m": 1.2072552587000315e-07,
+            "min_mesh_z_m": -0.021429691463708878,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 51,
+                  "continuous_intervals": 41,
+                  "min_z_m": -0.021429691463708878,
+                  "max_lowest_z_m": 0.0769694373011589
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 50,
+                  "continuous_intervals": 38,
+                  "min_z_m": -0.021239081397652626,
+                  "max_lowest_z_m": 0.07700558006763458
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 73,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 0,
+              "passed": true
+            },
+            "passed": false
+          },
+          "historical_baseline_verified": false,
+          "material": {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/actor-00.npz",
+            "capture_sha256": "aaffe6cdc71d3d89006599ec7859237104079e78edc35331b2e22ad5d6331c9e",
+            "root_error_m": 1.2072552587000315e-07,
+            "min_mesh_z_m": -0.005000074859708548,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 51,
+                  "continuous_intervals": 38,
+                  "min_z_m": -0.005000074859708548,
+                  "max_lowest_z_m": 0.0769694373011589
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 50,
+                  "continuous_intervals": 35,
+                  "min_z_m": -0.005000062752515078,
+                  "max_lowest_z_m": 0.07700558006763458
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 73,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 0,
+              "passed": true
+            },
+            "passed": true
+          },
+          "correction": {
+            "reachable": true,
+            "max_root_delta_m": 0.0,
+            "max_ankle_delta_m": 0.016429781916460277,
+            "max_knee_delta_m": 0.01759313232431414,
+            "max_ankle_correction_speed_m_s": 0.21022534370422363,
+            "max_segment_rotation_deg": 4.19269155833164,
+            "max_length_error_m": 1.8590448092048462e-07,
+            "max_target_error_m": 4.995779578161303e-07,
+            "max_hip_error_m": 2.4027400458748785e-07,
+            "max_knee_flexion_deg": 87.6377952404076,
+            "min_ankle_separation_m": 0.2255052106705995,
+            "passed": true
+          },
+          "passed": true
+        },
+        {
+          "baseline": {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/baseline-01.npz",
+            "capture_sha256": "b07942cbea26de76ee35e38dd65a2a72a78c42419b1517dc0f68147c47cb87b9",
+            "root_error_m": 2.8752924771134447e-07,
+            "min_mesh_z_m": -0.025852099061012268,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 55,
+                  "continuous_intervals": 42,
+                  "min_z_m": -0.025852099061012268,
+                  "max_lowest_z_m": 0.09481791406869888
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 47,
+                  "continuous_intervals": 34,
+                  "min_z_m": -0.025419630110263824,
+                  "max_lowest_z_m": 0.09509626030921936
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 68,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": false
+          },
+          "historical_baseline_verified": false,
+          "material": {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/actor-01.npz",
+            "capture_sha256": "f53236e8a72eb483d92565a1f2c568f84dcd3951be4cb26c20b8734c396a946b",
+            "root_error_m": 2.8752924771134447e-07,
+            "min_mesh_z_m": -0.005000075325369835,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 55,
+                  "continuous_intervals": 40,
+                  "min_z_m": -0.005000030156224966,
+                  "max_lowest_z_m": 0.09481791406869888
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 47,
+                  "continuous_intervals": 32,
+                  "min_z_m": -0.005000075325369835,
+                  "max_lowest_z_m": 0.09509626030921936
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 68,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": true
+          },
+          "correction": {
+            "reachable": true,
+            "max_root_delta_m": 0.0,
+            "max_ankle_delta_m": 0.020852118730630233,
+            "max_knee_delta_m": 0.022984655970343992,
+            "max_ankle_correction_speed_m_s": 0.2616488933845658,
+            "max_segment_rotation_deg": 4.395296313455375,
+            "max_length_error_m": 1.7677452951447847e-07,
+            "max_target_error_m": 2.682209014892578e-07,
+            "max_hip_error_m": 2.384185791015625e-07,
+            "max_knee_flexion_deg": 87.85794589773545,
+            "min_ankle_separation_m": 0.2818432701467501,
+            "passed": true
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "arm": "negative",
+      "freeze_path": "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-negative-v1-freeze-20261127.json",
+      "freeze_sha256": "a2666c7758548415b2b4c2869cebb250fe2630e591fbdf0eb04b3d4bb2c643d8",
+      "result_path": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/result.json",
+      "result_sha256": "ca6dab5346dfc0a41d102dd18b5ebb2d0f6c8b7c2b83afda630522dcc993c773",
+      "actors": [
+        {
+          "baseline": {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/baseline-00.npz",
+            "capture_sha256": "d162710a12758da6ccb80241c8629c9348106805026cf26471f2c3049b0ea609",
+            "root_error_m": 1.911070293965478e-07,
+            "min_mesh_z_m": -0.02128194086253643,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 53,
+                  "continuous_intervals": 38,
+                  "min_z_m": -0.021090960130095482,
+                  "max_lowest_z_m": 0.07895708829164505
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 53,
+                  "continuous_intervals": 40,
+                  "min_z_m": -0.02128194086253643,
+                  "max_lowest_z_m": 0.07721827924251556
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 69,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 2,
+              "passed": true
+            },
+            "passed": false
+          },
+          "historical_baseline_verified": false,
+          "material": {
+            "actor_id": "first",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/actor-00.npz",
+            "capture_sha256": "4425b38c0d092913b06b5781255626357725d9057897573133c239af9b943616",
+            "root_error_m": 1.911070293965478e-07,
+            "min_mesh_z_m": -0.005000123288482428,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 53,
+                  "continuous_intervals": 37,
+                  "min_z_m": -0.005000123288482428,
+                  "max_lowest_z_m": 0.07895708829164505
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 53,
+                  "continuous_intervals": 39,
+                  "min_z_m": -0.00499998964369297,
+                  "max_lowest_z_m": 0.07721827924251556
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 69,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 2,
+              "passed": true
+            },
+            "passed": true
+          },
+          "correction": {
+            "reachable": true,
+            "max_root_delta_m": 0.0,
+            "max_ankle_delta_m": 0.01628199219704356,
+            "max_knee_delta_m": 0.017723175810772998,
+            "max_ankle_correction_speed_m_s": 0.2574563026463549,
+            "max_segment_rotation_deg": 4.159112213937742,
+            "max_length_error_m": 2.5512071250011203e-07,
+            "max_target_error_m": 4.915124923727108e-07,
+            "max_hip_error_m": 1.3328003749250113e-07,
+            "max_knee_flexion_deg": 87.85803469019466,
+            "min_ankle_separation_m": 0.2247694150690958,
+            "passed": true
+          },
+          "passed": true
+        },
+        {
+          "baseline": {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/baseline-01.npz",
+            "capture_sha256": "6c598bcf258335d24dc188e07d6a1408ca4ec76f18cce1792a74aeacbd273440",
+            "root_error_m": 2.870939867748757e-07,
+            "min_mesh_z_m": -0.025639772415161133,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 55,
+                  "continuous_intervals": 44,
+                  "min_z_m": -0.025639772415161133,
+                  "max_lowest_z_m": 0.09358606487512589
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 49,
+                  "continuous_intervals": 37,
+                  "min_z_m": -0.024876242503523827,
+                  "max_lowest_z_m": 0.09433425962924957
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 71,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": false
+          },
+          "historical_baseline_verified": false,
+          "material": {
+            "actor_id": "second",
+            "capture": "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/actor-01.npz",
+            "capture_sha256": "4271f4b35e5e8c911f7f5890914befaa79fc663668455d496cc5d8902dfd59d8",
+            "root_error_m": 2.870939867748757e-07,
+            "min_mesh_z_m": -0.005000075325369835,
+            "contact": {
+              "feet": {
+                "l": {
+                  "vertices": 105,
+                  "support_ticks": 55,
+                  "continuous_intervals": 41,
+                  "min_z_m": -0.005000075325369835,
+                  "max_lowest_z_m": 0.09358606487512589
+                },
+                "r": {
+                  "vertices": 105,
+                  "support_ticks": 49,
+                  "continuous_intervals": 35,
+                  "min_z_m": -0.004999988712370396,
+                  "max_lowest_z_m": 0.09433425962924957
+                }
+              },
+              "ticks": 74,
+              "supported_ticks": 74,
+              "continuous_intervals": 71,
+              "longest_unsupported_ticks": 0,
+              "longest_discontinuous_intervals": 1,
+              "passed": true
+            },
+            "passed": true
+          },
+          "correction": {
+            "reachable": true,
+            "max_root_delta_m": 0.0,
+            "max_ankle_delta_m": 0.02063980698860917,
+            "max_knee_delta_m": 0.02298527463186924,
+            "max_ankle_correction_speed_m_s": 0.30212283142287355,
+            "max_segment_rotation_deg": 4.379403317030401,
+            "max_length_error_m": 2.400439414462774e-07,
+            "max_target_error_m": 4.3622497225715063e-07,
+            "max_hip_error_m": 2.1490760299348766e-07,
+            "max_knee_flexion_deg": 87.99910541731211,
+            "min_ankle_separation_m": 0.278245600082215,
+            "passed": true
+          },
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "arms": 4,
+    "actors": 8,
+    "supported_actor_ticks": 592,
+    "minimum_continuous_intervals": 68,
+    "worst_floor_m": -0.005000123288482428,
+    "max_correction_speed_m_s": 0.30212283142287355
+  },
+  "verification": {
+    "bound_files": 65,
+    "completed_arms": 3,
+    "prior_positive": 1
+  },
+  "limits": "Same authored walking action and one layout. Material gate is not visual gait, body intersection, detector or full settlement qualification. Negative controls are straight pass-bys, not turning retreats or genuine returns. No predictions, training or real data.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-result-20261127.json": "31240d30c09acfeb3282a95f192b8976636cbf191332dd20fcbe1a88e949e413",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_worker.py": "92335695a46e9c2caa7b5fa0e27cbe012863eb156801d4db2c36145634a7be0e",
+    "pipeline/passage/experiment/transfer_feasibility/test_renderer_material_gate.py": "c58e4d077dbd3e014390bbc77fea28b511be0288be1831a812f670f769489772",
+    "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+    "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+    "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+    "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+    "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+    "pipeline/passage/experiment/contact_stepping/test_style_material_contact.py": "835f32d7f4cf662676353ebef631dabf0c415f6c1541caaa80045b5a07a8c67c",
+    "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+    "pipeline/passage/training/assets/human-motion/gestures.glb": "9c33a54d49abad007ad49965dd856ad9669360cadf5b8f50f76ccae2f7552630",
+    "pipeline/passage/training/assets/human-motion/catalog.json": "7ac6d0a7fa89178d56f5f4d60a212e24784cc63f6d310984d3322e73bd70048f",
+    "pipeline/passage/benchmark/receipts/transfer-straight-motion-source-v1-result-20261126.json": "914e5b0644340819b364224ec29c8ca26fcad4a9a50f963e7df79c28f272c87c",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/render-spec.json": "5b44612df9c71365cbefcba5151bfab45f0a7e56a58340c7407438fbc8a4f810",
+    "pipeline/passage/benchmark/receipts/transfer-walking-material-walk-v1-freeze-20261127.json": "9fd0ae11389107a9e8c8c888af6021304624581b3007b42994f104175d4ef770",
+    "pipeline/passage/benchmark/receipts/transfer-walking-material-calibration-v1-result-20261127.json": "e900e46d1f387ed48bf117f7c3881ac823a2e7b316e448ff56fa3bf53e81ff43",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk-case.json": "1d73615692bf249d257ea8d1767600ea9530bc38c317847fa198a9219cdfda4b",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/result.json": "4280d3b32b3101571a19d1025a2d9eecf128842aadd5856cfdbf7998f7146a54",
+    "pipeline/passage/experiment/transfer_feasibility/leg_floor_worker.py": "ebeebd7ea0c86d6237d0e6e2ca2756054c6cf2853a0ec2a4aa922eeccc14a71b",
+    "pipeline/passage/experiment/transfer_feasibility/test_leg_floor_screen.py": "e38f5056b61dd2d68b3519e438d3bbc407ab032e891f36a9b0b725f405d18dd3",
+    "pipeline/passage/experiment/transfer_feasibility/renderer_material_gate.py": "09b4b6dfb25f91f66b6ff680c01dc0198345be10baa121996f8a3d14783969c4",
+    "pipeline/passage/experiment/contact_stepping/renderer_trial.py": "3e462abbb9496746de5a3feef029307e4fd156b904e0da6ff921f64a496c29d3",
+    "pipeline/passage/experiment/contact_stepping/plan.py": "ab0a54b572c5533bea074844d5f07f3a6363fb6da867f318dbec9a102fd52634",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk/actor-00.npz": "a63736a1a912a1997fd71c07d0cb27bee9bf67ad5e1fef75db7af380cdc463f6",
+    "pipeline/passage/experiment/transfer_feasibility/output/walking-material-calibration-v1/walk/walk/actor-01.npz": "434301a97825da4d3e4db850abdafba92bcdad3fda91fed49dda515f3c982449",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-screen-v1-freeze-20261127.json": "acc1f57ac6eb29b31e6bfa24959c3910e13f86052316f814507794e9d7f46506",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-screen-v1-result-20261127.json": "cb668ae08f690acb955e8f5bfe754c755c20db9d5233bac6d74759cd613f3351",
+    "pipeline/passage/benchmark/receipts/transfer-oblique-renderer-material-v1-freeze-20261127.json": "627e83faf6de823abc70066e13455bda0e08a4dfc52aa5bfd9b9965002d7a71e",
+    "pipeline/passage/benchmark/receipts/transfer-oblique-renderer-material-v1-result-20261127.json": "b6d3b9ca51d6477817ce182c0696ab176b3f9a9397422d8af091d64d4d71beb1",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive-case.json": "11de5ce1a1c21f81443184d3b131a92164f2e36b9dac900bb08b0e7cc6d6be34",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/result.json": "f02ad60c9386ac8c11d7c62743050de0ad874e88c53c79fbbe0382014076fac2",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/positive/render-spec.json": "0ce291dc2d040cbfe1faa2e0cb61202e3c9e8eeaaba97b125d4f03555877ba6f",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-00.npz": "472392c6fac3eda95b82c7e67d332842a9d472ab64520b66eb759f359c659981",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/material-gate/positive/actor-01.npz": "1fcc38edd1da5ff09aa1fda939687a931655bad32dad198edfc818a20610d087",
+    "pipeline/passage/benchmark/receipts/paired-material-capture-workflow-20261127.json": "0b053d6d6841ecf02e1f81869c6b6d7db892007500c022029e1db7415531adb7",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-oblique-v1-freeze-20261127.json": "3b034a2ce7bee5e6bcd39a159ca49af006986e65b73792e7e23098b9da27db2f",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/mixed/render-spec.json": "bc8a56df4764fb8a4eb4afd92b019ed5463f65890d609e1bd8f6d1cce66ce2b2",
+    "pipeline/passage/experiment/transfer_feasibility/leg_floor_screen.py": "dd808a137992d8e60e57b450f2a9cee1bb98fb48c5a371726af2bdc08c2e52cb",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-mixed-v1-freeze-20261127.json": "54146cac849aa2707c32d8e961bc63c4a7dac8d884d244b675340868c30a3bd4",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/result.json": "1cee491df0f586ad04c96c744459c3c5cfa525e05baf7ccea3bb5030a2a2127f",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/corrections.json": "a2f8c669d7bc99c6ab390e5c8630e3ba7f678282a8465a6f61044c60760dbd1f",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/baseline-00.npz": "432750379812568970326a41999636938d1fb5ecba7433af8ab28d8cffa9e832",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/actor-00.npz": "52c6832aaf13b605d85c198898f760671295c62d72c113bed3fb945485881186",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/baseline-01.npz": "13d8a0184a57ebfe14b5c86313186fa11c48383c43555f1b8f90d4b97ff049f6",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/mixed/capture/actor-01.npz": "1ee53d0ce6380960efe0d55252da726e4493fe4b28f57cd78e80f4aa8d2536bd",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/counterflow/render-spec.json": "cc1290254bb7c16f913ebbe6c01ddec367867e5bd6a2327802a616e4b5a8640d",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-counterflow-v1-freeze-20261127.json": "7ceb04375d5d1b24c4fc794cac8b7ca5b635d2593a2f49a00d96ffc4513e8f56",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/result.json": "da520866a66566d8e764c52cfcba6d53dc31930293b05636b6c43d22a7d348c4",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/corrections.json": "02db7c4bcc46af5636e349532e0696c82e7155dc5b62f9f60b07b0e4adb9393b",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/baseline-00.npz": "8e778ed45422f8a5771bd5e8cd9b950ed269c61586c2e7eb519969d54f10148f",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/actor-00.npz": "aaffe6cdc71d3d89006599ec7859237104079e78edc35331b2e22ad5d6331c9e",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/baseline-01.npz": "b07942cbea26de76ee35e38dd65a2a72a78c42419b1517dc0f68147c47cb87b9",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/counterflow/capture/actor-01.npz": "f53236e8a72eb483d92565a1f2c568f84dcd3951be4cb26c20b8734c396a946b",
+    "pipeline/passage/experiment/transfer_feasibility/output/oblique-full-clock-v1/oblique-00/negative/render-spec.json": "38dfce37f868df522ce0a2dc879fe93b2533e868168f05e183ef661f06751313",
+    "pipeline/passage/benchmark/receipts/transfer-leg-floor-matched-negative-v1-freeze-20261127.json": "a2666c7758548415b2b4c2869cebb250fe2630e591fbdf0eb04b3d4bb2c643d8",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/result.json": "ca6dab5346dfc0a41d102dd18b5ebb2d0f6c8b7c2b83afda630522dcc993c773",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/corrections.json": "01ea9c00e0cf0e1a9aaeea5f60972aecf5a68bdb07b519425e89a287fbaecf1d",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/baseline-00.npz": "d162710a12758da6ccb80241c8629c9348106805026cf26471f2c3049b0ea609",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/actor-00.npz": "4425b38c0d092913b06b5781255626357725d9057897573133c239af9b943616",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/baseline-01.npz": "6c598bcf258335d24dc188e07d6a1408ca4ec76f18cce1792a74aeacbd273440",
+    "pipeline/passage/experiment/transfer_feasibility/output/leg-floor-matched-v1/negative/capture/actor-01.npz": "4271f4b35e5e8c911f7f5890914befaa79fc663668455d496cc5d8902dfd59d8"
+  }
+}

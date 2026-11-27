@@ -1,0 +1,155 @@
+{
+  "kind": "passage_acceleration_witness_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/acceleration_witness.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/acceleration-witness-v1/result.json",
+  "scope": "All12 previously consumed snippet cases,46 checked links,26 true,15 wrong-owner,5 same-owner alternatives,4 ambiguous saved covers.",
+  "target": "Test whether a necessary maximum acceleration bound distinguishes competing joins while allowing true reversals. Targets synthetic seven unforced crossings and reviewed12 close misses/17 duplicate or wrong-direction FP, actual recoverable count unknown. Competing explanation: realistic reversals overlap same-side competing histories even with exact positions.",
+  "method": "For each saved join and unique common-path intervals within750ms from prior snippet screen, calculate mean exact XY velocity. For any disjoint time intervals the norm of mean velocity difference divided by midpoint separation is a necessary lower bound on maximum acceleration (integral Lipschitz inequality). Take maximum over interval pairs; no supporting pair means unknown. Compare largest true-join lower bound against largest wrong-join lower bound in each ambiguous saved cover. No numerical acceleration cap chosen, no fit, no new paths. A safe cap must at least meet every true lower bound; if one saved cover cannot be excluded at that floor, necessary test alone fails. If all excluded, qualifies only stronger exact-root witness screen, not feasibility or runtime.",
+  "limits": "Privileged exact observed root position and common-path membership, not measured acceleration or human dynamics. Lower bound not sufficient for feasible motion; absent pairs remain unknown. No claim about all alternate covers, no event score or real evaluation. Three tests and actual adapter smoke discarded.",
+  "cases": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "ambiguous": false,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/straight-00-positive.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-positive.json"
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "ambiguous": true,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/straight-00-mixed.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-mixed.json"
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "ambiguous": false,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/straight-00-negative.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-negative.json"
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "ambiguous": false,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/train-27-positive.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-positive.json"
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "ambiguous": false,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/train-27-retreat.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-retreat.json"
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "ambiguous": true,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/train-27-counterflow.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-counterflow.json"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "ambiguous": false,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-00-negative.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-negative.json"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "ambiguous": false,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-03-negative.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-negative.json"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "ambiguous": false,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-00-positive.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-positive.json"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "ambiguous": true,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-00-counterflow.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-counterflow.json"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "ambiguous": false,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-03-positive.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-positive.json"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "ambiguous": true,
+      "snippets": "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-03-counterflow.json",
+      "positions": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-counterflow.json"
+    }
+  ],
+  "bindings": {
+    "helper_sha256": "21da1746a1a4941cfe30bd1011736d518ab5903ecf5f78c286224749820bd1f3",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-snippet-direction-witness-v1-result-20261127.json": "2dc913c2fff60360604246cf4eb5c98a75cba455566f059d5b855e4685710d56",
+      "pipeline/passage/benchmark/receipts/transfer-anonymous-position-count-v1-result-20261127.json": "7964b6958f8de62432423e4ca57b2fa99ef89d117edbe2be986e6525df8a797c",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/result.json": "dc3012bae0910b79772174ff2d3c41c0e19ac639ee387e4a79f170ebe5863502",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/result.json": "c785420c3a6f1c48cd63fdc2d1e7b18043fb5bece8d75498c5da13c2747255d7",
+      "pipeline/passage/experiment/transfer_feasibility/test_acceleration_witness.py": "5137ae545960f14af5037e5331861409e9eaea26bf18725552b2d3828a3abcd9",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/straight-00-positive.json": "920a106c70291db44d62673f42ff9e89e4385855fa40013e3a1a884a791dd0a4",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-positive.json": "85dd7a7e5dc8e8fba1d0ce0fdb8a830c0cab6f86ca7634928cd254714e4f5d3c",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/straight-00-mixed.json": "e4040ac12c4385849d558c96542c1c60efd0e44f1552f1e1a757d292fe5f4565",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-mixed.json": "c7c83f921940b94a5fcee830084a4577e9bc9b7962f06b2455582d0e77e14d2f",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/straight-00-negative.json": "7c4b9bdf8209e56ec7438ba2b3f85c7234435addb0593ba79a998f625596d88a",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/straight-00-negative.json": "bf966c3bbbf68a739db89083d35b837ec16fc29b2e695a6ed3caa6a5da632628",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/train-27-positive.json": "31f579d327237ea8d087e9a19f27187c3826321be20cbfcf6176791f5a38a326",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-positive.json": "cf7da2c8a14d8b16d7ffc15e36783bd1eba7ecf27412d164faccf9d628a84705",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/train-27-retreat.json": "0fd36b4fb32f1b479542dfbde6bb7fe9f0cb2ee2250cfbc83c465d7171e44fdb",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-retreat.json": "cec344826bfa21c73e4de3d38d1c003b89d451617f8e026a0c3eff3757754c84",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/train-27-counterflow.json": "5b39abe2da8ab6f97b909de0b5c0f7ef1c46748f79d34ca8eee6a5bc9dad1e71",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/train-27-counterflow.json": "72c548ea5c18a1df8d53311a2fba199a08970f77dc188bc26938d66802886486",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-00-negative.json": "eb889ce3a8c8c8cf52dad3ec40976bab5b890a48d04efaf982c08ed9aa273f90",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-negative.json": "31383013799e84ab54313c0847f05c9346fb06bd3fde241ef83523df20bd9ef3",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-03-negative.json": "4d8b48702cedaaec28ac61a9445bd0e811ad9329adf04ac2069fb1f71e1f8e2a",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-negative.json": "5ab04e10179adbaf9239f4e65e4ca41d2a4841e7299e5a23db92fff9db1bcb94",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-00-positive.json": "492302f186c36d5d93fbd0569c44a51a119df6756f08dd051db92932425683b9",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-positive.json": "43cc6fb9f9df2a8dbbb862451b4d55e4d5db0ca399899015b71512a889627e72",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-00-counterflow.json": "cbdd4383b4e54e7bab9c24e3b9d0b7e143e589eb01d99e18311fdd8e35ab2d01",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-00-counterflow.json": "3e298df1253bcec892f072e2e558a157bca0191e7a2758be92e055b7b9e22731",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-03-positive.json": "ae235f1bfb441e88c16bdd43648cdab70bc280571e7bf4508efa8b6dc74ddd80",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-positive.json": "44e981df33163b29305d317da94810380bc2360c99d30f7f7eba7b2901941cc9",
+      "pipeline/passage/experiment/transfer_feasibility/output/snippet-direction-witness-v1/continuation-03-counterflow.json": "19d4a4220d3aa158b2ac50d79faa960dcae1b6e28cb38f5677f8cecc460c4140",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-position-count-v1/continuation-03-counterflow.json": "4419df349187f9bb1447bcfe1ef7cedc29efcadf28990e86906e54499008df11"
+    }
+  }
+}

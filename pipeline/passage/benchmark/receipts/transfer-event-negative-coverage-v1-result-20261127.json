@@ -1,0 +1,142 @@
+{
+  "kind": "passage_event_negative_coverage_v1_result",
+  "date": "2026-11-27",
+  "decision": "defer_event_verifier_until_dual_view_negative_source_qualified",
+  "reason": "Frozen event-pair verifier stopped before fitting because same_side:0 absent. Both complete held-layout fold samplers reproduced: singleton7680/mixed7680/crossing entry5120/exit2560 each; partial59 or143; same-side0, no skipped scenes. Corrected all18 raw and canonical scenes18 credited zero-event actors, zero dual view. Historical104 consumed train scenes161 credited zero-event actors, five dual-view actors across five layouts: train-05/17/25 retreats and train-negative-02/06; all have exactly one opposite-role credited tick at125ms. Zero actors have two distinct nearby ticks per role and compatible clock gap. Thus cannot recover missing supervision by sampling or canonical admission changes. No model fit or candidate performance claim. Clock eligibility is not observed flow/material truth.",
+  "next_action": "Return to source qualification specifically for genuine no-crossing dual-view exposure, not generic motion diversity or another association fit. Use installed optics and native16FPS; cheapest first test is geometry/visibility bounds on physically credible same-side approach/hold/retreat near partition, varied transverse clearance and orientation, compare matched true crossing and genuine return, verify root stays same side and visible actor pixel/detector support >=2 adjacent credited ticks each camera. Use earlier source geometry/contact failures and do not refit reserved source witness or sweep cutoff. Need multiple whole layouts, separate held layouts with non-crossing exposure, and motion-supported hard negatives before opening verifier fit. If same-side dual-view exposure cannot be qualified, explicitly revisit representation/settlement rather than assume both-role support proves crossing. Preserve continuous occupied negatives and independent settled synthetic P065 comparison before frozen real.",
+  "verification": {
+    "focused_tests": 3,
+    "bound_files": 955,
+    "scene_checkpoints": 122,
+    "folds": {
+      "continuation-02": {
+        "census": {
+          "singleton:0": 7680,
+          "mixed:0": 7680,
+          "crossing:2": 2560,
+          "partial:0": 59,
+          "crossing:1": 5120
+        },
+        "skipped": [],
+        "missing": [
+          "same_side:0"
+        ]
+      },
+      "continuation-00": {
+        "census": {
+          "crossing:2": 2560,
+          "singleton:0": 7680,
+          "crossing:1": 5120,
+          "mixed:0": 7680,
+          "partial:0": 143
+        },
+        "skipped": [],
+        "missing": [
+          "same_side:0"
+        ]
+      }
+    },
+    "summary": {
+      "corrected": {
+        "scenes": 18,
+        "credited_negative_actors": 18,
+        "dual_actors": 0,
+        "eligible_actors": 0,
+        "dual_layouts": [],
+        "eligible_layouts": []
+      },
+      "canonical": {
+        "scenes": 18,
+        "credited_negative_actors": 18,
+        "dual_actors": 0,
+        "eligible_actors": 0,
+        "dual_layouts": [],
+        "eligible_layouts": []
+      },
+      "historical": {
+        "scenes": 104,
+        "credited_negative_actors": 161,
+        "dual_actors": 5,
+        "eligible_actors": 0,
+        "dual_layouts": [
+          "train-05",
+          "train-17",
+          "train-25",
+          "train-negative-02",
+          "train-negative-06"
+        ],
+        "eligible_layouts": []
+      }
+    }
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-event-negative-coverage-v1-freeze-20261127.json",
+  "freeze_sha256": "449e85344d10706856b46beea510b10d3346418339d4968a8602f20c6ce321d5",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/event-negative-coverage-v1/result.json",
+  "result_sha256": "6aa3399a26fec2f47494a6fd684f46752a99682c29e8ac8561b3636eaf0b6f42",
+  "helper_revision": "38f44b97b4a4babd022a49349a6baff75e7a7f00",
+  "helper_sha256": "991ebdfb9ae14dfae76595877605bc16b936fe57650e157bbd011adf421e863e",
+  "scope": "18 consumed corrected training scenes and 104 historical consumed training scenes, no validation or real footage. Diagnostic coverage only.",
+  "raw_decision": "negative_training_coverage_audited",
+  "bound_files": 955,
+  "summary": {
+    "corrected": {
+      "scenes": 18,
+      "credited_negative_actors": 18,
+      "dual_actors": 0,
+      "eligible_actors": 0,
+      "dual_layouts": [],
+      "eligible_layouts": []
+    },
+    "canonical": {
+      "scenes": 18,
+      "credited_negative_actors": 18,
+      "dual_actors": 0,
+      "eligible_actors": 0,
+      "dual_layouts": [],
+      "eligible_layouts": []
+    },
+    "historical": {
+      "scenes": 104,
+      "credited_negative_actors": 161,
+      "dual_actors": 5,
+      "eligible_actors": 0,
+      "dual_layouts": [
+        "train-05",
+        "train-17",
+        "train-25",
+        "train-negative-02",
+        "train-negative-06"
+      ],
+      "eligible_layouts": []
+    }
+  },
+  "folds": {
+    "continuation-02": {
+      "census": {
+        "singleton:0": 7680,
+        "mixed:0": 7680,
+        "crossing:2": 2560,
+        "partial:0": 59,
+        "crossing:1": 5120
+      },
+      "skipped": [],
+      "missing": [
+        "same_side:0"
+      ]
+    },
+    "continuation-00": {
+      "census": {
+        "crossing:2": 2560,
+        "singleton:0": 7680,
+        "crossing:1": 5120,
+        "mixed:0": 7680,
+        "partial:0": 143
+      },
+      "skipped": [],
+      "missing": [
+        "same_side:0"
+      ]
+    }
+  },
+  "limits": "Clock intervals and majority credit are only potential supervision, not positive-flow support or physical material proof. Historical source cadence and geometry differ; do not mix silently. Source train split only, no independent evaluation or real score. Failed verifier did not fit weights."
+}

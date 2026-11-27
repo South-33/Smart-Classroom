@@ -1,0 +1,278 @@
+{
+  "kind": "passage_motionbricks_chain_v1_freeze",
+  "date": "2026-11-27",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/motionbricks_chain.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-chain-v1/result.json",
+  "raw_freeze": "pipeline/passage/benchmark/receipts/transfer-motionbricks-raw-probe-v1-freeze-20261127.json",
+  "segments": [
+    {
+      "key": "approach",
+      "start": [
+        -0.85,
+        0,
+        0
+      ],
+      "end": [
+        -0.3,
+        0,
+        0
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "cross",
+      "start": [
+        -0.3,
+        0,
+        0
+      ],
+      "end": [
+        0.45,
+        0,
+        0
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "return",
+      "start": [
+        0.45,
+        0,
+        0
+      ],
+      "end": [
+        -0.65,
+        0.25,
+        180
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "retreat",
+      "start": [
+        -0.3,
+        0,
+        0
+      ],
+      "end": [
+        -0.85,
+        0.25,
+        180
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "straight",
+      "start": [
+        -0.65,
+        -0.15,
+        0
+      ],
+      "end": [
+        0.65,
+        -0.15,
+        0
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "occupied-0",
+      "start": [
+        -0.65,
+        0.1,
+        0
+      ],
+      "end": [
+        -0.65,
+        0.1,
+        5
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "occupied-1",
+      "start": [
+        -0.65,
+        0.1,
+        5
+      ],
+      "end": [
+        -0.65,
+        0.1,
+        -5
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "occupied-2",
+      "start": [
+        -0.65,
+        0.1,
+        -5
+      ],
+      "end": [
+        -0.65,
+        0.1,
+        0
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "occupied-3",
+      "start": [
+        -0.65,
+        0.1,
+        0
+      ],
+      "end": [
+        -0.65,
+        0.1,
+        -5
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "occupied-4",
+      "start": [
+        -0.65,
+        0.1,
+        -5
+      ],
+      "end": [
+        -0.65,
+        0.1,
+        5
+      ],
+      "tokens": 16
+    },
+    {
+      "key": "occupied-5",
+      "start": [
+        -0.65,
+        0.1,
+        5
+      ],
+      "end": [
+        -0.65,
+        0.1,
+        0
+      ],
+      "tokens": 16
+    }
+  ],
+  "cases": [
+    {
+      "key": "cross-return",
+      "segments": [
+        "approach",
+        "cross",
+        "return"
+      ],
+      "directions": [
+        "entry",
+        "exit"
+      ],
+      "settled": [
+        -1,
+        1,
+        -1
+      ],
+      "min_seconds": 5.7,
+      "max_return_gap_s": 3.0,
+      "idle": false
+    },
+    {
+      "key": "same-side-retreat",
+      "segments": [
+        "approach",
+        "retreat"
+      ],
+      "directions": [],
+      "settled": [
+        -1
+      ],
+      "min_seconds": 3.8,
+      "idle": false
+    },
+    {
+      "key": "straight-control",
+      "segments": [
+        "straight"
+      ],
+      "directions": [
+        "entry"
+      ],
+      "settled": [
+        -1,
+        1
+      ],
+      "min_seconds": 1.9,
+      "idle": false
+    },
+    {
+      "key": "occupied-control",
+      "segments": [
+        "occupied-0",
+        "occupied-1",
+        "occupied-2",
+        "occupied-3",
+        "occupied-4",
+        "occupied-5"
+      ],
+      "directions": [],
+      "settled": [
+        -1
+      ],
+      "min_seconds": 10.0,
+      "idle": true
+    }
+  ],
+  "scope": "New authored guide paths, fixed native 30Hz requests; one shared approach segment. Four separately meaningful physical controls, not a held-layout or independent visual source population.",
+  "target": "Resolve whether native endpoint correction transfers to complete return, retreat, straight, and occupied controls. Reviewed17 duplicate/wrong-direction FP and12 close FN target pool, recoverability unknown. Competing explanation: static guide seams or internal articulation still produce bad gait/contact.",
+  "method": "Use canonical relative requests from fixed world guides, original FP32 ONNX CPU provider4 threads fixed seed0 per request, 16 tokens each, trim 3 each end, unchanged full endpoint blend, rotate/translate placed root, exact full common guide at seam and keep one shared sample. Shared approach bytes generated once. Native material audit across all seam intervals. Plane X=0, settled side margin .25m, exact direction sequence with no debounce; report actual crossing gap, root speed, seam velocity jump. Occupied control six consecutive idle-like small heading changes; repeated request shapes possible, not claimed diverse. All four individual controls evaluated since straight and occupied remain useful separate questions even if return fails; no fit if any fail. No contact-aware correction, crop selection, time warp, or path tuning.",
+  "gate": "Each case must pass unchanged full mesh floor >=-10mm, >=90% support and continuity <=.2m/s, max missing support/continuity <=6 ticks, both feet for occupied; root speed <=2m/s, exact plane direction and settled sequences and minimum duration, return gap <=3s (not the earlier sub1.2s rapid-return target). Stop branch if gate fails, no target sweep. All pass only earns independent gait/clearance and installed-view qualification, close/counterflow and held-layout gate before fit.",
+  "limits": "Static guide context, one native body, fixed four controls, not independently visual-qualified or installed room clearance. Return gap gate does not establish sub1.2s rapid return coverage. No claim of full Warp runtime parity, real model accuracy or new deployment.",
+  "bindings": {
+    "helper_sha256": "7f9db5e1efe7f80dbe300a3db54b8947c0799ceaee3074fa571a5529d3fc1dde",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/LICENSE.md": "76c05aa5f17327631284b865bf71d4b61d8aadd6737b6cc24c33752641f2ee71",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_model.md": "7317ec560a715935fbe8dda3655f986968e61892cd6b3f02103b267ff77503ce",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/onnx_inference.md": "ffbf6f49d343b694706482341a4e48d5a189867977ec72bd5ca87fc825eef065",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_n1.json": "ed41ab5bf481383fa46bdf0322b0c1b96426973e5038b731bc31276121051aaa",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_model_rig.npz": "a3a349e4dd10b13731528c8613bd564629df9b8444201bd9278a5c414ffd2b40",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/mmm_v6_soma_fp32.onnx": "856419dc72aeb14e591eebf4dd0ea05734a2506ddb00bcd39dd6dac2ad60f4fb",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/soma_base_skel_minimal_no_root.usd": "4ab93d78a0f1c06d3bcbedee5ceebb5d9d5b002fd0a88638e9399ed80b61871d",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/acquisition.json": "3d7105206690f4716bcf019e70ac445d556ac1dfbb1631fcb9a56370e8d54171",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/repo-LICENSE": "94571f8dc8a121eff4e57add70ee015ae2878f7a8bc464f35f7dc8ff6897e1a1",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/kernels.py": "61855a9a201112983a4cf3572ade4ba30aac1e35ce3c6d80a03faae15a168d80",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/engine.py": "f8474c505e6d251d6247006ae3bfff7f8e485fee5740f2c577e6ab2949ec3ba3",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/repo-runtime_api.md": "ac94ab14e0d8d0ac8dd86a41122e69e8b9557bfc962f10df671a7a5f1cbac6c0",
+      "pipeline/passage/experiment/contact_stepping/motionbricks_rig_worker.py": "4cad329f2716598337832acb9d57b1d5487f2996d471946fb552e1f4964171cf",
+      "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_motionbricks_probe.py": "87a24efd39e5404a349cd6ed08eb2c1d1d28860da0cc685d2d54777d679a9468",
+      "pipeline/passage/benchmark/receipts/transfer-motionbricks-raw-probe-v1-result-20261127.json": "503af40e2c82693c36d8ec8f5d4efdc49a53c23b25e4a4ac2e6d55126484898f",
+      "pipeline/passage/benchmark/receipts/transfer-motionbricks-raw-probe-v1-freeze-20261127.json": "c26d434d7febdbef475a479348d8fb754bf0f4a2836fa498ebb30a7b6a84e1b6",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/result.json": "5a86610732a9ac7c8e6d9c40419b83134cca7238d2126585b67ef6f213d209e0",
+      "pipeline/passage/experiment/contact_stepping/motionbricks_probe.py": "af5612347884da2a74d182cf404ae87753d2a823c457d9af92c70c5857b4c36c",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/straight.npz": "8d0981ccd7e9b1f8c5df84b679ecbf930c9fcfbc258bbe58b3cd8fa2733dad6b",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/turn.npz": "e2db97b1109b2f45959eee85a697a89398f28e640b04f550709fa4aedb6f3b8f",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/idle.npz": "cc6fb213e5cf5da7415af89f8e0d815c7f172700a97678bc77fe84b72bb31957",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/pose_utils.py": "bda0e72cad9d292cbe3b1c1cc5f6c519202959f6f4a7a58f77c634ac3e1d56e0",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/straight.json": "86b94ac86b6ee1f34833770986db70c481ccc7797b839c42044093e32c198246",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/turn.json": "f5af6260c803400a2a3338a772ab542940ffb32031e294d3e9d3ab492405afe3",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/idle.json": "a241f90ba7c778a45ac679ac3880484e70d041fd6363d0a3c64036fbf271a899",
+      "pipeline/passage/experiment/contact_stepping/test_motionbricks_endpoint.py": "2f65a912ee26801f7293ac4ef39e4e54b3e421a5482b6152939e7dc40e53ae77",
+      "pipeline/passage/benchmark/receipts/transfer-motionbricks-endpoint-v1-result-20261127.json": "c8f14d414b96bb554f45872102e80ce7798df6e06d6afdb05537ac369f62baf5",
+      "pipeline/passage/benchmark/receipts/transfer-motionbricks-endpoint-v1-freeze-20261127.json": "fe18601824393a2c0b2f0d3ad1b882a1feb4d6cd834006f5cd1c51f6deac084b",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-endpoint-v1/result.json": "b5d566a397c41c57020f5c0142a8140f1041d44753282716526ee242dfa1f4b0",
+      "pipeline/passage/experiment/contact_stepping/motionbricks_endpoint.py": "d1a50645dd20094300981b71a40c0761f9d651f2c1acf1ae8a84f884aee20748",
+      "pipeline/passage/experiment/contact_stepping/native_skinning.py": "d646fcc729d63caef3e162340be9b2efc3cf816de7fdfc44bc441464664ac3af",
+      "pipeline/passage/benchmark/receipts/native-skinning-workflow-20261127.json": "5ab6d83377b7ae5f7610594243498107e556061da98e356807d68d2263d2efc3",
+      "pipeline/passage/experiment/contact_stepping/test_motionbricks_chain.py": "30397099632ca1f85815479887aaf5704f0a1809c1d81442d85d90793d61774f"
+    }
+  },
+  "revision": "dce9590531deb7faff08d8ec0c7bd6a5443506e9"
+}

@@ -1,0 +1,120 @@
+{
+  "kind": "passage_100style_native_support_v1_result",
+  "date": "2026-11-26",
+  "decision": "native_rigid_segment_capacity_only",
+  "reason": "All five fixed Neutral crops pass optimistic common two-segment material region: TR1 181/181 ticks and166/180 intervals, longest discontinuity6; FW turn and both walks181/181 and180/180, idle both feet601/601 and600/600. Four shared ankle/toe regions constrained by all1325 native ticks. No fixed anatomical surface or independent Euclidean support established; interval-wise point choices and per-axis speed relaxation optimistic.",
+  "next_action": "Construct one fixed sampled convex material surface per source segment using floor constraints from only the preselected first walk and idle. Test actual Euclidean same-point continuity and full vertex floor penetration on both fixed turns and second walk without re-fitting. This is a development transfer test, not independent performer or shoe visual qualification. If the maximal calibration-safe surface fails from penetration or support, diagnose before trying a source-conditioned mechanism; no morphology sweep. Reserved HandsInPockets unopened. Full-body clearance, gait, installed views, continuous occupied negatives and counterflow still required before independent synthetic settled P065 and real tests.",
+  "verification": {
+    "focused_tests": 2,
+    "bound_files": 14,
+    "native_ticks": 1325,
+    "passed_crops": 5
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-native-support-v1-freeze-20261126.json",
+  "freeze_sha256": "c974f791b175ae31a1f8977a5e6e61f7383454e736c0f8cae9fd028fcc6d816c",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-native-support-v1/result.json",
+  "result_sha256": "bab3a8ac8c2147a566f579690e8abc22041ca4aff4f3239a93232bc657b8a43a",
+  "helper_revision": "2313fa5a311be182b83d3c6e9e3be36a98e2746c",
+  "helper_sha256": "9dc74742ab8e8aec0845a134da6381f28418f45931ea7159c3e760b84c4f3f09",
+  "scope": "All five previously fixed Neutral development crops; source skeleton native ankle and toe rigid segment frames, same original time and fixed source scale. No reserve take opened.",
+  "raw_decision": "native_rigid_segment_capacity_only",
+  "bound_files": 14,
+  "cases": [
+    {
+      "key": "turn-Neutral_TR1",
+      "feet": {
+        "Left": {
+          "support_ticks": 173,
+          "continuous_intervals": 103
+        },
+        "Right": {
+          "support_ticks": 160,
+          "continuous_intervals": 96
+        }
+      },
+      "ticks": 181,
+      "supported_ticks": 181,
+      "continuous_intervals": 166,
+      "longest_unsupported_ticks": 0,
+      "longest_discontinuous_intervals": 6,
+      "passed": true
+    },
+    {
+      "key": "turn-Neutral_FW",
+      "feet": {
+        "Left": {
+          "support_ticks": 179,
+          "continuous_intervals": 118
+        },
+        "Right": {
+          "support_ticks": 181,
+          "continuous_intervals": 121
+        }
+      },
+      "ticks": 181,
+      "supported_ticks": 181,
+      "continuous_intervals": 180,
+      "longest_unsupported_ticks": 0,
+      "longest_discontinuous_intervals": 0,
+      "passed": true
+    },
+    {
+      "key": "walk-first",
+      "feet": {
+        "Left": {
+          "support_ticks": 180,
+          "continuous_intervals": 122
+        },
+        "Right": {
+          "support_ticks": 180,
+          "continuous_intervals": 115
+        }
+      },
+      "ticks": 181,
+      "supported_ticks": 181,
+      "continuous_intervals": 180,
+      "longest_unsupported_ticks": 0,
+      "longest_discontinuous_intervals": 0,
+      "passed": true
+    },
+    {
+      "key": "walk-second",
+      "feet": {
+        "Left": {
+          "support_ticks": 181,
+          "continuous_intervals": 122
+        },
+        "Right": {
+          "support_ticks": 179,
+          "continuous_intervals": 119
+        }
+      },
+      "ticks": 181,
+      "supported_ticks": 181,
+      "continuous_intervals": 180,
+      "longest_unsupported_ticks": 0,
+      "longest_discontinuous_intervals": 0,
+      "passed": true
+    },
+    {
+      "key": "idle",
+      "feet": {
+        "Left": {
+          "support_ticks": 601,
+          "continuous_intervals": 600
+        },
+        "Right": {
+          "support_ticks": 601,
+          "continuous_intervals": 600
+        }
+      },
+      "ticks": 601,
+      "supported_ticks": 601,
+      "continuous_intervals": 600,
+      "longest_unsupported_ticks": 0,
+      "longest_discontinuous_intervals": 0,
+      "passed": true
+    }
+  ],
+  "limits": "Generous convex regions may include nonanatomical points; interval witnesses may change, regions may be different per side, not a connected shoe or skinned body. No measured contact forces, gait, collision or visibility. Not an upper bound for deformable/more articulated feet or other floor origins. No production change."
+}

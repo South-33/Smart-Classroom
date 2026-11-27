@@ -1,0 +1,165 @@
+{
+  "kind": "passage_100style_reserved_geometry_v1_result",
+  "date": "2026-11-26",
+  "decision": "reserved_source_geometry_pass",
+  "reason": "All four unchanged geometry gates pass over13757 native ticks. Common scale1.0207070669551799; max root error .484 micrometres. First TR1 crop4238-4418 yaw75, heading change150.340deg, 25/45cm return gaps1.222/1.949s, transverse .269/.377m, matched retreat0. FW turn4754-4934 yaw0, heading156.837deg, return gaps1.229/1.814s, transverse .630/.836m. First qualifying disjoint FW walk crops420-600/1140-1320 give250ms close and simultaneous counterflow, swept pair .685/.660m. Idle601 ticks, excursion22.699mm. Both required turns available. No body or material measurement.",
+  "next_action": "Replay the exact bound Neutral material witness through style_transfer.py on all five geometry-selected crops, no refit or substitution; stop on first material failure.",
+  "verification": {
+    "bound_files": 32,
+    "focused_tests": 4,
+    "native_ticks": 13757,
+    "geometry_gates_passed": 4,
+    "required_returns": 2
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-reserved-geometry-v1-freeze-20261126.json",
+  "freeze_sha256": "0d396ede397c9513ee73af4e9be2fcd41a3b8a7807c98fdae7d594fc2f6f84ef",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-reserved-v1/geometry-result.json",
+  "result_sha256": "1be0c87ae34852a34441fd2399e6a8888b9600e0243552908961b02d0b37a7cb",
+  "helper_revision": "bf3f9a537b60acd61726d274410885b8114b9656",
+  "helper_sha256": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+  "scope": "Reserved HandsInPockets three takes, fixed revision, first geometry inspection. No refit, substitute take or contact selection. Require both return controls for subsequent five-crop material replay.",
+  "raw_decision": "source_coverage_candidate_only",
+  "bound_files": 32,
+  "gates": {
+    "root": true,
+    "return_geometry": true,
+    "paired_geometry": true,
+    "idle_geometry": true
+  },
+  "takes": {
+    "HandsInPockets_FW": {
+      "frames": 6515,
+      "duration_s": 108.56884002685547,
+      "clock_drift_s": 0.0021738688151060614,
+      "root": {
+        "scale": 1.0207070669551799,
+        "offset": [
+          -9.216931662336947e-10,
+          -3.5432967671056304e-10
+        ],
+        "max_error_m": 2.773209325733902e-07,
+        "p95_error_m": 1.672757933843933e-07
+      }
+    },
+    "HandsInPockets_TR1": {
+      "frames": 6098,
+      "duration_s": 101.61869812011719,
+      "clock_drift_s": 0.0020355224609431843,
+      "root": {
+        "scale": 1.0207070669551799,
+        "offset": [
+          -1.6902306221311392e-09,
+          1.2645453573156828e-09
+        ],
+        "max_error_m": 4.838500275490268e-07,
+        "p95_error_m": 2.422977292504529e-07
+      }
+    },
+    "HandsInPockets_ID": {
+      "frames": 1144,
+      "duration_s": 19.05038070678711,
+      "clock_drift_s": 0.0003812154134124057,
+      "root": {
+        "scale": 1.0207070669551799,
+        "offset": [
+          -2.872735826997541e-09,
+          3.4521043801305495e-09
+        ],
+        "max_error_m": 2.4640378607410776e-07,
+        "p95_error_m": 1.9520527592037178e-07
+      }
+    }
+  },
+  "idle": {
+    "ticks": 601,
+    "duration_s": 10.000200271606445,
+    "max_excursion_m": 0.0226986847794386,
+    "passed": true
+  },
+  "walk": {
+    "eligible_crops": 6,
+    "selected": {
+      "first": [
+        420,
+        600
+      ],
+      "second": [
+        1140,
+        1320
+      ],
+      "arms": {
+        "close": {
+          "pair_clearance_m": 0.6854765832535131,
+          "actors": [
+            {
+              "yaw_deg": 27.3981633091597,
+              "offset": [
+                1.9641145816969057,
+                -0.6004095762362472
+              ],
+              "events": [
+                {
+                  "time_s": 1.375,
+                  "x_m": 2.04,
+                  "direction": "entry"
+                }
+              ],
+              "clearance_m": 0.37916279661774005
+            },
+            {
+              "yaw_deg": -60.14793419412418,
+              "offset": [
+                2.7118757735361316,
+                -1.099601397064168
+              ],
+              "events": [
+                {
+                  "time_s": 1.6249999999999998,
+                  "x_m": 2.7,
+                  "direction": "entry"
+                }
+              ],
+              "clearance_m": 0.3748413700070583
+            }
+          ]
+        },
+        "counterflow": {
+          "pair_clearance_m": 0.6595099107427432,
+          "actors": [
+            {
+              "yaw_deg": 27.3981633091597,
+              "offset": [
+                1.9581153212947329,
+                -0.6952532314173542
+              ],
+              "events": [
+                {
+                  "time_s": 1.5,
+                  "x_m": 2.04,
+                  "direction": "entry"
+                }
+              ],
+              "clearance_m": 0.39429108104539157
+            },
+            {
+              "yaw_deg": 119.85206580587581,
+              "offset": [
+                2.69637001371861,
+                1.0021152390202999
+              ],
+              "events": [
+                {
+                  "time_s": 1.5,
+                  "x_m": 2.7,
+                  "direction": "exit"
+                }
+              ],
+              "clearance_m": 0.302392294022521
+            }
+          ]
+        }
+      }
+    }
+  },
+  "limits": "Only center paths and skeletal heading, not body clearance, measured contact, gait, native foot support, camera visibility or model performance. Same source dataset may have same performer. Idle duration is a 10s source proxy, not continuous installed-view occupancy or false-positive qualification. Native root fit can fail because extracted root is a different landmark; such failure is not proof of motion impossibility. No real labels or predictions. No production change. This is same-family reserved source validation, not independent performer. Material representation already fixed by bound Neutral result."
+}

@@ -1,0 +1,717 @@
+{
+  "kind": "passage_joint_pixel_capacity_v2_result",
+  "date": "2026-11-26",
+  "decision": "qualify_joint_spatial_prototype_witness",
+  "reason": "Six consumed training scenes,35 deciding frames,70 visible actor slots (56 previously unrepresented and14 represented). Exclusive uncropped joint partition on raw detector union qualifies 56/56 target and14/14 control slots using frozen prototype features plus XY; prototype alone54/56 and14/14, XY alone32/56 and13/14. All105 per-frame convex solves converged at gradient<=1e-7; 906 stock batch-aligned frame mask/box/confidence parity checks. Combined arm correct/wrong assigned pixels35195/411 over all slots, background assignments276. This establishes an empirical witness for joint competition without detection slots or true crops; true cardinality and per-frame coefficients remain privileged. Prior direct flow ideal48/56 is a different mechanism, not a matched learned performance comparison.",
+  "next_action": "Acquire compact whole-layout training-only pixel feature/ownership caches for the qualified prototype+XY representation, including empty, single, crowded, mixed and disconnected cases. Test held-layout same-frame pairwise owner separability (permutation-invariant same/different plus background, no actor identifiers or fixed slot labels) and unknown cardinality before a direct set partition fit. Use fixed diagnostic and represented-control gates, do not repeat isolated candidate-head or sparse confidence fits. If pairwise evidence is insufficient, change feature/context or supervision before fitting a decoder. Keep original detector union, split-union oracle and fixed trajectory solver; exact height and admission remain privileged. No independent synthetic settled or real score.",
+  "verification": {
+    "focused_tests": 2,
+    "target_frames": 35,
+    "parity_frames": 906,
+    "solves": 105,
+    "converged": 105,
+    "max_gradient": 8.90211870267421e-08,
+    "target_slots": 56,
+    "represented_slots": 14,
+    "xy_target": 32,
+    "prototype_target": 54,
+    "prototype_xy_target": 56,
+    "prototype_xy_controls": 14
+  },
+  "setup_retry": "SciPy missing during initial preflight; replaced optimizer with NumPy damped Newton before freeze. First frozen run aborted before inspection because model hash was not explicitly bound; v2 adds matching original model, inspector and prototype helper bindings; no result-dependent change.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-joint-pixel-capacity-v2-freeze-20261126.json",
+  "freeze_sha256": "0eee0df97d9863c49bd35d60dec71c334621f59bea479710adb9114f5563eab4",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/joint-pixel-capacity-v1/result.json",
+  "result_sha256": "3e054d1dd8922291c21c3071b6b22c30a4814e3fdf629588e6542162102e86f9",
+  "helper_revision": "cb9d7e30bbe86e42de023e0dd8f47ccd13f8ea60",
+  "helper_sha256": "61b49a38a4e20170b81ee1e2f6efd4361f7ec529eb3fdefa4e4464a686508c83",
+  "scope": "Same six consumed dense training scenes, 56 previously unrepresented actor-camera slots and 14 represented controls on the same frames. Replay original detector batch boundaries and verify observations in every inspected frame. No new source.",
+  "raw_decision": "spatial_prototype_joint_witness_qualified",
+  "bound_files": 459,
+  "summary": {
+    "targets": {
+      "slots": 56,
+      "arms": {
+        "xy": {
+          "visible": 22991,
+          "detected": 21397,
+          "assigned": 18779,
+          "correct": 15270,
+          "wrong": 3509,
+          "half_pure": 32
+        },
+        "prototype": {
+          "visible": 22991,
+          "detected": 21397,
+          "assigned": 20334,
+          "correct": 19732,
+          "wrong": 602,
+          "half_pure": 54
+        },
+        "prototype_xy": {
+          "visible": 22991,
+          "detected": 21397,
+          "assigned": 20440,
+          "correct": 20071,
+          "wrong": 369,
+          "half_pure": 56
+        }
+      }
+    },
+    "represented": {
+      "slots": 14,
+      "arms": {
+        "xy": {
+          "visible": 16471,
+          "detected": 15651,
+          "assigned": 13483,
+          "correct": 12669,
+          "wrong": 814,
+          "half_pure": 13
+        },
+        "prototype": {
+          "visible": 16471,
+          "detected": 15651,
+          "assigned": 15049,
+          "correct": 14962,
+          "wrong": 87,
+          "half_pure": 14
+        },
+        "prototype_xy": {
+          "visible": 16471,
+          "detected": 15651,
+          "assigned": 15166,
+          "correct": 15124,
+          "wrong": 42,
+          "half_pure": 14
+        }
+      }
+    },
+    "all": {
+      "slots": 70,
+      "arms": {
+        "xy": {
+          "visible": 39462,
+          "detected": 37048,
+          "assigned": 32262,
+          "correct": 27939,
+          "wrong": 4323,
+          "half_pure": 45
+        },
+        "prototype": {
+          "visible": 39462,
+          "detected": 37048,
+          "assigned": 35383,
+          "correct": 34694,
+          "wrong": 689,
+          "half_pure": 68
+        },
+        "prototype_xy": {
+          "visible": 39462,
+          "detected": 37048,
+          "assigned": 35606,
+          "correct": 35195,
+          "wrong": 411,
+          "half_pure": 70
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 16,
+          "arms": {
+            "xy": {
+              "visible": 6855,
+              "detected": 6282,
+              "assigned": 5236,
+              "correct": 4230,
+              "wrong": 1006,
+              "half_pure": 7
+            },
+            "prototype": {
+              "visible": 6855,
+              "detected": 6282,
+              "assigned": 5921,
+              "correct": 5708,
+              "wrong": 213,
+              "half_pure": 15
+            },
+            "prototype_xy": {
+              "visible": 6855,
+              "detected": 6282,
+              "assigned": 5945,
+              "correct": 5799,
+              "wrong": 146,
+              "half_pure": 16
+            }
+          }
+        },
+        "represented": {
+          "slots": 2,
+          "arms": {
+            "xy": {
+              "visible": 1721,
+              "detected": 1621,
+              "assigned": 1589,
+              "correct": 1433,
+              "wrong": 156,
+              "half_pure": 2
+            },
+            "prototype": {
+              "visible": 1721,
+              "detected": 1621,
+              "assigned": 1541,
+              "correct": 1531,
+              "wrong": 10,
+              "half_pure": 2
+            },
+            "prototype_xy": {
+              "visible": 1721,
+              "detected": 1621,
+              "assigned": 1556,
+              "correct": 1549,
+              "wrong": 7,
+              "half_pure": 2
+            }
+          }
+        },
+        "all": {
+          "slots": 18,
+          "arms": {
+            "xy": {
+              "visible": 8576,
+              "detected": 7903,
+              "assigned": 6825,
+              "correct": 5663,
+              "wrong": 1162,
+              "half_pure": 9
+            },
+            "prototype": {
+              "visible": 8576,
+              "detected": 7903,
+              "assigned": 7462,
+              "correct": 7239,
+              "wrong": 223,
+              "half_pure": 17
+            },
+            "prototype_xy": {
+              "visible": 8576,
+              "detected": 7903,
+              "assigned": 7501,
+              "correct": 7348,
+              "wrong": 153,
+              "half_pure": 18
+            }
+          }
+        }
+      },
+      "parity_frames": 258,
+      "target_frames": 9,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/joint-pixel-capacity-v1/continuation-00-negative.json",
+      "sha256": "e025c777c9400c55b96783f0d9bacbbde07535433102682f56f0fa7c02ccfdad"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 33,
+          "arms": {
+            "xy": {
+              "visible": 11182,
+              "detected": 10432,
+              "assigned": 8934,
+              "correct": 7519,
+              "wrong": 1415,
+              "half_pure": 22
+            },
+            "prototype": {
+              "visible": 11182,
+              "detected": 10432,
+              "assigned": 9863,
+              "correct": 9519,
+              "wrong": 344,
+              "half_pure": 32
+            },
+            "prototype_xy": {
+              "visible": 11182,
+              "detected": 10432,
+              "assigned": 9941,
+              "correct": 9749,
+              "wrong": 192,
+              "half_pure": 33
+            }
+          }
+        },
+        "represented": {
+          "slots": 7,
+          "arms": {
+            "xy": {
+              "visible": 4229,
+              "detected": 3996,
+              "assigned": 3801,
+              "correct": 3531,
+              "wrong": 270,
+              "half_pure": 7
+            },
+            "prototype": {
+              "visible": 4229,
+              "detected": 3996,
+              "assigned": 3708,
+              "correct": 3636,
+              "wrong": 72,
+              "half_pure": 7
+            },
+            "prototype_xy": {
+              "visible": 4229,
+              "detected": 3996,
+              "assigned": 3775,
+              "correct": 3745,
+              "wrong": 30,
+              "half_pure": 7
+            }
+          }
+        },
+        "all": {
+          "slots": 40,
+          "arms": {
+            "xy": {
+              "visible": 15411,
+              "detected": 14428,
+              "assigned": 12735,
+              "correct": 11050,
+              "wrong": 1685,
+              "half_pure": 29
+            },
+            "prototype": {
+              "visible": 15411,
+              "detected": 14428,
+              "assigned": 13571,
+              "correct": 13155,
+              "wrong": 416,
+              "half_pure": 39
+            },
+            "prototype_xy": {
+              "visible": 15411,
+              "detected": 14428,
+              "assigned": 13716,
+              "correct": 13494,
+              "wrong": 222,
+              "half_pure": 40
+            }
+          }
+        }
+      },
+      "parity_frames": 258,
+      "target_frames": 20,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/joint-pixel-capacity-v1/continuation-02-negative.json",
+      "sha256": "67fc444902621c3785ed4eddc2708d2b0cbacef8355e46999f869a963f31354c"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 1,
+          "arms": {
+            "xy": {
+              "visible": 172,
+              "detected": 162,
+              "assigned": 367,
+              "correct": 139,
+              "wrong": 228,
+              "half_pure": 0
+            },
+            "prototype": {
+              "visible": 172,
+              "detected": 162,
+              "assigned": 164,
+              "correct": 157,
+              "wrong": 7,
+              "half_pure": 1
+            },
+            "prototype_xy": {
+              "visible": 172,
+              "detected": 162,
+              "assigned": 164,
+              "correct": 159,
+              "wrong": 5,
+              "half_pure": 1
+            }
+          }
+        },
+        "represented": {
+          "slots": 1,
+          "arms": {
+            "xy": {
+              "visible": 2444,
+              "detected": 2340,
+              "assigned": 1361,
+              "correct": 1340,
+              "wrong": 21,
+              "half_pure": 1
+            },
+            "prototype": {
+              "visible": 2444,
+              "detected": 2340,
+              "assigned": 2295,
+              "correct": 2295,
+              "wrong": 0,
+              "half_pure": 1
+            },
+            "prototype_xy": {
+              "visible": 2444,
+              "detected": 2340,
+              "assigned": 2300,
+              "correct": 2300,
+              "wrong": 0,
+              "half_pure": 1
+            }
+          }
+        },
+        "all": {
+          "slots": 2,
+          "arms": {
+            "xy": {
+              "visible": 2616,
+              "detected": 2502,
+              "assigned": 1728,
+              "correct": 1479,
+              "wrong": 249,
+              "half_pure": 1
+            },
+            "prototype": {
+              "visible": 2616,
+              "detected": 2502,
+              "assigned": 2459,
+              "correct": 2452,
+              "wrong": 7,
+              "half_pure": 2
+            },
+            "prototype_xy": {
+              "visible": 2616,
+              "detected": 2502,
+              "assigned": 2464,
+              "correct": 2459,
+              "wrong": 5,
+              "half_pure": 2
+            }
+          }
+        }
+      },
+      "parity_frames": 130,
+      "target_frames": 1,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/joint-pixel-capacity-v1/continuation-00-counterflow.json",
+      "sha256": "e05f93b7a33ee2d8ec475c39ee4a26bba4c9370a361cf36583c55ed3e06305ad"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 2,
+          "arms": {
+            "xy": {
+              "visible": 494,
+              "detected": 450,
+              "assigned": 422,
+              "correct": 346,
+              "wrong": 76,
+              "half_pure": 1
+            },
+            "prototype": {
+              "visible": 494,
+              "detected": 450,
+              "assigned": 437,
+              "correct": 422,
+              "wrong": 15,
+              "half_pure": 2
+            },
+            "prototype_xy": {
+              "visible": 494,
+              "detected": 450,
+              "assigned": 438,
+              "correct": 429,
+              "wrong": 9,
+              "half_pure": 2
+            }
+          }
+        },
+        "represented": {
+          "slots": 1,
+          "arms": {
+            "xy": {
+              "visible": 4059,
+              "detected": 3904,
+              "assigned": 3409,
+              "correct": 3351,
+              "wrong": 58,
+              "half_pure": 1
+            },
+            "prototype": {
+              "visible": 4059,
+              "detected": 3904,
+              "assigned": 3823,
+              "correct": 3823,
+              "wrong": 0,
+              "half_pure": 1
+            },
+            "prototype_xy": {
+              "visible": 4059,
+              "detected": 3904,
+              "assigned": 3843,
+              "correct": 3843,
+              "wrong": 0,
+              "half_pure": 1
+            }
+          }
+        },
+        "all": {
+          "slots": 3,
+          "arms": {
+            "xy": {
+              "visible": 4553,
+              "detected": 4354,
+              "assigned": 3831,
+              "correct": 3697,
+              "wrong": 134,
+              "half_pure": 2
+            },
+            "prototype": {
+              "visible": 4553,
+              "detected": 4354,
+              "assigned": 4260,
+              "correct": 4245,
+              "wrong": 15,
+              "half_pure": 3
+            },
+            "prototype_xy": {
+              "visible": 4553,
+              "detected": 4354,
+              "assigned": 4281,
+              "correct": 4272,
+              "wrong": 9,
+              "half_pure": 3
+            }
+          }
+        }
+      },
+      "parity_frames": 130,
+      "target_frames": 2,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/joint-pixel-capacity-v1/continuation-02-counterflow.json",
+      "sha256": "d9c8bedfcfca19d22c1b1109fe29aa650b08bde6c35d474905c49e3923493f84"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 0,
+          "arms": {
+            "xy": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            },
+            "prototype": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            },
+            "prototype_xy": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            }
+          }
+        },
+        "represented": {
+          "slots": 0,
+          "arms": {
+            "xy": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            },
+            "prototype": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            },
+            "prototype_xy": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            }
+          }
+        },
+        "all": {
+          "slots": 0,
+          "arms": {
+            "xy": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            },
+            "prototype": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            },
+            "prototype_xy": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "half_pure": 0
+            }
+          }
+        }
+      },
+      "parity_frames": 0,
+      "target_frames": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/joint-pixel-capacity-v1/continuation-00-positive.json",
+      "sha256": "50fed1be014401b2782dec4dea3c7705c88701780a2369dd1210777aa1a1fda7"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 4,
+          "arms": {
+            "xy": {
+              "visible": 4288,
+              "detected": 4071,
+              "assigned": 3820,
+              "correct": 3036,
+              "wrong": 784,
+              "half_pure": 2
+            },
+            "prototype": {
+              "visible": 4288,
+              "detected": 4071,
+              "assigned": 3949,
+              "correct": 3926,
+              "wrong": 23,
+              "half_pure": 4
+            },
+            "prototype_xy": {
+              "visible": 4288,
+              "detected": 4071,
+              "assigned": 3952,
+              "correct": 3935,
+              "wrong": 17,
+              "half_pure": 4
+            }
+          }
+        },
+        "represented": {
+          "slots": 3,
+          "arms": {
+            "xy": {
+              "visible": 4018,
+              "detected": 3790,
+              "assigned": 3323,
+              "correct": 3014,
+              "wrong": 309,
+              "half_pure": 2
+            },
+            "prototype": {
+              "visible": 4018,
+              "detected": 3790,
+              "assigned": 3682,
+              "correct": 3677,
+              "wrong": 5,
+              "half_pure": 3
+            },
+            "prototype_xy": {
+              "visible": 4018,
+              "detected": 3790,
+              "assigned": 3692,
+              "correct": 3687,
+              "wrong": 5,
+              "half_pure": 3
+            }
+          }
+        },
+        "all": {
+          "slots": 7,
+          "arms": {
+            "xy": {
+              "visible": 8306,
+              "detected": 7861,
+              "assigned": 7143,
+              "correct": 6050,
+              "wrong": 1093,
+              "half_pure": 4
+            },
+            "prototype": {
+              "visible": 8306,
+              "detected": 7861,
+              "assigned": 7631,
+              "correct": 7603,
+              "wrong": 28,
+              "half_pure": 7
+            },
+            "prototype_xy": {
+              "visible": 8306,
+              "detected": 7861,
+              "assigned": 7644,
+              "correct": 7622,
+              "wrong": 22,
+              "half_pure": 7
+            }
+          }
+        }
+      },
+      "parity_frames": 130,
+      "target_frames": 3,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/joint-pixel-capacity-v1/continuation-02-positive.json",
+      "sha256": "218d7e1e6ba7cc2c7d289576a41d2bc4cdb4089668ae1f2f218abcd64173809a"
+    }
+  ],
+  "limits": "Per-frame truth-derived fitting and known actor cardinality are privileged. No learned inference, unseen layouts, event accuracy, real transfer or production change."
+}

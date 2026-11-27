@@ -1,0 +1,76 @@
+{
+  "audit_capture": {
+    "manifest_declared": true,
+    "marker_present": true,
+    "source_cadence": {
+      "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+      "cameras": {
+        "A": {
+          "distinct_source_frames": 4481,
+          "max_source_gap_ms": 168.00500000000466,
+          "measured_fps": 14.941647563314449,
+          "repeated_samples": 0,
+          "trailing_source_gap_ms": 0.0,
+          "verified": true
+        },
+        "B": {
+          "distinct_source_frames": 4481,
+          "max_source_gap_ms": 191.09500000000116,
+          "measured_fps": 14.941647563314449,
+          "repeated_samples": 0,
+          "trailing_source_gap_ms": 0.0,
+          "verified": true
+        }
+      },
+      "elapsed_seconds": 299.833066,
+      "verified": true
+    },
+    "timing_index_sha256": "01be72e1695836e615b14d4cd90a3cbc5e11c2b7e6a07055dcdf6167566a1e58"
+  },
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Three overlapping independent raw reviews report zero crossings. Two complete outside pass-bys F2834..2871 (right-to-left, visible by F2830, clear F2885) and F3600..3638 (left-to-right, clear F3590 and F3650). Exact context confirms both trajectories and clear classroom; exterior highlights clipped but pedestrian motion visible. Start, overlaps and tail context checked. No predictions opened.",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-c6ddd5a4dfef17cd.mp4",
+          "recorded_end_at": "2026-11-26T14:26:59.566+07:00",
+          "recorded_start_at": "2026-11-26T14:21:59.822+07:00",
+          "source_end_frame": 4478,
+          "source_start_frame": 1
+        }
+      },
+      "end_seconds": 298.6,
+      "start_seconds": 0.066667
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/pipeline/passage/review/data/reviews/20261126_142204_4df49319/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261126_142204_4df49319",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4481,
+      "sha256": "3f18a29dcd9146c2e331ecdea689957e0cdc4c5c1660045aa271686a269eb42e"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4481,
+      "sha256": "e99d4b80f6e18e97874345a65e63e3ac15d8b26290c7d1b39524e5402dac19d2"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

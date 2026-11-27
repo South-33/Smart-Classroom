@@ -1,0 +1,307 @@
+{
+  "kind": "passage_cmu_glb_native_material_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_delivered_cmu_retarget_surfaces_retain_captured_motion_guides",
+  "reason": "Independent pinned CodePawl CMU GLB conversion, first provider-passing plain walk in4..15s and first provider-passing forward-turn-back in4..15s. Original 299/447 dense60Hz ticks, exact delivered root path import within .5 micrometres, max speeds1.492/1.941m/s. Contact passes299/299,447/447 support and293/298,439/446 continuity; floor fails -57.473/-65.566mm. Post-result monotone constant-lift bound: smallest lifts47.473/55.566mm yield149/299 and384/447 support,121/298 and269/446 continuity; all larger lifts can only remove near-floor witnesses, so no rigid vertical reference shift meets both gates. No offset applied, no RGB, no fit. Both clips rejected as-is, do not generalize to all2426.",
+  "next_action": "Preserve useful captured path/turn guides and reject expansion of this delivered retarget as-is. Need an independently calibrated source-matched skin/material or native captured geometry with compatible use rights, not another global offset or forced stride search. The existing floor-only correction succeeded numerically on a separate authored body but visual gate failed; do not tune against these consumed clips. Consider native motion plus source-relative foot material before attempting further delivered retargets. Continue blind chronological evidence separately.",
+  "cases": [
+    {
+      "key": "walk",
+      "freeze_path": "pipeline/passage/benchmark/receipts/transfer-cmu-glb-walk-material-v1-freeze-20261127.json",
+      "freeze_sha256": "12ef6fb5fdd3f367b3dbc39c98337c72d7be034026e1695b36c28eab4b745033",
+      "result_path": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/result.json",
+      "result_sha256": "bbabe9fa7f26c18206cbc6b6d18ac068fccc93d8e9765f5ed942c6bea015c60d",
+      "source": {
+        "repository": "https://huggingface.co/datasets/codepawl/cmu-mocap-glb",
+        "revision": "acfbd6e18d3f928a83767fa677de1b390f52291d",
+        "clip": {
+          "file_name": "preview/05_01-walk/05_01-walk.glb",
+          "thumbnail": "thumbs/05_01-walk.webp",
+          "id": "05_01-walk",
+          "title": "walk",
+          "kind": "motion clip",
+          "license": null,
+          "authors": null,
+          "triangles": 14318,
+          "description": "walk",
+          "frames": 299,
+          "seconds": 4.983,
+          "fps": 60,
+          "subject": 5,
+          "trial": 1,
+          "category": "locomotion",
+          "subcategory": "walking",
+          "subject_summary": "modern dance",
+          "retarget_ok": true,
+          "retarget_issue": null,
+          "preview_bytes": 800844,
+          "files": {
+            "web": "objects/05_01-walk/05_01-walk.glb",
+            "mobile": "mobile/05_01-walk/05_01-walk.glb",
+            "engine": "engine/05_01-walk/05_01-walk.glb",
+            "skeleton": "skeleton/05_01-walk/05_01-walk_skeleton.glb"
+          },
+          "web_bytes": 415916,
+          "mobile_bytes": 388216,
+          "engine_bytes": 6666912,
+          "skeleton_bytes": 166320,
+          "extensions": {
+            "web": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "mobile": [
+              "EXT_meshopt_compression",
+              "KHR_mesh_quantization",
+              "KHR_texture_basisu"
+            ],
+            "engine": []
+          }
+        },
+        "credit": "Motion data obtained from mocap.cs.cmu.edu, funded by NSF EIA-0196217; conversion by CodePawl; Quaternius Universal Base Characters CC0. Dataset card describes fixed leg-length-scale root path and foot-contact IK retarget. No resale or redistribution of motion data here.",
+        "license_source": "https://mocap.cs.cmu.edu/",
+        "body_license_source": "https://quaternius.com/packs/universalbasecharacters.html"
+      },
+      "material": {
+        "key": "walk",
+        "source": {
+          "key": "walk",
+          "asset": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/05_01-walk.glb",
+          "start": 0,
+          "end": 298,
+          "idle": false
+        },
+        "capture": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/walk.npz",
+        "sha256": "5bbb5a0332ca972af65b00a1baca5b0ff8358abdb957494eab5e2370b4e0c79f",
+        "root_error_m": 4.770699320310986e-07,
+        "min_mesh_z_m": -0.05747267231345177,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 247,
+              "continuous_intervals": 166,
+              "min_z_m": -0.05041653662919998,
+              "max_lowest_z_m": 0.057926200330257416
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 269,
+              "continuous_intervals": 182,
+              "min_z_m": -0.05747267231345177,
+              "max_lowest_z_m": 0.04330051317811012
+            }
+          },
+          "ticks": 299,
+          "supported_ticks": 299,
+          "continuous_intervals": 293,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        },
+        "passed": false
+      },
+      "max_root_speed_m_s": 1.491664160286558,
+      "constant_lift_diagnostic": {
+        "minimum_lift_m": 0.047472672313451765,
+        "original_floor_violating_ticks": 273,
+        "floor_quantiles_m": [
+          -0.05747267231345177,
+          -0.03716367110610008,
+          -0.027462096884846687,
+          -0.017000583931803703,
+          -0.0009056457784026861
+        ],
+        "best_possible_constant_lift_contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 77,
+              "continuous_intervals": 56,
+              "min_z_m": -0.0029438643157482167,
+              "max_lowest_z_m": 0.10539887264370917
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 95,
+              "continuous_intervals": 65,
+              "min_z_m": -0.010000000000000002,
+              "max_lowest_z_m": 0.09077318549156188
+            }
+          },
+          "ticks": 299,
+          "supported_ticks": 149,
+          "continuous_intervals": 121,
+          "longest_unsupported_ticks": 60,
+          "longest_discontinuous_intervals": 60,
+          "passed": false
+        }
+      }
+    },
+    {
+      "key": "return",
+      "freeze_path": "pipeline/passage/benchmark/receipts/transfer-cmu-glb-return-material-v1-freeze-20261127.json",
+      "freeze_sha256": "8af8ff5bae186aee0dbcb50dbb432c21936fc3babb54b61167178a4e656f1116",
+      "result_path": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/result.json",
+      "result_sha256": "c2f28fdf1d24f1cb725b0d59adc12661f52e7ac7d5641fdbc016c102b16cb3b2",
+      "source": {
+        "repository": "https://huggingface.co/datasets/codepawl/cmu-mocap-glb",
+        "revision": "acfbd6e18d3f928a83767fa677de1b390f52291d",
+        "clip": {
+          "file_name": "preview/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back.glb",
+          "thumbnail": "thumbs/39_11-walk-forward-turn-around-walk-back.webp",
+          "id": "39_11-walk-forward-turn-around-walk-back",
+          "title": "walk forward, turn around, walk back",
+          "kind": "motion clip",
+          "license": null,
+          "authors": null,
+          "triangles": 14318,
+          "description": "walk forward, turn around, walk back",
+          "frames": 447,
+          "seconds": 7.45,
+          "fps": 60,
+          "subject": 39,
+          "trial": 11,
+          "category": "locomotion",
+          "subcategory": "walking",
+          "subject_summary": "climb, swing, hang on playground equipment",
+          "retarget_ok": true,
+          "retarget_issue": null,
+          "preview_bytes": 857088,
+          "files": {
+            "web": "objects/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back.glb",
+            "mobile": "mobile/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back.glb",
+            "engine": "engine/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back.glb",
+            "skeleton": "skeleton/39_11-walk-forward-turn-around-walk-back/39_11-walk-forward-turn-around-walk-back_skeleton.glb"
+          },
+          "web_bytes": 430796,
+          "mobile_bytes": 399468,
+          "engine_bytes": 6723188,
+          "skeleton_bytes": 242096,
+          "extensions": {
+            "web": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "mobile": [
+              "EXT_meshopt_compression",
+              "KHR_mesh_quantization",
+              "KHR_texture_basisu"
+            ],
+            "engine": []
+          }
+        },
+        "credit": "Motion data obtained from mocap.cs.cmu.edu, funded by NSF EIA-0196217; conversion by CodePawl; Quaternius Universal Base Characters CC0. Dataset card describes fixed leg-length-scale root path and foot-contact IK retarget. No resale or redistribution of motion data here.",
+        "license_source": "https://mocap.cs.cmu.edu/",
+        "body_license_source": "https://quaternius.com/packs/universalbasecharacters.html"
+      },
+      "material": {
+        "key": "return",
+        "source": {
+          "key": "return",
+          "asset": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/39_11-walk-forward-turn-around-walk-back.glb",
+          "start": 0,
+          "end": 446,
+          "idle": false
+        },
+        "capture": "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/return.npz",
+        "sha256": "10afbcb646f145faf2d5e209daceeb2a86fc9a859dfe8ab2988e5004382ad850",
+        "root_error_m": 4.768517098963155e-07,
+        "min_mesh_z_m": -0.06556586921215057,
+        "contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 391,
+              "continuous_intervals": 262,
+              "min_z_m": -0.06045049801468849,
+              "max_lowest_z_m": 0.06649993360042572
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 376,
+              "continuous_intervals": 254,
+              "min_z_m": -0.06556586921215057,
+              "max_lowest_z_m": 0.06454742699861526
+            }
+          },
+          "ticks": 447,
+          "supported_ticks": 447,
+          "continuous_intervals": 439,
+          "longest_unsupported_ticks": 0,
+          "longest_discontinuous_intervals": 1,
+          "passed": true
+        },
+        "passed": false
+      },
+      "max_root_speed_m_s": 1.9409524746620923,
+      "constant_lift_diagnostic": {
+        "minimum_lift_m": 0.05556586921215057,
+        "original_floor_violating_ticks": 447,
+        "floor_quantiles_m": [
+          -0.06556586921215057,
+          -0.04813931696116924,
+          -0.043566182255744934,
+          -0.03824041970074177,
+          -0.021466242149472237
+        ],
+        "best_possible_constant_lift_contact": {
+          "feet": {
+            "l": {
+              "vertices": 400,
+              "support_ticks": 198,
+              "continuous_intervals": 118,
+              "min_z_m": -0.00488462880253792,
+              "max_lowest_z_m": 0.12206580281257629
+            },
+            "r": {
+              "vertices": 400,
+              "support_ticks": 203,
+              "continuous_intervals": 152,
+              "min_z_m": -0.010000000000000002,
+              "max_lowest_z_m": 0.12011329621076583
+            }
+          },
+          "ticks": 447,
+          "supported_ticks": 384,
+          "continuous_intervals": 269,
+          "longest_unsupported_ticks": 23,
+          "longest_discontinuous_intervals": 31,
+          "passed": false
+        }
+      }
+    }
+  ],
+  "verification": {
+    "bound_files": 21,
+    "native_ticks": 746,
+    "actual_adapter_smoke": 1,
+    "existing_helper_reused": true
+  },
+  "limits": "Provider-selected two clips, not an exhaustive library test. Retargeted character differs from source performer; exact delivered root is not proof of capture parity. Post-result constant lift is an analytic diagnostic only, no new source acceptance. Dataset documentation and original CC0 body source checked; CMU FAQ fetch timed out, applicable production rights need confirmation before training/deployment. No real footage or model scoring.",
+  "bindings": {
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/README.md": "70032f9213d2043c6620526f31fd3e6298fdf84e45c87c5c5d697b9b2d7546ab",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/revision.txt": "2f9ffde5827e3942eb4d26753b76941aae6d91aab1e4a0be9eea7342e446f4aa",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/metadata.jsonl": "e8113caaa49c4ebf2b3247e00caa990c64587e16dc420a058ff4703d9752b871",
+    "pipeline/passage/experiment/contact_stepping/style_material_worker.py": "aa40ec0da8c3c8afe7efafaf911c0335cfd9fa2abe78d3dd72a45c12064faeed",
+    "pipeline/passage/experiment/contact_stepping/style_source_screen.py": "0744739c04ed578450b39b23f5ed4ac7eed98e767a544f60cd3aa6017f45ee5e",
+    "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+    "pipeline/passage/training/inspection_view_blender.py": "060b6ba6431799951417eaa7660daacd1d962e40952a5710867fefe48edd270b",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/05_01-walk.glb": "5d88a13ecac46f67100408da6ef2cccb2f7daf64365c16f1cc6bb1c0e04f5ea8",
+    "pipeline/passage/benchmark/receipts/transfer-cmu-glb-walk-material-v1-freeze-20261127.json": "12ef6fb5fdd3f367b3dbc39c98337c72d7be034026e1695b36c28eab4b745033",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/result.json": "bbabe9fa7f26c18206cbc6b6d18ac068fccc93d8e9765f5ed942c6bea015c60d",
+    "pipeline/passage/experiment/contact_stepping/style_material_contact.py": "02df5aa179d08f3214487d985d28a6fa1b00805678eb570ce12fdb8a7aaf2610",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/walk.npz": "5bbb5a0332ca972af65b00a1baca5b0ff8358abdb957494eab5e2370b4e0c79f",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/walk-spec.json": "59202da4a7985c9fa57961b3a576ac70238e11175807f50b93a6e9069e81bd70",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/walk/walk-case.json": "c8902e47785a56cada0e36ab1f1b7df1691a297dd3622bf713f2020b0388959f",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-source-v1/39_11-walk-forward-turn-around-walk-back.glb": "c29abb59c9bfec409cabf01d43552b1e8f57badb1b98f8a81c4213cec31f2f89",
+    "pipeline/passage/benchmark/receipts/transfer-cmu-glb-return-material-v1-freeze-20261127.json": "8af8ff5bae186aee0dbcb50dbb432c21936fc3babb54b61167178a4e656f1116",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/result.json": "c2f28fdf1d24f1cb725b0d59adc12661f52e7ac7d5641fdbc016c102b16cb3b2",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/return.npz": "10afbcb646f145faf2d5e209daceeb2a86fc9a859dfe8ab2988e5004382ad850",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/return-spec.json": "33189c2db97005b5fa0e863f596bc7c6078ed3585a6079f083b0aa089891a241",
+    "pipeline/passage/experiment/contact_stepping/output/cmu-glb-material-v1/return/return-case.json": "31bcc19e390ba814bd5663a9ae18b62e7112b59297c0312441e3f72b0b79f534"
+  }
+}

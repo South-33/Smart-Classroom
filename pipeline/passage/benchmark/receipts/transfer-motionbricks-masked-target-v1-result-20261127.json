@@ -1,0 +1,363 @@
+{
+  "kind": "passage_motionbricks_masked_target_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_relaxed_target_as_complete_moving_source",
+  "reason": "Two fixed new requests with matched full inputs except target pose/local-root masks and associated endpoint correction. Full controls pass all numerical gates (not visually reviewed); masked straight floor improves -6.243 to -4.173mm and max arm elevation74.603/85.689 to55.081/56.837deg from down, but support54/58, continuity50/57, longest gap7 fail. Masked retreat arms lower (median39.179/39.140 to21.909/26.482deg), continuity57/57, but one tick at -10.094mm fails unchanged -10mm floor. All four exact event/settled directions and speed pass. No threshold exception, no visual plausibility claim from arm angles. Both masked controls fail, so stop target-mask sweep. Full controls are new numerical-pass controls only; no moving source admitted.",
+  "next_action": "Pivot away from repeated moving SOMA conditioning and correction experiments unless new credible native motion evidence becomes available. Prioritize separately usable held-out evidence and the occupied control's installed-view geometry/visibility (including actual room clearance and material identity). Continue blind real cohort review at next chronological source without predictions; then pursue an alternative observable episode settlement or credible captured native moving source with independent synthetic held-layout tests. Do not turn numerical-pass full controls into a selected moving curriculum without independently passing visual/gait gates. No true rapid return coverage or fit authorized.",
+  "verification": {
+    "bound_files": 50,
+    "focused_tests": 2,
+    "request_caches": 4,
+    "native_ticks": 232,
+    "checkpoint_sha256": {
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/straight-full.json": "0d89b94dbf5ecf5857b31d696149b3e1c294df2d6b359635907c8ef175bf7137",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/straight-masked.json": "a096d60f443ba2a76557ed64b0590c8578688ab3fb5e4eac5d60201aa7d26460",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/retreat-full.json": "c44d2ab7f027d9e36be77f4bd4ea39a34049c9ff97ce149cf762dbb9ed8366b4",
+      "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/retreat-masked.json": "155cae90531f8c3ba14db9836bd1ed21319f6042026a8f324e1f5063170e4f09"
+    },
+    "paired_input_mask_parity": true,
+    "geometry_manifest_sha256": "6e64a5ba309ca50bafa6fe7068cbf03a98c240f7f60e5f02c630d1684a54e6a9",
+    "geometry_cases": [
+      {
+        "key": "straight-full",
+        "path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/straight-full.npy",
+        "sha256": "7b107d0f629f9b67c7f9f314133323d1c7895f05100af702302d84e476eee62d",
+        "frames": 58,
+        "max_float32_error_m": 8.41675525365833e-08
+      },
+      {
+        "key": "retreat-full",
+        "path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/retreat-full.npy",
+        "sha256": "0f6763b6295ba75fb75f195bcd5b1b64f2281bdaeb83106abbb4515858484c0f",
+        "frames": 58,
+        "max_float32_error_m": 8.739315503321953e-08
+      }
+    ]
+  },
+  "observed_limits": "Two fixed requests, mask and endpoint correction change jointly. Does not isolate each causal component or rule out all motion generation. No independent visual review of new full controls; no visual review of physically failing masked controls. One retreat fails narrowly but predeclared gate remains strict. No real predictions or deployment.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-motionbricks-masked-target-v1-freeze-20261127.json",
+  "freeze_sha256": "bd4c81e6811321fdc09fe1438aec5120001e5887e74c17ce07119fcf169341a2",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/result.json",
+  "result_sha256": "e65939341a40d6c1e7d9cf95a9afe084383618c8f44e10177e15773cd065b10a",
+  "helper_revision": "f24e5131c2b052877e430de934178ff1735fe937",
+  "helper_sha256": "1f503ee78c88fc7f7a621c45b52b643cc1979f27d05d8de96361e999cb7471f9",
+  "scope": "Two new fixed authored single-segment requests, full target vs mask-relaxed target. Same public model, native body and endpoint positions/heading. No real data or selection.",
+  "raw_decision": "reject_masked_target_as_complete_source",
+  "bound_files": 50,
+  "cases": [
+    {
+      "key": "straight-full",
+      "case": "straight",
+      "mode": "full",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/straight-full.npz",
+      "sha256": "f3224acf2cddec8219b6a79c8467aff614b9bffa9234055d3a89c2f8db7a509a",
+      "root_height_range_m": [
+        0.8531206669305499,
+        0.9980410003662108
+      ],
+      "arm_from_down_deg": {
+        "Left": [
+          37.42408938628267,
+          40.15144177773748,
+          74.60296124234819
+        ],
+        "Right": [
+          38.82365809649029,
+          49.67624766726901,
+          85.68895599396281
+        ]
+      },
+      "ticks": 58,
+      "duration_s": 1.9,
+      "min_mesh_z_m": -0.006242764883097697,
+      "floor_violating_ticks": 0,
+      "worst_floor_tick": 19,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 52,
+            "continuous_intervals": 42,
+            "min_z_m": -0.006242764883097697,
+            "max_lowest_z_m": 0.036632705881346414
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 49,
+            "continuous_intervals": 41,
+            "min_z_m": -0.005041999457424332,
+            "max_lowest_z_m": 0.09325572774651053
+          }
+        },
+        "ticks": 58,
+        "supported_ticks": 58,
+        "continuous_intervals": 53,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 4,
+        "passed": true
+      },
+      "max_root_speed_mps": 1.7797364020028545,
+      "root_x_extent": [
+        -0.5509375980761099,
+        0.55
+      ],
+      "crossings": [
+        {
+          "time_s": 0.9701945434783782,
+          "direction": "entry",
+          "transverse_m": -0.11631583313519461
+        }
+      ],
+      "settled_sides": [
+        -1,
+        1
+      ],
+      "return_gap_s": null,
+      "seams": [],
+      "checks": {
+        "floor": true,
+        "contact": true,
+        "speed": true,
+        "events": true,
+        "settled": true,
+        "duration": true,
+        "return_gap": true
+      },
+      "passed": true
+    },
+    {
+      "key": "straight-masked",
+      "case": "straight",
+      "mode": "masked",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/straight-masked.npz",
+      "sha256": "61b53d18ab864dfd853e76fa0e5871a3ae490fd00ff535b0e87c459b07c555ab",
+      "root_height_range_m": [
+        0.8634261029645015,
+        0.9980410003662108
+      ],
+      "arm_from_down_deg": {
+        "Left": [
+          34.41467211768085,
+          39.52421323401484,
+          55.08129813986356
+        ],
+        "Right": [
+          30.380114712444755,
+          41.19362040459423,
+          56.837169914956405
+        ]
+      },
+      "ticks": 58,
+      "duration_s": 1.9,
+      "min_mesh_z_m": -0.00417284907639575,
+      "floor_violating_ticks": 0,
+      "worst_floor_tick": 21,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 45,
+            "continuous_intervals": 40,
+            "min_z_m": -0.00417284907639575,
+            "max_lowest_z_m": 0.17773994499331308
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 48,
+            "continuous_intervals": 39,
+            "min_z_m": -0.0035247147312589327,
+            "max_lowest_z_m": 0.0865618810582746
+          }
+        },
+        "ticks": 58,
+        "supported_ticks": 54,
+        "continuous_intervals": 50,
+        "longest_unsupported_ticks": 4,
+        "longest_discontinuous_intervals": 7,
+        "passed": false
+      },
+      "max_root_speed_mps": 1.7409034702591641,
+      "root_x_extent": [
+        -0.552877129577182,
+        0.55
+      ],
+      "crossings": [
+        {
+          "time_s": 0.9462041729837681,
+          "direction": "entry",
+          "transverse_m": -0.1184440559690491
+        }
+      ],
+      "settled_sides": [
+        -1,
+        1
+      ],
+      "return_gap_s": null,
+      "seams": [],
+      "checks": {
+        "floor": true,
+        "contact": false,
+        "speed": true,
+        "events": true,
+        "settled": true,
+        "duration": true,
+        "return_gap": true
+      },
+      "passed": false
+    },
+    {
+      "key": "retreat-full",
+      "case": "retreat",
+      "mode": "full",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/retreat-full.npz",
+      "sha256": "dd537fac6ce5e88f804689684dd4bd92f1b74ee3226032642f342350c8998373",
+      "root_height_range_m": [
+        0.981934599792748,
+        1.0008900804268686
+      ],
+      "arm_from_down_deg": {
+        "Left": [
+          29.58874689735236,
+          39.178652390412964,
+          42.986296362123085
+        ],
+        "Right": [
+          29.225146687810636,
+          39.14024650731503,
+          43.03932663755729
+        ]
+      },
+      "ticks": 58,
+      "duration_s": 1.9,
+      "min_mesh_z_m": -0.009670531484172386,
+      "floor_violating_ticks": 0,
+      "worst_floor_tick": 32,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 56,
+            "continuous_intervals": 43,
+            "min_z_m": -0.009670531484172386,
+            "max_lowest_z_m": 0.020933299096352588
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 58,
+            "continuous_intervals": 53,
+            "min_z_m": -0.005423302000985918,
+            "max_lowest_z_m": 0.0025562616146465687
+          }
+        },
+        "ticks": 58,
+        "supported_ticks": 58,
+        "continuous_intervals": 57,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "max_root_speed_mps": 0.5009332034695704,
+      "root_x_extent": [
+        -0.75,
+        -0.5
+      ],
+      "crossings": [],
+      "settled_sides": [
+        -1
+      ],
+      "return_gap_s": null,
+      "seams": [],
+      "checks": {
+        "floor": true,
+        "contact": true,
+        "speed": true,
+        "events": true,
+        "settled": true,
+        "duration": true,
+        "return_gap": true
+      },
+      "passed": true
+    },
+    {
+      "key": "retreat-masked",
+      "case": "retreat",
+      "mode": "masked",
+      "cache": "pipeline/passage/experiment/contact_stepping/output/motionbricks-masked-target-v1/retreat-masked.npz",
+      "sha256": "c358f5030b2d306d0e9d22ac27e8336de5319847ffa35dd979d5b195ffe75990",
+      "root_height_range_m": [
+        0.9787910623299446,
+        0.9989446308320027
+      ],
+      "arm_from_down_deg": {
+        "Left": [
+          13.613944419275308,
+          21.908548216831583,
+          39.5881125671055
+        ],
+        "Right": [
+          11.963850559325056,
+          26.4817053033916,
+          38.82365809649039
+        ]
+      },
+      "ticks": 58,
+      "duration_s": 1.9,
+      "min_mesh_z_m": -0.01009399520893849,
+      "floor_violating_ticks": 1,
+      "worst_floor_tick": 44,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1252,
+            "support_ticks": 58,
+            "continuous_intervals": 45,
+            "min_z_m": -0.007916592032723935,
+            "max_lowest_z_m": 0.01953105075116546
+          },
+          "Right": {
+            "vertices": 1252,
+            "support_ticks": 58,
+            "continuous_intervals": 51,
+            "min_z_m": -0.01009399520893849,
+            "max_lowest_z_m": -0.00045780189335321993
+          }
+        },
+        "ticks": 58,
+        "supported_ticks": 58,
+        "continuous_intervals": 57,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "max_root_speed_mps": 0.5770877261209372,
+      "root_x_extent": [
+        -0.75,
+        -0.5
+      ],
+      "crossings": [],
+      "settled_sides": [
+        -1
+      ],
+      "return_gap_s": null,
+      "seams": [],
+      "checks": {
+        "floor": false,
+        "contact": true,
+        "speed": true,
+        "events": true,
+        "settled": true,
+        "duration": true,
+        "return_gap": true
+      },
+      "passed": false
+    }
+  ],
+  "rig_parity": {
+    "rest_max_error_m": 3.6025043122044915e-07,
+    "bind_max_error_m": 6.80950233212497e-08,
+    "vertices": 18056,
+    "joints": 77,
+    "mesh_joints": 75
+  },
+  "limits": "Two short single segments; no independent full-body motion population, no direct upstream Warp parity, no genuine return. This ablates target masks and associated endpoint correction jointly, not each independently. No pose, contact or threshold search. No real score."
+}

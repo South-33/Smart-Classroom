@@ -1,0 +1,178 @@
+{
+  "kind": "passage_style_transfer_workflow_v2_result",
+  "date": "2026-11-26",
+  "decision": "retain_verified_automatic_handoff",
+  "reason": "Exact crop, source scale, all contact metrics, floor minima and decisions match the completed five-control Neutral development experiment. Explicit parent result bindings and fail-closed incomplete control and overlap checks are covered by focused tests. The initial grouped-read optimization offered no runtime benefit (median .221128s vs .209772s separate) and was removed.",
+  "next_action": "Use style_transfer.py for the reserved HandsInPockets geometry-to-fixed-material handoff, binding both parent freezes, results and their exact inherited inputs. Do not refit the material witness or alter the scientific gates. This workflow regression did not access reserved motion or measure counting accuracy.",
+  "verification": {
+    "exact_crop_parity": true,
+    "exact_scale_parity": true,
+    "exact_case_metric_parity": true,
+    "completed_crops": 5,
+    "focused_tests": 3,
+    "bound_files": 45,
+    "manual_crop_definitions_removed": 5,
+    "manual_scale_transcription_removed": true
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-100style-transfer-workflow-v2-freeze-20261126.json",
+  "freeze_sha256": "47ae55c9a7bf8c8bb1d494b106d5d734b9e0e2ad4b30aeaaa23d2d1e3d9d2a86",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/100style-transfer-workflow/result-v2.json",
+  "result_sha256": "1bd20924781273d695ea62ac4394622a75528452067ce4e7dcae1fa92f4ab7b6",
+  "helper_revision": "d15a270d66b239aa24914bea75e2e2d1e8f53483",
+  "helper_sha256": "4548c927d20760412da1b7463eeb1f1baba0d7f169b8df5156fb8d62caf07872",
+  "scope": "Workflow regression only on the five already consumed Neutral development controls, exact fixed witness; no reserved take access.",
+  "raw_decision": "fixed_material_transfer_pass",
+  "bound_files": 45,
+  "summary": {
+    "planned": 5,
+    "completed": 5
+  },
+  "cases": [
+    {
+      "key": "turn-Neutral_TR1",
+      "min_foot_z_m": -0.009999000001357228,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 173,
+            "continuous_intervals": 101,
+            "min_z_m": -0.009999000001112271,
+            "max_lowest_z_m": 0.024841331451669557
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 160,
+            "continuous_intervals": 95,
+            "min_z_m": -0.009999000001357228,
+            "max_lowest_z_m": 0.039925126547802864
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 164,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 6,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "turn-Neutral_FW",
+      "min_foot_z_m": -0.009999000001089636,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 179,
+            "continuous_intervals": 117,
+            "min_z_m": -0.009999000000970294,
+            "max_lowest_z_m": 0.023634658518346507
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 181,
+            "continuous_intervals": 121,
+            "min_z_m": -0.009999000001089636,
+            "max_lowest_z_m": 0.01742597777299887
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "walk-first",
+      "min_foot_z_m": -0.009999000001038288,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 180,
+            "continuous_intervals": 122,
+            "min_z_m": -0.009999000001038288,
+            "max_lowest_z_m": 0.023769491237979334
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 180,
+            "continuous_intervals": 113,
+            "min_z_m": -0.009999000001000145,
+            "max_lowest_z_m": 0.021949666655125488
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "walk-second",
+      "min_foot_z_m": -0.009999000001055913,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 181,
+            "continuous_intervals": 122,
+            "min_z_m": -0.009999000001010006,
+            "max_lowest_z_m": 0.019119096485085474
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 179,
+            "continuous_intervals": 118,
+            "min_z_m": -0.009999000001055913,
+            "max_lowest_z_m": 0.021959128755589807
+          }
+        },
+        "ticks": 181,
+        "supported_ticks": 181,
+        "continuous_intervals": 180,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "key": "idle",
+      "min_foot_z_m": -0.009999000000552455,
+      "contact": {
+        "feet": {
+          "Left": {
+            "vertices": 1777,
+            "support_ticks": 601,
+            "continuous_intervals": 600,
+            "min_z_m": -0.008675545777007743,
+            "max_lowest_z_m": -0.008309088067627923
+          },
+          "Right": {
+            "vertices": 1795,
+            "support_ticks": 601,
+            "continuous_intervals": 600,
+            "min_z_m": -0.009999000000552455,
+            "max_lowest_z_m": -0.00973699332299341
+          }
+        },
+        "ticks": 601,
+        "supported_ticks": 601,
+        "continuous_intervals": 600,
+        "longest_unsupported_ticks": 0,
+        "longest_discontinuous_intervals": 0,
+        "passed": true
+      },
+      "passed": true
+    }
+  ],
+  "limits": "Already consumed Neutral data, no independent transfer or counter result. Fixed volume witness only. No change to production."
+}

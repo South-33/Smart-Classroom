@@ -1,0 +1,355 @@
+{
+  "kind": "passage_raw_feature_cache_v1_result",
+  "date": "2026-11-26",
+  "decision": "retain_all_row_observable_cache",
+  "reason": "Six consumed scenes: all1319 raw rows,1267 canonical plus52 noncanonical, exact full array roundtrip and canonical subset parity, all eight frozen short-branch event predictions exactly reproduced. Six archives325787 bytes, acquisition2.8761714s vs digest-checked reads.0110117s (261.19x feature access speedup; excludes inherited receipt verification, cohort initialization and model inference). Separate ownership audit remains privileged; no owner, canonical flags or truth stored in row archives.",
+  "next_action": "Derive future experiments from this receipt with --case-path source, use raw_feature_cache.read(path,digest,context) for all-row descriptors, retain prior flow records and open audit only after observable prediction. Reacquire pixels only for genuinely new measurements. Do not use zero-filled canonical-only row_features for noncanonical candidates.",
+  "verification": {
+    "rows": 1319,
+    "canonical": 1267,
+    "noncanonical": 52,
+    "bytes": 325787,
+    "acquire_seconds": 2.8761713999556378,
+    "read_seconds": 0.011011700029484928,
+    "events": 8
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-raw-feature-cache-v1-freeze-20261126.json",
+  "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/raw-feature-cache-v1/result.json",
+  "result_sha256": "0a0696228ec9d2674e34501a802bf69a7c2cecb1a19943b7f20b146fe8fe8f47",
+  "helper_revision": "5ca2dc2a72d16e5bc1f06f963acf0aacc62bdd4c",
+  "helper_sha256": "c15bb6916ad4fbd4ce5179287fc116b33d36adec3a972cc12f31d15d192222c2",
+  "scope": "Workflow verification on six consumed dense synthetic scenes only. No new motion or real footage.",
+  "raw_decision": "raw_observable_cache_parity_pass",
+  "bound_files": 681,
+  "cases": [
+    {
+      "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-feature-cache-v1/continuation-00-negative.npz",
+      "sha256": "3e8be1af39d6d2bdbe90c7f58c0fd4261f2e7515f9b9510c3a5aa1fc980906e8",
+      "context": {
+        "schema": 1,
+        "scope": "consumed_synthetic_observable_all_rows",
+        "key": [
+          "continuation-00",
+          "negative"
+        ],
+        "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+        "source_sha256": "489abe2810d90e2983b2dd027dd18724c16c00da051993e23aefffee068b213c",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "489abe2810d90e2983b2dd027dd18724c16c00da051993e23aefffee068b213c",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "dt": 62.5,
+        "ticks": 129,
+        "width": 289,
+        "feature_helper_sha256": "5e760ff14e1004f0823c4faaf07b2c04933bad0d9d898a5baae91037ad0a80e2"
+      },
+      "rows": 278,
+      "canonical": 267,
+      "noncanonical": 11,
+      "bytes": 67081,
+      "acquire_seconds": 0.6567986999871209,
+      "read_seconds": 0.001878400013083592,
+      "parity": true,
+      "events": 0
+    },
+    {
+      "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-feature-cache-v1/continuation-02-negative.npz",
+      "sha256": "b77a32a380605c35b570ac8f19bdc22bff68da88b9c0fbb9337a29cd6998c89c",
+      "context": {
+        "schema": 1,
+        "scope": "consumed_synthetic_observable_all_rows",
+        "key": [
+          "continuation-02",
+          "negative"
+        ],
+        "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+        "source_sha256": "6b7ec304aa3cd1dbc26916b205cd9eff775201a83d9f57a39ea30aa294c86128",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "6b7ec304aa3cd1dbc26916b205cd9eff775201a83d9f57a39ea30aa294c86128",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "dt": 62.5,
+        "ticks": 129,
+        "width": 289,
+        "feature_helper_sha256": "5e760ff14e1004f0823c4faaf07b2c04933bad0d9d898a5baae91037ad0a80e2"
+      },
+      "rows": 348,
+      "canonical": 325,
+      "noncanonical": 23,
+      "bytes": 81481,
+      "acquire_seconds": 0.661071999988053,
+      "read_seconds": 0.0029861000075470656,
+      "parity": true,
+      "events": 0
+    },
+    {
+      "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-feature-cache-v1/continuation-00-positive.npz",
+      "sha256": "84a33da2886de09c69931af151c08223930008bac3320007d60382089ddae5e7",
+      "context": {
+        "schema": 1,
+        "scope": "consumed_synthetic_observable_all_rows",
+        "key": [
+          "continuation-00",
+          "positive"
+        ],
+        "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+        "source_sha256": "a84604f6d8edef86a9255fe6661544ddf10940b9db4479daf10e2e530d69ab6d",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "a84604f6d8edef86a9255fe6661544ddf10940b9db4479daf10e2e530d69ab6d",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "dt": 62.5,
+        "ticks": 65,
+        "width": 289,
+        "feature_helper_sha256": "5e760ff14e1004f0823c4faaf07b2c04933bad0d9d898a5baae91037ad0a80e2"
+      },
+      "rows": 177,
+      "canonical": 172,
+      "noncanonical": 5,
+      "bytes": 45299,
+      "acquire_seconds": 0.36746589999529533,
+      "read_seconds": 0.0015112000110093504,
+      "parity": true,
+      "events": 2
+    },
+    {
+      "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-feature-cache-v1/continuation-00-counterflow.npz",
+      "sha256": "b3ae357a87e1b2ce52e2a9db721d45fd384a4c7044e4b3529ff92484bf9febde",
+      "context": {
+        "schema": 1,
+        "scope": "consumed_synthetic_observable_all_rows",
+        "key": [
+          "continuation-00",
+          "counterflow"
+        ],
+        "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+        "source_sha256": "d24152b64c2a602438c6ab4bef5949859543211cdfd8015a4dc9b560cbb34f34",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "d24152b64c2a602438c6ab4bef5949859543211cdfd8015a4dc9b560cbb34f34",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "dt": 62.5,
+        "ticks": 65,
+        "width": 289,
+        "feature_helper_sha256": "5e760ff14e1004f0823c4faaf07b2c04933bad0d9d898a5baae91037ad0a80e2"
+      },
+      "rows": 155,
+      "canonical": 154,
+      "noncanonical": 1,
+      "bytes": 40265,
+      "acquire_seconds": 0.35542760000680573,
+      "read_seconds": 0.0014767999819014221,
+      "parity": true,
+      "events": 2
+    },
+    {
+      "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-feature-cache-v1/continuation-02-positive.npz",
+      "sha256": "24fbf81a3a9f218962ce9c47646c47a6947d2ff023cbb7b1d0f3cc72d06df9bd",
+      "context": {
+        "schema": 1,
+        "scope": "consumed_synthetic_observable_all_rows",
+        "key": [
+          "continuation-02",
+          "positive"
+        ],
+        "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+        "source_sha256": "715473201f658b0f06920bb98a548e02b3058fe5258bb25e941d08c2c3e35e02",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "715473201f658b0f06920bb98a548e02b3058fe5258bb25e941d08c2c3e35e02",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "dt": 62.5,
+        "ticks": 65,
+        "width": 289,
+        "feature_helper_sha256": "5e760ff14e1004f0823c4faaf07b2c04933bad0d9d898a5baae91037ad0a80e2"
+      },
+      "rows": 181,
+      "canonical": 177,
+      "noncanonical": 4,
+      "bytes": 46108,
+      "acquire_seconds": 0.4573761999781709,
+      "read_seconds": 0.0016144000110216439,
+      "parity": true,
+      "events": 2
+    },
+    {
+      "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/raw-feature-cache-v1/continuation-02-counterflow.npz",
+      "sha256": "80fb6491bdb671fdb87fe90cf49fce3626982e5d3add3bf93bd0540dc8b752e3",
+      "context": {
+        "schema": 1,
+        "scope": "consumed_synthetic_observable_all_rows",
+        "key": [
+          "continuation-02",
+          "counterflow"
+        ],
+        "freeze_sha256": "949d854622a247f231c7c9bd99ded97b1ed4adac0088bbd9e13937f5e29a96b7",
+        "source_sha256": "11e0614e6117ac6c24d6950357cb15086793d0107ef7e22cdeee4e54e1e97fbd",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "11e0614e6117ac6c24d6950357cb15086793d0107ef7e22cdeee4e54e1e97fbd",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "dt": 62.5,
+        "ticks": 65,
+        "width": 289,
+        "feature_helper_sha256": "5e760ff14e1004f0823c4faaf07b2c04933bad0d9d898a5baae91037ad0a80e2"
+      },
+      "rows": 180,
+      "canonical": 172,
+      "noncanonical": 8,
+      "bytes": 45553,
+      "acquire_seconds": 0.37803100000019185,
+      "read_seconds": 0.0015448000049218535,
+      "parity": true,
+      "events": 2
+    }
+  ],
+  "summary": {
+    "rows": 1319,
+    "canonical": 1267,
+    "noncanonical": 52,
+    "bytes": 325787,
+    "acquire_seconds": 2.8761713999556378,
+    "read_seconds": 0.011011700029484928,
+    "events": 8
+  },
+  "limits": "Feature descriptor unchanged, not a replacement for pixel evidence for new measurements; timing includes source observation access but excludes inherited receipt verification and model inference. Canonical event parity still privileged. No new association/real score or production changes."
+}

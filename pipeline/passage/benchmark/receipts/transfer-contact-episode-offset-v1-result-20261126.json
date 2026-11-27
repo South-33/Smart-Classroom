@@ -1,0 +1,774 @@
+{
+  "kind": "passage_contact_episode_offset_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_contact_relative_motion_as_sole_transfer_measurement",
+  "reason": "All six consumed dense scenes and18 certified paths,1267 canonical observations,790 original coarse contact definite sides. Exact relative XY shifts with unknown absolute origin: sign-only18/18 feasible and covered,230 definite,0 wrong,4/0/4; joint metric14 feasible/11 covered,927 definite,2 wrong,3/0/5; any-one union18/18 feasible and covered,1006 definite,0 wrong,4/0/4 at both tolerances. Two paths lack contact. All negatives zero events. Exact displacement therefore adds only one recovered event under safe offset constraints; four misses remain. Joint intersection rejects or mislocates true origins, not an acceptable improvement. Readout limitation: closed sign planes can turn direct definite signs unknown. Posthoc check preserving original signs where propagated states unknown (assert no conflict) restores684/68/3 direct signs and gives4/0/4,6/0/2,4/0/4 respectively at both tolerances. This does not change frozen gate; joint remains geometrically invalid. No new fit, render, detector or external data.",
+  "next_action": "Stop contact-only, coarse root and contact+motion fits; use previously qualified full-surface exact-height measurement as the target, not another scalar root estimator. Test actual observable pixel-wise anatomical height estimation with camera-conditioned local RGB/prototype/position evidence and explicit human-validity/unknown output. First inventory existing training-only ray exports across distinct layouts and preserve a separate dense calibration/evaluation layout, bind exact native supervision and compare simple geometry-only vs image-conditioned height predictions at the fixed full-height side/event gate on certified paths. Train the measurement directly rather than a further privileged contact bound or ownership model. If it cannot improve held event utility, pivot to direct observable episode-level transfer representation with matched true return and retreat sources; avoid indefinite oracle cycles. Canonical admission and anonymous physical solver still require independent qualification. No external12 or real candidate replay until synthetic improvement.",
+  "verification": {
+    "focused_tests": 3,
+    "bindings": 492,
+    "paths": 18,
+    "rows": 1267,
+    "no_contact_paths": 2,
+    "sign_definite": 230,
+    "joint_feasible": 14,
+    "joint_covered": 11,
+    "joint_wrong": 2,
+    "union_covered": 18,
+    "union_definite": 1006,
+    "union_wrong": 0,
+    "union_tp": 4,
+    "union_fp": 0,
+    "union_fn": 4,
+    "posthoc_preserve_signs": {
+      "sign": [
+        4,
+        0,
+        4,
+        684
+      ],
+      "joint": [
+        6,
+        0,
+        2,
+        68
+      ],
+      "any_one": [
+        4,
+        0,
+        4,
+        3
+      ]
+    }
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-contact-episode-offset-v1-freeze-20261126.json",
+  "freeze_sha256": "3cf5c82efd68eee1f514fc6a4f67c2e81c8f65ee0db2e6c11f8cc793f778d8f5",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/contact-episode-offset-v1/result.json",
+  "result_sha256": "8bad9e4f7bd40bf0d3274e0af562d519b8aaaefdbfd1fd8c31845a61b7c206f2",
+  "helper_revision": "77ebee6a5d305595905fe3da8c9f4601228bdb13",
+  "helper_sha256": "5ed7441b2b34c80320195b22f42920a14bd04aef88f0dfbf72d1e7ba7221268d",
+  "scope": "Same six consumed dense development scenes,18 fixed certified paths,1267 canonical observations,790 definite coarse near-floor anchors. No training, new detector, external or real evaluation.",
+  "raw_decision": "contact_relative_offset_not_qualified",
+  "bound_files": 492,
+  "summary": {
+    "sign": {
+      "paths": 18,
+      "nonempty": 18,
+      "covered": 18,
+      "no_contact": 2,
+      "rows": 1267,
+      "definite": 230,
+      "wrong": 0,
+      "original_definite": 790,
+      "scores": {
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 4
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "gate": false
+    },
+    "joint": {
+      "paths": 18,
+      "nonempty": 14,
+      "covered": 11,
+      "no_contact": 2,
+      "rows": 1267,
+      "definite": 927,
+      "wrong": 2,
+      "original_definite": 790,
+      "scores": {
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 5
+        },
+        "midpoint500": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 5
+        }
+      },
+      "gate": false
+    },
+    "any_one": {
+      "paths": 18,
+      "nonempty": 18,
+      "covered": 18,
+      "no_contact": 2,
+      "rows": 1267,
+      "definite": 1006,
+      "wrong": 0,
+      "original_definite": 790,
+      "scores": {
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 4
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "gate": false
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "arms": {
+        "sign": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 1,
+            "rows": 267,
+            "definite": 0,
+            "wrong": 0,
+            "original_definite": 237
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "joint": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 2,
+            "no_contact": 1,
+            "rows": 267,
+            "definite": 237,
+            "wrong": 0,
+            "original_definite": 237
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "any_one": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 1,
+            "rows": 267,
+            "definite": 237,
+            "wrong": 0,
+            "original_definite": 237
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-episode-offset-v1/continuation-00-negative.json",
+      "sha256": "2e2b5c4f63dab2e6f11e46ffa017ba05ddf0cb000c4daa1599f11fd004d01332"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "arms": {
+        "sign": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 0,
+            "rows": 325,
+            "definite": 0,
+            "wrong": 0,
+            "original_definite": 259
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "joint": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 2,
+            "no_contact": 0,
+            "rows": 325,
+            "definite": 325,
+            "wrong": 0,
+            "original_definite": 259
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "any_one": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 0,
+            "rows": 325,
+            "definite": 325,
+            "wrong": 0,
+            "original_definite": 259
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-episode-offset-v1/continuation-02-negative.json",
+      "sha256": "b540433dade64fcbc556ddbd7fb9af0a50165869227b708b29178f3e9e083692"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "arms": {
+        "sign": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 0,
+            "rows": 154,
+            "definite": 61,
+            "wrong": 0,
+            "original_definite": 71
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 625.0,
+                "hi_ms": 2812.5,
+                "timestamp_ms": 1718.75,
+                "anchors": [
+                  108,
+                  71
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 1187.5,
+                "hi_ms": 3437.5,
+                "timestamp_ms": 2312.5,
+                "anchors": [
+                  36,
+                  145
+                ]
+              }
+            ]
+          }
+        },
+        "joint": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 2,
+            "covered": 2,
+            "no_contact": 0,
+            "rows": 154,
+            "definite": 92,
+            "wrong": 0,
+            "original_definite": 71
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "lo_ms": 1187.5,
+                "hi_ms": 2437.5,
+                "timestamp_ms": 1812.5,
+                "anchors": [
+                  36,
+                  129
+                ]
+              }
+            ]
+          }
+        },
+        "any_one": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 0,
+            "rows": 154,
+            "definite": 116,
+            "wrong": 0,
+            "original_definite": 71
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 625.0,
+                "hi_ms": 2812.5,
+                "timestamp_ms": 1718.75,
+                "anchors": [
+                  108,
+                  71
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 1187.5,
+                "hi_ms": 2875.0,
+                "timestamp_ms": 2031.25,
+                "anchors": [
+                  36,
+                  136
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-episode-offset-v1/continuation-00-counterflow.json",
+      "sha256": "77e059947b6e25554fd9c49caea7eb464ddd828d381d72d543d792ba1084992e"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "arms": {
+        "sign": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 1,
+            "rows": 172,
+            "definite": 46,
+            "wrong": 0,
+            "original_definite": 51
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 312.5,
+                "hi_ms": 2812.5,
+                "timestamp_ms": 1562.5,
+                "anchors": [
+                  116,
+                  84
+                ]
+              }
+            ]
+          }
+        },
+        "joint": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 2,
+            "covered": 2,
+            "no_contact": 1,
+            "rows": 172,
+            "definite": 65,
+            "wrong": 0,
+            "original_definite": 51
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "any_one": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 1,
+            "rows": 172,
+            "definite": 91,
+            "wrong": 0,
+            "original_definite": 51
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 312.5,
+                "hi_ms": 2812.5,
+                "timestamp_ms": 1562.5,
+                "anchors": [
+                  116,
+                  84
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-episode-offset-v1/continuation-02-counterflow.json",
+      "sha256": "dc1a1dcffceb457e45034809259447c76995ae4aa35cc41ae7b31db259ecdce3"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "arms": {
+        "sign": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 0,
+            "rows": 172,
+            "definite": 63,
+            "wrong": 0,
+            "original_definite": 81
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 0.0,
+                "hi_ms": 2125.0,
+                "timestamp_ms": 1062.5,
+                "anchors": [
+                  145,
+                  53
+                ]
+              }
+            ]
+          }
+        },
+        "joint": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 2,
+            "covered": 2,
+            "no_contact": 0,
+            "rows": 172,
+            "definite": 105,
+            "wrong": 0,
+            "original_definite": 81
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 375.0,
+                "hi_ms": 1500.0,
+                "timestamp_ms": 937.5,
+                "anchors": [
+                  158,
+                  26
+                ]
+              }
+            ]
+          }
+        },
+        "any_one": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 0,
+            "rows": 172,
+            "definite": 122,
+            "wrong": 0,
+            "original_definite": 81
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 0.0,
+                "hi_ms": 2125.0,
+                "timestamp_ms": 1062.5,
+                "anchors": [
+                  145,
+                  53
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-episode-offset-v1/continuation-00-positive.json",
+      "sha256": "b14bbf67cbbebf09aa1ff8ed42b26f404142ceeb6265915fcf3156e7ffe6704b"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "arms": {
+        "sign": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 0,
+            "rows": 177,
+            "definite": 60,
+            "wrong": 0,
+            "original_definite": 91
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        },
+        "joint": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 2,
+            "covered": 1,
+            "no_contact": 0,
+            "rows": 177,
+            "definite": 103,
+            "wrong": 2,
+            "original_definite": 91
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 437.5,
+                "hi_ms": 1187.5,
+                "timestamp_ms": 812.5,
+                "anchors": [
+                  158,
+                  179
+                ]
+              }
+            ]
+          }
+        },
+        "any_one": {
+          "summary": {
+            "paths": 3,
+            "nonempty": 3,
+            "covered": 3,
+            "no_contact": 0,
+            "rows": 177,
+            "definite": 115,
+            "wrong": 0,
+            "original_definite": 91
+          },
+          "score": {
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/contact-episode-offset-v1/continuation-02-positive.json",
+      "sha256": "cd1bb542e2e410f54dcf0755dfa1f6569093f81dd3276d13b8d8fe3e7b525622"
+    }
+  ],
+  "limits": "Exact relative root displacement and certified paths privileged; empirical geometric witness, not observable event model. Floor bounds known synthetic layout prior. Any-one requires at least one valid contact metric measurement, audited but not guaranteed in deployment."
+}

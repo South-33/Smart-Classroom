@@ -1,0 +1,709 @@
+{
+  "kind": "passage_matched_censor_history_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_instantaneous_outcome_supervision_retain_delayed_observable_settlement",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-matched-censor-history-v1-freeze-20261127.json",
+  "freeze_sha256": "90710fc9301b4aa9b3336ae226058fb2c07af8de6530aaec182234137530bcc1",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/matched-censor-history-v1/result.json",
+  "result_sha256": "dd4c5e417cc7bde73ecf2b3a65a9616c61db836da9c68fab8eeebfe785a9362f",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-matched-censor-history-v1-freeze-20261127.json": "90710fc9301b4aa9b3336ae226058fb2c07af8de6530aaec182234137530bcc1",
+    "pipeline/passage/experiment/transfer_feasibility/output/matched-censor-history-v1/result.json": "dd4c5e417cc7bde73ecf2b3a65a9616c61db836da9c68fab8eeebfe785a9362f",
+    "pipeline/passage/experiment/transfer_feasibility/output/matched-censor-history-v1/difference-attribution.json": "325457e52299a098aabda0ff5c4978d0a403f3713b5f0aa7eeb101fb9ffb20be",
+    "pipeline/passage/experiment/transfer_feasibility/matched_censor_history.py": "63e575a04eb94beb6d8390cf1d93f7322f22d79768fa6d75410b9b4dcffeca96",
+    "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+    "pipeline/passage/experiment/transfer_feasibility/test_matched_censor_history.py": "65b9df2aa0a84726760e3150ed66f828c3fc086e05855eab3dd878acffa1b536",
+    "pipeline/passage/experiment/transfer_feasibility/motion_source.py": "c2506f143563649ab9873d0befc9d5e7b6c7879fb81f359e66943216e2e16781",
+    "pipeline/passage/benchmark/verified_mask_scene.py": "acdea47d0ce56f518780985c586f0d539c132532543c398859b14b2e2c86a28c",
+    "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "pipeline/passage/training/matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+    "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/positive/render-spec.json": "6a89d975f17828fd8f7f4b1c97eb7f20a6758757861bfd5bf2e4a4c1bc94e910",
+    "pipeline/passage/benchmark/output/mask-observations/25b095ff34eaa78c542a5adac2fad1be1be9791c0d296c7ec1ad620ccf62bf8f.npz": "62c99559e2062eb6c4f0fb9a995c26bbf17ae061835778b2929bc8ddfb0d8484",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/positive/render/render-manifest.json": "93ae852bd662f121fbfb13f0fb982ea620191fbb07190951ea0411e975ef71fd",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/retreat/render-spec.json": "5023708e7f97cc2fb97b56c434b7f8a8c7088374b932d64365faeb3197fc4c11",
+    "pipeline/passage/benchmark/output/mask-observations/0c511c6b380b7395d40f1a63d1664e6dde7532f4d4ad9a03803e0f07362439a9.npz": "7d70a8685074c99f14bef72fd34e17f6f75d2119a2c483f45ddd3c54e4513a0e",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/retreat/render/render-manifest.json": "15a0f8d6976b1b27f311e9d0117d5cb22e76e35dcf69c6429207733651af7402",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/positive/render-spec.json": "5841ee2f676cde23c0879924fc2aaa76d3ff72ab0b8985c4d86c0caa1b7299f6",
+    "pipeline/passage/benchmark/output/mask-observations/132620a1fdc479f8ae90f1e5f8d052f60c3670f240158ebb219fb7d5674d1c25.npz": "0e4d9f011d36d0d1b653f08d56c74eb26516066f500059c9e559cf728da2ec98",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/positive/render/render-manifest.json": "a164cad8308f3676df0b2163ee0cb0906c606f355077be28ab95732936dec681",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/retreat/render-spec.json": "7a64351799a93f81405bbdd923797d0b313b007db7b14a1b733b23a612d25a0a",
+    "pipeline/passage/benchmark/output/mask-observations/786ad29d7eb4590cede9c5123bb2cba36965328be281bf7de872881a25546e0b.npz": "c7dafe01c98ac6a464814fe360d5d9a4800947035bdc8c05eb670a154abb9834",
+    "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/retreat/render/render-manifest.json": "f3533486d041b684c1ee87d7551f1bbca63968420a4b56353159c0869a5363b3"
+  },
+  "summary": [
+    {
+      "family": "train-15",
+      "arm": "full",
+      "mode": "rgb",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "full",
+      "mode": "owned_masks",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "full",
+      "mode": "predicted_masks",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "full",
+      "mode": "predicted_rows",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "inside_only",
+      "mode": "rgb",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "inside_only",
+      "mode": "owned_masks",
+      "first_difference_tick": 106,
+      "first_difference_relative_ms": 247.9121299999997,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "inside_only",
+      "mode": "predicted_masks",
+      "first_difference_tick": 98,
+      "first_difference_relative_ms": -252.0878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "inside_only",
+      "mode": "predicted_rows",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "outside_only",
+      "mode": "rgb",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "outside_only",
+      "mode": "owned_masks",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "outside_only",
+      "mode": "predicted_masks",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-15",
+      "arm": "outside_only",
+      "mode": "predicted_rows",
+      "first_difference_tick": 97,
+      "first_difference_relative_ms": -314.5878700000003,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "full",
+      "mode": "rgb",
+      "first_difference_tick": 93,
+      "first_difference_relative_ms": -316.7360689999996,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "full",
+      "mode": "owned_masks",
+      "first_difference_tick": 99,
+      "first_difference_relative_ms": 58.26393100000041,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "full",
+      "mode": "predicted_masks",
+      "first_difference_tick": 99,
+      "first_difference_relative_ms": 58.26393100000041,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "full",
+      "mode": "predicted_rows",
+      "first_difference_tick": 99,
+      "first_difference_relative_ms": 58.26393100000041,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "inside_only",
+      "mode": "rgb",
+      "first_difference_tick": 93,
+      "first_difference_relative_ms": -316.7360689999996,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "inside_only",
+      "mode": "owned_masks",
+      "first_difference_tick": 101,
+      "first_difference_relative_ms": 183.2639310000004,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "inside_only",
+      "mode": "predicted_masks",
+      "first_difference_tick": 101,
+      "first_difference_relative_ms": 183.2639310000004,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "inside_only",
+      "mode": "predicted_rows",
+      "first_difference_tick": 101,
+      "first_difference_relative_ms": 183.2639310000004,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "outside_only",
+      "mode": "rgb",
+      "first_difference_tick": 93,
+      "first_difference_relative_ms": -316.7360689999996,
+      "equal_at_crossing": false,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "outside_only",
+      "mode": "owned_masks",
+      "first_difference_tick": 99,
+      "first_difference_relative_ms": 58.26393100000041,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "outside_only",
+      "mode": "predicted_masks",
+      "first_difference_tick": 99,
+      "first_difference_relative_ms": 58.26393100000041,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    },
+    {
+      "family": "train-27",
+      "arm": "outside_only",
+      "mode": "predicted_rows",
+      "first_difference_tick": 99,
+      "first_difference_relative_ms": 58.26393100000041,
+      "equal_at_crossing": true,
+      "equal_at_500ms": false
+    }
+  ],
+  "exact_prefix_collisions_at_crossing": 10,
+  "exact_prefix_collisions_at_500ms": 0,
+  "post_result_attribution": [
+    {
+      "family": "train-15",
+      "role": "inside",
+      "tick": 97,
+      "relative_ms": -314.5878700000003,
+      "rgb_changed_pixels": 363,
+      "rgb_mean_abs_channel": 0.0020703125,
+      "rgb_max_delta": 2,
+      "target_mask_pixels": [
+        0,
+        0
+      ],
+      "target_mask_xor": 0,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        1,
+        1
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "inside",
+      "tick": 98,
+      "relative_ms": -252.0878700000003,
+      "rgb_changed_pixels": 917,
+      "rgb_mean_abs_channel": 0.0054296875,
+      "rgb_max_delta": 2,
+      "target_mask_pixels": [
+        0,
+        0
+      ],
+      "target_mask_xor": 0,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        1,
+        1
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "inside",
+      "tick": 102,
+      "relative_ms": -2.0878700000002937,
+      "rgb_changed_pixels": 2521,
+      "rgb_mean_abs_channel": 0.026085069444444445,
+      "rgb_max_delta": 5,
+      "target_mask_pixels": [
+        0,
+        0
+      ],
+      "target_mask_xor": 0,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        1,
+        1
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "inside",
+      "tick": 106,
+      "relative_ms": 247.9121299999997,
+      "rgb_changed_pixels": 5880,
+      "rgb_mean_abs_channel": 0.31567274305555554,
+      "rgb_max_delta": 123,
+      "target_mask_pixels": [
+        308,
+        0
+      ],
+      "target_mask_xor": 308,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        2,
+        1
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "inside",
+      "tick": 110,
+      "relative_ms": 497.9121299999997,
+      "rgb_changed_pixels": 14366,
+      "rgb_mean_abs_channel": 4.333485243055556,
+      "rgb_max_delta": 157,
+      "target_mask_pixels": [
+        8331,
+        0
+      ],
+      "target_mask_xor": 8331,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        2,
+        1
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "inside",
+      "tick": 118,
+      "relative_ms": 997.9121299999997,
+      "rgb_changed_pixels": 12327,
+      "rgb_mean_abs_channel": 3.1061979166666664,
+      "rgb_max_delta": 154,
+      "target_mask_pixels": [
+        7384,
+        0
+      ],
+      "target_mask_xor": 7384,
+      "other_actor_mask_xor": {
+        "first": 2079
+      },
+      "predicted_counts": [
+        1,
+        1
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "outside",
+      "tick": 97,
+      "relative_ms": -314.5878700000003,
+      "rgb_changed_pixels": 6068,
+      "rgb_mean_abs_channel": 0.2316796875,
+      "rgb_max_delta": 76,
+      "target_mask_pixels": [
+        4251,
+        4580
+      ],
+      "target_mask_xor": 329,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        1,
+        1
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "outside",
+      "tick": 102,
+      "relative_ms": -2.0878700000002937,
+      "rgb_changed_pixels": 5861,
+      "rgb_mean_abs_channel": 0.03884548611111111,
+      "rgb_max_delta": 2,
+      "target_mask_pixels": [
+        0,
+        0
+      ],
+      "target_mask_xor": 0,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        0,
+        0
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "outside",
+      "tick": 110,
+      "relative_ms": 497.9121299999997,
+      "rgb_changed_pixels": 17118,
+      "rgb_mean_abs_channel": 2.690299479166667,
+      "rgb_max_delta": 121,
+      "target_mask_pixels": [
+        0,
+        9356
+      ],
+      "target_mask_xor": 9356,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        0,
+        1
+      ]
+    },
+    {
+      "family": "train-15",
+      "role": "outside",
+      "tick": 118,
+      "relative_ms": 997.9121299999997,
+      "rgb_changed_pixels": 17269,
+      "rgb_mean_abs_channel": 2.765924479166667,
+      "rgb_max_delta": 153,
+      "target_mask_pixels": [
+        0,
+        7231
+      ],
+      "target_mask_xor": 7231,
+      "other_actor_mask_xor": {
+        "first": 0
+      },
+      "predicted_counts": [
+        0,
+        1
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "inside",
+      "tick": 93,
+      "relative_ms": -316.7360689999996,
+      "rgb_changed_pixels": 66,
+      "rgb_mean_abs_channel": 0.0002951388888888889,
+      "rgb_max_delta": 1,
+      "target_mask_pixels": [
+        0,
+        0
+      ],
+      "target_mask_xor": 0,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        0,
+        0
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "inside",
+      "tick": 98,
+      "relative_ms": -4.236068999999588,
+      "rgb_changed_pixels": 193,
+      "rgb_mean_abs_channel": 0.0008550347222222222,
+      "rgb_max_delta": 1,
+      "target_mask_pixels": [
+        0,
+        0
+      ],
+      "target_mask_xor": 0,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        0,
+        0
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "inside",
+      "tick": 101,
+      "relative_ms": 183.2639310000004,
+      "rgb_changed_pixels": 4494,
+      "rgb_mean_abs_channel": 1.0559852430555556,
+      "rgb_max_delta": 110,
+      "target_mask_pixels": [
+        0,
+        2478
+      ],
+      "target_mask_xor": 2478,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        0,
+        1
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "inside",
+      "tick": 106,
+      "relative_ms": 495.7639310000004,
+      "rgb_changed_pixels": 7848,
+      "rgb_mean_abs_channel": 1.701506076388889,
+      "rgb_max_delta": 156,
+      "target_mask_pixels": [
+        0,
+        4766
+      ],
+      "target_mask_xor": 4766,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        0,
+        1
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "inside",
+      "tick": 114,
+      "relative_ms": 995.7639310000004,
+      "rgb_changed_pixels": 7868,
+      "rgb_mean_abs_channel": 2.056293402777778,
+      "rgb_max_delta": 156,
+      "target_mask_pixels": [
+        0,
+        4276
+      ],
+      "target_mask_xor": 4276,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        0,
+        1
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "outside",
+      "tick": 93,
+      "relative_ms": -316.7360689999996,
+      "rgb_changed_pixels": 851,
+      "rgb_mean_abs_channel": 0.004383680555555556,
+      "rgb_max_delta": 1,
+      "target_mask_pixels": [
+        0,
+        0
+      ],
+      "target_mask_xor": 0,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        0,
+        0
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "outside",
+      "tick": 98,
+      "relative_ms": -4.236068999999588,
+      "rgb_changed_pixels": 3841,
+      "rgb_mean_abs_channel": 0.025299479166666666,
+      "rgb_max_delta": 2,
+      "target_mask_pixels": [
+        0,
+        0
+      ],
+      "target_mask_xor": 0,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        0,
+        0
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "outside",
+      "tick": 99,
+      "relative_ms": 58.26393100000041,
+      "rgb_changed_pixels": 6917,
+      "rgb_mean_abs_channel": 0.30640625,
+      "rgb_max_delta": 85,
+      "target_mask_pixels": [
+        579,
+        0
+      ],
+      "target_mask_xor": 579,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        1,
+        0
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "outside",
+      "tick": 106,
+      "relative_ms": 495.7639310000004,
+      "rgb_changed_pixels": 11733,
+      "rgb_mean_abs_channel": 1.5902213541666668,
+      "rgb_max_delta": 121,
+      "target_mask_pixels": [
+        6009,
+        0
+      ],
+      "target_mask_xor": 6009,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        1,
+        0
+      ]
+    },
+    {
+      "family": "train-27",
+      "role": "outside",
+      "tick": 114,
+      "relative_ms": 995.7639310000004,
+      "rgb_changed_pixels": 12413,
+      "rgb_mean_abs_channel": 1.6750217013888888,
+      "rgb_max_delta": 161,
+      "target_mask_pixels": [
+        4251,
+        0
+      ],
+      "target_mask_xor": 4251,
+      "other_actor_mask_xor": {
+        "first": 0,
+        "passby-0": 0,
+        "passby-1": 0
+      },
+      "predicted_counts": [
+        2,
+        1
+      ]
+    }
+  ],
+  "reason": "Both matched common prefixes exact across all four representations in both views. Train-27 exit and retreat have identical full predicted masks and rows at crossing, even with both views; first distinction +58.264ms outside (579 target pixels, count 1 vs 0), +183.264ms inside (2478 retreat pixels, count 0 vs 1). Train-15 entry destination-only owned masks equal at crossing; first target silhouette +247.912ms (308 vs 0 pixels, counts 2 vs 1); earlier RGB and prediction differences occur with no target or other owned-mask change, max channel delta 2 at branch, not validated evidence of target motion. Source-only target silhouettes differ from branch and retreat reappears by +500ms. No exact collisions at +500ms, but no reliable classification or causal clock guarantee established.",
+  "verification": {
+    "focused_tests": 2,
+    "actual_adapter_smoke": 1,
+    "scenes": 4,
+    "paired_ticks_per_scene": 177,
+    "representations": 4,
+    "view_arms": 3,
+    "post_result_rows": 20,
+    "prebranch_differences": 0
+  },
+  "limits": "Exact equality only; two consumed trajectory families, not physically contact-qualified matched retreats, independent negative population, genuine returns, held-family learnability or anonymous association. All source/cached observations verified; no real data, training or scoring. Post-result attribution initial attempt assumed identical passerby IDs and failed before output; corrected to derive actor IDs from manifests without changing frozen run. No fixed delay selection based on these controls.",
+  "next_action": "Use event-conditioned outcome supervision after observable motion evidence rather than hard labels at crossing or forcing dual-view linkage. Require new credible matched crossing/retreat/return layouts and close/counterflow, continuous occupied negatives; first audit source-only disappearance and reappearance versus true destination evidence with explicit availability, then held-family anonymous settlement capacity. Do not fit RGB residual or detector confidence leakage from synthetic hidden body; preserve unresolved alternatives and separate event timestamp from settlement time. Resume next chronological blind review 20261126_101918_a05edda8 independently."
+}

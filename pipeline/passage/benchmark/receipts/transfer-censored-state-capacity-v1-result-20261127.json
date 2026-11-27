@@ -1,0 +1,3591 @@
+{
+  "kind": "passage_censored_state_capacity_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_strict_unique_count_gate_retain_lower_bound_as_privileged_diagnostic",
+  "reason": "Thirty consumed scenes,38 truths. Exact observed longitudinal roots and owner continuity, fixed 2m/s envelope. Full lower count midpoint36/0/2, both fixed midpoint outages36/0/2; strict certified-one10/0/28 full and6/0/2 on pixel-band, fails frozen36/38 and8/8 gate. All 26 other bracketed full crossings occur in gaps whose conservative upper bound allows more transitions; 4 other ambiguous gaps contain no truth. No actual repeated crossing by any actor; not a qualified rapid-return population. Both full misses straight-03 first actor positive/mixed, 35 open suffix ticks after last observation; no bracketing state change. Total role drop leaves33/36 unbracketed truths, not negatives. Six paired pixel-band scenes8/0/0 lower count vs frozen point readout7/1/1, including cont02 close pair and negative; both pixel arms6 certified-one events. This isolates remaining readout/state potential with exact state and owner paths, not an anonymous candidate. Full median/max speed-narrowed interval280.594/1265.625ms; inside outage371.895/1265.625ms, nine widths>1000ms vs one full. Timing midpoint happens to match all bracketed truths, not guaranteed under wide intervals.",
+  "next_action": "Do not require exact-count certification or fit a point-mass decoder on consumed controls. Retain minimum count as an interval-backed diagnostic, unknown open ends and additional possible returns separate; qualify observable event-conditioned local motion/side transitions on synthetic matched crossing, retreat, genuine rapid returns and occupied negatives. Explicitly test crossing with hidden destination and same-side disappearance, not an unconditional one-view arrival rule. No further speed sweep or privileged proposal expansion; compare held-layout learnability before anonymous settlement and independent P065 comparison. Zero repeat-actor truths in this cohort blocks any return-specific acceptance claim.",
+  "verification": {
+    "focused_tests": 2,
+    "actual_adapter_smoke": 3,
+    "bound_files": 758,
+    "completed_scenes": 30,
+    "planned_scenes": 30,
+    "arms_total": 162,
+    "truths": 38,
+    "pixel_paired_scenes": 6,
+    "preflight_correction": "Three historical train-27 specs recompute crossing clocks differing by at most 0.000011 ms. Before freeze allowed .001ms source-clock verification tolerance; retained original frozen truth unchanged. Longitudinal speed preflight had no violations.",
+    "limitations": "Count upper bound uses closed sign intervals and reachable hulls; overapproximation may admit physically impossible reversals. Minimum conditional on continuous presence; truth continuity only verified for audit, not observable. Exact root and actor path are privileged, not inference features."
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-censored-state-capacity-v1-freeze-20261127.json",
+  "freeze_sha256": "0888d348e1fb4ad28310365088ec7635e8a1ddf58b5946ffdc2b27e31b7e2952",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/result.json",
+  "result_sha256": "4f013b0f87ed89aa52761e94bd65499f7b5b96eb56e5dfde3de96a3f7e09c4ea",
+  "helper_revision": "e4629cec779451ea91ac3e82eff73b5cbe94f611",
+  "helper_sha256": "64d7a9f7adece74fbf50cb20b1546d04ce7f07586dedd965ec65476825783657",
+  "scope": "30 consumed corrected native16Hz scenes, 38 truths, ten families. Six previously measured inside-band pixel interventions as a separate paired canonical control. No fresh or real inputs.",
+  "raw_decision": "conditional_count_capacity_diagnostic_complete",
+  "summary": {
+    "full": {
+      "scenes": 30,
+      "truths": 38,
+      "counts": {
+        "forced_zero": 5435,
+        "forced_zero_truths": 0,
+        "bracketed_truths": 36,
+        "gaps": 5475,
+        "ambiguous": 30,
+        "ambiguous_truths": 26,
+        "lower_count_events": 36,
+        "lower_count_timing_width_over_1000ms": 1,
+        "unbracketed_truths": 2,
+        "actors_without_two_anchors": 6,
+        "actors_with_multiple_truths": 0,
+        "forced_one": 10,
+        "forced_one_truths": 10,
+        "forced_one_midpoint_match": 10
+      },
+      "score": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 2
+      },
+      "crossing_interval_width_ms": {
+        "median": 280.59355000000005,
+        "max": 1265.625
+      },
+      "certified_one_score": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 28
+      }
+    },
+    "outage:inside": {
+      "scenes": 30,
+      "truths": 38,
+      "counts": {
+        "forced_zero": 4794,
+        "forced_zero_truths": 0,
+        "bracketed_truths": 36,
+        "gaps": 4850,
+        "ambiguous": 48,
+        "ambiguous_truths": 28,
+        "lower_count_events": 36,
+        "lower_count_timing_width_over_1000ms": 9,
+        "unbracketed_truths": 2,
+        "actors_without_two_anchors": 6,
+        "actors_with_multiple_truths": 0,
+        "forced_one": 8,
+        "forced_one_truths": 8,
+        "forced_one_midpoint_match": 8
+      },
+      "score": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 2
+      },
+      "crossing_interval_width_ms": {
+        "median": 371.89505499999996,
+        "max": 1265.625
+      },
+      "certified_one_score": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 30
+      }
+    },
+    "outage:outside": {
+      "scenes": 30,
+      "truths": 38,
+      "counts": {
+        "forced_zero": 5280,
+        "forced_zero_truths": 0,
+        "bracketed_truths": 36,
+        "gaps": 5325,
+        "ambiguous": 38,
+        "ambiguous_truths": 29,
+        "lower_count_events": 36,
+        "lower_count_timing_width_over_1000ms": 1,
+        "unbracketed_truths": 2,
+        "actors_without_two_anchors": 6,
+        "actors_with_multiple_truths": 0,
+        "forced_one": 7,
+        "forced_one_truths": 7,
+        "forced_one_midpoint_match": 7
+      },
+      "score": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 2
+      },
+      "crossing_interval_width_ms": {
+        "median": 450.2031575000001,
+        "max": 1265.625
+      },
+      "certified_one_score": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 31
+      }
+    },
+    "drop:inside": {
+      "scenes": 30,
+      "truths": 38,
+      "counts": {
+        "forced_zero": 1782,
+        "forced_zero_truths": 0,
+        "bracketed_truths": 5,
+        "gaps": 1788,
+        "unbracketed_truths": 33,
+        "actors_without_two_anchors": 31,
+        "actors_with_multiple_truths": 0,
+        "forced_one": 5,
+        "forced_one_truths": 5,
+        "lower_count_events": 5,
+        "lower_count_timing_width_over_1000ms": 0,
+        "forced_one_midpoint_match": 5,
+        "ambiguous": 1,
+        "ambiguous_truths": 0
+      },
+      "score": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 33
+      },
+      "crossing_interval_width_ms": {
+        "median": 42.1875,
+        "max": 42.1875
+      },
+      "certified_one_score": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 33
+      }
+    },
+    "drop:outside": {
+      "scenes": 30,
+      "truths": 38,
+      "counts": {
+        "forced_zero": 3656,
+        "forced_zero_truths": 0,
+        "bracketed_truths": 2,
+        "gaps": 3659,
+        "unbracketed_truths": 36,
+        "actors_without_two_anchors": 17,
+        "actors_with_multiple_truths": 0,
+        "ambiguous": 1,
+        "ambiguous_truths": 0,
+        "forced_one": 2,
+        "forced_one_truths": 2,
+        "lower_count_events": 2,
+        "lower_count_timing_width_over_1000ms": 0,
+        "forced_one_midpoint_match": 2
+      },
+      "score": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 36
+      },
+      "crossing_interval_width_ms": {
+        "median": 42.1875,
+        "max": 42.1875
+      },
+      "certified_one_score": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 36
+      }
+    },
+    "pixel_full": {
+      "scenes": 6,
+      "truths": 8,
+      "counts": {
+        "forced_zero": 1239,
+        "forced_zero_truths": 0,
+        "bracketed_truths": 8,
+        "gaps": 1249,
+        "unbracketed_truths": 0,
+        "actors_without_two_anchors": 0,
+        "actors_with_multiple_truths": 0,
+        "ambiguous": 4,
+        "ambiguous_truths": 2,
+        "lower_count_events": 8,
+        "lower_count_timing_width_over_1000ms": 0,
+        "forced_one": 6,
+        "forced_one_truths": 6,
+        "forced_one_midpoint_match": 6
+      },
+      "score": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "crossing_interval_width_ms": {
+        "median": 90.15502499999991,
+        "max": 801.5625
+      },
+      "certified_one_score": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 2
+      }
+    },
+    "pixel_band": {
+      "scenes": 6,
+      "truths": 8,
+      "counts": {
+        "forced_zero": 1207,
+        "forced_zero_truths": 0,
+        "bracketed_truths": 8,
+        "gaps": 1217,
+        "unbracketed_truths": 0,
+        "actors_without_two_anchors": 0,
+        "actors_with_multiple_truths": 0,
+        "ambiguous": 4,
+        "ambiguous_truths": 2,
+        "lower_count_events": 8,
+        "lower_count_timing_width_over_1000ms": 0,
+        "forced_one": 6,
+        "forced_one_truths": 6,
+        "forced_one_midpoint_match": 6
+      },
+      "score": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "crossing_interval_width_ms": {
+        "median": 90.15502499999991,
+        "max": 801.5625
+      },
+      "certified_one_score": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 2
+      }
+    }
+  },
+  "unbracketed_full_miss_scenes": [
+    [
+      "straight-03",
+      "positive"
+    ],
+    [
+      "straight-03",
+      "mixed"
+    ]
+  ],
+  "cases": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-00-positive.json",
+      "sha256": "66ca6d571e3aaef8659207a85d07b8725ac5161d5ecb0b70e56b03ff5cfd034c",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 102,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 104,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 74,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 77,
+            "ambiguous": 3,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 102,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 104,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 25,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 25,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 77,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 77,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-00-mixed.json",
+      "sha256": "14a9ed30e4ebf459d0816435f8b3e7db04ce9479d9b96ae111e7934a0de1a08b",
+      "truth_count": 1,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 76,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 77,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 64,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 65,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 71,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 72,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 40,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 40,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 36,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 36,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-00-negative.json",
+      "sha256": "8a01d67b0ee68eb7327c14f5a9c5b9c8dc508302cfbda9ab6101773f7960e722",
+      "truth_count": 0,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 64,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 64,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 53,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 53,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 59,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 59,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 29,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 29
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 35,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 35,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-01-positive.json",
+      "sha256": "d9cc4c93386f851b81120b0980c491eb896fbdb85f2f0f12873c5fff1c9c9d54",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 119,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 121,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 87,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 91,
+            "ambiguous": 3,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 119,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 121,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 36,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 37,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 85,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 85,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-01-mixed.json",
+      "sha256": "16ac6ceeafdcc07a228bfb8a3a540c0655cab86bbae0d0acac74064ad47f2dd8",
+      "truth_count": 1,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 125,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 126,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 93,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 96,
+            "ambiguous": 3,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 125,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 126,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 18,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 18,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 107,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 107,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-01-negative.json",
+      "sha256": "34ac28559f08f095a5e9c9b99511a2fafe806593d1f24ae200523a595f9e48da",
+      "truth_count": 0,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 114,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 114,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 98,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 99,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "ambiguous": 1,
+            "ambiguous_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 98,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 99,
+            "ambiguous": 1,
+            "ambiguous_truths": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 50,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 50,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 64,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 64
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-02-positive.json",
+      "sha256": "a8afa09a6158d888ef5224823023f47babcf574d2a8576a857b529de518564d6",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 119,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 121,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 87,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 91,
+            "ambiguous": 4,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 119,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 121,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 33,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 33,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 86,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 86,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-02-mixed.json",
+      "sha256": "d4d6235ed958317572010f1a4a49e8f33861ad674bd77449bd2e23228dece29d",
+      "truth_count": 1,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 113,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 114,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 97,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 99,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 97,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 99,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 67,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 67,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 46,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 46,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-02-negative.json",
+      "sha256": "73e9a76520a276cc02e1920430814c96c56f1b7c83750f739030296ec5e63920",
+      "truth_count": 0,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 122,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 122,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 106,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 107,
+            "ambiguous": 1,
+            "ambiguous_truths": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 106,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 107,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "ambiguous": 1,
+            "ambiguous_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 58,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 58
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 64,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 64,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-03-positive.json",
+      "sha256": "96410f18863de116064a5ce3aaf8f470e7ffb3aea07c6889cc337c533151e11f",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 83,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 84,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 62,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 64,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 83,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 84,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 12,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 12
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 71,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 71,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-03-mixed.json",
+      "sha256": "3e806d2d0e4ed5394814b4a8b15e76c2b737f3c4c8fa2686d40349ec0a9fb3ee",
+      "truth_count": 1,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 61,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 61,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 48,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 48,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 61,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 61,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 61,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 61,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/straight-03-negative.json",
+      "sha256": "e2ab42b817045b38adc1e89528984afcd56c28793c9cffb46b17c25c961cd197",
+      "truth_count": 0,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 45,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 45,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 37,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 37,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 45,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 45,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 13,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 13,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 32,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 32
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/train-27-positive.json",
+      "sha256": "03b1f84d8516a0b9bd952c9484b6f043645b1bdea04f4e46cc187e6390524679",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 316,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 318,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 301,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 303,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 316,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 318,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 141,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 141,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 175,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 175,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/train-27-retreat.json",
+      "sha256": "3613cdce18d8b4e8c70ba4ea4e1362a2a04ea2fa87f7385f39608e44899b6643",
+      "truth_count": 1,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 314,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 316,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 299,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 301,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 314,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 316,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 64,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 64,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 3,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 250,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 251,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0,
+            "ambiguous": 1,
+            "ambiguous_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/train-27-counterflow.json",
+      "sha256": "e442fbe4e866a0a729245e31a4b506a495f1c26e029eab3ca1185912e0df1481",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 316,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 318,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 313,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 315,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 302,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 304,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 158,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 158,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 158,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 158,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/train-15-positive.json",
+      "sha256": "3c70e5dfffa771e211b7658fe96c785e47349b37cf7f19a62adee28c67588d9c",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 313,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 315,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 306,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 308,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 297,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 300,
+            "ambiguous": 3,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 163,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 163,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 150,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 150,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/train-15-retreat.json",
+      "sha256": "4b37a5dcfda11745f3be9b5a52929cd52ff304cb7c9f202bad0bd2ced6e3020b",
+      "truth_count": 1,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 325,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 326,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 318,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 319,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 309,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 311,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 238,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 238,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 87,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 87,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/train-15-counterflow.json",
+      "sha256": "dd2ee551e89c18b9431c3571d18af471f299e6c83742d82e0011b9f7c2ceede2",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 316,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 318,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 296,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 298,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 316,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 318,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 136,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 136,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 180,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 180,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-00-negative.json",
+      "sha256": "850cb5f2ad7dfca869477b9a526d21035fa86e5322cc55c1e8f76a5935b920fe",
+      "truth_count": 0,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 264,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 264,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 238,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 238,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 264,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 264,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 29,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 29
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 235,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 235,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "pixel_full": {
+          "counts": {
+            "forced_zero": 264,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 264,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "pixel_band": {
+          "counts": {
+            "forced_zero": 254,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 254,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-01-negative.json",
+      "sha256": "d0ea4f3b5a122ffba67a1fa51c5598fef46347be4ed711af2fc5d21623558354",
+      "truth_count": 0,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 270,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 270,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 240,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 240,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 270,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 270,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 37,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 37
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 233,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 233,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-02-negative.json",
+      "sha256": "11abd132abbf3f00c914b328a8aa957718833283830b1339b6960f2ced3e17f8",
+      "truth_count": 0,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 322,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 322,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 304,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 304,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 306,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 307,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "ambiguous": 1,
+            "ambiguous_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 103,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 103
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 219,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 219,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "pixel_full": {
+          "counts": {
+            "forced_zero": 322,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 322,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "pixel_band": {
+          "counts": {
+            "forced_zero": 315,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 315,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-03-negative.json",
+      "sha256": "9e0a60a1db26a59f5348df6bb8ca162af5717bc7c20b25989a9dc13496a51086",
+      "truth_count": 0,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 249,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 249,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 223,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 223,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 249,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 249,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 2,
+            "actors_with_multiple_truths": 0,
+            "forced_zero": 10,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 10
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 239,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 239,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-00-positive.json",
+      "sha256": "35f9ff897880ddebf0724b580560c65c1f3d9bae49e58ef6d5dcf3158217ce05",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 167,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 169,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 127,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 130,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 167,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 169,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 29,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 29,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 138,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 138,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "pixel_full": {
+          "counts": {
+            "forced_zero": 167,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 169,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "pixel_band": {
+          "counts": {
+            "forced_zero": 165,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 167,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-00-counterflow.json",
+      "sha256": "7eca46e317205c86a30795c7cfc758eb2ce12536726d8afdd42a9123cf87ffa0",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 148,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 151,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 132,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 135,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 139,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 141,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 54,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 55,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 94,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 94,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "pixel_full": {
+          "counts": {
+            "forced_zero": 148,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 151,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "pixel_band": {
+          "counts": {
+            "forced_zero": 148,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 151,
+            "ambiguous": 2,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-01-positive.json",
+      "sha256": "33c5f9b62b9fe3dcf0609cec185824d427d597b556304d2f4c52fa25e5165a50",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 173,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 175,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 130,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 134,
+            "ambiguous": 3,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 173,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 175,
+            "ambiguous": 1,
+            "ambiguous_truths": 1,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 30,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 1,
+            "gaps": 31,
+            "unbracketed_truths": 1,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0,
+            "forced_one": 1,
+            "forced_one_truths": 1,
+            "lower_count_events": 1,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 1
+          },
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 144,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 144,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-01-counterflow.json",
+      "sha256": "d0a16c602d71f42da9dd882b373e82b8e0efa5689953bf4bfc37ff35912cabf6",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 177,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 180,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "ambiguous": 1,
+            "ambiguous_truths": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 150,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 152,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 169,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 173,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "ambiguous": 2,
+            "ambiguous_truths": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 58,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 58,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 121,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 123,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-02-positive.json",
+      "sha256": "67041a02254db40cbf996c9804488e739737cbd90e8be5cf04e8dd200683e726",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 172,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 174,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 137,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 141,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "ambiguous": 2,
+            "ambiguous_truths": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 172,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 174,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 36,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 36,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 136,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 136,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "pixel_full": {
+          "counts": {
+            "forced_zero": 172,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 174,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "pixel_band": {
+          "counts": {
+            "forced_zero": 159,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 161,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-02-counterflow.json",
+      "sha256": "29343fde5c853e5c42876a8cc67abfcf4d30ff9c234831a8c120359a875baeb1",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 166,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 169,
+            "ambiguous": 1,
+            "ambiguous_truths": 0,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 143,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 147,
+            "ambiguous": 2,
+            "ambiguous_truths": 0,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 148,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 150,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 64,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 67,
+            "ambiguous": 1,
+            "ambiguous_truths": 0,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 100,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 100,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "pixel_full": {
+          "counts": {
+            "forced_zero": 166,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 169,
+            "ambiguous": 1,
+            "ambiguous_truths": 0,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "pixel_band": {
+          "counts": {
+            "forced_zero": 166,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 169,
+            "ambiguous": 1,
+            "ambiguous_truths": 0,
+            "forced_one": 2,
+            "forced_one_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "forced_one_midpoint_match": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-03-positive.json",
+      "sha256": "88e9f5e984d3e2d5fadffe599f099cd4709dbab51e8a157d8c0f26e8db6056b0",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 149,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 151,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 111,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 113,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 2,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 149,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 151,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 0,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 15,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 15,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 134,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 134,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/censored-state-capacity-v1/continuation-03-counterflow.json",
+      "sha256": "37224347c772629f9173c1960c84c48319068ebf43073004f93bda99e563b7a5",
+      "truth_count": 2,
+      "arms": {
+        "full": {
+          "counts": {
+            "forced_zero": 135,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 137,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:inside": {
+          "counts": {
+            "forced_zero": 120,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 122,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "outage:outside": {
+          "counts": {
+            "forced_zero": 135,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 2,
+            "gaps": 137,
+            "ambiguous": 2,
+            "ambiguous_truths": 2,
+            "lower_count_events": 2,
+            "lower_count_timing_width_over_1000ms": 1,
+            "unbracketed_truths": 0,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "drop:inside": {
+          "counts": {
+            "forced_zero": 36,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 36,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 1,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "drop:outside": {
+          "counts": {
+            "forced_zero": 99,
+            "forced_zero_truths": 0,
+            "bracketed_truths": 0,
+            "gaps": 99,
+            "unbracketed_truths": 2,
+            "actors_without_two_anchors": 0,
+            "actors_with_multiple_truths": 0
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    }
+  ],
+  "limits": "2m/s longitudinal bound from existing joint episode helper; conditional presence and exact roots are privileged, source-level motion may be unrealistic, count envelope is deliberately optimistic for hidden reversals. No inference from actor IDs or ground truth at runtime. No new real score, independent P065 comparison, credible rapid returns or natural lens simulation."
+}

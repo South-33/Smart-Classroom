@@ -1,0 +1,407 @@
+{
+  "kind": "passage_visible_slot_rescue_v1_result",
+  "date": "2026-11-27",
+  "decision": "reject_fixed_visible_slot_detector_rescue_with_frozen_readout",
+  "reason": "Six consumed scenes, 19 lost-but-visible original canonical slots restored,13 fully covered slots remain missing. Retention replay exact in all six. Both original-feature and exact clipped owned mask/tight box/original-confidence controls produce identical event lists to retention across all six (7/1/1). Deciding cont02 positive remains1/0/1 after restoring8 visible slots with5 fully covered missing; cont02 negative0/1/0 with7 fully covered missing. No gain from either detector-rescue control; no new fit. These are privileged fixed-slot interventions, not a formal bound on all detectors or all possible new observations.",
+  "next_action": "Close this fixed-slot detector rescue branch. Develop explicit observation-availability/censor-aware temporal targets and finite event settlement using synthetic training only; qualify matched positive/retreat/genuine-return/counterflow and persistent occupied controls before fitting. Do not label occluded crossings negative or force events from unknown evidence. Independent settled P065 comparison before real transfer.",
+  "verification": {
+    "focused_tests": 1,
+    "bound_files": 753,
+    "completed_scenes": 6,
+    "restored_slots": 19,
+    "hidden_slots": 13,
+    "exact_retention_replays": 6,
+    "exact_event_lists_both_controls": 12
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-visible-slot-rescue-v1-freeze-20261127.json",
+  "freeze_sha256": "f4bc7b213be139af56d28abd230a25419679c8c7280cd5bc440fc6fe39fe11d3",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/visible-slot-rescue-v1/result.json",
+  "result_sha256": "ba826787be6d2578fb3477db29c9ab9a5948833c194361da53e99e3ed706c1a7",
+  "helper_revision": "ebc1e916e9c2f52136047853ca07ec576fa0dc08",
+  "helper_sha256": "02614b5997895d866b75bd7ee61b6f74adfa4a0c1544dd2422ddef3077bc8f00",
+  "scope": "Six consumed dense scenes; identical fixed inside-band occlusion, canonical privileged readout. Restore only 19 original slots with surviving visible pixels, leave 13 fully covered slots unavailable. No new proposals, no fit.",
+  "raw_decision": "visible_slot_diagnostic_complete",
+  "summary": {
+    "retention": {
+      "tp": 7,
+      "fp": 1,
+      "fn": 1
+    },
+    "original_features": {
+      "tp": 7,
+      "fp": 1,
+      "fn": 1
+    },
+    "clipped_masks": {
+      "tp": 7,
+      "fp": 1,
+      "fn": 1
+    }
+  },
+  "cases": [
+    {
+      "freeze_sha256": "f4bc7b213be139af56d28abd230a25419679c8c7280cd5bc440fc6fe39fe11d3",
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "restored": 0,
+      "hidden": 0,
+      "truth_count": 2,
+      "arms": {
+        "retention": {
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1937.5,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1937.5,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "original_features": {
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1937.5,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1937.5,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "clipped_masks": {
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1937.5,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1937.5,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/visible-slot-rescue-v1/continuation-00-counterflow.json",
+      "sha256": "6e9c024e32534e3cec8bd04a04a6f1805fec6f48bdfc599554c8258e0bc0611c"
+    },
+    {
+      "freeze_sha256": "f4bc7b213be139af56d28abd230a25419679c8c7280cd5bc440fc6fe39fe11d3",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "restored": 10,
+      "hidden": 0,
+      "truth_count": 0,
+      "arms": {
+        "retention": {
+          "events": [],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "original_features": {
+          "events": [],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "clipped_masks": {
+          "events": [],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/visible-slot-rescue-v1/continuation-00-negative.json",
+      "sha256": "d1e44d76573040083d794d0a771fcc15dd075841da079ad760f1112f64b833ef"
+    },
+    {
+      "freeze_sha256": "f4bc7b213be139af56d28abd230a25419679c8c7280cd5bc440fc6fe39fe11d3",
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "restored": 1,
+      "hidden": 1,
+      "truth_count": 2,
+      "arms": {
+        "retention": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1062.5,
+              "actor_id": "first"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1187.5,
+              "actor_id": "second"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "original_features": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1062.5,
+              "actor_id": "first"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1187.5,
+              "actor_id": "second"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "clipped_masks": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1062.5,
+              "actor_id": "first"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 1187.5,
+              "actor_id": "second"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/visible-slot-rescue-v1/continuation-00-positive.json",
+      "sha256": "31841ed9c21343039a8b4a705c9de177181013780342b934189d543643f845f0"
+    },
+    {
+      "freeze_sha256": "f4bc7b213be139af56d28abd230a25419679c8c7280cd5bc440fc6fe39fe11d3",
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "restored": 0,
+      "hidden": 0,
+      "truth_count": 2,
+      "arms": {
+        "retention": {
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1875.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2000.0,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "original_features": {
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1875.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2000.0,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "clipped_masks": {
+          "events": [
+            {
+              "direction": "exit",
+              "timestamp_ms": 1875.0,
+              "actor_id": "second"
+            },
+            {
+              "direction": "entry",
+              "timestamp_ms": 2000.0,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/visible-slot-rescue-v1/continuation-02-counterflow.json",
+      "sha256": "be092ff2b923d58b176420101494b9175bef279bed8c67732e63a96f20a24e7f"
+    },
+    {
+      "freeze_sha256": "f4bc7b213be139af56d28abd230a25419679c8c7280cd5bc440fc6fe39fe11d3",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "restored": 0,
+      "hidden": 7,
+      "truth_count": 0,
+      "arms": {
+        "retention": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 4625.0,
+              "actor_id": "second"
+            }
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "original_features": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 4625.0,
+              "actor_id": "second"
+            }
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "clipped_masks": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 4625.0,
+              "actor_id": "second"
+            }
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/visible-slot-rescue-v1/continuation-02-negative.json",
+      "sha256": "c5643b9c854f8b0831f91a1f18752e905756713e87313bff16b58c00c3fd708e"
+    },
+    {
+      "freeze_sha256": "f4bc7b213be139af56d28abd230a25419679c8c7280cd5bc440fc6fe39fe11d3",
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "restored": 8,
+      "hidden": 5,
+      "truth_count": 2,
+      "arms": {
+        "retention": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1062.5,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "original_features": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1062.5,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "clipped_masks": {
+          "events": [
+            {
+              "direction": "entry",
+              "timestamp_ms": 1062.5,
+              "actor_id": "first"
+            }
+          ],
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/visible-slot-rescue-v1/continuation-02-positive.json",
+      "sha256": "995acfafc1cffb24bec41a9c70a5d15e8301aa24c6db476b496a03b6f2bc8e8c"
+    }
+  ],
+  "limits": "Original-feature restoration can include hidden shape; clipped-mask restoration uses exact actor membership and old confidence. Retained slots use original features, not actual altered features; prior event parity supports this isolated comparison only."
+}

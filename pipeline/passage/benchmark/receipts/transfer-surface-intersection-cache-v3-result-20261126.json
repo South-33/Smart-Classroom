@@ -1,0 +1,429 @@
+{
+  "kind": "passage_surface_intersection_cache_v3_result",
+  "date": "2026-11-26",
+  "decision": "adopt_verified_surface_intersection_replay",
+  "reason": "All six consumed dense development scenes,1319 stock rows,2596265 detector-mask ray-hit intersections,28876048 bytes. Exact original six geometry fields against historical controls and complete direct/cache records for both trimmed and full-height arms, exact NPZ arrays. Setup3.029085s + direct trimmed1.896458s vs hash/read.179412s + cached trimmed1.534018s =2.874669x repeated replay. Cache build2.105950s; reuse across repeated diagnostics rather than one-off calculation. v1 stopped on additional historical audit fields, despite exact first-scene geometry; v2 stopped on NumPy integer metadata serialization before cache replay. v3 normalizes shape and publishes atomically, with unchanged gate. Timings from one warm same-process six-scene trial, exclude common envelope verification. Not full research runtime or production performance.",
+  "next_action": "Use surface_intersection_cache.read with recorded source/hash/binding for the upcoming sparse near-floor anatomical/contact capacity diagnostic; retain exact native pixels, XYZ, original mask counts, row offsets, and verify historical geometry controls. Bind cache receipt and case archives in derived freeze; never use privileged ray hits as observable model input or substitute this cache for new source measurements. Scientific next bet remains as in observable-anchor-regions-v1 result.",
+  "verification": {
+    "focused_tests": 4,
+    "bindings": 470,
+    "scenes": 6,
+    "stock_masks": 1319,
+    "intersection_pixels": 2596265,
+    "cache_bytes": 28876048,
+    "repeat_speedup": 2.874668683575102,
+    "exact_geometry_arms": 2,
+    "exact_arrays": true
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-surface-intersection-cache-v3-freeze-20261126.json",
+  "freeze_sha256": "80bbb6e6ad3b6d5021cd204673b76d7dcde48a9734b08b241f6e86bd6d954184",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/surface-intersection-cache-v1/result.json",
+  "result_sha256": "d62f83f63495fbf4591a528aa04c53132ed94265b7115cb26bd7fe7b822bddf3",
+  "helper_revision": "46273a6746b8bc0c5237a043f48d901f5d8337df",
+  "helper_sha256": "bbf29d53b04f7c5266e2a2d2511d49ad8d0a2aebc69b031c6992911f40e0f1ce",
+  "scope": "All six consumed dense development scenes and1319 stock masks. Workflow trial only. No new detector forward, render, external or real evaluation.",
+  "raw_decision": "surface_intersection_replay_qualified",
+  "bound_files": 470,
+  "summary": {
+    "rows": 1319,
+    "hits": 2596265,
+    "bytes": 28876048,
+    "seconds": {
+      "setup": 3.0290850000164937,
+      "direct_trimmed": 1.8964577000006102,
+      "direct_height": 1.9863719000131823,
+      "build": 2.1059500999981537,
+      "read": 0.17941209999844432,
+      "replay_trimmed": 1.5340175999735948,
+      "replay_height": 1.6638020999962464
+    },
+    "repeat_speedup": 2.874668683575102
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "rows": 278,
+      "hits": 219110,
+      "bytes": 2440712,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/surface-intersection-cache-v1/continuation-00-negative.npz",
+      "sha256": "b222898a51dfb2f860bc0faec99e596af9ba09fa2f56afa346ab7feae7debbf0",
+      "binding": {
+        "schema": 1,
+        "scope": "privileged_consumed_synthetic_replay_only",
+        "freeze_sha256": "80bbb6e6ad3b6d5021cd204673b76d7dcde48a9734b08b241f6e86bd6d954184",
+        "key": [
+          "continuation-00",
+          "negative"
+        ],
+        "shape": [
+          240,
+          320
+        ],
+        "rows": 278,
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "489abe2810d90e2983b2dd027dd18724c16c00da051993e23aefffee068b213c",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "evidence_sha256": "cc01eaa1afbd2266fa6acdc1b3040cad8e823e474b3ccc4fd31b7c30dbaf9427",
+        "spec_sha256": "cb42d3d68058157d57ff67068a7fb706ce161242e65622e75c4557b66ab138a3",
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/negative/surface/inside.npz": "bddb3716929d37f550ba80d1ad28f6fcb62874da121cc446e81c99471cbe1502",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/negative/surface/outside.npz": "45b96f89bd937bae32fecd40f02911605f3e2a7e26515591f5aff0551157a2d9",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/negative/surface/result.json": "baba19d3876d7aea52cd9e0ccaa50297002ba55822cfcdbce8c896a8d1c829bc"
+        },
+        "prior_worker_sha256": "f4e1ad793c075b00ffcfeaf2245594d123abc1a6bd6746d107f402d17d75d0d7"
+      },
+      "seconds": {
+        "setup": 0.45669019999331795,
+        "direct_trimmed": 0.29841839999426156,
+        "direct_height": 0.29083390001324005,
+        "build": 0.18472049999400042,
+        "read": 0.015678700001444668,
+        "replay_trimmed": 0.24806899999384768,
+        "replay_height": 0.24287109999568202
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "rows": 348,
+      "hits": 295475,
+      "bytes": 3276810,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/surface-intersection-cache-v1/continuation-02-negative.npz",
+      "sha256": "88b30c017473380aa8da48595ab653f9be63a7fae1f230cdec5d506f0481e9c2",
+      "binding": {
+        "schema": 1,
+        "scope": "privileged_consumed_synthetic_replay_only",
+        "freeze_sha256": "80bbb6e6ad3b6d5021cd204673b76d7dcde48a9734b08b241f6e86bd6d954184",
+        "key": [
+          "continuation-02",
+          "negative"
+        ],
+        "shape": [
+          240,
+          320
+        ],
+        "rows": 348,
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "6b7ec304aa3cd1dbc26916b205cd9eff775201a83d9f57a39ea30aa294c86128",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "evidence_sha256": "20c223ec104a1c217505456eaded64ba95a4fc1c84b10860146cdd4789b92978",
+        "spec_sha256": "a3e48b7f902396009aaf17a8c217d1b440391f8ff46279c4ea403aafde61f188",
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/negative/surface/inside.npz": "af5275e76573e383fdbeaaa02b068da238d2b0856de699468ff0c09f790a8b7a",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/negative/surface/outside.npz": "ad2f8008f3e7c3c1ab5b962f734fa2ba89d90f2d605cab9599606b591e1bff6f",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/negative/surface/result.json": "2ce0c1ea8bdcc25a13356ed7d3db6223781749b66116194a0866e482e412d375"
+        },
+        "prior_worker_sha256": "a4616a512853754a780261c82ee9dac81a79dce8de052c37bdd7909c7cac0ccb"
+      },
+      "seconds": {
+        "setup": 0.7665774000051897,
+        "direct_trimmed": 0.34997549999388866,
+        "direct_height": 0.36812580001424067,
+        "build": 0.24704000001656823,
+        "read": 0.02188800001749769,
+        "replay_trimmed": 0.3092262999853119,
+        "replay_height": 0.341568300005747
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "rows": 155,
+      "hits": 559127,
+      "bytes": 6188795,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/surface-intersection-cache-v1/continuation-00-counterflow.npz",
+      "sha256": "49a0cc0746b63e4d163c53a5e105307d794feafdad74eae04700a2c898687d70",
+      "binding": {
+        "schema": 1,
+        "scope": "privileged_consumed_synthetic_replay_only",
+        "freeze_sha256": "80bbb6e6ad3b6d5021cd204673b76d7dcde48a9734b08b241f6e86bd6d954184",
+        "key": [
+          "continuation-00",
+          "counterflow"
+        ],
+        "shape": [
+          240,
+          320
+        ],
+        "rows": 155,
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "d24152b64c2a602438c6ab4bef5949859543211cdfd8015a4dc9b560cbb34f34",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "evidence_sha256": "5034c3b62095f193d9677c969e8799e7a023299dbfcbac417f033983a8986441",
+        "spec_sha256": "cdd50195bd29f39b73271aa5601c7def310a9afb73242f0bcc35ef126e7d960b",
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/counterflow/surface/inside.npz": "2f6e4079807d7fae457fd98de671c84300f56fb45b84c3d36375c94e1ac8672f",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/counterflow/surface/outside.npz": "7b3c5cb55894be5f150a59336ae67b33256cfc9aeccfaddfbce60fe77aea97ae",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/counterflow/surface/result.json": "d02fdc05d018f6cb335c073930155c350db3fd5cfdc9f49446cb1d2ac9dd07a2"
+        },
+        "prior_worker_sha256": "a573c85eddc3fac0748dd3963efdcf331b01b1cfcf2ffc02bf7fc54a6cf7629b"
+      },
+      "seconds": {
+        "setup": 0.49323130000266246,
+        "direct_trimmed": 0.30921500001568347,
+        "direct_height": 0.37920470000244677,
+        "build": 0.477536099991994,
+        "read": 0.039073599997209385,
+        "replay_trimmed": 0.2595897999999579,
+        "replay_height": 0.2894490000035148
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "rows": 180,
+      "hits": 603418,
+      "bytes": 6528108,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/surface-intersection-cache-v1/continuation-02-counterflow.npz",
+      "sha256": "59942e7c59d5b8ad3519ae66cc8d6b77594261e313720b986c88de101ee7e046",
+      "binding": {
+        "schema": 1,
+        "scope": "privileged_consumed_synthetic_replay_only",
+        "freeze_sha256": "80bbb6e6ad3b6d5021cd204673b76d7dcde48a9734b08b241f6e86bd6d954184",
+        "key": [
+          "continuation-02",
+          "counterflow"
+        ],
+        "shape": [
+          240,
+          320
+        ],
+        "rows": 180,
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "11e0614e6117ac6c24d6950357cb15086793d0107ef7e22cdeee4e54e1e97fbd",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "evidence_sha256": "dab139ba67f1e8ec5c046fa46b4e936bd74bb7333742e32ae781d28aad6efbae",
+        "spec_sha256": "61721303daefdad5ee1d315cffd50d8e7ebc8f15ff12965ea5fe83190f641afa",
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/counterflow/surface/inside.npz": "220e68b5407e601eaaa3c51c79a0a7a91da4878be4b9d4175e4248da2d065d3c",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/counterflow/surface/outside.npz": "2451ffd255617d49aebe786a3b238a5c5486aec4ba348fcec12ceb3359b79cc0",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/counterflow/surface/result.json": "4daf8dc60f03014023f0c188c16f33fcb4b8ca388f2df466b736170ac795660e"
+        },
+        "prior_worker_sha256": "7e9376f907f17e3c3bffc3da29dee11f02ec80a14e0edcf702c5c886f0c0f832"
+      },
+      "seconds": {
+        "setup": 0.44075370000791736,
+        "direct_trimmed": 0.3177715999772772,
+        "direct_height": 0.33218159998068586,
+        "build": 0.44825349998427555,
+        "read": 0.03839679999509826,
+        "replay_trimmed": 0.2409336999990046,
+        "replay_height": 0.2554117999970913
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "rows": 177,
+      "hits": 468639,
+      "bytes": 5357492,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/surface-intersection-cache-v1/continuation-00-positive.npz",
+      "sha256": "06d84135ac14c72f899de9977dd0e1ddcb515acde2b4a0ed6c92b3abd2616f4d",
+      "binding": {
+        "schema": 1,
+        "scope": "privileged_consumed_synthetic_replay_only",
+        "freeze_sha256": "80bbb6e6ad3b6d5021cd204673b76d7dcde48a9734b08b241f6e86bd6d954184",
+        "key": [
+          "continuation-00",
+          "positive"
+        ],
+        "shape": [
+          240,
+          320
+        ],
+        "rows": 177,
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "a84604f6d8edef86a9255fe6661544ddf10940b9db4479daf10e2e530d69ab6d",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "evidence_sha256": "a39be013da0b378a6424fdd07fc978404a6889b45fb90f81c855d6405434184e",
+        "spec_sha256": "cfd930909b0421d87056766d793a704889c08e817e3df1deeafc26a5097f3f50",
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/positive/surface/inside.npz": "eed34af42df82d846c88a1ec0f1af36240e9e2fccea12167a0ebaf3a5878cceb",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/positive/surface/outside.npz": "76194f1c128dda46e6db7b44df60599219cfe430196af36a2efdc58735055b1b",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-00/positive/surface/result.json": "1ab5a6e9ac944c77c9c5cc27789a2438c31946ef6b507db3de5af2a9bf93fec9"
+        },
+        "prior_worker_sha256": "fc76723ce3791664ac389e8f35733ddcb80b18a8da61d54eb2f204b74d931763"
+      },
+      "seconds": {
+        "setup": 0.4422359000018332,
+        "direct_trimmed": 0.3302057000109926,
+        "direct_height": 0.3287117999861948,
+        "build": 0.3851862000010442,
+        "read": 0.03103650000412017,
+        "replay_trimmed": 0.2554359000059776,
+        "replay_height": 0.2546211000008043
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "rows": 181,
+      "hits": 450496,
+      "bytes": 5084131,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/surface-intersection-cache-v1/continuation-02-positive.npz",
+      "sha256": "ad87b4e013fc922b80b035a34b262c002e27ee30d9f72b88c83b215e8e9f047d",
+      "binding": {
+        "schema": 1,
+        "scope": "privileged_consumed_synthetic_replay_only",
+        "freeze_sha256": "80bbb6e6ad3b6d5021cd204673b76d7dcde48a9734b08b241f6e86bd6d954184",
+        "key": [
+          "continuation-02",
+          "positive"
+        ],
+        "shape": [
+          240,
+          320
+        ],
+        "rows": 181,
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "715473201f658b0f06920bb98a548e02b3058fe5258bb25e941d08c2c3e35e02",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        },
+        "evidence_sha256": "07dfd81f19f16a604afd64b2b7b1ad84c48dd0610d850ab358ab21b981df80c4",
+        "spec_sha256": "9fd668043a1a2281d0ea47c6bd1051e1b94bd472fbd0f9294efaf685b7273e42",
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/positive/surface/inside.npz": "58d7fe7a939db0d76e2eac559ebc41bcf34597449689887a9398618bce511890",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/positive/surface/outside.npz": "e93c419a26916d00173c6fa18527c016fa8dfb053a7341d280f164155ed7423c",
+          "pipeline/passage/experiment/transfer_feasibility/output/continuity-training-evidence-v1/continuation-02/positive/surface/result.json": "ebd5bc3064dc952b192fb094a826aea2715b68db67b2830008c6229630cfa400"
+        },
+        "prior_worker_sha256": "660005fc7431dd125366c84be724e20398308cf50b156ab2c6988266a8a664f9"
+      },
+      "seconds": {
+        "setup": 0.42959650000557303,
+        "direct_trimmed": 0.2908715000085067,
+        "direct_height": 0.28731410001637414,
+        "build": 0.36321380001027137,
+        "read": 0.033338499983074144,
+        "replay_trimmed": 0.22076289998949505,
+        "replay_height": 0.279880799993407
+      }
+    }
+  ],
+  "limits": "Synthetic truth-conditioned cache only, not an observable input. Timing is same-process warm trial, excludes common envelope validation. No model or event score change."
+}

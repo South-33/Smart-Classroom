@@ -1,0 +1,450 @@
+{
+  "kind": "passage_pixel_owner_affinity_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_fixed_pair_affinity_as_sole_instance_separator",
+  "reason": "Reciprocal held-layout folds completed on original18 consumed development scenes, all8 fixed-budget models (pair/foreground x2 arms x2 folds). Prototype+XY target qualified36/56 with true foreground and ranking only,29/56 with positive affinity,28/56 with predicted foreground; all14 represented controls qualify at every stage. Coordinate-only34/27/3 targets and14/13/6 controls. Despite 28876/30848 same-pair and28772/30848 different-pair correct for prototype+XY, 20 hard targets fail even ranking with true seeds and exact foreground. Therefore count decoder or foreground threshold alone cannot solve the fixed pair metric. No anonymous clustering was opened. The previous full-frame truth-fitted joint witness70/70 remains valid.",
+  "next_action": "Before training another pair model or set decoder, test a cheap per-frame joint adaptation witness using the same frozen prototype+XY features and a small fixed sample of true seed pixels per owner/background, fitting competitive class logits only on those support pixels and evaluating unseen native pixels separately. Compare all-pixel witness and held affinity. This distinguishes unstable universal pair metric from lack of sufficient local support. If sparse local joint adaptation qualifies, pursue learned anonymous proposal/set inference with local competition, unknown cardinality and explicit null; if not, change frame-context or support representation instead of another threshold or pair fit. Retain compact evidence, no external12 or real transfer. Exact height and physical settlement still privileged.",
+  "verification": {
+    "focused_tests": 2,
+    "folds": 2,
+    "models": 8,
+    "seeded_target_slots": 56,
+    "represented_controls": 14,
+    "prototype_xy_ranking": 36,
+    "prototype_xy_positive_truth_fg": 29,
+    "prototype_xy_positive_predicted_fg": 28,
+    "prototype_xy_controls": 14,
+    "xy_ranking": 34,
+    "xy_positive_truth_fg": 27,
+    "xy_positive_predicted_fg": 3,
+    "anonymous_arms": 0
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-pixel-owner-affinity-v1-freeze-20261126.json",
+  "freeze_sha256": "a1af68f15fe2ba46b5ff32b872859913afaf796f284a4be15adbc540cd527652",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-affinity-v1/result.json",
+  "result_sha256": "4fe0d8754697f0bae7cee6916c804eee5d32eebcfd0d18646ec6df6a6e914cd1",
+  "helper_revision": "c04a16107a8ec4d62699a4accb034937ac477fc2",
+  "helper_sha256": "d4efee9c92460195d84cbce8dbfa95379565726261393c664720aa4bb18efbc2",
+  "scope": "Reciprocal whole-layout folds on original18 consumed development scenes; 15 train/3 held per fold. No external12. Score full35 diagnostic frames,56 target/14 control slots; sampled pair and foreground decisions on all held frames separately.",
+  "raw_decision": "held_seed_affinity_not_qualified",
+  "bound_files": 494,
+  "summary": {
+    "xy": {
+      "ranking_truth_fg": {
+        "target": {
+          "slots": 56,
+          "qualified": 34,
+          "correct": 17036,
+          "wrong": 5599
+        },
+        "control": {
+          "slots": 14,
+          "qualified": 14,
+          "correct": 14383,
+          "wrong": 30
+        }
+      },
+      "positive_truth_fg": {
+        "target": {
+          "slots": 56,
+          "qualified": 27,
+          "correct": 15812,
+          "wrong": 5521
+        },
+        "control": {
+          "slots": 14,
+          "qualified": 13,
+          "correct": 13389,
+          "wrong": 26
+        }
+      },
+      "positive_predicted_fg": {
+        "target": {
+          "slots": 56,
+          "qualified": 3,
+          "correct": 8981,
+          "wrong": 4580
+        },
+        "control": {
+          "slots": 14,
+          "qualified": 6,
+          "correct": 8522,
+          "wrong": 474
+        }
+      }
+    },
+    "prototype_xy": {
+      "ranking_truth_fg": {
+        "target": {
+          "slots": 56,
+          "qualified": 36,
+          "correct": 18331,
+          "wrong": 3355
+        },
+        "control": {
+          "slots": 14,
+          "qualified": 14,
+          "correct": 15333,
+          "wrong": 29
+        }
+      },
+      "positive_truth_fg": {
+        "target": {
+          "slots": 56,
+          "qualified": 29,
+          "correct": 16590,
+          "wrong": 3123
+        },
+        "control": {
+          "slots": 14,
+          "qualified": 14,
+          "correct": 14846,
+          "wrong": 29
+        }
+      },
+      "positive_predicted_fg": {
+        "target": {
+          "slots": 56,
+          "qualified": 28,
+          "correct": 14709,
+          "wrong": 3178
+        },
+        "control": {
+          "slots": 14,
+          "qualified": 14,
+          "correct": 13669,
+          "wrong": 111
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "layout": "continuation-00",
+      "arms": {
+        "xy": {
+          "freeze_sha256": "a1af68f15fe2ba46b5ff32b872859913afaf796f284a4be15adbc540cd527652",
+          "layout": "continuation-00",
+          "arm": "xy",
+          "pair_fit": {
+            "rows": 103680,
+            "positive": 51840,
+            "negative": 51840,
+            "steps": 1624,
+            "final_batch_loss": 0.2172289788722992
+          },
+          "foreground_fit": {
+            "rows": 177048,
+            "positive": 104840,
+            "negative": 72208,
+            "steps": 2768,
+            "final_batch_loss": 0.6440679430961609
+          },
+          "seed_gate": false,
+          "weight": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-affinity-v1/continuation-00-xy.pt",
+          "weight_sha256": "a5b6daa69706219dbca950e248259120b969541ea8c35640eb109c3493a61bee",
+          "summary": {
+            "ranking_truth_fg": {
+              "target": {
+                "slots": 17,
+                "qualified": 9,
+                "correct": 4925,
+                "wrong": 2606
+              },
+              "control": {
+                "slots": 3,
+                "qualified": 3,
+                "correct": 2870,
+                "wrong": 4
+              }
+            },
+            "positive_truth_fg": {
+              "target": {
+                "slots": 17,
+                "qualified": 7,
+                "correct": 4539,
+                "wrong": 2542
+              },
+              "control": {
+                "slots": 3,
+                "qualified": 2,
+                "correct": 2409,
+                "wrong": 0
+              }
+            },
+            "positive_predicted_fg": {
+              "target": {
+                "slots": 17,
+                "qualified": 0,
+                "correct": 2520,
+                "wrong": 1745
+              },
+              "control": {
+                "slots": 3,
+                "qualified": 2,
+                "correct": 1720,
+                "wrong": 154
+              }
+            }
+          },
+          "pairs": {
+            "tp": 13643,
+            "positive": 14784,
+            "tn": 13036,
+            "negative": 14784
+          },
+          "foreground": {
+            "tp": 27761,
+            "positive": 48804,
+            "tn": 10924,
+            "negative": 19847
+          }
+        },
+        "prototype_xy": {
+          "freeze_sha256": "a1af68f15fe2ba46b5ff32b872859913afaf796f284a4be15adbc540cd527652",
+          "layout": "continuation-00",
+          "arm": "prototype_xy",
+          "pair_fit": {
+            "rows": 103680,
+            "positive": 51840,
+            "negative": 51840,
+            "steps": 1624,
+            "final_batch_loss": 0.1622333526611328
+          },
+          "foreground_fit": {
+            "rows": 177048,
+            "positive": 104840,
+            "negative": 72208,
+            "steps": 2768,
+            "final_batch_loss": 0.09829745441675186
+          },
+          "seed_gate": false,
+          "weight": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-affinity-v1/continuation-00-prototype_xy.pt",
+          "weight_sha256": "17e87f92a1eb3f646ed11a5e873546ac680ca1ceadf0595dbc88da8fb6f6acd7",
+          "summary": {
+            "ranking_truth_fg": {
+              "target": {
+                "slots": 17,
+                "qualified": 9,
+                "correct": 5404,
+                "wrong": 1267
+              },
+              "control": {
+                "slots": 3,
+                "qualified": 3,
+                "correct": 3732,
+                "wrong": 2
+              }
+            },
+            "positive_truth_fg": {
+              "target": {
+                "slots": 17,
+                "qualified": 8,
+                "correct": 5039,
+                "wrong": 1076
+              },
+              "control": {
+                "slots": 3,
+                "qualified": 3,
+                "correct": 3442,
+                "wrong": 2
+              }
+            },
+            "positive_predicted_fg": {
+              "target": {
+                "slots": 17,
+                "qualified": 7,
+                "correct": 4411,
+                "wrong": 992
+              },
+              "control": {
+                "slots": 3,
+                "qualified": 3,
+                "correct": 3176,
+                "wrong": 15
+              }
+            }
+          },
+          "pairs": {
+            "tp": 14055,
+            "positive": 14784,
+            "tn": 13729,
+            "negative": 14784
+          },
+          "foreground": {
+            "tp": 43395,
+            "positive": 48804,
+            "tn": 18071,
+            "negative": 19847
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-affinity-v1/continuation-00.json",
+      "sha256": "276fba4be2e18896654ce69159e79a0a1ae053888d865b10fdefeaf6f6d6304b"
+    },
+    {
+      "layout": "continuation-02",
+      "arms": {
+        "xy": {
+          "freeze_sha256": "a1af68f15fe2ba46b5ff32b872859913afaf796f284a4be15adbc540cd527652",
+          "layout": "continuation-02",
+          "arm": "xy",
+          "pair_fit": {
+            "rows": 101120,
+            "positive": 50560,
+            "negative": 50560,
+            "steps": 1584,
+            "final_batch_loss": 0.20928049087524414
+          },
+          "foreground_fit": {
+            "rows": 170995,
+            "positive": 101560,
+            "negative": 69435,
+            "steps": 2672,
+            "final_batch_loss": 0.6178811192512512
+          },
+          "seed_gate": false,
+          "weight": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-affinity-v1/continuation-02-xy.pt",
+          "weight_sha256": "f48715cc9e3d856b3c929dbc48835ada7bd7aa844fb7c165746ca415b9843dc6",
+          "summary": {
+            "ranking_truth_fg": {
+              "target": {
+                "slots": 39,
+                "qualified": 25,
+                "correct": 12111,
+                "wrong": 2993
+              },
+              "control": {
+                "slots": 11,
+                "qualified": 11,
+                "correct": 11513,
+                "wrong": 26
+              }
+            },
+            "positive_truth_fg": {
+              "target": {
+                "slots": 39,
+                "qualified": 20,
+                "correct": 11273,
+                "wrong": 2979
+              },
+              "control": {
+                "slots": 11,
+                "qualified": 11,
+                "correct": 10980,
+                "wrong": 26
+              }
+            },
+            "positive_predicted_fg": {
+              "target": {
+                "slots": 39,
+                "qualified": 3,
+                "correct": 6461,
+                "wrong": 2835
+              },
+              "control": {
+                "slots": 11,
+                "qualified": 4,
+                "correct": 6802,
+                "wrong": 320
+              }
+            }
+          },
+          "pairs": {
+            "tp": 14511,
+            "positive": 16064,
+            "tn": 14272,
+            "negative": 16064
+          },
+          "foreground": {
+            "tp": 41200,
+            "positive": 69657,
+            "tn": 13382,
+            "negative": 25010
+          }
+        },
+        "prototype_xy": {
+          "freeze_sha256": "a1af68f15fe2ba46b5ff32b872859913afaf796f284a4be15adbc540cd527652",
+          "layout": "continuation-02",
+          "arm": "prototype_xy",
+          "pair_fit": {
+            "rows": 101120,
+            "positive": 50560,
+            "negative": 50560,
+            "steps": 1584,
+            "final_batch_loss": 0.14294950664043427
+          },
+          "foreground_fit": {
+            "rows": 170995,
+            "positive": 101560,
+            "negative": 69435,
+            "steps": 2672,
+            "final_batch_loss": 0.1238277405500412
+          },
+          "seed_gate": false,
+          "weight": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-affinity-v1/continuation-02-prototype_xy.pt",
+          "weight_sha256": "829051b8463252537cd586d9eb4e1be7cd90b8a596005ba84a167d3204e9ea52",
+          "summary": {
+            "ranking_truth_fg": {
+              "target": {
+                "slots": 39,
+                "qualified": 27,
+                "correct": 12927,
+                "wrong": 2088
+              },
+              "control": {
+                "slots": 11,
+                "qualified": 11,
+                "correct": 11601,
+                "wrong": 27
+              }
+            },
+            "positive_truth_fg": {
+              "target": {
+                "slots": 39,
+                "qualified": 21,
+                "correct": 11551,
+                "wrong": 2047
+              },
+              "control": {
+                "slots": 11,
+                "qualified": 11,
+                "correct": 11404,
+                "wrong": 27
+              }
+            },
+            "positive_predicted_fg": {
+              "target": {
+                "slots": 39,
+                "qualified": 21,
+                "correct": 10298,
+                "wrong": 2186
+              },
+              "control": {
+                "slots": 11,
+                "qualified": 11,
+                "correct": 10493,
+                "wrong": 96
+              }
+            }
+          },
+          "pairs": {
+            "tp": 14821,
+            "positive": 16064,
+            "tn": 15043,
+            "negative": 16064
+          },
+          "foreground": {
+            "tp": 63432,
+            "positive": 69657,
+            "tn": 21161,
+            "negative": 25010
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/pixel-owner-affinity-v1/continuation-02.json",
+      "sha256": "dbcfc37fe513d1da79c2aa8ee9dfce17c404b367a302b0d3f32544c88f9e6e8c"
+    }
+  ],
+  "limits": "Frame-local seed truth and sample balancing are privileged controls; pair and foreground rates on compact non-target samples are not population precision/recall. No independent synthetic event score or real transfer; no cross-camera appearance or identity."
+}

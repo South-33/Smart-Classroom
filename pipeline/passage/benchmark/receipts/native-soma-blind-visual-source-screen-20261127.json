@@ -1,0 +1,442 @@
+{
+  "kind": "passage_native_soma_blind_visual_source_screen",
+  "date": "2026-11-27",
+  "decision": "reject_moving_controls_retain_occupied_for_installed_view",
+  "scope": "Three consumed synthetic numeric-pass controls; independent visual source screen, not real truth, independent source population, or installed-view acceptance.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/native-preview-workflow-20261127.json": "7596865fa78de415df22debf0652e35c412384f463138f9911e9cca518860e96",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/case-01.mp4": "6da68fe0d4d984c1ecd9fc130472ae77bebbecc7523e44156959d701401867b6",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/case-02.mp4": "225f2bd6f42bd20b30f537a745e5d758c8817621ee419faf1cf25a549d68c24d",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/case-03.mp4": "6da145e69db80fb942c0e93c98e421409548d58eeba52531865603553b0eed23",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/schema.json": "65078d61f8346f772f2538db0ee7530d273f6eed668447edaa2c305d14010cce",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/manifest.json": "666d5e0557fd11eef49e90b6758d3112839a47f743a36155a8a49a0e0ddd298c",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/coordinator-binding.json": "43ddd9677eee499db5315e4564d501b258f22d5f280ff5aa052c7df035f1c89d",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/material-distribution.json": "f2f883345b467c8988ef098da927276be340f40369c28d599c7f9dc4897a5d25",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/arm-attribution.json": "38fbbbcf1c540805a558646659999d7aad5f9a147ff893cb8b2cea4d9961c716",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/occupied-boundary.png": "a30ab3dd8e1391611b49935296a6dab67e3069971abf9056920387b329e73ea4",
+    "pipeline/passage/review/independent_video.py": "253eb27391dad544dfc52fba32e8c5e135000b6e45978e074281a4dd9c057e3e",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/media.json": "42526e31a6e24a6cc7124133521525958e3dc3754c0451cabda9fc4c1b2973d6",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/geometry.json": "390f885800e31e014f659a5703203cc8b1eb5eb238b80e02add8b119f46ecaa0",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-01/receipt.json": "435237fe61a8e07d65acd19d3b769bac8c3c813cb8d7de1e4213371dae79c9ef",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-01/invocation.json": "e2b8d58b152081bdf8dce3adc762f6c238fe8d095b63a0b04688639a8dbe0a42",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-01/events.ndjson": "c1f4412161f06924feb6c8def084a967df40daaa8a807161b45c5e0fed374f68",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-01/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-02/receipt.json": "c4e780e4358c4a6191c30f306de6d92d1e78d92b4d845ba80ee5c26f9fece11b",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-02/invocation.json": "47bc1b36e8de613f816aa4bbf9bcb9dc498861ea65b0001ea9dfe94c2fcb9420",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-02/events.ndjson": "aa754da9c138dd443b2285a9279525dc87fcc944923abd7f3c744d1c21cb0c47",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-02/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-03/receipt.json": "d08b2d2890bf06ce4d6944e549f7a925e0d11578836294afdd20bd87d9858968",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-03/invocation.json": "ae02d2d9de43aa21e26c393c2536d7ba629c7156e2ea266961cc2ccf9068d366",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-03/events.ndjson": "d545b6e7b6d6b24bb521dfff29c04b60094501adbb615200d4389a3de30e888d",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/reviews/case-03/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-source-v1/native-rig.npz": "75f474779bbd013c4ab777bcb71f1955fd7b9a96065ef875e6aa29de3062eb9a",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/straight.npy": "4107c56342043d9b2e1ee05b85abe3685ee6eaf55ddd158f5009c4effaed58eb",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/retreat.npy": "ec9347569ae3a90ef7b67d9ae5fe2004fff072ad777dfc5f975b3b058115abd5",
+    "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/occupied.npy": "024f186c11128bae6b7e2d28dff313faa3ff6f18f3a0b3e7207cf1e7dd8e6d4d",
+    "pipeline/passage/benchmark/receipts/transfer-motionbricks-raw-probe-v1-freeze-20261127.json": "c26d434d7febdbef475a479348d8fb754bf0f4a2836fa498ebb30a7b6a84e1b6",
+    "pipeline/passage/benchmark/receipts/transfer-motionbricks-context-v1-freeze-20261127.json": "bc836b38b1578ed9244dc303531102f5fa36c02719d2f0263e0c2b60c4cb3f86",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/result.json": "5a86610732a9ac7c8e6d9c40419b83134cca7238d2126585b67ef6f213d209e0",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-context-v1/result.json": "7dc0c4f04866e2fc2285f2e81d16b7402918d2cf541e168ec873209c64b0196d",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-raw-probe-v1/straight.npz": "8d0981ccd7e9b1f8c5df84b679ecbf930c9fcfbc258bbe58b3cd8fa2733dad6b",
+    "pipeline/passage/experiment/contact_stepping/output/motionbricks-context-v1/moving-retreat.npz": "5f6bbdd26a49a85eb9870a6478f70157310031e34d08f6a8cacf8d2d2d07276f"
+  },
+  "review_manifest_sha256": "666d5e0557fd11eef49e90b6758d3112839a47f743a36155a8a49a0e0ddd298c",
+  "reviews": [
+    {
+      "key": "retreat",
+      "id": "case-01",
+      "cached": true,
+      "receipt_sha256": "435237fe61a8e07d65acd19d3b769bac8c3c813cb8d7de1e4213371dae79c9ef",
+      "native_video_calls": 1,
+      "review": {
+        "decision": "reject",
+        "defects": [
+          {
+            "first_frame": 3,
+            "last_frame": 56,
+            "observation": "Abnormal arm pose and upper body motion: both arms remain rigidly locked in an abducted, elbow-bent posture with fixed hands and zero natural arm swing, relaxation, or secondary balance movement relative to the torso throughout the 180-degree turn.",
+            "severity": "clear"
+          }
+        ],
+        "first_frame_seen": 3,
+        "foot_contact": "plausible",
+        "gait_plausibility": "plausible",
+        "last_frame_seen": 56,
+        "motion_description": "Synthetic mannequin in a continuous crouch performs a two-step 180-degree turn from facing forward-right to facing away from the camera.",
+        "reason": "Clear unnatural upper body motion: the arms and hands remain completely frozen in a rigid, unnatural abducted posture with no dynamic movement or relaxation across the entire turn (F0003 to F0056).",
+        "reviewed_full_clip": true,
+        "upper_body_motion": "implausible",
+        "view_limitations": "Both synchronized views provide clear, unobstructed observation of the full body and foot-floor contact throughout the clip."
+      },
+      "wall_seconds": 101.46568120000302
+    },
+    {
+      "key": "occupied",
+      "id": "case-02",
+      "cached": true,
+      "receipt_sha256": "c4e780e4358c4a6191c30f306de6d92d1e78d92b4d845ba80ee5c26f9fece11b",
+      "native_video_calls": 1,
+      "review": {
+        "decision": "pass",
+        "defects": [],
+        "first_frame_seen": 3,
+        "foot_contact": "plausible",
+        "gait_plausibility": "plausible",
+        "last_frame_seen": 341,
+        "motion_description": "Synthetic mannequin maintaining a static standing pose with stable bilateral foot support and natural upper body posture throughout the clip.",
+        "reason": "The clip depicts plausible standing motion from F0003 to F0341. Bilateral foot contact remains stable with no sliding, skating, or floating, upper body and limb poses are anatomically credible, and no motion artifacts or defects are present.",
+        "reviewed_full_clip": true,
+        "upper_body_motion": "plausible",
+        "view_limitations": "None. Both the fixed full-body view and floor-side close view provide clear, unobstructed visibility across all frames."
+      },
+      "wall_seconds": 68.55335709999781
+    },
+    {
+      "key": "straight",
+      "id": "case-03",
+      "cached": true,
+      "receipt_sha256": "d08b2d2890bf06ce4d6944e549f7a925e0d11578836294afdd20bd87d9858968",
+      "native_video_calls": 1,
+      "review": {
+        "decision": "reject",
+        "defects": [
+          {
+            "first_frame": 26,
+            "last_frame": 33,
+            "observation": "Abnormal upper body pose with stiff horizontal arm abduction/flaring during forward leap",
+            "severity": "clear"
+          },
+          {
+            "first_frame": 18,
+            "last_frame": 41,
+            "observation": "Unnatural forward jump/bounding step with abrupt crouch, launch, and sudden deceleration into a squat",
+            "severity": "clear"
+          }
+        ],
+        "first_frame_seen": 3,
+        "foot_contact": "implausible",
+        "gait_plausibility": "implausible",
+        "last_frame_seen": 56,
+        "motion_description": "Mannequin lowers into a crouch (F0003-F0018), executes an unnatural forward leaping step with arms rigidly splayed horizontally (F0026-F0033), abruptly lands into a deep crouch (F0041), and stands back up (F0048-F0056).",
+        "reason": "Clear unnatural motion observed: gait dynamics and upper body posture are implausible, featuring an unnatural forward leap with stiff horizontally abducted arms and abrupt landing deceleration.",
+        "reviewed_full_clip": true,
+        "upper_body_motion": "implausible",
+        "view_limitations": "Two views (full body left, floor-side right) provide sufficient coverage without self-occlusion or floor masking impeding judgment of the unnatural jump and arm poses."
+      },
+      "wall_seconds": 87.35156789998291
+    }
+  ],
+  "reason": "Independent trace-verified review rejects straight due bounding/crouching and abducted arms, rejects retreat due unnatural upper-body posture, accepts occupied standing. All videos supplied every native frame at 7.5fps (4x slowed; decoded BGR hashes equal original30Hz paired videos). Reviewer reports F3..56 for moving controls, F3..341 for occupied; reported full clip is not independently proven all-frame sampling. Coordinator separately inspected occupied F0,1,2,3,341,342 montage, no obvious boundary posture discontinuity. Retain whole11.4s numerically passing occupied control for installed-view qualification, independent reported interior endpoint span11.2667s, not claim independent per-frame review of boundaries. Do not admit moving controls. Contact distribution diagnostic credits53/57,57/57,342/342 intervals; best shared slow-material fraction below50% on0,7,0 qualifying intervals respectively (for occupied both feet). No single slow vertex intervals; near-floor material speed is not load-bearing contact. All upper-arm/forearm/hand decoder joints connected; omitted distal thumb/middle endpoint joints only. Static guide arms38.82deg from down, corrected straight maxima78.12/91.69deg, retreat corrected arm local excursion20.79/15.55deg and elbow37.25/33.07deg. Contradicts literal frozen-arm assertion, not visual rejection. Raw motion already shows elevated arms; full endpoint blend not sole cause. No new thresholds or parameter tuning.",
+  "material_distribution": [
+    {
+      "key": "straight",
+      "frames": 58,
+      "float32_export": true,
+      "feet": {
+        "Left": {
+          "shared_intervals": 49,
+          "one_slow_vertex_intervals": 0,
+          "quantiles_shared_count": [
+            20.0,
+            427.0,
+            870.0,
+            995.2,
+            1010.0
+          ],
+          "quantiles_slow_fraction": [
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "median_all_shared_speed_mps": 0.15987632428823728
+        },
+        "Right": {
+          "shared_intervals": 46,
+          "one_slow_vertex_intervals": 0,
+          "quantiles_shared_count": [
+            62.0,
+            803.5,
+            996.0,
+            1049.5,
+            1089.0
+          ],
+          "quantiles_slow_fraction": [
+            0.0,
+            0.034521158129175944,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "median_all_shared_speed_mps": 0.07391228605685427
+        }
+      },
+      "any_material_continuity": 53,
+      "qualifying_intervals_fraction_below_half": 0,
+      "qualifying_intervals_best_fraction_quantiles": [
+        0.605683836589698,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": "retreat",
+      "frames": 58,
+      "float32_export": true,
+      "feet": {
+        "Left": {
+          "shared_intervals": 46,
+          "one_slow_vertex_intervals": 0,
+          "quantiles_shared_count": [
+            40.0,
+            428.0,
+            1024.0,
+            1092.5,
+            1095.0
+          ],
+          "quantiles_slow_fraction": [
+            0.0,
+            0.04948873810196965,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "median_all_shared_speed_mps": 0.13353373866669555
+        },
+        "Right": {
+          "shared_intervals": 57,
+          "one_slow_vertex_intervals": 0,
+          "quantiles_shared_count": [
+            29.0,
+            82.60000000000001,
+            1090.0,
+            1107.0,
+            1109.0
+          ],
+          "quantiles_slow_fraction": [
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "median_all_shared_speed_mps": 0.12645066947789882
+        }
+      },
+      "any_material_continuity": 57,
+      "qualifying_intervals_fraction_below_half": 7,
+      "qualifying_intervals_best_fraction_quantiles": [
+        0.0651750972762646,
+        0.4314039216850922,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": "occupied",
+      "frames": 343,
+      "float32_export": true,
+      "feet": {
+        "Left": {
+          "shared_intervals": 342,
+          "one_slow_vertex_intervals": 0,
+          "quantiles_shared_count": [
+            983.0,
+            991.0,
+            1024.0,
+            1055.0,
+            1071.0
+          ],
+          "quantiles_slow_fraction": [
+            0.8659274193548387,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "median_all_shared_speed_mps": 0.031756041916419606
+        },
+        "Right": {
+          "shared_intervals": 342,
+          "one_slow_vertex_intervals": 0,
+          "quantiles_shared_count": [
+            992.0,
+            1011.0,
+            1083.0,
+            1100.0,
+            1108.0
+          ],
+          "quantiles_slow_fraction": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "median_all_shared_speed_mps": 0.034871085251578574
+        }
+      },
+      "any_material_continuity": 342,
+      "qualifying_intervals_fraction_below_half": 0,
+      "qualifying_intervals_best_fraction_quantiles": [
+        0.8659274193548387,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "arm_attribution": {
+    "static_guide": {
+      "Left": {
+        "upper_arm_from_down_deg": [
+          38.82239118570639,
+          38.82239118570644,
+          38.82239118570649
+        ],
+        "upper_arm_local_excursion_deg": 1.7075472925031877e-06,
+        "elbow_local_excursion_deg": 0.0,
+        "wrist_local_excursion_deg": 0.0
+      },
+      "Right": {
+        "upper_arm_from_down_deg": [
+          38.82365809649039,
+          38.82365809649039,
+          38.8236580964904
+        ],
+        "upper_arm_local_excursion_deg": 2.9575586669421963e-06,
+        "elbow_local_excursion_deg": 0.0,
+        "wrist_local_excursion_deg": 0.0
+      }
+    },
+    "straight_raw": {
+      "Left": {
+        "upper_arm_from_down_deg": [
+          41.43488983592754,
+          46.769520250917196,
+          79.94800518806812
+        ],
+        "upper_arm_local_excursion_deg": 43.19901468083361,
+        "elbow_local_excursion_deg": 16.103459570142512,
+        "wrist_local_excursion_deg": 47.47929026675534
+      },
+      "Right": {
+        "upper_arm_from_down_deg": [
+          34.51320837899942,
+          48.73418720175964,
+          87.9730751170732
+        ],
+        "upper_arm_local_excursion_deg": 34.09327910689905,
+        "elbow_local_excursion_deg": 13.59264610404846,
+        "wrist_local_excursion_deg": 48.30633579660874
+      }
+    },
+    "straight_corrected": {
+      "Left": {
+        "upper_arm_from_down_deg": [
+          38.30388586931642,
+          41.86853478222373,
+          78.11544634018492
+        ],
+        "upper_arm_local_excursion_deg": 42.95315228758162,
+        "elbow_local_excursion_deg": 15.584054862640107,
+        "wrist_local_excursion_deg": 47.06389030128184
+      },
+      "Right": {
+        "upper_arm_from_down_deg": [
+          38.82365809649037,
+          51.82084054016083,
+          91.6919907401664
+        ],
+        "upper_arm_local_excursion_deg": 34.52630219080073,
+        "elbow_local_excursion_deg": 13.303644566849128,
+        "wrist_local_excursion_deg": 48.945533767114185
+      }
+    },
+    "retreat_guide": {
+      "Left": {
+        "upper_arm_from_down_deg": [
+          39.329827347671994,
+          40.43323789223169,
+          41.53664843679139
+        ],
+        "upper_arm_local_excursion_deg": 12.761723333592357,
+        "elbow_local_excursion_deg": 4.505741328478563,
+        "wrist_local_excursion_deg": 13.449308761834443
+      },
+      "Right": {
+        "upper_arm_from_down_deg": [
+          49.40567790491107,
+          49.59595408856713,
+          49.78623027222319
+        ],
+        "upper_arm_local_excursion_deg": 6.3441967987173475,
+        "elbow_local_excursion_deg": 3.3511773560631064,
+        "wrist_local_excursion_deg": 7.4569418344925555
+      }
+    },
+    "retreat_raw": {
+      "Left": {
+        "upper_arm_from_down_deg": [
+          32.829346187817904,
+          43.83918886342647,
+          51.24140665355676
+        ],
+        "upper_arm_local_excursion_deg": 25.36415595195935,
+        "elbow_local_excursion_deg": 39.18753280938931,
+        "wrist_local_excursion_deg": 19.828952956087853
+      },
+      "Right": {
+        "upper_arm_from_down_deg": [
+          34.01675506719857,
+          44.38941860838376,
+          52.92137391634507
+        ],
+        "upper_arm_local_excursion_deg": 17.446853803203645,
+        "elbow_local_excursion_deg": 30.509361480506964,
+        "wrist_local_excursion_deg": 21.51723406446048
+      }
+    },
+    "retreat_corrected": {
+      "Left": {
+        "upper_arm_from_down_deg": [
+          33.291206729351664,
+          41.800191484536285,
+          49.732658415986656
+        ],
+        "upper_arm_local_excursion_deg": 20.79419657558025,
+        "elbow_local_excursion_deg": 37.254753450487605,
+        "wrist_local_excursion_deg": 15.788320033216536
+      },
+      "Right": {
+        "upper_arm_from_down_deg": [
+          39.00162853798756,
+          49.46982627918393,
+          56.93764335202385
+        ],
+        "upper_arm_local_excursion_deg": 15.547069401344466,
+        "elbow_local_excursion_deg": 33.07284389149651,
+        "wrist_local_excursion_deg": 16.687478682448212
+      }
+    }
+  },
+  "occupied_boundary": {
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      341,
+      342
+    ],
+    "image": "pipeline/passage/experiment/contact_stepping/output/native-preview-workflow-20261127/blind-gait-review/occupied-boundary.png",
+    "coordinator_observation": "Stable standing and foot posture across sampled start and end frames; near foot occludes far foot in floor view, not proof both feet are visible. Independent range remains F3..341."
+  },
+  "next_action": "Defer return-only floor correction: underlying moving guide source visually rejected. New cheap discriminating test: use published has_local_poses/has_local_root_values masks to remove forced body and zero-velocity target constraints with root/heading guides fixed; correction only for explicitly constrained features, compare exact same new authored request with full pose conditioning. No guide or threshold sweep. Alternatively native motion source with credible moving conditioning, not another blend on consumed arm motions. Stop if unchanged physical and independent visual gates fail. Separately qualify retained occupied control in installed views with full body clearance and visible silhouette; no counter fit until relevant independent source, close/counterflow and settled synthetic P065 gate. No sub1.2s return or real score.",
+  "limits": "Independent model output contains overconfident claim of unobstructed foot view and frozen arms; trace confirms video access but not exact sampling. Quantitative diagnostics are post-result and descriptive. No training or real predictions opened."
+}
