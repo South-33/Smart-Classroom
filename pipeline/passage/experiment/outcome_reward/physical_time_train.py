@@ -603,18 +603,18 @@ def extract_direction_state(model: torch.nn.Module, direction: str) -> dict[str,
 
 
 def slice_direction_logits(logits: Sequence[torch.Tensor], direction: str) -> list[torch.Tensor]:
-    """Clone the single-direction slice [1, T, 1, L] on CPU for fast Cartesian composition."""
+    """Clone the single-direction slice [..., T, 1, L] on CPU for fast Cartesian composition."""
     idx = 0 if direction == "entry" else 1
-    return [lg[:, :, idx : idx + 1, :].detach().cpu().clone() for lg in logits]
+    return [lg[..., idx : idx + 1, :].detach().cpu().clone() for lg in logits]
 
 
 def combine_direction_logits(
     entry_logits: Sequence[torch.Tensor],
     exit_logits: Sequence[torch.Tensor],
 ) -> list[torch.Tensor]:
-    """Concatenate cached entry and exit logit slices along dim=2 into [1, T, 2, L]."""
+    """Concatenate cached entry and exit logit slices along dim=-2 into [..., T, 2, L]."""
     return [
-        torch.cat([e_lg, x_lg], dim=2)
+        torch.cat([e_lg, x_lg], dim=-2)
         for e_lg, x_lg in zip(entry_logits, exit_logits, strict=True)
     ]
 

@@ -174,11 +174,11 @@ def test_pairwise_peak_margin_loss_separates_pos_from_pure_neg_peaks() -> None:
 
 
 def test_slice_and_combine_direction_logits_roundtrip() -> None:
-    lg_a = [torch.randn((1, 5, 2, 2)), torch.randn((1, 7, 2, 2))]
-    lg_b = [torch.randn((1, 5, 2, 2)), torch.randn((1, 7, 2, 2))]
+    lg_a = [torch.randn((5, 2, 2)), torch.randn((1, 7, 2, 2))]
+    lg_b = [torch.randn((5, 2, 2)), torch.randn((1, 7, 2, 2))]
     e_slice = slice_direction_logits(lg_a, "entry")
     x_slice = slice_direction_logits(lg_b, "exit")
     combined = combine_direction_logits(e_slice, x_slice)
     for c, a, b in zip(combined, lg_a, lg_b, strict=True):
-        assert torch.allclose(c[:, :, 0, :], a[:, :, 0, :])
-        assert torch.allclose(c[:, :, 1, :], b[:, :, 1, :])
+        assert torch.allclose(c[..., 0, :], a[..., 0, :])
+        assert torch.allclose(c[..., 1, :], b[..., 1, :])
