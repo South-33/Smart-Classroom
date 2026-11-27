@@ -679,7 +679,7 @@ def calibrate_synthetic_dev_thresholds(
     """Two-stage synthetic dev threshold calibration: primary lane first, then overflow offsets on eligible pairs."""
     best_choice = None
     best_key = None
-    eligible_primary: list[tuple[float, float]] = []
+    candidate_primary: list[tuple[float, float]] = []
     for t_entry in grid:
         for t_exit in grid:
             te, tx = float(t_entry), float(t_exit)
@@ -688,9 +688,13 @@ def calibrate_synthetic_dev_thresholds(
                 rendered_dev, rendered_logits, rendered_frames, rendered_steps,
                 rendered_rates, th0, prominence,
             )
+            if m_dev["negative_fp"] == 0 and m_dev["fp"] <= baseline_mixed["fp"] and all(
+                m_dev["cadence"][rate]["fp"] <= row["fp"] and m_dev["cadence"][rate]["negative_fp"] == 0
+                for rate, row in baseline_mixed["cadence"].items()
+            ):
+                candidate_primary.append((te, tx))
             if not eligible(m_dev, baseline_mixed):
                 continue
-            eligible_primary.append((te, tx))
             p_dev = score_logits(
                 proc_dev, proc_logits, proc_frames, proc_steps,
                 None, th0, prominence,
@@ -710,8 +714,8 @@ def calibrate_synthetic_dev_thresholds(
                 best_key = key
                 best_choice = (th0, m_dev, p_dev)
     non_zero_deltas = [float(d) for d in overflow_deltas]
-    if eligible_primary and any(d != 0.0 for d in non_zero_deltas):
-        for te, tx in eligible_primary:
+    if candidate_primary and any(d != 0.0 for d in non_zero_deltas):
+        for te, tx in candidate_primary:
             for de in non_zero_deltas:
                 for dx in non_zero_deltas:
                     if de == 0.0 and dx == 0.0:
