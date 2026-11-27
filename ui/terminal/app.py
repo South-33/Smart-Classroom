@@ -27,7 +27,13 @@ from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_stat
 
 logger = logging.getLogger("smartcampus.terminal")
 WINDOW_NAME = "SmartCampus Terminal"
-ENGINE_STALE_SECONDS = 2.0
+# Status publication is deliberately off the inference thread and can pause
+# briefly while it flushes durable attendance/gallery work. The camera preview
+# keeps flowing during those pauses, so a short telemetry delay must not make
+# the physical terminal tear down its readers and flash PIPELINE OFFLINE.
+# Production health uses a separate, stricter freshness check; this grace is
+# only for the local display's offline transition.
+ENGINE_STALE_SECONDS = 10.0
 FRAME_STALE_SECONDS = 2.0
 STATUS_POLL_SECONDS = 0.5
 

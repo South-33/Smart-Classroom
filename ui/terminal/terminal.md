@@ -25,6 +25,11 @@ keeps that rejection. Qualify against actual fullscreen geometry; launch
 dimensions are only requests.
 
 The existing status poll owns the power policy; no separate scheduler is needed.
+The terminal allows up to 10 seconds of status staleness before showing
+`PIPELINE OFFLINE`. Status publication runs off the inference thread and can
+pause briefly on durable attendance/gallery I/O while camera inference and
+preview continue; production health checks keep their own stricter freshness
+limits.
 The dashboard exposes three controls: one manual Screen On/Off switch, Auto and
 Daytime. The saved modes are `on`, `off`, `auto` and `daytime`.
 Auto wakes only for an admitted outside-person detection, with a
