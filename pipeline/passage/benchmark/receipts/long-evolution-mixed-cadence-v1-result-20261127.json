@@ -1,0 +1,195 @@
+{
+  "kind": "passage_long_evolution_mixed_cadence_v1_decision",
+  "date": "2026-11-27",
+  "decision": "rejected_no_development_winner",
+  "reason": "Both 300-generation x 100-mutant arms (60,000 candidate evaluations total on RTX 4060 CUDA) failed to qualify any development checkpoint. Against P065 dev 39 TP / 8 FP / 35 FN (15 FPS: 8/4/6, 8 FPS: 31/4/29) and initial clean-directional dev 39/0/35 (15 FPS: 1/0/13, 8 FPS: 38/0/22), weighted ES (1095.3s, 300 updates) plateaued at 2/0/12 on 15 FPS fit and reached at most 4/0/10 on 15 FPS dev (gen 88, with 3 standalone-negative FPs on 8 FPS dev; final/fit-best dev 42/1/32, 15 FPS 1/0/13). Elite best-mutant search (966.2s, 3 accepted full-fit updates) plateaued at 1/0/13 on 15 FPS fit and 36/0/38 on dev (15 FPS 1/0/13, 8 FPS 35/0/25). Zero-order Gaussian perturbations from an 8-FPS-only checkpoint cannot bridge the step-index temporal dilation mismatch between 8 FPS (125 ms/step) and 15 FPS (66.7 ms/step). Reserved 20-scene / 28-truth 15 FPS final scope remains unopened; no real challenger score opened.",
+  "next_action": "Retire long_evolution.py and close noise-perturbation evolution from the 8-FPS checkpoint. Pivot to a substantially different bet: physical-time-aligned causal temporal taps (so dilated receptive fields measure fixed physical milliseconds instead of variable camera-step counts across 8/12/15/20 FPS) paired with gradient-based (AdamW) mixed-cadence training combining the rendered mixed-cadence fit scenes and multi-FPS procedural worlds, evaluated against unchanged P065 on the same mixed-cadence development split before opening the reserved 15 FPS final scope or frozen real diagnostic suite.",
+  "production_action": "none_P065_retained",
+  "arms_summary": {
+    "weighted": {
+      "generations": 300,
+      "candidates": 30000,
+      "seconds": 1095.3,
+      "parent_updates": 300,
+      "best_fit_reward": -0.4791033434650456,
+      "best_15fps_fit": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 12
+      },
+      "best_15fps_dev_parent": {
+        "generation": 88,
+        "15fps": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 10
+        },
+        "8fps": {
+          "tp": 52,
+          "fp": 3,
+          "fn": 8
+        },
+        "negative_fp": 3
+      },
+      "final_dev": {
+        "tp": 42,
+        "fp": 1,
+        "fn": 32,
+        "15fps": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 13
+        },
+        "8fps": {
+          "tp": 41,
+          "fp": 1,
+          "fn": 19
+        }
+      },
+      "eligible_checkpoints": 0
+    },
+    "elite": {
+      "generations": 300,
+      "candidates": 30000,
+      "seconds": 966.2,
+      "parent_updates": 3,
+      "best_fit_reward": -0.5254559270516718,
+      "best_15fps_fit": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 13
+      },
+      "final_dev": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 38,
+        "15fps": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 13
+        },
+        "8fps": {
+          "tp": 35,
+          "fp": 0,
+          "fn": 25
+        }
+      },
+      "eligible_checkpoints": 0
+    }
+  },
+  "reserved_final_opened": false,
+  "real_predictions_opened": false,
+  "freeze_path": "pipeline/passage/benchmark/receipts/long-evolution-mixed-cadence-v1-freeze-20261127.json",
+  "freeze_sha256": "00a0e4f8f0cb4db4ce4b350ab7ed630bc248c5188dcd97389947f66603b5b937",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/long-v1/train/result.json",
+  "result_sha256": "d4ba0be52e2a77043a46521f9efce2a952705596b708dcc12048d4f2bc436f5c",
+  "helper_revision": "6f24b75265f794767768b516d41dbc08537728c4",
+  "helper_sha256": "01ba51e35ea74038c83d47d3e0aa0dfa78df68e9271eaab99cb05400fbcc6182",
+  "scope": "Sustained synthetic evolution from the clean directional checkpoint: 131 fit scenes / 202 truths and 50 consumed development scenes / 74 truths, with 8 and 15 FPS in both roles. A new 20-scene / 28-truth final scope is reserved and unopened.",
+  "raw_decision": "no_development_winner",
+  "bound_files": 503,
+  "baseline": {
+    "p065": {
+      "fit": {
+        "cadence": {
+          "15.0": {
+            "tp": 13,
+            "fp": 3,
+            "fn": 1,
+            "negative_fp": 3
+          },
+          "8.0": {
+            "tp": 92,
+            "fp": 11,
+            "fn": 96,
+            "negative_fp": 9
+          }
+        },
+        "tp": 105,
+        "fp": 14,
+        "fn": 97,
+        "negative_fp": 12
+      },
+      "development": {
+        "cadence": {
+          "15.0": {
+            "tp": 8,
+            "fp": 4,
+            "fn": 6,
+            "negative_fp": 4
+          },
+          "8.0": {
+            "tp": 31,
+            "fp": 4,
+            "fn": 29,
+            "negative_fp": 4
+          }
+        },
+        "tp": 39,
+        "fp": 8,
+        "fn": 35,
+        "negative_fp": 8
+      }
+    },
+    "initial": {
+      "fit": {
+        "cadence": {
+          "15.0": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 14,
+            "negative_fp": 0
+          },
+          "8.0": {
+            "tp": 172,
+            "fp": 2,
+            "fn": 16,
+            "negative_fp": 0
+          }
+        },
+        "tp": 172,
+        "fp": 2,
+        "fn": 30,
+        "negative_fp": 0
+      },
+      "development": {
+        "cadence": {
+          "15.0": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 13,
+            "negative_fp": 0
+          },
+          "8.0": {
+            "tp": 38,
+            "fp": 0,
+            "fn": 22,
+            "negative_fp": 0
+          }
+        },
+        "tp": 39,
+        "fp": 0,
+        "fn": 35,
+        "negative_fp": 0
+      }
+    }
+  },
+  "selected": null,
+  "compute": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "vram_bytes": 8585216000,
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "model_device": "cuda:0",
+  "gpu_peak_allocated_bytes": 291971584,
+  "batched_sequential_scene_checks": 362,
+  "role_audit": {
+    "layout": 77,
+    "physical": 198,
+    "spec": 201
+  },
+  "limits": "Repeated fit scoring is optimization,not repeated independent testing. All development inputs are consumed;new final scope is never used for rewards or checkpoint selection. Former15FPS test is explicitly reassigned as new fit/development material after its clean checkpoint failed. Shared procedural assets,room and root/mask qualification do not establish real optical calibration or natural gait/contact. Two update rules use different seed/noise policies;this compares complete search recipes,not a single causal factor. No real fitting,Jetson training,extra hardware or deployment. Strong synthetic/development results still require a frozen real diagnostic comparison and fresh confirmation."
+}
