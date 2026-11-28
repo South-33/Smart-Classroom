@@ -52,9 +52,10 @@ def eligible(metrics: dict[str, Any], baseline: dict[str, Any]) -> bool:
     )
 
 
-def rank_key(mixed_dev: dict[str, Any], proc_dev: dict[str, Any]) -> tuple[int, int, int, int]:
+def rank_key(mixed_dev: dict[str, Any], proc_dev: dict[str, Any]) -> tuple[int, int, int, int, int]:
     return (
-        int(mixed_dev["tp"]) - 2 * int(mixed_dev["fp"]),
+        1 if int(mixed_dev.get("cadence", {}).get("15.0", {}).get("fp", 0)) == 0 else 0,
+        int(mixed_dev["tp"]) - 3 * int(mixed_dev["fp"]),
         int(mixed_dev["tp"]),
         -int(mixed_dev["fp"]),
         int(proc_dev["tp"]) - 2 * int(proc_dev["fp"]),
@@ -794,7 +795,8 @@ def calibrate_synthetic_dev_thresholds(
                 continue
             key = (
                 1 if p_dev["tp"] >= baseline_proc["tp"] else 0,
-                m_dev["tp"] - m_dev["fp"] - m_dev["negative_fp"] * 4,
+                1 if m_dev["cadence"].get("15.0", {}).get("fp", 0) == 0 else 0,
+                m_dev["tp"] - m_dev["fp"] * 3 - m_dev["negative_fp"] * 4,
                 p_dev["tp"] - p_dev["fp"] * 2,
                 m_dev["tp"] + p_dev["tp"],
                 -m_dev["fp"] - p_dev["fp"],
@@ -828,7 +830,8 @@ def calibrate_synthetic_dev_thresholds(
                         continue
                     key = (
                         1 if p_dev["tp"] >= baseline_proc["tp"] else 0,
-                        m_dev["tp"] - m_dev["fp"] - m_dev["negative_fp"] * 4,
+                        1 if m_dev["cadence"].get("15.0", {}).get("fp", 0) == 0 else 0,
+                        m_dev["tp"] - m_dev["fp"] * 3 - m_dev["negative_fp"] * 4,
                         p_dev["tp"] - p_dev["fp"] * 2,
                         m_dev["tp"] + p_dev["tp"],
                         -m_dev["fp"] - p_dev["fp"],
@@ -895,7 +898,7 @@ def score_single_direction(
     for t in grid:
         tf = float(t)
         if direction == "entry":
-            te1 = round(max(0.40, min(tf, tf - 0.15)), 4)
+            te1 = round(max(0.40, tf), 4)
             th = ((tf, 1.01), (te1, 1.01))
         else:
             tx1 = round(max(0.35, min(tf, tf - 0.20)), 4)
@@ -910,9 +913,10 @@ def score_single_direction(
         )
         key = (
             1 if m_dev["negative_fp"] == 0 else 0,
+            1 if m_dev.get("cadence", {}).get("15.0", {}).get("fp", 0) == 0 else 0,
             1 if p_dev["tp"] >= int(min_proc_tp) else 0,
             -m_dev["negative_fp"],
-            m_dev["tp"] - m_dev["fp"],
+            m_dev["tp"] - m_dev["fp"] * 3,
             p_dev["tp"] - p_dev["fp"],
             m_dev["tp"] + p_dev["tp"],
             -worst_neg,
@@ -1441,7 +1445,8 @@ def run(freeze_path: Path) -> None:
                     _, cm_dev, cp_dev = cal_pair
                     p_key = (
                         1 if cp_dev["tp"] >= baseline["p065"]["proc_dev"]["tp"] else 0,
-                        cm_dev["tp"] - cm_dev["fp"] - cm_dev["negative_fp"] * 4,
+                        1 if cm_dev["cadence"].get("15.0", {}).get("fp", 0) == 0 else 0,
+                        cm_dev["tp"] - cm_dev["fp"] * 3 - cm_dev["negative_fp"] * 4,
                         cp_dev["tp"] - cp_dev["fp"] * 2,
                         cm_dev["tp"] + cp_dev["tp"],
                         -cm_dev["fp"] - cp_dev["fp"],
