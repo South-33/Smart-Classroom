@@ -1,0 +1,178 @@
+{
+  "kind": "physical_time_mixed_cadence_v18_result",
+  "date": "2026-11-28",
+  "decision": "no_development_winner",
+  "reason": "None of the three V18 arms or the composed direction-head candidate cleared the expanded 64-scene long-v3 development gate (P065 baseline: 56 TP / 8 FP / 42 FN, neg_fp=8; 8 FPS 31/4/29, 15 FPS 25/4/13). Composed direction-head pairing (Arm 1 Ep 3 entry @ 0.25 + Arm 3 Ep 7 exit @ 0.35) reached 59 TP / 0 FP / 39 FN (neg_fp=0; 8 FPS 36/0/24, 15 FPS 23/0/15; proc_dev 97/6/89 neg_fp=0), beating P065 globally by +3 TP / -8 FP with 100% precision, but trailed P065 by 2 TP on 15 FPS dev (23 vs 25). Switching all three arms to peak_negative_scenes_only=True let later-epoch 15 FPS entry negative peaks rise to 0.55-0.84, pushing the zero-FP selector back to early epochs. Reserved long-v3 15 FPS final plan (20 scenes / 28 truths) and real benchmark remain unopened.",
+  "next_action": "Complete repo housekeeping (retire closed experiment trials, archive recovery tag, condense passage.md, push to origin/main), then evaluate targeted next bets on long-v3 dev?including ES post-training (arXiv:2509.24372) on top of strong physical-time checkpoints to optimize settled event-level TP/FP/FN directly.",
+  "production_action": "keep_p065_unchanged",
+  "reserved_final_opened": false,
+  "real_predictions_opened": false,
+  "freeze_path": "pipeline/passage/benchmark/receipts/physical-time-mixed-cadence-v18-freeze-20261128.json",
+  "freeze_sha256": "5b8ccf5b53da39ba1d1e4a6afaa47edef78602a98c05e34e040a37e097d1de99",
+  "result_path": "pipeline/passage/experiment/outcome_reward/output/physical-time-v18/result.json",
+  "result_sha256": "30314bb13344c318683f58f27a55d3f0de71e2382a5cab3b5c2a0a127426b859",
+  "helper_revision": "86a6a8063a8535c3cb845e2499160d5d9b9d6070",
+  "helper_sha256": "70b0e222f2b9fa228f76f560cc8878ed07de9508b561e5725533a6ed87f736a8",
+  "scope": "Three-arm physical-time (v60) joint procedural+rendered AdamW experiment on the expanded long-v3 mixed-cadence source split (211 scenes: 147 fit [121 @ 8 FPS + 26 @ 15 FPS] and 64 dev [40 @ 8 FPS + 24 @ 15 FPS, 98 truths]), combining synchronized [0.0, 7500 ms] staggered bilateral deep retreat negatives with symmetric 4-mode co-occurring entry and exit procedural worlds (deep hall/inside retreat, counterflow, staggered 2-person same-dir) and pure-negative-only peak suppression.",
+  "raw_decision": "no_development_winner",
+  "bound_files": 580,
+  "baseline": {
+    "p065": {
+      "mixed_dev": {
+        "cadence": {
+          "15.0": {
+            "tp": 25,
+            "fp": 4,
+            "fn": 13,
+            "negative_fp": 4
+          },
+          "8.0": {
+            "tp": 31,
+            "fp": 4,
+            "fn": 29,
+            "negative_fp": 4
+          }
+        },
+        "tp": 56,
+        "fp": 8,
+        "fn": 42,
+        "negative_fp": 8
+      },
+      "proc_dev": {
+        "tp": 132,
+        "fp": 27,
+        "fn": 54,
+        "negative_fp": 10
+      }
+    }
+  },
+  "composed": {
+    "eligible": false,
+    "entry_source": {
+      "arm": "pt-v18-randinit-coentryexit-m16-gentle",
+      "epoch": 3,
+      "threshold": 0.25,
+      "mixed_dev": {
+        "cadence": {
+          "15.0": {
+            "tp": 9,
+            "fp": 0,
+            "fn": 29,
+            "negative_fp": 0
+          },
+          "8.0": {
+            "tp": 13,
+            "fp": 0,
+            "fn": 47,
+            "negative_fp": 0
+          }
+        },
+        "tp": 22,
+        "fp": 0,
+        "fn": 76,
+        "negative_fp": 0
+      },
+      "proc_dev": {
+        "tp": 30,
+        "fp": 0,
+        "fn": 156,
+        "negative_fp": 0
+      }
+    },
+    "exit_source": {
+      "arm": "pt-v18-p065warm-coentryexit-negonly-w011-pw009",
+      "epoch": 7,
+      "threshold": 0.35,
+      "mixed_dev": {
+        "cadence": {
+          "15.0": {
+            "tp": 13,
+            "fp": 0,
+            "fn": 25,
+            "negative_fp": 0
+          },
+          "8.0": {
+            "tp": 22,
+            "fp": 0,
+            "fn": 38,
+            "negative_fp": 0
+          }
+        },
+        "tp": 35,
+        "fp": 0,
+        "fn": 63,
+        "negative_fp": 0
+      },
+      "proc_dev": {
+        "tp": 64,
+        "fp": 5,
+        "fn": 122,
+        "negative_fp": 0
+      }
+    },
+    "thresholds": [
+      [
+        0.25,
+        0.35
+      ],
+      [
+        0.25,
+        0.35
+      ]
+    ],
+    "neg_max_prob": {
+      "8.0": {
+        "entry": 0.2132,
+        "exit": 0.289
+      },
+      "15.0": {
+        "entry": 0.2195,
+        "exit": 0.3472
+      }
+    },
+    "mixed_dev": {
+      "cadence": {
+        "15.0": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 15,
+          "negative_fp": 0
+        },
+        "8.0": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 24,
+          "negative_fp": 0
+        }
+      },
+      "tp": 59,
+      "fp": 0,
+      "fn": 39,
+      "negative_fp": 0
+    },
+    "proc_dev": {
+      "tp": 97,
+      "fp": 6,
+      "fn": 89,
+      "negative_fp": 0
+    }
+  },
+  "selected": null,
+  "compute": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "vram_bytes": 8585216000,
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "model_device": "cuda:0",
+  "gpu_peak_allocated_bytes": 678293504,
+  "runtime_parity_scenes": 0,
+  "role_audit": {
+    "layout": 85,
+    "physical": 228,
+    "spec": 231
+  },
+  "limits": "Thresholds and checkpoints are chosen strictly on consumed synthetic dev; reserved 20-scene 15 FPS final scope and real footage remain unopened during training and selection."
+}
