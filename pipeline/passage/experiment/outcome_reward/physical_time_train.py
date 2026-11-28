@@ -31,12 +31,11 @@ from pipeline.passage.scene_crossing import (
     load_scene_crossing_checkpoint,
 )
 from pipeline.passage.training import scene_crossing as training
-from pipeline.passage.training.curriculum import CurriculumWorld
 from pipeline.passage.training.failure_reconstruction import generate_family, load_family_specs
 from pipeline.passage.training.runtime_replay import replay_runtime_tape, settled_events_from_snapshot
 from pipeline.passage.training.source_binding import sha256_file
 from pipeline.passage.training.train import TruthEvent, _match_events_to_truth
-from pipeline.passage.training.worlds import Actor, CrowdedWorld, Scene
+from pipeline.passage.training.worlds import Actor
 
 
 def eligible(metrics: dict[str, Any], baseline: dict[str, Any]) -> bool:
@@ -526,16 +525,9 @@ def build_co_occurring_exit_positives(
             new_actors: list[Actor] = []
             for actor in base_item.world.actors:
                 if actor.scenario == "exit":
-                    if mode == 0:
+                    if mode in (0, 1):
                         t0 = _crossing_trajectory(
                             x1, y_in, y_out,
-                            cross_frac=min(0.80, apex_frac + gap_frac),
-                            walk_span_frac=walk_span,
-                            dx=rng.uniform(-0.04, 0.04),
-                        )
-                    elif mode == 1:
-                        t0 = _crossing_trajectory(
-                            x1, y_out, y_in,
                             cross_frac=min(0.80, apex_frac + gap_frac),
                             walk_span_frac=walk_span,
                             dx=rng.uniform(-0.04, 0.04),
@@ -549,10 +541,8 @@ def build_co_occurring_exit_positives(
                             dx=rng.uniform(-0.04, 0.04),
                         )
                     else:
-                        both_exit = ((idx // 4) % 2 == 0)
-                        ys, ye = (y_in, y_out) if both_exit else (y_out, y_in)
                         t0 = _crossing_trajectory(
-                            x1, ys, ye,
+                            x1, y_in, y_out,
                             cross_frac=apex_frac,
                             walk_span_frac=walk_span,
                             dx=rng.uniform(-0.04, 0.04),
@@ -580,15 +570,21 @@ def build_co_occurring_exit_positives(
                             dx=rng.uniform(-0.04, 0.04),
                         )
                     else:
-                        both_exit = ((idx // 4) % 2 == 0)
-                        ys, ye = (y_in, y_out) if both_exit else (y_out, y_in)
                         t1 = _crossing_trajectory(
-                            x2, ys, ye,
+                            x2, y_in, y_out,
                             cross_frac=min(0.80, apex_frac + gap_frac),
                             walk_span_frac=walk_span,
                             dx=rng.uniform(-0.04, 0.04),
                         )
                     new_actors.append(replace(actor, x=x2, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=t1))
+                elif actor.scenario == "hall_passby" and mode == 1:
+                    t2 = _crossing_trajectory(
+                        rng.uniform(2.22, 2.48), y_out, y_in,
+                        cross_frac=min(0.80, apex_frac + gap_frac * 0.5),
+                        walk_span_frac=walk_span,
+                        dx=rng.uniform(-0.04, 0.04),
+                    )
+                    new_actors.append(replace(actor, x=2.35, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=t2))
                 else:
                     new_actors.append(actor)
             item = replace(base_item, world=replace(base_item.world, actors=tuple(new_actors)))
@@ -597,7 +593,7 @@ def build_co_occurring_exit_positives(
                 supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
                 retain_retired_tracklets=False,
             )
-            if not ex.truth_events:
+            if not any(t.direction == "exit" for t in ex.truth_events):
                 continue
             examples.append(ex)
     return examples
