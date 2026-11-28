@@ -18,7 +18,7 @@ import numpy as np
 from pipeline.passage.training.rendered_observation import rendered_frame_set_sha256
 
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 RENDERS = ROOT / "pipeline/passage/training/output/rendered-observation"
 WIDTH, HEIGHT = 160, 120
 GRID = (8, 8)

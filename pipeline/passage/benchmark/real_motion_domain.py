@@ -15,7 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from pipeline.passage.experiment.local_motion_transfer import motion_tape
+from pipeline.passage.benchmark import motion_tape
 
 
 ROOT = Path(__file__).resolve().parents[3]
