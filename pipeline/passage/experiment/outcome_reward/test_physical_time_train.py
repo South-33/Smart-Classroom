@@ -8,6 +8,7 @@ from pipeline.passage.experiment.outcome_reward.physical_time_train import (
     apply_input_exclusions,
     augment_training_batch,
     build_bilateral_retreat_negatives,
+    build_co_occurring_entry_positives,
     build_co_occurring_exit_positives,
     build_deep_retreat_negatives,
     combine_direction_logits,
@@ -190,3 +191,10 @@ def test_build_co_occurring_exit_positives_contain_exit_truths_across_fps() -> N
     assert len(exs) == 6
     assert all(any(t.direction == "exit" for t in ex.truth_events) for ex in exs)
     assert any(any(t.direction == "entry" for t in ex.truth_events) for ex in exs)
+
+
+def test_build_co_occurring_entry_positives_contain_entry_truths_across_fps() -> None:
+    exs = build_co_occurring_entry_positives(count_per_fps=3, fps_values=(8.0, 15.0), base_seed=777)
+    assert len(exs) == 6
+    assert all(any(t.direction == "entry" for t in ex.truth_events) for ex in exs)
+    assert any(any(t.direction == "exit" for t in ex.truth_events) for ex in exs)

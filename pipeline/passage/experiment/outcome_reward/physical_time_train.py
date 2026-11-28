@@ -394,29 +394,40 @@ def build_deep_retreat_negatives(
         for idx, base_item in enumerate(
             generate_family(spec, count=int(count_per_fps), split="train", base_seed=int(base_seed) + fps_idx * 31)
         ):
-            apex_frac = rng.uniform(0.42, 0.58)
+            x1 = rng.uniform(1.96, 2.12)
+            x2 = rng.uniform(2.60, 2.76)
+            if rng.random() < 0.5:
+                x1, x2 = x2, x1
+            y_out = rng.uniform(-1.45, -1.24)
+            y_in = rng.uniform(1.85, 2.42)
+            base_apex = rng.uniform(0.54, 0.68)
+            stagger = rng.uniform(0.04, 0.13) * (1.0 if idx % 2 == 0 else -1.0)
+            hall_apex = max(0.46, min(0.76, base_apex - stagger * 0.5))
+            in_apex = max(0.48, min(0.80, base_apex + stagger * 0.5))
             new_actors: list[Actor] = []
             for actor in base_item.world.actors:
                 if actor.scenario == "hall_retreat":
-                    y_far = rng.uniform(-1.60, -1.25)
                     y_apex = rng.uniform(-0.22, -0.06)
                     traj = _deep_retreat_trajectory(
-                        float(actor.x), y_far, y_apex,
-                        apex_frac=apex_frac,
+                        x1, y_out, y_apex,
+                        apex_frac=hall_apex,
                         pause_frac=rng.uniform(0.01, 0.07),
-                        dx=rng.uniform(-0.07, 0.07),
+                        dx=rng.uniform(-0.05, 0.05),
+                        stand_prefix_frac=rng.uniform(0.32, 0.46),
+                        stand_suffix_frac=rng.uniform(0.12, 0.24),
                     )
-                    new_actors.append(replace(actor, scenario="goal_walk", floor_trajectory=traj))
+                    new_actors.append(replace(actor, x=x1, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=traj))
                 elif actor.scenario == "inside_retreat":
-                    y_far = rng.uniform(1.25, 1.60)
                     y_apex = rng.uniform(0.06, 0.22)
                     traj = _deep_retreat_trajectory(
-                        float(actor.x), y_far, y_apex,
-                        apex_frac=apex_frac,
+                        x2, y_in, y_apex,
+                        apex_frac=in_apex,
                         pause_frac=rng.uniform(0.01, 0.07),
-                        dx=rng.uniform(-0.07, 0.07),
+                        dx=rng.uniform(-0.05, 0.05),
+                        stand_prefix_frac=rng.uniform(0.24, 0.38),
+                        stand_suffix_frac=rng.uniform(0.04, 0.14),
                     )
-                    new_actors.append(replace(actor, scenario="goal_walk", floor_trajectory=traj))
+                    new_actors.append(replace(actor, x=x2, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=traj))
                 else:
                     new_actors.append(actor)
             item = replace(base_item, world=replace(base_item.world, actors=tuple(new_actors)))
@@ -514,7 +525,7 @@ def build_co_occurring_exit_positives(
             generate_family(spec, count=int(count_per_fps), split="train", base_seed=int(base_seed) + fps_idx * 43)
         ):
             apex_frac = rng.uniform(0.54, 0.66)
-            mode = idx % 4  # 0: exit+deep inside retreat, 1: entry+deep hall retreat, 2: counterflow exit+entry, 3: staggered 2-person same-dir
+            mode = idx % 4  # 0: exit+deep inside retreat, 1: exit+deep hall retreat, 2: counterflow exit+entry, 3: staggered 2-person exit
             x1 = rng.uniform(1.96, 2.12)
             x2 = rng.uniform(2.60, 2.76)
             if rng.random() < 0.5:
@@ -523,18 +534,18 @@ def build_co_occurring_exit_positives(
             y_out = rng.uniform(-1.45, -1.24)
             walk_span = rng.uniform(0.24, 0.34)
             gap_frac = rng.uniform(0.05, 0.12)
+            exit_first = ((idx // 4) % 2 == 0)
             new_actors: list[Actor] = []
             for actor in base_item.world.actors:
                 if actor.scenario == "exit":
                     if mode in (0, 1):
                         t0 = _crossing_trajectory(
                             x1, y_in, y_out,
-                            cross_frac=min(0.80, apex_frac + gap_frac),
+                            cross_frac=apex_frac if exit_first else min(0.80, apex_frac + gap_frac),
                             walk_span_frac=walk_span,
                             dx=rng.uniform(-0.04, 0.04),
                         )
                     elif mode == 2:
-                        exit_first = ((idx // 4) % 2 == 0)
                         t0 = _crossing_trajectory(
                             x1, y_in, y_out,
                             cross_frac=apex_frac if exit_first else min(0.80, apex_frac + gap_frac),
@@ -553,17 +564,18 @@ def build_co_occurring_exit_positives(
                     if mode == 0:
                         t1 = _deep_retreat_trajectory(
                             x2, y_in, rng.uniform(0.08, 0.20),
-                            apex_frac=apex_frac, pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                            apex_frac=min(0.80, apex_frac + gap_frac) if exit_first else apex_frac,
+                            pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
                             stand_prefix_frac=rng.uniform(0.24, 0.36), stand_suffix_frac=rng.uniform(0.08, 0.16),
                         )
                     elif mode == 1:
                         t1 = _deep_retreat_trajectory(
                             x2, y_out, rng.uniform(-0.20, -0.08),
-                            apex_frac=apex_frac, pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
-                            stand_prefix_frac=rng.uniform(0.24, 0.36), stand_suffix_frac=rng.uniform(0.08, 0.16),
+                            apex_frac=min(0.80, apex_frac + gap_frac) if exit_first else apex_frac,
+                            pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                            stand_prefix_frac=rng.uniform(0.32, 0.44), stand_suffix_frac=rng.uniform(0.12, 0.22),
                         )
                     elif mode == 2:
-                        exit_first = ((idx // 4) % 2 == 0)
                         t1 = _crossing_trajectory(
                             x2, y_out, y_in,
                             cross_frac=min(0.80, apex_frac + gap_frac) if exit_first else apex_frac,
@@ -578,14 +590,6 @@ def build_co_occurring_exit_positives(
                             dx=rng.uniform(-0.04, 0.04),
                         )
                     new_actors.append(replace(actor, x=x2, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=t1))
-                elif actor.scenario == "hall_passby" and mode == 1:
-                    t2 = _crossing_trajectory(
-                        rng.uniform(2.22, 2.48), y_out, y_in,
-                        cross_frac=min(0.80, apex_frac + gap_frac * 0.5),
-                        walk_span_frac=walk_span,
-                        dx=rng.uniform(-0.04, 0.04),
-                    )
-                    new_actors.append(replace(actor, x=2.35, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=t2))
                 else:
                     new_actors.append(actor)
             item = replace(base_item, world=replace(base_item.world, actors=tuple(new_actors)))
@@ -595,6 +599,153 @@ def build_co_occurring_exit_positives(
                 retain_retired_tracklets=False,
             )
             if not any(t.direction == "exit" for t in ex.truth_events):
+                continue
+            examples.append(ex)
+    return examples
+
+
+def build_co_occurring_entry_positives(
+    *,
+    count_per_fps: int,
+    fps_values: Sequence[float],
+    base_seed: int,
+) -> list[training.SceneCrossingExample]:
+    """Generate purely synthetic multi-FPS positive entry crossings paired with simultaneous deep hall/inside retreats, counterflow exits, or staggered 2-person entries."""
+    if count_per_fps < 1:
+        return []
+    examples: list[training.SceneCrossingExample] = []
+    for fps_idx, fps in enumerate(fps_values):
+        spec = {
+            "schema_version": 2,
+            "mode": "passage-real-failure-reconstruction",
+            "case_id": f"synthetic-cooccurring-entry-positive-fps{int(round(float(fps)))}",
+            "real_evidence": {
+                "source": "synthetic_control",
+                "camera_role": "both",
+                "interval_ms": {"start": 0.0, "end": 11000.0},
+                "truth": "entry_crossing",
+                "failure_type": "false_negative",
+                "notes": "Purely synthetic positive entry crossing paired with simultaneous deep retreat, counterflow exit, or staggered 2-person entry.",
+            },
+            "observation_contract": {
+                "inspect": ["person bbox/confidence", "pose keypoints/confidence/missingness"],
+                "runtime_inputs_must_not_include": ["real truth label", "synthetic actor id"],
+            },
+            "synthetic_family": {
+                "status": "ready",
+                "mechanism": "true entry crossing paired with simultaneous deep hall/inside retreat, counterflow exit, or staggered 2-person entry",
+                "generator": {
+                    "actors": [
+                        {
+                            "scenario": "entry",
+                            "x": [1.94, 2.78],
+                            "height_m": [1.38, 1.92],
+                            "start_ms": [400.0, 2200.0],
+                            "speed_m_s": [0.85, 1.50],
+                            "motion_style": ["normal", "wide_stride"],
+                        },
+                        {
+                            "scenario": "hall_retreat",
+                            "x": [1.94, 2.78],
+                            "height_m": [1.38, 1.92],
+                            "start_ms": [400.0, 2200.0],
+                            "speed_m_s": [0.85, 1.50],
+                            "motion_style": ["normal", "wide_stride"],
+                        },
+                        {
+                            "scenario": "hall_passby",
+                            "x": [1.5, 3.0],
+                            "height_m": [1.40, 1.90],
+                            "start_ms": [0.0, 2000.0],
+                            "speed_m_s": [0.8, 1.6],
+                            "motion_style": ["normal"],
+                        },
+                        {
+                            "scenario": "inside_passby",
+                            "x": [1.5, 3.0],
+                            "height_m": [1.40, 1.90],
+                            "start_ms": [0.0, 2000.0],
+                            "speed_m_s": [0.8, 1.6],
+                            "motion_style": ["normal"],
+                        },
+                    ],
+                    "pose": {},
+                    "cadence": {},
+                    "camera": {},
+                    "visibility": {},
+                    "detector_artifacts": {},
+                    "detector": {},
+                    "fps": float(fps),
+                },
+                "variation_axes": ["actor x", "start_ms", "speed", "height", "fps", "second_mode"],
+                "acceptance": ["at least one entry crossing truth"],
+            },
+            "next_steps": ["train on synthetic train seeds only"],
+        }
+        rng = random.Random(int(base_seed) + fps_idx * 8191 + int(round(float(fps) * 100)))
+        for idx, base_item in enumerate(
+            generate_family(spec, count=int(count_per_fps), split="train", base_seed=int(base_seed) + fps_idx * 53)
+        ):
+            apex_frac = rng.uniform(0.54, 0.66)
+            mode = idx % 4  # 0: entry+deep hall retreat, 1: entry+deep inside retreat, 2: counterflow entry+exit, 3: staggered 2-person entry
+            x1 = rng.uniform(1.96, 2.12)
+            x2 = rng.uniform(2.60, 2.76)
+            if rng.random() < 0.5:
+                x1, x2 = x2, x1
+            y_in = rng.uniform(1.85, 2.42)
+            y_out = rng.uniform(-1.45, -1.24)
+            walk_span = rng.uniform(0.24, 0.34)
+            gap_frac = rng.uniform(0.05, 0.12)
+            entry_first = ((idx // 4) % 2 == 0)
+            new_actors: list[Actor] = []
+            for actor in base_item.world.actors:
+                if actor.scenario == "entry":
+                    t0 = _crossing_trajectory(
+                        x1, y_out, y_in,
+                        cross_frac=apex_frac if (mode == 3 or entry_first) else min(0.80, apex_frac + gap_frac),
+                        walk_span_frac=walk_span,
+                        dx=rng.uniform(-0.04, 0.04),
+                    )
+                    new_actors.append(replace(actor, x=x1, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=t0))
+                elif actor.scenario == "hall_retreat":
+                    if mode == 0:
+                        t1 = _deep_retreat_trajectory(
+                            x2, y_out, rng.uniform(-0.20, -0.08),
+                            apex_frac=min(0.80, apex_frac + gap_frac) if entry_first else apex_frac,
+                            pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                            stand_prefix_frac=rng.uniform(0.32, 0.44), stand_suffix_frac=rng.uniform(0.12, 0.22),
+                        )
+                    elif mode == 1:
+                        t1 = _deep_retreat_trajectory(
+                            x2, y_in, rng.uniform(0.08, 0.20),
+                            apex_frac=min(0.80, apex_frac + gap_frac) if entry_first else apex_frac,
+                            pause_frac=rng.uniform(0.01, 0.06), dx=rng.uniform(-0.05, 0.05),
+                            stand_prefix_frac=rng.uniform(0.24, 0.36), stand_suffix_frac=rng.uniform(0.08, 0.16),
+                        )
+                    elif mode == 2:
+                        t1 = _crossing_trajectory(
+                            x2, y_in, y_out,
+                            cross_frac=min(0.80, apex_frac + gap_frac) if entry_first else apex_frac,
+                            walk_span_frac=walk_span,
+                            dx=rng.uniform(-0.04, 0.04),
+                        )
+                    else:
+                        t1 = _crossing_trajectory(
+                            x2, y_out, y_in,
+                            cross_frac=min(0.80, apex_frac + gap_frac),
+                            walk_span_frac=walk_span,
+                            dx=rng.uniform(-0.04, 0.04),
+                        )
+                    new_actors.append(replace(actor, x=x2, start_ms=0.0, end_ms=7500.0, scenario="goal_walk", floor_trajectory=t1))
+                else:
+                    new_actors.append(actor)
+            item = replace(base_item, world=replace(base_item.world, actors=tuple(new_actors)))
+            ex = training._example_for_item(
+                item,
+                supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
+                retain_retired_tracklets=False,
+            )
+            if not any(t.direction == "entry" for t in ex.truth_events):
                 continue
             examples.append(ex)
     return examples
@@ -1069,6 +1220,15 @@ def train_arm(
                 base_seed=seed + 509,
             )
             pool.extend((ex, False) for ex in coexit_examples)
+        coentry_per_fps = int(arm.get("co_occurring_entry_per_fps", 0))
+        if coentry_per_fps > 0:
+            coentry_fps = tuple(float(v) for v in arm.get("co_occurring_entry_fps", (8.0, 12.0, 15.0, 20.0, 30.0)))
+            coentry_examples = build_co_occurring_entry_positives(
+                count_per_fps=coentry_per_fps,
+                fps_values=coentry_fps,
+                base_seed=seed + 709,
+            )
+            pool.extend((ex, False) for ex in coentry_examples)
     else:
         pool = [(ex, False) for ex in rendered_balanced]
 
