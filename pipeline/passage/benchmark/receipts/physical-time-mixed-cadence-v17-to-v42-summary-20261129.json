@@ -1,0 +1,47 @@
+{
+  "kind": "physical_time_mixed_cadence_v17_to_v42_summary",
+  "date": "2026-11-29",
+  "decision": "closed_no_production_replacement",
+  "control": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+  "real_benchmark_opened": false,
+  "jetson_production_changed": false,
+  "unseen_15fps_final_tests": [
+    {
+      "run": "v17-final",
+      "split": "long-v2",
+      "scenes": "15/20",
+      "p065_canonical": "21/0/5",
+      "candidate_canonical": "20/0/6",
+      "p065_tight500": "14/7/12",
+      "candidate_tight500": "18/2/8",
+      "outcome": "failed (-1 TP)"
+    },
+    {
+      "run": "v21-final",
+      "split": "long-v3",
+      "scenes": "16/20",
+      "p065_canonical": "21/0/7",
+      "candidate_canonical": "23/1/5",
+      "p065_tight500": "15/6/13",
+      "candidate_tight500": "17/7/11",
+      "outcome": "failed (+2 TP, +1 FP)"
+    },
+    {
+      "run": "v38-final",
+      "split": "long-v4",
+      "scenes": "16/20",
+      "p065_canonical": "20/0/8",
+      "candidate_canonical": "20/2/8",
+      "p065_tight500": "16/4/12",
+      "candidate_tight500": "18/4/10",
+      "outcome": "failed (+0 TP, +2 FP: Lane-1 retreat duplicates + -3 TP counterflow)"
+    }
+  ],
+  "key_findings": [
+    "Physical-time causal taps (v60, physical_time_linear_v1 in scene_crossing.py) fixed 8/15 FPS temporal dilation: loading P065 weights zero-shot into v60 gained +10 TP on 8 FPS dev and scored 22/0/6 (+2 TP, 0 FP, 7/8 counterflow) on long-final-20..23.",
+    "Pure focal fine-tuning of P065(v60) on scale=0.20 (V41) reached 100/126 dev TP (proc_dev 141/14 vs P065 132/27) with 0-1 non-negative FP, but left bilateral-retreat negative max prob at 0.68-0.74.",
+    "Heavy peak_loss / OHEM (V39/V40/V42) suppressed bilateral-retreat negatives below 0.40 only at the cost of pulling positive/counterflow recall down below P065.",
+    "Closed dead ends: 8-FPS frame-step ES, hard-freezing P065 front-end layers, co_occurring_upsample >= 3, and setting overflow_entry_th == primary_entry_th.",
+    "Retired pipeline/passage/experiment/ (joint_diverse_curriculum and outcome_reward) and reclaimed ~98 GB of disposable synthetic caches/renders to reset for a clean bottom-up rethink."
+  ]
+}
