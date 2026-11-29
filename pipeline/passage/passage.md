@@ -28,7 +28,24 @@ You have **explicit, permanent permission** to rethink Passage from the bottom u
 - **Data & capture**: Redesign the synthetic generator, import or author new 3D animations and scene layouts, adjust recording/capture FPS, and audit/improve real label quality.
 - **Diagnose the real bottleneck first**: Before running another large training sweep, ask *why* the model is failing to generalize ? is it data diversity, simulator-to-real distribution shift, missing features, architectural inductive bias, or loss design?
 
-## 3. Synthetic-to-Real Indistinguishability & Simulator Audit
+### Operating Mindset: Be Proactive, Bold & Unafraid to Fail
+
+- **Act like the lead researcher, not a cautious assistant.** Do not wait for the user to ask *"what's the biggest blocker?"* or tell you what to try next. Proactively audit the stack, identify the highest-leverage bottleneck, design a decisive test, run it, and act on the result.
+- **Be free ? do not be scared of failing, trying bold ideas, or throwing away bad ones.** You have a local GPU; failing fast on a bold architectural or simulator bet is far better than playing it safe with tiny hyperparameter tweaks on a broken design.
+- **Prioritize higher quality with lower complexity.** Delete dead code/experiments once a bet is settled, keep the codebase clean, and let real measured evidence (never sunk cost) drive every pivot.
+- **Only three hard guardrails**: (1) never fit weights or tune thresholds on real labels, (2) keep Jetson production P065 serving/recording untouched until a verified winner clears the gates, and (3) protect `pipeline/passage/review/` labels and observations. Everything else is fair game.
+
+## 3. Current Bottleneck Audit (Start Here)
+
+Ranked from highest to lowest actual impact based on `p065-current-real-error-decomposition-20261108.json`, `p065-close-direction-error-audit-20261125.json`, and `v17`?`v42`:
+
+1. **#1 ? Architecture & Output Inductive Bias (NOT model size)**: P065 (`418,696` params) encodes each person at frame `t` and immediately collapses **all** people on each camera through `AnonymousSetPool` (`sum/mean/max + 4 slots`) into one 64-dim vector **before** the 1D Conv TCN ever sees time. Because the temporal model never sees individual track trajectories, **71% of real FPs (17/24)** are duplicates (11) or wrong-direction (6) alongside a correct TP for the same person, **49% of real FNs (17/35)** are close same-direction groups (`<= 3s` apart), and bilateral retreats look identical to crossings. Furthermore, two-lane binary heatmaps force arbitrary lane routing without person ownership, and `exit_expert` zeroes out 62/93 features (`[6:68]`). **High-leverage bet**: move to a clean, low-complexity **track-centric / entity-temporal architecture** (per-track continuous-time encoding + cross-track/cross-camera attention or explicit track-pair/event scoring).
+2. **#2 ? Synthetic Data Realism & Sim-to-Real Gap**: Procedural/Blender synthetic observations are too narrow and not yet distribution-matched to real detections (missing furniture/tables, sitting/loitering/turning/jumping/spinning animations, true ~5?10% non-X-ray visibility cutoffs, realistic detector jitter/fragmentation, and dynamic FPS jitter).
+3. **#3 ? Live 30 FPS vs. Recorded 15 FPS & Continuous Time**: Live cameras run at `forced_fps: 30` while event recording saves at `event_fps: 15` (`degraded: 5`). Any new model must be natively continuous-time (`dt` / timestamps, never frame-index dilations); audit recording cadence can also be raised toward 30 FPS if helpful.
+4. **#4 ? Objective & Dev Overfitting**: Do not repeatedly tune checkpoints/thresholds on 32?40 rendered dev scenes; validate on a large, diverse, strictly separated synthetic suite with an event/track-level objective instead of fighting `peak_loss` against focal loss.
+5. **Not the bottleneck**: Camera visibility (`31/35` real FNs have visible two-camera fragments) and raw parameter count (`419k` is plenty; a clean track-centric model easily fits the `7 ms` Jetson budget).
+
+## 4. Synthetic-to-Real Indistinguishability & Simulator Audit
 
 The model does **not** consume raw RGB pixels ? it consumes camera-projected **2D bounding boxes, pose keypoints, motion/velocity, and visibility/occlusion**.
 
@@ -49,7 +66,7 @@ The model does **not** consume raw RGB pixels ? it consumes camera-projected **2
   - The Blender path currently uses `Walk_Loop` only and lacks tables/furniture, sitting/jumping/spinning animations, and variable FPS jitter.
   - The procedural path needs a direct distribution audit against real camera observations (box aspect/scale distributions, partial-occlusion cutoff thresholds, detector jitter/dropouts, loitering/retreat kinematics, and 15?30 FPS timing) so synthetic inputs match real inputs tightly.
 
-## 4. Real Data, Visual Inspection & Labeling
+## 5. Real Data, Visual Inspection & Labeling
 
 All real labels, heldout confirmation batches, and saved source-bound observations live under `pipeline/passage/review/` (protected ? never delete).
 
@@ -74,7 +91,7 @@ All real labels, heldout confirmation batches, and saved source-bound observatio
   .\dev.ps1 jetson passage-benchmark --help
   ```
 
-## 5. Key Lessons from Prior Work (Closed Branches)
+## 6. Key Lessons from Prior Work (Closed Branches)
 
 Summarized in `benchmark/receipts/physical-time-mixed-cadence-v17-to-v42-summary-20261129.json` so we do not repeat closed dead ends:
 
@@ -85,7 +102,7 @@ Summarized in `benchmark/receipts/physical-time-mixed-cadence-v17-to-v42-summary
    - Pure focal fine-tuning of `P065(v60)` reached `100/126` dev TP (`proc_dev 141/14` vs. P065 `132/27`) with near-zero non-negative FP, but simultaneous **bilateral retreats** (one person retreating into the hall while another retreats into the room) spiked entry probability to `0.68?0.74`; heavy `peak_loss` / OHEM suppressed those retreats only by collapsing positive and counterflow recall.
 3. **Closed dead ends**: 8-FPS frame-step evolution strategies, hard-freezing P065 spatial/temporal layers, heavy `co_occurring_upsample >= 3`, and setting `overflow_entry_th == primary_entry_th` (causes Lane-1 duplicate FPs on single-person retreats).
 
-## 6. Codebase Map
+## 7. Codebase Map
 
 - `pipeline/passage/scene_crossing.py` ? Streaming causal model (`v46` P065 and `v60` physical-time), feature buffering, and `SceneCrossingRuntime`.
 - `pipeline/passage/settlement.py` ? Bounded event settlement and downstream endpoint-track support (identity attaches after settlement).
