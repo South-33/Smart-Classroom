@@ -297,18 +297,19 @@ function Invoke-PythonTests {
         $PytestArgs | Where-Object { $_ -and -not $_.StartsWith("-") }
     ).Count -gt 0
     if ($specificPythonTargets.Count -eq 0 -and -not $hasPositionalPytestArg) {
-        $testOwners = @(
+        $testGroups = @(
             $pythonSources |
                 Where-Object {
                     (Split-Path -Leaf $_) -like 'test_*.py' -or
                     (Split-Path -Leaf $_) -like '*_test.py'
                 } |
-                Split-Path -Parent |
-                Sort-Object -Unique
+                Group-Object { Split-Path -Parent $_ }
         )
-        foreach ($domain in $testOwners) {
-            Write-Host ("Tests: {0}" -f $domain)
-            Invoke-NativeChecked $venvPython (@("-m", "pytest", $domain) + $PytestArgs) "$domain tests failed"
+        foreach ($group in $testGroups) {
+            # Explicit files prevent a parent owner from recursively collecting
+            # nested owners that will run in their own process later.
+            Write-Host ("Tests: {0}" -f $group.Name)
+            Invoke-NativeChecked $venvPython (@("-m", "pytest") + @($group.Group) + $PytestArgs) "$($group.Name) tests failed"
         }
     }
     else {
@@ -453,16 +454,11 @@ function Invoke-Doctor {
 
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
-    $worktreesRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot ".worktrees"))
     foreach ($relative in @(
         ".pytest_cache",
         "tmp",
-        "output",
-        "jetson/output",
         "ui/enrollment/dist",
-        "ui/enrollment/output",
         "ui/dashboard/dist",
-        "ui/dashboard/output",
         "ui/dashboard/desktop/target"
     )) {
         $path = Join-Path $repoRoot $relative
@@ -470,17 +466,17 @@ function Remove-DisposableCaches {
     }
     Get-ChildItem -LiteralPath $repoRoot -Directory -Force -Filter "pytest-cache-files-*" -ErrorAction SilentlyContinue |
         ForEach-Object { $targets.Add($_.FullName) }
-    Get-ChildItem -LiteralPath $repoRoot -Directory -Recurse -Force -Filter "__pycache__" -ErrorAction SilentlyContinue |
-        Where-Object {
-            $candidate = [System.IO.Path]::GetFullPath($_.FullName)
-            $candidate -notlike "*\.venv\*" -and
-                $candidate -notlike "*\node_modules\*" -and
-                -not $candidate.StartsWith(
-                    $worktreesRoot + [System.IO.Path]::DirectorySeparatorChar,
-                    [System.StringComparison]::OrdinalIgnoreCase
-                )
-        } |
-        ForEach-Object { $targets.Add($_.FullName) }
+    # Prune dependencies and evidence before walking, not after enumerating them.
+    $skipDirectories = @(".git", ".venv", "node_modules", ".codex", ".worktrees", "output", "data", "dist", "target", "tmp")
+    $pending = [System.Collections.Generic.Queue[string]]::new()
+    $pending.Enqueue($repoRoot)
+    while ($pending.Count) {
+        foreach ($directory in Get-ChildItem -LiteralPath $pending.Dequeue() -Directory -Force -ErrorAction SilentlyContinue) {
+            if ($directory.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
+            if ($directory.Name -eq "__pycache__") { $targets.Add($directory.FullName) }
+            elseif ($directory.Name -notin $skipDirectories) { $pending.Enqueue($directory.FullName) }
+        }
+    }
 
     if (-not $targets.Count) {
         Write-Host "No disposable project caches found."
@@ -488,13 +484,21 @@ function Remove-DisposableCaches {
     }
     foreach ($target in $targets | Sort-Object -Unique) {
         $resolved = [System.IO.Path]::GetFullPath($target)
-        if (-not $resolved.StartsWith([System.IO.Path]::GetFullPath($repoRoot), [System.StringComparison]::OrdinalIgnoreCase)) {
+        $rootPrefix = [System.IO.Path]::GetFullPath($repoRoot).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+        if (-not $resolved.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
             throw "Refusing to remove a path outside the repository: $resolved"
         }
         # A parent target (for example tmp/) may already have removed a nested
         # cache that was discovered during the initial scan. Treat that as a
         # successful cleanup rather than failing the whole command.
         if (-not (Test-Path -LiteralPath $resolved)) { continue }
+        $ancestor = Get-Item -LiteralPath $resolved -Force
+        while ($ancestor.FullName -ne $repoRoot) {
+            if ($ancestor.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                throw "Refusing to clean through a link: $($ancestor.FullName)"
+            }
+            $ancestor = $ancestor.Parent
+        }
         Write-Host "Removing $resolved"
         try {
             Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction Stop

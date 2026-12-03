@@ -112,8 +112,9 @@ For focused work, use these entry points; each domain owns its detailed command 
 Development and completed work use the same checkout on `main`.
 Each owner keeps its ignored generated files in `output/` and durable inputs in
 `data/`. Recordings live under `pipeline/recording/data`. Preserve
-evidence needed to reproduce a result. Generated caches and build output can be
-removed with `.\dev.ps1 clean`.
+evidence needed to reproduce a result. `.\dev.ps1 clean` removes disposable test,
+Python and build caches; it preserves `data/` and `output/` evidence, including
+historical root outputs, and does not traverse dependencies or linked directories.
 
 ## More detail
 

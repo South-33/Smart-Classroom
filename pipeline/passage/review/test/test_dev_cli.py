@@ -17,6 +17,99 @@ POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")
 pytestmark = pytest.mark.skipif(POWERSHELL is None, reason="PowerShell is not installed")
 
 
+def test_default_test_discovery_runs_nested_test_files_exactly_once(tmp_path):
+    checkout = tmp_path / "checkout with spaces"
+    checkout.mkdir()
+    expected = ["pipeline/passage/test_parent.py", "pipeline/passage/test/test_child.py",
+                "pipeline/passage/benchmark/test/test_nested.py", "classroom/test/test_room.py"]
+    for name in expected + ["pipeline/passage/module.py"]:
+        path = checkout / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("pass\n")
+    python = checkout / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
+    python.parent.mkdir(parents=True)
+    python.touch()
+    subprocess.run(["git", "init", "--quiet", str(checkout)], check=True)
+    source = (Path(__file__).resolve().parents[4] / "dev.ps1").read_text(encoding="utf-8-sig")
+    stub = r'''
+function Invoke-NativeChecked {
+    param($Executable, [string[]]$Arguments, $FailureMessage)
+    ConvertTo-Json -InputObject @($Arguments) -Compress | Add-Content -LiteralPath (Join-Path $repoRoot "calls.jsonl")
+}
+'''
+    script = checkout / "dev.ps1"
+    script.write_text(source.replace("Push-Location $repoRoot", stub + "\nPush-Location $repoRoot", 1), encoding="utf-8")
+    result = subprocess.run(
+        [POWERSHELL, "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(script), "test", "-q"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = [json.loads(line) for line in (checkout / "calls.jsonl").read_text(encoding="utf-8-sig").splitlines()]
+    tested = [name.replace("\\", "/") for args in calls if args[:2] == ["-m", "pytest"]
+              for name in args[2:] if name != "-q"]
+    assert sorted(tested) == sorted(expected)
+
+
+def test_clean_preserves_evidence_and_dependencies_while_removing_caches(tmp_path):
+    checkout = tmp_path / "checkout with spaces"
+    checkout.mkdir()
+    script = checkout / "dev.ps1"
+    shutil.copyfile(Path(__file__).resolve().parents[4] / "dev.ps1", script)
+    preserved = [
+        "output/passage/result.json", "jetson/output/device-result.json",
+        "pipeline/passage/training/output/checkpoint.pt",
+        "pipeline/passage/review/data/truth.json", "ui/dashboard/output/review.json",
+        ".venv/package/__pycache__/dependency.pyc", "node_modules/lib/__pycache__/dependency.pyc",
+    ]
+    disposable = [
+        "tmp/scratch.py", ".pytest_cache/state", "pipeline/passage/__pycache__/module.pyc",
+        "ui/dashboard/dist/bundle.js", "ui/enrollment/dist/bundle.js",
+        "ui/dashboard/desktop/target/artifact",
+    ]
+    for name in preserved + disposable:
+        path = checkout / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"original")
+    result = subprocess.run(
+        [POWERSHELL, "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(script), "clean"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert all((checkout / name).read_bytes() == b"original" for name in preserved)
+    assert all(not (checkout / name).exists() for name in disposable)
+
+
+def test_clean_refuses_a_linked_build_target(tmp_path):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    script = checkout / "dev.ps1"
+    shutil.copyfile(Path(__file__).resolve().parents[4] / "dev.ps1", script)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    marker = outside / "keep.txt"
+    marker.write_bytes(b"protected")
+    link = checkout / "ui/dashboard/dist"
+    link.parent.mkdir(parents=True)
+    if os.name == "nt":
+        def quoted(path):
+            return "'" + str(path).replace("'", "''") + "'"
+        created = subprocess.run(
+            [POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
+             f"New-Item -ItemType Junction -Path {quoted(link)} -Target {quoted(outside)} | Out-Null"],
+            capture_output=True, text=True, timeout=15,
+        )
+        assert created.returncode == 0, created.stderr
+    else:
+        link.symlink_to(outside, target_is_directory=True)
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(script), "clean"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode != 0
+    assert "Refusing to clean through a link" in result.stdout + result.stderr
+    assert marker.read_bytes() == b"protected"
+
+
 @pytest.mark.parametrize("arguments", [[], ["--help"], ["help"], ["unknown-command"]])
 def test_validation_discovery_needs_no_environment_and_starts_no_workload(tmp_path, arguments):
     checkout = tmp_path / "checkout with spaces"
