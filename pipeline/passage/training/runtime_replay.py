@@ -12,6 +12,7 @@ from collections import defaultdict
 import math
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
+from pipeline.passage.event_history import events_since
 from pipeline.runtime.types import PersonTrack
 
 from pipeline.passage.training.geometry import recording_constrained_cameras
@@ -118,10 +119,22 @@ def replay_runtime_tape(
     last_timestamp_ms = 0.0
     next_advance_ms: float | None = None
 
+    all_events: list[dict[str, Any]] = []
+    seen_events = 0
+
+    def capture_events(timestamp_ms: float) -> None:
+        nonlocal seen_events
+        snapshot = runtime.snapshot()
+        history = snapshot.get("events") or ()
+        total = int(snapshot.get("event_history_total", len(history)))
+        all_events.extend(dict(event) for event in events_since(history, total, seen_events))
+        seen_events = total
+        if on_advance is not None:
+            on_advance(float(timestamp_ms), snapshot)
+
     def advance_once(timestamp_ms: float) -> None:
         runtime.advance(float(timestamp_ms))
-        if on_advance is not None:
-            on_advance(float(timestamp_ms), runtime.snapshot())
+        capture_events(timestamp_ms)
 
     for frame_index in frame_order:
         batch = samples_by_frame[frame_index]
@@ -184,9 +197,10 @@ def replay_runtime_tape(
             flush(flush_timestamp_ms)
         else:
             runtime.advance(flush_timestamp_ms)
-        if on_advance is not None:
-            on_advance(flush_timestamp_ms, runtime.snapshot())
-    return runtime.snapshot()
+        capture_events(flush_timestamp_ms)
+    snapshot = runtime.snapshot()
+    snapshot["events"] = all_events
+    return snapshot
 
 
 def settled_events_from_snapshot(

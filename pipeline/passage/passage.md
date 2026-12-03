@@ -4,18 +4,29 @@ Passage detects doorway entries and exits in real time from the two installed do
 
 This document is the primed context window for Passage work. Keep it concise, current, and free of stale run logs.
 
+## Current checkpoint — December 3
+
+The [progress audit](benchmark/receipts/passage-progress-audit-20261203.json) separates measured gains from unqualified claims. Historical summaries below are consumed diagnostic research, not untouched confirmation.
+
+- **Retained candidate:** the committed doorway-proximity selection at `70b384db` scored **425 TP / 22 FP / 37 FN**, versus P065 **397 / 62 / 65**, on matching reviewed evidence. This covers **609 aggregate sessions out of 642 evaluated**, with 462 truths. Precision is **95.08% within reviewed event coverage**, with **64 emitted events unlabelled**; recall is 91.99%. These are historical candidate scores, not a new full-suite score for the runtime repairs below.
+- **Lost-token overflow was rejected:** its completed original-suite result was **241 / 10 / 26**, versus **244 / 11 / 23** for the retained candidate. Losing three crossings for one fewer FP lowered F1. The proposal is removed; its exact source is recoverable at `archive/passage-lost-token-rejection-20261203`. Keep its measured evidence, not a parallel implementation.
+- **Continuous-run repairs:** fusion now consumes lifetime event counts across rolling-buffer wraps. Event histories and consumed dedup IDs are bounded while lifetime counters continue. Offline replay preserves the complete event sequence for scoring. A producer overrun/reset raises an explicit error rather than silently losing events.
+- **Evidence repairs:** aggregate benchmarks retain runtime, replay-report and trace bindings and verify source/data stability across the suite. Training and calibration caches bind their recipes, source and inputs; unbound legacy caches remain evidence and require a new output/cache path for new runs. Never refresh their hashes to authorize reuse. New checkpoints record their cache lineage.
+- **Production remains unverified:** repo config selects TriPassage v6; the offline Jetson's installed payload is unknown. The historical 5.37 ms mean / 8.75 ms p95 run had at most two people per camera and an older checkpoint; its crowded bucket measured 9.14 ms mean / 41.21 ms p95. There is no qualified zero-cost claim for the latest selection change. Keep the installed services and recording unchanged.
+- **Next research decision:** first read the [repair closeout](benchmark/receipts/passage-runtime-integrity-result-20261203.json) and any existing result. After correctness checks, freeze one complete candidate and evaluate new prediction-blind confirmation footage. Candidate-blind label creation does not make repeated diagnostic selection independent. The current diagnostic scores do not meet the 99% precision / 95% recall promotion bar. All 652 canonical label sessions passed provenance checks; labels and observations are durable data.
+
 ## 1. Mission, Targets & Constraints
 
 - **Live runtime goal**: Predict doorway `entry` and `exit` events accurately and efficiently on the **Jetson** at **~30 FPS live** (with real-world variable FPS, jitter, and occasional frame drops).
 - **Capture rate note**: Historical recordings were captured at **15 FPS** (2 FPS background). You have full permission to inspect and adjust capture/recording cadence (including **30 FPS capture**) if needed to align recording and live inference.
 - **Prioritize higher quality with lower complexity.** Keep the Jetson runtime fast and simple (`<= 7 ms` mean / `10 ms` p95 per paired-camera update, zero Passage queue drops, `>= 10` loaded FPS per camera).
-- **Deployed control**: **P065** (`pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt`) remains deployed and untouched on Jetson until a verified replacement clears the gates.
-- **Scoreboard (frozen real diagnostic suite: `pipeline/passage/review/labels/passage_current_real_benchmark.json`, 267 truths / 245 sessions)**:
+- **Reference control**: **P065** (`pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt`). The repo selects TriPassage v6; verify the installed Jetson payload when it returns. Keep live services and recording unchanged during research.
+- **Historical P065 reference (267 truths; current comparison uses the explicit saved manifests in the audit, not the growing canonical manifest)**:
   - **P065 baseline**: **232 TP / 24 FP / 35 FN** (**90.63% precision, 86.89% recall**).
   - **First milestone**: **96% precision / 93% recall** (~249 TP, <= 10 FP on the 267-truth suite).
   - **Promotion bar**: **99% precision / 95% recall** on fresh, prediction-blind real footage (>= 200 independently reviewed crossings, >= 102 hard-negative minutes, 3 confirmed attended school days) plus Jetson real-time performance.
 - **Scientific rules**:
-  - Use only the installed cameras and hardware. Keep Jetson production P065 serving/recording untouched during laptop research.
+  - Use only the installed cameras and hardware. Keep the installed Jetson production serving/recording unchanged during laptop research.
   - Fit weights, architectures, and thresholds **strictly on synthetic data** on the laptop. Use real footage and labels for evaluation, failure diagnosis, and label-quality verification ? never to fit weights or tune thresholds.
   - Report measured event-level accuracy separately from tooling, speed, or simulator progress.
 
@@ -33,17 +44,17 @@ You have **explicit, permanent permission** to rethink Passage from the bottom u
 - **Act like the lead researcher, not a cautious assistant.** Do not wait for the user to ask *"what's the biggest blocker?"* or tell you what to try next. Proactively audit the stack, identify the highest-leverage bottleneck, design a decisive test, run it, and act on the result.
 - **Be free ? do not be scared of failing, trying bold ideas, or throwing away bad ones.** You have a local GPU; failing fast on a bold architectural or simulator bet is far better than playing it safe with tiny hyperparameter tweaks on a broken design.
 - **Prioritize higher quality with lower complexity.** Delete dead code/experiments once a bet is settled, keep the codebase clean, and let real measured evidence (never sunk cost) drive every pivot.
-- **Only three hard guardrails**: (1) never fit weights or tune thresholds on real labels, (2) keep Jetson production P065 serving/recording untouched until a verified winner clears the gates, and (3) protect `pipeline/passage/review/` labels and observations. Everything else is fair game.
+- **Only three hard guardrails**: (1) never fit weights or tune thresholds on real labels, (2) keep installed Jetson production serving/recording unchanged until a verified winner clears the gates, and (3) protect `pipeline/passage/review/` labels and observations. Everything else is fair game.
 
-## 3. Current Bottleneck Audit (Start Here)
+## 3. Findings that should change the next decision
 
-Ranked from highest to lowest actual impact based on `p065-current-real-error-decomposition-20261108.json`, `p065-close-direction-error-audit-20261125.json`, and `v17`?`v42`:
+- **Crowded input selection matters.** SceneCrossing has eight person slots. High-confidence seated students can displace an occluded doorway crosser. Retained proximity selection fixes that overflow case without changing selection at eight or fewer active tracks. Pooling recently-lost tokens ahead of active people regressed three reviewed crossings and was rejected; do not restore it without a different mechanism and regression evidence.
+- **Use complementary camera-visible evidence.** TrackPair represents camera-local lifecycle endpoints and matches anonymous crossing candidates; SceneCrossing represents continuous scene activity; DoorwayFlow supplies motion corroboration. Their fusion produced the measured gains above. Two endpoints near a reviewed crossing are a useful diagnostic, not proof that arbitrary crowds are observable or unambiguous.
+- **Train physical time, not source-frame shortcuts.** Physical-time TCN taps addressed the 8/15 FPS transfer failure. Preserve actual delivery timing and test irregular cadence. Changing the benchmark clock to help one checkpoint is not a model improvement. Track lifetime and inter-camera gap also became synthetic shortcuts. Match their physical distributions and confusable negatives instead of teaching the model that an unfamiliar duration means no crossing.
+- **Synthetic fit is not generalization.** More TrackPair capacity/data and several DoorwayFlow variants improved synthetic loss while worsening real diagnostic results. This rejects those recipes, not every larger model. Better source coverage, close groups, independent motion and track fragmentation remain measured questions.
+- **Use production settlement for qualification.** Cached synthetic score approximations propose calibration settings; new runtime gates, overflow logic or dedup behavior need a complete causal replay on held synthetic families before a frozen real comparison. Real results diagnose failures; never tune thresholds or weights on them. Repeated real comparisons are consumed diagnosis and need new confirmation.
 
-1. **#1 ? Architecture & Output Inductive Bias (NOT model size)**: P065 (`418,696` params) encodes each person at frame `t` and immediately collapses **all** people on each camera through `AnonymousSetPool` (`sum/mean/max + 4 slots`) into one 64-dim vector **before** the 1D Conv TCN ever sees time. Because the temporal model never sees individual track trajectories, **71% of real FPs (17/24)** are duplicates (11) or wrong-direction (6) alongside a correct TP for the same person, **49% of real FNs (17/35)** are close same-direction groups (`<= 3s` apart), and bilateral retreats look identical to crossings. Furthermore, two-lane binary heatmaps force arbitrary lane routing without person ownership, and `exit_expert` zeroes out 62/93 features (`[6:68]`). **High-leverage bet**: move to a clean, low-complexity **track-centric / entity-temporal architecture** (per-track continuous-time encoding + cross-track/cross-camera attention or explicit track-pair/event scoring).
-2. **#2 ? Synthetic Data Realism & Sim-to-Real Gap**: Procedural/Blender synthetic observations are too narrow and not yet distribution-matched to real detections (missing furniture/tables, sitting/loitering/turning/jumping/spinning animations, true ~5?10% non-X-ray visibility cutoffs, realistic detector jitter/fragmentation, and dynamic FPS jitter).
-3. **#3 ? Live 30 FPS vs. Recorded 15 FPS & Continuous Time**: Live cameras run at `forced_fps: 30` while event recording saves at `event_fps: 15` (`degraded: 5`). Any new model must be natively continuous-time (`dt` / timestamps, never frame-index dilations); audit recording cadence can also be raised toward 30 FPS if helpful.
-4. **#4 ? Objective & Dev Overfitting**: Do not repeatedly tune checkpoints/thresholds on 32?40 rendered dev scenes; validate on a large, diverse, strictly separated synthetic suite with an event/track-level objective instead of fighting `peak_loss` against focal loss.
-5. **Not the bottleneck**: Camera visibility (`31/35` real FNs have visible two-camera fragments) and raw parameter count (`419k` is plenty; a clean track-centric model easily fits the `7 ms` Jetson budget).
+Individual candidate progression is recoverable from Git and saved owner outputs. Use the current checkpoint and the [physical-time research summary](benchmark/receipts/physical-time-mixed-cadence-v17-to-v42-summary-20261129.json) rather than repeating closed sweeps or maintaining parallel rejected implementations.
 
 ## 4. Synthetic-to-Real Indistinguishability & Simulator Audit
 
@@ -105,9 +116,16 @@ Summarized in `benchmark/receipts/physical-time-mixed-cadence-v17-to-v42-summary
 ## 7. Codebase Map
 
 - `pipeline/passage/scene_crossing.py` ? Streaming causal model (`v46` P065 and `v60` physical-time), feature buffering, and `SceneCrossingRuntime`.
+- `pipeline/passage/track_pair.py` â€” Track-centric continuous-time `TrackPairCrossingModel` (`track-pair-v1`, 86k params) and `TrackPairRuntime` (bipartite one-to-one matching, dispatched via `SceneCrossingRuntime`).
+- `pipeline/passage/doorway_flow.py` â€” Zero-cap (`MAX_SLOTS=24`) strictly causal 15 Hz `DoorwayFlowModel` and `O(1)` streaming `DoorwayFlowRuntime` (`doorway-flow-v1`).
+- `pipeline/passage/dual_passage.py` â€” 2-stream / 3-stream causal fusion runtime (`dual-passage-v1`) combining `TrackPair` + `SceneCrossing(v60)` + optional `DoorwayFlow`.
+- `pipeline/passage/training/train_track_pair.py` â€” Synthetic-only pair extraction, domain randomization, GPU training, and streaming dev calibration for `TrackPair`.
+- `pipeline/passage/training/train_doorway_flow.py` â€” Synthetic-only trainer for `DoorwayFlowModel`.
+- `pipeline/passage/training/calibrate_dual_passage.py` â€” Synthetic-dev-only threshold calibrator for 2-stream / 3-stream `DualPassageRuntime`.
 - `pipeline/passage/settlement.py` ? Bounded event settlement and downstream endpoint-track support (identity attaches after settlement).
 - `pipeline/passage/features.py`, `track_sequence.py` ? Person/camera feature extraction and track sequence utilities.
 - `pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt` ? Production P065 checkpoint (do not modify).
+- `pipeline/passage/tri_passage_v6.pt` â€” Selected TriPassage v6 checkpoint; installation unverified while Jetson is offline (`TrackPair v12` + `SceneCrossing v60` + `DoorwayFlow v2`, 100% synthetic-trained/calibrated; Jetson Orin Nano Super off-path benchmark: `5.37 ms` mean / `4.26 ms` p50 / `8.75 ms` p95 via JIT-frozen kernels, endpoint embedding cache, active-token slicing, and exact steady-state idle gating; `95.92% prec / 94.00% rec` on 82 fresh Nov 26â€“30 sessions vs P065 `73.33% / 88.00%`).
 - `pipeline/passage/training/` ? 3D classroom simulator, procedural worlds, Blender renderer, motion assets, and training utilities.
 - `pipeline/passage/benchmark/` ? Real/synthetic benchmark runners, replay/audit tools, and experiment receipts.
 - `pipeline/passage/review/` ? Real footage review CLI, canonical benchmark manifest, blind labels, and saved observations.

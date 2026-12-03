@@ -32,6 +32,44 @@ def _session_files(tmp_path: Path, name: str) -> tuple[Path, Path]:
     return traces, truth
 
 
+@pytest.mark.parametrize("drift", [None, "source", "trace"])
+def test_suite_retains_bindings_and_rejects_drift_between_sessions(tmp_path, monkeypatch, drift):
+    from pipeline.passage.benchmark import installed_benchmark as benchmark
+    from pipeline.passage.training.source_binding import artifact_binding, source_bindings
+
+    monkeypatch.setattr(benchmark, "_REPO_ROOT", tmp_path)
+    source = tmp_path / "pipeline/passage/runtime.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("original")
+    model = tmp_path / "model.pt"
+    model.write_bytes(b"weights")
+    traces, truth = _session_files(tmp_path, "review")
+    trace = traces / "camera_A.samples.jsonl.gz"
+    trace.write_bytes(b"frozen trace")
+    manifest = _write_manifest(tmp_path, [dict(session_id="review", split="diagnostic",
+        trace_dir=str(traces), ground_truth=str(truth))])
+    sources = source_bindings(tmp_path, scored_runtime_only=True)
+    bindings = dict(runtime_source_sha256=sources, traces={"A": artifact_binding(trace)},
+                    replay_report=artifact_binding(traces / "report.json"))
+
+    def evaluate(**kwargs):
+        if drift == "source":
+            source.write_text("changed")
+        if drift == "trace":
+            trace.write_bytes(b"changed trace")
+        return dict(metrics={}, bindings=bindings)
+
+    monkeypatch.setattr(benchmark, "evaluate_installed_scene_crossing", evaluate)
+    if drift:
+        with pytest.raises(RuntimeError, match="source changed|mixed-artifact"):
+            benchmark.benchmark_installed_scene_crossing_suite(manifest_path=manifest, model_path=model)
+    else:
+        result = benchmark.benchmark_installed_scene_crossing_suite(manifest_path=manifest, model_path=model)
+        assert result["runtime_source_sha256"] == sources
+        assert result["sessions"][0]["bindings"]["traces"] == bindings["traces"]
+        assert result["sessions"][0]["bindings"]["replay_report"] == bindings["replay_report"]
+
+
 def test_empty_benchmark_audits_without_claiming_model_accuracy(tmp_path: Path) -> None:
     manifest = _write_manifest(tmp_path, [])
     audit = audit_installed_suite(manifest_path=manifest)

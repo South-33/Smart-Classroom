@@ -22,6 +22,8 @@ from pipeline.passage.benchmark.installed_replay import (
     replay_installed_session,
 )
 from pipeline.passage.training.source_binding import (
+    source_bindings,
+    require_stable_source_binding,
     artifact_binding,
     require_stable_artifact_bindings,
     sha256_file,
@@ -234,6 +236,7 @@ def benchmark_installed_scene_crossing_suite(
         raise ValueError("no reviewed Passage sessions; review recordings before scoring the real benchmark")
     if not model_path.is_file():
         raise FileNotFoundError(f"benchmark model is missing: {model_path}")
+    runtime_sources = source_bindings(_REPO_ROOT, scored_runtime_only=True)
     model_binding = artifact_binding(model_path)
     artifacts = {"model": model_binding}
 
@@ -269,6 +272,13 @@ def benchmark_installed_scene_crossing_suite(
             model_path=model_path,
             fixed_feature_hz=fixed_feature_hz,
         )
+        session_bindings = dict(report.get("bindings") or {})
+        if session_bindings.pop("runtime_source_sha256", runtime_sources) != runtime_sources:
+            raise RuntimeError("Passage runtime source changed between benchmark sessions")
+        for slot, binding in (session_bindings.get("traces") or {}).items():
+            artifacts[f"trace {session_id}/{slot}"] = binding
+        if session_bindings.get("replay_report"):
+            artifacts[f"replay report {session_id}"] = session_bindings["replay_report"]
         metrics = dict(report.get("metrics") or {})
         counts = {key: int(metrics.get(key) or 0) for key in count_keys}
         if aggregate_metrics:
@@ -291,6 +301,7 @@ def benchmark_installed_scene_crossing_suite(
             ),
             "metrics": _event_summary_from_counts(**counts),
             "event_outcomes": list(metrics.get("events") or []),
+            "bindings": session_bindings,
             "runtime": report.get("runtime"),
             "observation_diagnostics": report.get("observation_diagnostics"),
             "score_diagnostics": report.get("score_diagnostics"),
@@ -334,6 +345,7 @@ def benchmark_installed_scene_crossing_suite(
             }), file=sys.stderr, flush=True)
 
     require_stable_artifact_bindings(artifacts)
+    require_stable_source_binding(runtime_sources, root=_REPO_ROOT, scored_runtime_only=True)
     failures.sort(
         key=lambda row: (
             str(row["split"]),
@@ -347,6 +359,7 @@ def benchmark_installed_scene_crossing_suite(
         "schema_version": 2,
         "purpose": "bounded installed-camera Passage development benchmark",
         "evaluation_mode": "scene_crossing",
+        "runtime_source_sha256": runtime_sources,
         "evidence_scope": "explicit reviewed-real development/heldout/diagnostic suite",
         "manifest": {"path": str(manifest_path), "sha256": manifest_sha256},
         "session_filter": list(session_ids) if session_ids else None,

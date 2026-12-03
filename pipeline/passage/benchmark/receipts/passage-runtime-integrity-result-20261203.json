@@ -1,0 +1,126 @@
+{
+  "kind": "passage_runtime_integrity_closeout",
+  "date": "2026-12-03",
+  "decision": "retain_doorway_selection_repair_runtime_integrity_reject_lost_token_pool",
+  "repairs": [
+    "Harvest producer event histories by absolute lifetime count after wrap; detect overrun/reset.",
+    "Bound TrackPair, DoorwayFlow and fusion retained events and expire consumed dedup IDs; preserve lifetime counts.",
+    "Keep all offline replay events instead of scoring only the retained live tail.",
+    "Retain aggregate runtime and per-session trace/replay bindings; reject input/source drift across the suite.",
+    "Bind synthetic training/calibration caches to source, recipe and selected files; reject changed or unbound caches without overwriting them. New checkpoints record cache lineage.",
+    "Commit348 previously untracked review labels and the expanded canonical manifest after652-session provenance audit; shorten the Passage brief and correct readiness claims."
+  ],
+  "rejected_trial": {
+    "result_path": "pipeline/passage/output/orig304_v6_prox_lost.json",
+    "baseline": {
+      "tp": 244,
+      "fp": 11,
+      "fn": 23
+    },
+    "candidate": {
+      "tp": 241,
+      "fp": 10,
+      "fn": 26
+    },
+    "reason": "Lost3 reviewed truths for1 fewerFP and loweredF1. No fresh-score extension or promotion warranted.",
+    "source": {
+      "revision": "f75b6701ff0b922c6c5f69db8e80aeb3ea45b132",
+      "path": "pipeline/passage/scene_crossing.py",
+      "sha256": "7b3d149532eb1609c1f3b23e680fe7d5d0fcaf1901939ea989773711026b4199"
+    },
+    "limits": "Completed inherited diagnostic run; its original report did not retain runtime source bindings. Preserve observed source and result; do not retroactively claim an independent frozen experiment."
+  },
+  "validation": {
+    "full_passage_suite": "780 passed; full suite completed before the additional DoorwayFlow history test was collected",
+    "final_history_tests": "6 passed, including the added DoorwayFlow decoder test",
+    "runtime_regression": "600-event wrap/exact-once harvest for both sources; bounded dedup IDs; delayed consumer overrun/reset; complete601-event offline replay;600 DoorwayFlow decoded events with bounded history",
+    "review_provenance": "All652 canonical sessions valid, zero errors/warnings; metadata/provenance audit, not a new visual review of every video.",
+    "real_smoke": [
+      {
+        "session": "20260923_085835_7d36618b",
+        "metrics": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 1,
+          "emitted_events": 7,
+          "f1": 0.909091,
+          "fn": 0,
+          "fp": 1,
+          "precision_on_reviewed_event_coverage": 0.833333,
+          "recall": 1.0,
+          "tp": 5,
+          "truth_events": 5,
+          "unlabelled_emitted_events": 1,
+          "wrong_direction": 0
+        },
+        "event_outcomes_identical": true
+      },
+      {
+        "session": "20260923_092235_e297fbb6",
+        "metrics": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 4,
+          "f1": 0.857143,
+          "fn": 1,
+          "fp": 0,
+          "precision_on_reviewed_event_coverage": 1.0,
+          "recall": 0.75,
+          "tp": 3,
+          "truth_events": 4,
+          "unlabelled_emitted_events": 1,
+          "wrong_direction": 0
+        },
+        "event_outcomes_identical": true
+      },
+      {
+        "session": "20261201_073300_5d83dc5f",
+        "metrics": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 1,
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision_on_reviewed_event_coverage": 1.0,
+          "recall": 1.0,
+          "tp": 1,
+          "truth_events": 1,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        },
+        "event_outcomes_identical": true
+      }
+    ],
+    "real_smoke_scope": "Three consumed diagnostic sessions only; exact per-event outcomes and metrics match their saved champion results. This is regression evidence, not new accuracy or a full609-session rescore."
+  },
+  "state": {
+    "model": "pipeline/passage/tri_passage_v6.pt",
+    "model_sha256": "66d2376a13e4747dafb311f3f2ef7b2132c60760920b4de981172e29d396d081",
+    "runtime_fix_commit": "cf2f39db",
+    "production": "No Jetson access, deployment, model-weight edits, fitting or threshold tuning. Device payload and current loaded performance remain unverified.",
+    "next": "Use the current Passage checkpoint. Keep synthetic fit/development selection separate from fresh confirmation; do not reuse consumed diagnostic suites as independent holdouts."
+  },
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/passage-progress-audit-20261203.json": "633644ac1b5de2be0613405753d67284ca9a59220a21db6d3553751fbc17bd4d",
+    "pipeline/passage/benchmark/output/progress-fixes-20261203/canonical-label-audit.json": "dd8a1c14425f538726ab35d89a87fc0d851b2e3c560fa4d945ac54e7f7d3ae6e",
+    "pipeline/passage/benchmark/output/progress-fixes-20261203/original-regression.json": "8bac06fc852c329255a5dbab0e2a7cb258c35efe4d2326b39079b53c2997212c",
+    "pipeline/passage/benchmark/output/progress-fixes-20261203/fresh-regression.json": "b3bf0f7906f474410d4e348e3f0c97169e65238572e69c6b1537012d1ac71fe4",
+    "pipeline/passage/output/orig304_v6_prox_lost.json": "31e3574c6d09dc42f895f89f456cd5aa2d1ce2c6776b26de6ddea577ff1f9356",
+    "pipeline/passage/review/labels/passage_current_real_benchmark.json": "021664b389565dec90fd72ecbaf1ea3401b74887ce9db53d55bb388fca31ce9b",
+    "pipeline/passage/tri_passage_v6.pt": "66d2376a13e4747dafb311f3f2ef7b2132c60760920b4de981172e29d396d081",
+    "pipeline/passage/event_history.py": "5f7e1c44a3f180a02c184eced72f16bf4997a961e1281182eeef308077fca5de",
+    "pipeline/passage/dual_passage.py": "8cfbe388b71169be1821697a5a44deba96d7c9b4fa28547011a15d3b5c1d82f2",
+    "pipeline/passage/track_pair.py": "1eb82db4d4fb9c0cb4f6939b4cd55483514b31c3cf55a84eb018dc6e297e0803",
+    "pipeline/passage/doorway_flow.py": "7bb0131a76b4041054e0341143da46534217ea03c49493298821c588c1577301",
+    "pipeline/passage/training/runtime_replay.py": "7bf9cf4a18493dbd35b23e653e76f354cf6bf957870afa33adb388144d3206e2",
+    "pipeline/passage/benchmark/installed_benchmark.py": "8a66f30c0427eb4a1f5f8d593c6df2d054618a44cf045a61183a5c9739f9efa4",
+    "pipeline/passage/benchmark/installed_evaluation.py": "d7f1b630892b39890f8b13cc789cb81a18f9163687bfbab6484114d584052ae0",
+    "pipeline/passage/training/source_binding.py": "7f94a4fda1c75d4994cba5dd1f387c1fb684e2e0b6a86a0a7b73104777618664",
+    "pipeline/passage/training/calibrate_dual_passage.py": "e91b0c8221770ca1f967e3b6faf3ea00debf22c6836c3a3e5d684fcbbb91b93a",
+    "pipeline/passage/training/train_track_pair.py": "850ef49cb5262189209f0253f0b3fa4f255abe24c2786dc4449b9f2de111e6f3",
+    "pipeline/passage/training/train_doorway_flow.py": "1523c8d8b7907c3314fb700f8e6bac37c19a79f95f9462ab6c83d99040f44c90",
+    "pipeline/passage/test/test_event_history.py": "e642e90b96b671fc58aab9e3ccb05b3377225f970cc094da7ee1c35cfe52767d",
+    "pipeline/passage/benchmark/test/test_installed_benchmark.py": "66a6b23bfd3d5a398927df87feed84e7f34f87cbfad6cd4f06f3ea1c94cb0d4e",
+    "pipeline/passage/training/test_synthetic_cache_binding.py": "929fa3b2333be023a0df625fee8c22b96b96047aa93cf6725f1288b572eddb2f"
+  }
+}

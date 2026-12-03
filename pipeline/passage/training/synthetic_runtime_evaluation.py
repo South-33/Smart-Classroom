@@ -59,11 +59,12 @@ class _PreparedWorld:
     observable_keys: frozenset[tuple[str, str, str, float]]
 
 
-class _TimedRuntime(SceneCrossingRuntime):
+class _TimedRuntime:
     """Time the worker's observe/advance/snapshot boundary, excluding tape IO."""
 
     def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+        self._runtime = SceneCrossingRuntime(**kwargs)
+        self.settle_ms = getattr(self._runtime, "settle_ms", SceneCrossingRuntime.settle_ms)
         self.compute_ms = {"ordinary": [], "crowded": [], "over_budget": []}
         self.feature_ms = {"ordinary": [], "crowded": [], "over_budget": []}
         self.advance_ms = {"ordinary": [], "crowded": [], "over_budget": []}
@@ -74,15 +75,15 @@ class _TimedRuntime(SceneCrossingRuntime):
 
     def observe_stream(self, **kwargs):
         started = time.perf_counter()
-        super().observe_stream(**kwargs)
+        self._runtime.observe_stream(**kwargs)
         self._batch_seconds += time.perf_counter() - started
         self._population = max(self._population, len(kwargs["person_tracks"]))
         self.max_population = max(self.max_population, self._population)
 
     def advance(self, timestamp_ms):
         started = time.perf_counter()
-        super().advance(timestamp_ms)
-        super().snapshot()
+        self._runtime.advance(timestamp_ms)
+        self._runtime.snapshot()
         advance_ms = 1000 * (time.perf_counter() - started)
         feature_ms = 1000 * self._batch_seconds
         elapsed_ms = feature_ms + advance_ms
@@ -94,6 +95,15 @@ class _TimedRuntime(SceneCrossingRuntime):
             self.advance_ms[group].append(advance_ms)
         self._batch_seconds = 0.0
         self._population = 0
+
+    def flush(self, timestamp_ms):
+        return self._runtime.flush(timestamp_ms)
+
+    def snapshot(self):
+        return self._runtime.snapshot()
+
+    def __getattr__(self, name: str):
+        return getattr(self._runtime, name)
 
 
 def _timing_summary(values):

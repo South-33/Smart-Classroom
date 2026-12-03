@@ -8,6 +8,7 @@ from pathlib import Path
 import time
 from typing import Any, Callable, Mapping, Sequence
 import torch
+from pipeline.passage.event_history import events_since
 from pipeline.passage.scene_crossing import (
     DECISION_DELAY_MS,
     EVENT_SUPPORT_LOOKBACK_MS,
@@ -626,9 +627,15 @@ def evaluate_installed_scene_crossing(
     previous_support_decisions: list[dict[str, Any]] = []
     previous_support_edges: list[dict[str, Any]] = []
     last_sample_total = -1
+    all_events: list[dict[str, Any]] = []
+    seen_events = 0
 
     def capture_scores(_timestamp_ms: float, snapshot: Mapping[str, Any]) -> None:
-        nonlocal last_sample_total, previous_support_decisions, previous_support_edges
+        nonlocal last_sample_total, previous_support_decisions, previous_support_edges, seen_events
+        history = snapshot.get("events") or ()
+        total = int(snapshot.get("event_history_total", len(history)))
+        all_events.extend(dict(event) for event in events_since(history, total, seen_events))
+        seen_events = total
         current_decisions = [
             dict(row) for row in snapshot.get("recent_support_decisions") or ()
         ]
@@ -665,6 +672,7 @@ def evaluate_installed_scene_crossing(
         on_advance=capture_scores,
         advance_period_ms=advance_period_ms,
     )
+    snapshot["events"] = all_events
     events = settled_events_from_snapshot(
         snapshot,
         stream_id=str(truth.get("session_id", "installed-scene-crossing")),

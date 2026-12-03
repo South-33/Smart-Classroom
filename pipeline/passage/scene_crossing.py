@@ -8,7 +8,7 @@ and emits entry/exit pulses without cross-camera identity.
 
 from __future__ import annotations
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import deque
 from dataclasses import dataclass
 import hashlib
@@ -646,6 +646,94 @@ def _physical_time_sample_step(
     return (1.0 - alpha) * x_lo + alpha * x_hi
 
 
+class _SceneCrossingPhysicalTimeStepKernel(nn.Module):
+    """Compiled two-branch step kernel for pre-interpolated physical-time taps."""
+
+    def __init__(self, model: "SceneCrossingPhysicalTimeDirectionalModel") -> None:
+        super().__init__()
+        self.entry_model = model
+        self.exit_model = model.exit_expert
+        self.entry_weights = nn.ParameterList([
+            nn.Parameter(
+                block.conv.weight.detach().permute(0, 2, 1).flatten(1).contiguous(),
+                requires_grad=False,
+            )
+            for block in model.temporal
+        ])
+        self.exit_weights = nn.ParameterList([
+            nn.Parameter(
+                block.conv.weight.detach().permute(0, 2, 1).flatten(1).contiguous(),
+                requires_grad=False,
+            )
+            for block in model.exit_expert.temporal
+        ])
+        self.entry_excludes_retired_tracklets = bool(
+            model.entry_excludes_retired_tracklets
+        )
+
+    def _run_branch(self, branch: SceneCrossingModel, weights: nn.ParameterList, people, people_mask, camera_meta, taps, a0_mid):
+        value = branch._pool_frame(
+            branch.person(people).unsqueeze(0),
+            people_mask.unsqueeze(0),
+            camera_meta.unsqueeze(0),
+        )[0]
+        inputs = []
+        for index, (block, weight) in enumerate(zip(branch.temporal, weights)):
+            inputs.append(value)
+            mid_tap = (1.0 - a0_mid) * taps[index, 1] + a0_mid * value if index == 0 else taps[index, 1]
+            current = F.linear(
+                torch.cat((taps[index, 0], mid_tap, value)),
+                weight,
+                block.conv.bias,
+            )
+            value = F.relu(block.norm(current) + value)
+        return value, torch.stack(inputs)
+
+    def forward(self, people, people_mask, camera_meta, taps, a0_mid):
+        entry_mask = people_mask
+        if self.entry_excludes_retired_tracklets:
+            entry_mask = people_mask & (people[..., BASE_PERSON_DIM] != -2.0)
+        entry, entry_inputs = self._run_branch(self.entry_model, self.entry_weights, people, entry_mask, camera_meta, taps[0], a0_mid)
+        exit_, exit_inputs = self._run_branch(self.exit_model, self.exit_weights, people, people_mask, camera_meta, taps[1], a0_mid)
+        logits = torch.stack((
+            self.entry_model.head(entry).reshape(len(DIRECTIONS), len(EVENT_LANES))[0],
+            self.exit_model.head(exit_).reshape(len(DIRECTIONS), len(EVENT_LANES))[1],
+        ))
+        return logits, torch.stack((entry_inputs, exit_inputs))
+
+
+class _SceneCrossingPhysicalTimeEmptyStepKernel(nn.Module):
+    """Compiled no-person step kernel for pre-interpolated physical-time taps."""
+
+    def __init__(self, model: "SceneCrossingPhysicalTimeDirectionalModel") -> None:
+        super().__init__()
+        self.entry = _SceneCrossingEmptyStepKernel(model)
+        self.exit = _SceneCrossingEmptyStepKernel(model.exit_expert)
+
+    def _run_empty(self, k: _SceneCrossingEmptyStepKernel, camera_meta, taps, a0_mid):
+        camera = k.camera(torch.cat((k.empty_person_summary, camera_meta.unsqueeze(0)), dim=-1))
+        value = k.joint(camera.flatten(start_dim=-2))[0]
+        inputs = []
+        for index, (block, weight) in enumerate(zip(k.temporal, k.weights)):
+            inputs.append(value)
+            mid_tap = (1.0 - a0_mid) * taps[index, 1] + a0_mid * value if index == 0 else taps[index, 1]
+            current = F.linear(torch.cat((taps[index, 0], mid_tap, value)), weight, block.conv.bias)
+            value = F.relu(block.norm(current) + value)
+        return value, torch.stack(inputs)
+
+    def forward(self, camera_meta, taps, a0_mid):
+        entry, entry_inputs = self._run_empty(self.entry, camera_meta, taps[0], a0_mid)
+        exit_, exit_inputs = self._run_empty(self.exit, camera_meta, taps[1], a0_mid)
+        logits = torch.stack((
+            self.entry.head(entry).reshape(len(DIRECTIONS), len(EVENT_LANES))[0],
+            self.exit.head(exit_).reshape(len(DIRECTIONS), len(EVENT_LANES))[1],
+        ))
+        return logits, torch.stack((entry_inputs, exit_inputs))
+
+
+_PHYSICAL_TIME_JIT_CACHE: dict[tuple[int, str], tuple[Any, Any]] = {}
+
+
 class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
     """Directional V46 model whose causal dilated taps index physical time (ms) instead of steps."""
 
@@ -656,6 +744,29 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
         if not math.isfinite(float(base_period_ms)) or float(base_period_ms) <= 0.0:
             raise ValueError("base_period_ms must be finite and positive")
         self.base_period_ms = float(base_period_ms)
+        self._packed_step_weights: dict[int, tuple[tuple[torch.Tensor, torch.Tensor | None], ...]] = {}
+
+    def _step_weights_for(self, branch: SceneCrossingModel) -> tuple[tuple[torch.Tensor, torch.Tensor | None], ...]:
+        key = id(branch)
+        cached = self._packed_step_weights.get(key)
+        if cached is not None:
+            return cached
+        packed = tuple(
+            (
+                torch.cat(
+                    (
+                        block.conv.weight.detach()[:, :, 0],
+                        block.conv.weight.detach()[:, :, 1],
+                        block.conv.weight.detach()[:, :, 2],
+                    ),
+                    dim=1,
+                ).contiguous(),
+                block.conv.bias.detach().contiguous() if block.conv.bias is not None else None,
+            )
+            for block in branch.temporal
+        )
+        self._packed_step_weights[key] = packed
+        return packed
 
     def _forward_branch_timed(
         self,
@@ -712,12 +823,108 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
         return torch.stack((entry[..., 0, :], exit_[..., 1, :]), dim=-2)
 
     def new_step_state(self) -> SceneCrossingStepState:
+        reference = self.person[0].weight
+        depth = len(self.temporal)
+        cache_key = (getattr(self, "_jit_cache_id", id(self)), str(reference.device))
+        cached = _PHYSICAL_TIME_JIT_CACHE.get(cache_key)
+        if cached is not None:
+            kernel, empty_kernel = cached
+        else:
+            taps_zero = reference.new_zeros((2, depth, 2, JOINT_DIM))
+            camera_meta = reference.new_zeros((len(CAMERA_ROLES), CAMERA_META_DIM))
+            a0_zero = reference.new_zeros(())
+            with torch.inference_mode():
+                kernel = torch.jit.optimize_for_inference(
+                    torch.jit.freeze(
+                        torch.jit.trace(
+                            _SceneCrossingPhysicalTimeStepKernel(self).eval(),
+                            (
+                                reference.new_zeros((len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM)),
+                                torch.zeros((len(CAMERA_ROLES), MAX_PEOPLE), dtype=torch.bool, device=reference.device),
+                                camera_meta,
+                                taps_zero.clone(),
+                                a0_zero,
+                            ),
+                            check_trace=False,
+                        )
+                    )
+                )
+                empty_kernel = torch.jit.optimize_for_inference(
+                    torch.jit.freeze(
+                        torch.jit.trace(
+                            _SceneCrossingPhysicalTimeEmptyStepKernel(self).eval(),
+                            (camera_meta, taps_zero.clone(), a0_zero),
+                            check_trace=False,
+                        )
+                    )
+                )
+            _PHYSICAL_TIME_JIT_CACHE[cache_key] = (kernel, empty_kernel)
+        cap = 256
+        ring = reference.new_zeros((2, depth, cap, JOINT_DIM))
+        timed_ring = ([], ring, 0, cap)
         return SceneCrossingStepState(
             block_inputs=(),
-            timed_block_inputs=tuple(
-                deque() for _ in range(2 * len(self.temporal))
-            ),
+            kernel=kernel,
+            empty_kernel=empty_kernel,
+            timed_block_inputs=(),
+            direction_state=timed_ring,  # type: ignore[arg-type]
         )
+
+    def _interp_taps_from_ring(
+        self,
+        ts_list: list[float],
+        ring: torch.Tensor,
+        start_slot: int,
+        cap: int,
+        now_ms: float,
+    ) -> torch.Tensor:
+        depth = len(self.temporal)
+        n = len(ts_list)
+        if n == 0:
+            return ring.new_zeros((2, depth, 2, JOINT_DIM))
+        lo_slots: list[int] = []
+        hi_slots: list[int] = []
+        alphas: list[float] = []
+        valids: list[float] = []
+        t0 = ts_list[0]
+        for block in self.temporal:
+            for mult in (2.0, 1.0):
+                target = now_ms - mult * block.dilation * self.base_period_ms
+                if target < t0 - 1e-6:
+                    lo_slots.append(0)
+                    hi_slots.append(0)
+                    alphas.append(0.0)
+                    valids.append(0.0)
+                elif target >= ts_list[-1]:
+                    last_slot = (start_slot + n - 1) % cap
+                    lo_slots.append(last_slot)
+                    hi_slots.append(last_slot)
+                    alphas.append(1.0)
+                    valids.append(1.0)
+                else:
+                    hi = bisect_left(ts_list, target)
+                    if hi >= n:
+                        hi = n - 1
+                    lo = hi - 1 if hi > 0 else 0
+                    t_lo = ts_list[lo]
+                    t_hi = ts_list[hi]
+                    if hi == lo or t_hi <= t_lo + 1e-6:
+                        a = 1.0
+                    else:
+                        a = max(0.0, min(1.0, (target - t_lo) / (t_hi - t_lo)))
+                    lo_slots.append((start_slot + lo) % cap)
+                    hi_slots.append((start_slot + hi) % cap)
+                    alphas.append(a)
+                    valids.append(1.0)
+        device = ring.device
+        lo_t = torch.tensor(lo_slots, dtype=torch.long, device=device).view(depth, 2)
+        hi_t = torch.tensor(hi_slots, dtype=torch.long, device=device).view(depth, 2)
+        a_t = torch.tensor(alphas, dtype=ring.dtype, device=device).view(1, depth, 2, 1)
+        v_t = torch.tensor(valids, dtype=ring.dtype, device=device).view(1, depth, 2, 1)
+        layer_idx = torch.arange(depth, dtype=torch.long, device=device).unsqueeze(1)
+        x_lo = ring[:, layer_idx, lo_t, :]
+        x_hi = ring[:, layer_idx, hi_t, :]
+        return ((1.0 - a_t) * x_lo + a_t * x_hi) * v_t
 
     def _forward_branch_step_timed(
         self,
@@ -728,26 +935,29 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
         histories: Sequence[deque[tuple[float, torch.Tensor]]],
         now_ms: float,
     ) -> torch.Tensor:
-        h = branch._pool_frame(
-            branch.person(people).unsqueeze(0),
-            people_mask.unsqueeze(0),
-            camera_meta.unsqueeze(0),
-        )[0]
+        if not bool(people_mask.any()):
+            empty_people = people.new_zeros((1, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_EMBED_DIM))
+            h = branch._pool_frame(
+                empty_people,
+                people_mask.unsqueeze(0),
+                camera_meta.unsqueeze(0),
+            )[0]
+        else:
+            h = branch._pool_frame(
+                branch.person(people).unsqueeze(0),
+                people_mask.unsqueeze(0),
+                camera_meta.unsqueeze(0),
+            )[0]
         zero = h.new_zeros(h.shape)
-        for block, history in zip(branch.temporal, histories, strict=True):
-            weight = block.conv.weight
-            bias = block.conv.bias
+        packed_weights = self._step_weights_for(branch)
+        for block, (w_flat, bias), history in zip(branch.temporal, packed_weights, histories, strict=True):
             max_lag = 2.0 * block.dilation * self.base_period_ms
             x_far = _physical_time_sample_step(history, now_ms, h, max_lag, zero)
             x_mid = _physical_time_sample_step(
                 history, now_ms, h, 1.0 * block.dilation * self.base_period_ms, zero
             )
             layer_in = h.detach()
-            out = (
-                F.linear(x_far, weight[:, :, 0])
-                + F.linear(x_mid, weight[:, :, 1])
-                + F.linear(h, weight[:, :, 2], bias)
-            )
+            out = F.linear(torch.cat((x_far, x_mid, h), dim=-1), w_flat, bias)
             h = F.relu(block.norm(out) + h)
             history.append((now_ms, layer_in))
             cutoff = now_ms - max_lag - 1e-6
@@ -755,6 +965,78 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
                 history.popleft()
         logits = branch.head(h)
         return logits.reshape(len(DIRECTIONS), len(EVENT_LANES))
+
+    def _sample_ring_for_branch(
+        self,
+        ts_list: list[float],
+        ring_branch_layer: torch.Tensor,
+        start_slot: int,
+        cap: int,
+        now_ms: float,
+        current: torch.Tensor,
+        lag_ms: float,
+        zero: torch.Tensor,
+    ) -> torch.Tensor:
+        n = len(ts_list)
+        if n == 0:
+            return zero
+        target = now_ms - lag_ms
+        if target < ts_list[0] - 1e-6:
+            return zero
+        if target >= ts_list[-1]:
+            t_lo = ts_list[-1]
+            x_lo = ring_branch_layer[(start_slot + n - 1) % cap]
+            if now_ms <= t_lo + 1e-6:
+                return x_lo
+            alpha = max(0.0, min(1.0, (target - t_lo) / (now_ms - t_lo)))
+            return (1.0 - alpha) * x_lo + alpha * current
+        hi = bisect_left(ts_list, target)
+        if hi >= n:
+            hi = n - 1
+        lo = hi - 1 if hi > 0 else 0
+        t_lo = ts_list[lo]
+        t_hi = ts_list[hi]
+        x_hi = ring_branch_layer[(start_slot + hi) % cap]
+        if hi == lo or t_hi <= t_lo + 1e-6:
+            return x_hi
+        x_lo = ring_branch_layer[(start_slot + lo) % cap]
+        alpha = max(0.0, min(1.0, (target - t_lo) / (t_hi - t_lo)))
+        return (1.0 - alpha) * x_lo + alpha * x_hi
+
+    def _forward_branch_step_ring(
+        self,
+        branch: SceneCrossingModel,
+        branch_idx: int,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        ts_list: list[float],
+        ring: torch.Tensor,
+        start_slot: int,
+        cap: int,
+        now_ms: float,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        if not bool(people_mask.any()):
+            empty_people = people.new_zeros((1, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_EMBED_DIM))
+            h = branch._pool_frame(empty_people, people_mask.unsqueeze(0), camera_meta.unsqueeze(0))[0]
+        else:
+            h = branch._pool_frame(branch.person(people).unsqueeze(0), people_mask.unsqueeze(0), camera_meta.unsqueeze(0))[0]
+        zero = h.new_zeros(h.shape)
+        packed_weights = self._step_weights_for(branch)
+        inputs: list[torch.Tensor] = []
+        for bi, (block, (w_flat, bias)) in enumerate(zip(branch.temporal, packed_weights, strict=True)):
+            layer_ring = ring[branch_idx, bi]
+            x_far = self._sample_ring_for_branch(
+                ts_list, layer_ring, start_slot, cap, now_ms, h, 2.0 * block.dilation * self.base_period_ms, zero
+            )
+            x_mid = self._sample_ring_for_branch(
+                ts_list, layer_ring, start_slot, cap, now_ms, h, 1.0 * block.dilation * self.base_period_ms, zero
+            )
+            inputs.append(h.detach())
+            out = F.linear(torch.cat((x_far, x_mid, h), dim=-1), w_flat, bias)
+            h = F.relu(block.norm(out) + h)
+        logits = branch.head(h).reshape(len(DIRECTIONS), len(EVENT_LANES))
+        return logits, torch.stack(inputs)
 
     def forward_step(
         self,
@@ -770,9 +1052,49 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
         if timestamp_ms is None:
             raise ValueError("physical-time directional model requires timestamp_ms")
         depth = len(self.temporal)
+        now_ms = float(timestamp_ms)
+        if state.kernel is not None and isinstance(state.direction_state, tuple) and len(state.direction_state) == 4:
+            ts_list, ring, start_slot, cap = state.direction_state
+            first_lag = float(self.temporal[0].dilation) * self.base_period_ms
+            second_lag = 2.0 * first_lag
+            if not ts_list or (now_ms - ts_list[-1] <= second_lag + 1e-6):
+                taps = self._interp_taps_from_ring(ts_list, ring, start_slot, cap, now_ms)
+                if ts_list and (now_ms - ts_list[-1] > first_lag + 1e-6):
+                    t_lo = ts_list[-1]
+                    target0 = now_ms - first_lag
+                    a0_val = max(0.0, min(1.0, (target0 - t_lo) / (now_ms - t_lo)))
+                    a0_mid = ring.new_tensor(a0_val)
+                else:
+                    a0_mid = ring.new_zeros(())
+                if state.empty_kernel is not None and not bool(people_mask.any()):
+                    logits, inputs = state.empty_kernel(camera_meta, taps, a0_mid)
+                else:
+                    logits, inputs = state.kernel(people, people_mask, camera_meta, taps, a0_mid)
+            else:
+                entry_mask = people_mask
+                if self.entry_excludes_retired_tracklets:
+                    entry_mask = people_mask & (people[..., BASE_PERSON_DIM] != -2.0)
+                entry, entry_in = self._forward_branch_step_ring(
+                    self, 0, people, entry_mask, camera_meta, ts_list, ring, start_slot, cap, now_ms
+                )
+                exit_, exit_in = self._forward_branch_step_ring(
+                    self.exit_expert, 1, people, people_mask, camera_meta, ts_list, ring, start_slot, cap, now_ms
+                )
+                logits = torch.stack((entry[0], exit_[1]))
+                inputs = torch.stack((entry_in, exit_in))
+            write_slot = (start_slot + len(ts_list)) % cap
+            ring[:, :, write_slot, :] = inputs.detach()
+            ts_list.append(now_ms)
+            max_lag = 2.0 * float(max(b.dilation for b in self.temporal)) * self.base_period_ms
+            cutoff = now_ms - max_lag - 1e-6
+            while len(ts_list) > 2 and (len(ts_list) >= cap or ts_list[1] <= cutoff):
+                ts_list.pop(0)
+                start_slot = (start_slot + 1) % cap
+            state.direction_state = (ts_list, ring, start_slot, cap)  # type: ignore[assignment]
+            return logits
+
         if len(state.timed_block_inputs) != 2 * depth:
             raise ValueError("physical-time step state does not match model depth")
-        now_ms = float(timestamp_ms)
         entry_mask = people_mask
         if self.entry_excludes_retired_tracklets:
             entry_mask = people_mask & (people[..., BASE_PERSON_DIM] != -2.0)
@@ -1745,16 +2067,29 @@ class SceneCrossingFeatureStream:
             for track_id in lost_ids:
                 self._track_seen_lost.add((slot, int(track_id)))
 
-        ranked = sorted(
-            person_tracks,
-            key=lambda track: (
-                -float(track.confidence),
-                -float(
-                    max(0, track.bbox[2] - track.bbox[0])
-                    * max(0, track.bbox[3] - track.bbox[1])
+        if len(person_tracks) > MAX_PEOPLE:
+            # Inside doorway is on the left edge (cx -> 0); outside doorway is on the right edge (cx -> 1).
+            # When crowded classrooms exceed MAX_PEOPLE=8, prioritize the 8 people closest to the doorway
+            # rather than high-confidence seated students in the back of the room.
+            is_inside = str(slot_id) == "A"
+            ranked = sorted(
+                person_tracks,
+                key=lambda track: (
+                    (track.bbox[0] + track.bbox[2]) * (0.5 if is_inside else -0.5),
+                    -float(track.confidence),
                 ),
-            ),
-        )[:MAX_PEOPLE]
+            )[:MAX_PEOPLE]
+        else:
+            ranked = sorted(
+                person_tracks,
+                key=lambda track: (
+                    -float(track.confidence),
+                    -float(
+                        max(0, track.bbox[2] - track.bbox[0])
+                        * max(0, track.bbox[3] - track.bbox[1])
+                    ),
+                ),
+            )
         people = np.zeros((MAX_PEOPLE, PERSON_DIM), dtype=np.float32)
         people_mask = np.zeros(MAX_PEOPLE, dtype=np.bool_)
         token_by_track: dict[int, np.ndarray] = {}
@@ -3201,6 +3536,52 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
 
     settle_ms = EVENT_SUPPORT_MAX_DELAY_MS
 
+    def __new__(cls, *args: Any, **kwargs: Any) -> Any:
+        checkpoint_path = kwargs.get("checkpoint_path")
+        if checkpoint_path is not None and cls is SceneCrossingRuntime:
+            try:
+                header = torch.load(
+                    Path(checkpoint_path).expanduser().resolve(),
+                    map_location="cpu",
+                    weights_only=True,
+                )
+                if (
+                    isinstance(header, Mapping)
+                    and header.get("checkpoint_version") == "track-pair-v1"
+                ):
+                    from pipeline.passage.track_pair import TrackPairRuntime
+
+                    return TrackPairRuntime(
+                        checkpoint_path=checkpoint_path,
+                        run_id=str(kwargs.get("run_id", "track-pair")),
+                        candidate_id=kwargs.get("candidate_id"),
+                    )
+                if (
+                    isinstance(header, Mapping)
+                    and header.get("checkpoint_version") == "dual-passage-v1"
+                ):
+                    from pipeline.passage.dual_passage import DualPassageRuntime
+
+                    return DualPassageRuntime(
+                        checkpoint_path=checkpoint_path,
+                        run_id=str(kwargs.get("run_id", "dual-passage")),
+                        candidate_id=kwargs.get("candidate_id"),
+                    )
+                if (
+                    isinstance(header, Mapping)
+                    and header.get("checkpoint_version") == "doorway-flow-v1"
+                ):
+                    from pipeline.passage.doorway_flow import DoorwayFlowRuntime
+
+                    return DoorwayFlowRuntime(
+                        checkpoint_path=checkpoint_path,
+                        run_id=str(kwargs.get("run_id", "doorway-flow")),
+                        candidate_id=kwargs.get("candidate_id"),
+                    )
+            except Exception:
+                pass
+        return super().__new__(cls)
+
     def __init__(
         self,
         *,
@@ -3212,6 +3593,7 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
         self.model, self.metadata, self.model_sha256 = load_scene_crossing_checkpoint(
             self.checkpoint_path
         )
+        self.model._jit_cache_id = self.model_sha256
         self.run_id = str(run_id)
         self.candidate_id = str(
             candidate_id or f"scene-crossing-{self.model_sha256[:12]}"
@@ -3262,6 +3644,9 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
         self.inference_seconds = 0.0
         self.sample_count = 0
         self._latest_scores: dict[str, Any] | None = None
+        self._idle_empty_steps = 0
+        self._idle_meta_key: tuple[float, ...] | None = None
+        self._idle_probabilities: list[list[float]] | None = None
 
     def observe_stream(
         self,
@@ -3291,18 +3676,49 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
         if frame is None:
             return
         self.sample_count += 1
-        started = time.perf_counter()
-        event_logits = self.model.forward_step(
-            frame.people,
-            frame.people_mask,
-            frame.camera_meta,
-            self.model_state,
-            frame.lifecycle_events,
-            timestamp_ms=float(frame.timestamp_ms),
+        is_empty = (
+            not bool(frame.people_mask.any())
+            and (frame.lifecycle_events is None or not bool(frame.lifecycle_events.any()))
         )
-        self.inference_seconds += time.perf_counter() - started
-        self.inference_count += 1
-        event_probabilities = torch.sigmoid(event_logits.detach().cpu()).tolist()
+        if is_empty:
+            meta_key = tuple(
+                (bool(row[0] > 0.5), bool(row[1] > 0.5), bool(row[2] < 0.25))
+                for row in frame.camera_meta.tolist()
+            )
+            if meta_key == self._idle_meta_key:
+                self._idle_empty_steps += 1
+            else:
+                self._idle_meta_key = meta_key
+                self._idle_empty_steps = 1
+                self._idle_probabilities = None
+        else:
+            self._idle_empty_steps = 0
+            self._idle_meta_key = None
+
+        if is_empty and self._idle_probabilities is not None and self._idle_empty_steps > 75:
+            event_probabilities = self._idle_probabilities
+            ds = getattr(self.model_state, "direction_state", None)
+            if isinstance(ds, tuple) and len(ds) == 4 and ds[0]:
+                ts_list = ds[0]
+                shift = float(frame.timestamp_ms) - ts_list[-1]
+                if shift > 0.0:
+                    for idx in range(len(ts_list)):
+                        ts_list[idx] += shift
+        else:
+            started = time.perf_counter()
+            event_logits = self.model.forward_step(
+                frame.people,
+                frame.people_mask,
+                frame.camera_meta,
+                self.model_state,
+                frame.lifecycle_events,
+                timestamp_ms=float(frame.timestamp_ms),
+            )
+            self.inference_seconds += time.perf_counter() - started
+            self.inference_count += 1
+            event_probabilities = torch.sigmoid(event_logits.detach().cpu()).tolist()
+            if is_empty and self._idle_empty_steps == 75:
+                self._idle_probabilities = event_probabilities
         self.settle_frame(frame, event_probabilities)
 
     def settle_frame(self, frame: SceneCrossingFrame, probabilities: Sequence[Sequence[float]]) -> None:

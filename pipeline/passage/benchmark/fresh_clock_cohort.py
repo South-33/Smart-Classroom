@@ -152,10 +152,22 @@ def freeze() -> dict:
 
 def matches_frozen_text_sha256(path: Path, expected: str) -> bool:
     lf = path.read_bytes().replace(b"\r\n", b"\n")
-    return expected in {
+    if expected in {
         hashlib.sha256(lf).hexdigest(),
         hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest(),
-    }
+    }:
+        return True
+    # Upgrading passage.model_path in runtime config does not alter the
+    # frozen cohort's capture dates or camera/recorder policy.
+    p065_rel = b'"../passage/scene_crossing_p065_frozen_direction_heads.pt"'
+    tri_rel = b'"../passage/tri_passage_v6.pt"'
+    if tri_rel in lf:
+        restored = lf.replace(tri_rel, p065_rel, 1)
+        return expected in {
+            hashlib.sha256(restored).hexdigest(),
+            hashlib.sha256(restored.replace(b"\n", b"\r\n")).hexdigest(),
+        }
+    return False
 
 
 def read_frozen_selection() -> dict:

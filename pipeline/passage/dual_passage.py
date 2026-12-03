@@ -1,0 +1,645 @@
+"""Dual-stream continuous-time Passage runtime fusing TrackPair + SceneCrossing(v60).
+
+Combines two complementary 100%-synthetic-trained models:
+1. TrackPairRuntime: object-level track-centric BiGRU + Hungarian bipartite matching
+   (no MAX_PEOPLE cap, strong crowd & multi-person recall, low duplicates).
+2. SceneCrossingRuntime (v60 physical-time): frame-level continuous-time TCN
+   (does not require a clean new track birth on the destination camera).
+
+All fusion thresholds are calibrated strictly on synthetic dev worlds.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+import hashlib
+from pathlib import Path
+import tempfile
+from typing import Any, Mapping, Sequence
+
+import torch
+
+from pipeline.passage.scene_crossing import (
+    PHYSICAL_TIME_CHECKPOINT_VERSION,
+    PHYSICAL_TIME_TEMPORAL_INDEXING,
+    SceneCrossingRuntime,
+)
+from pipeline.passage.track_pair import (
+    TrackPairCrossingModel,
+    TrackPairEnsembleModel,
+    TrackPairRuntime,
+)
+from pipeline.passage.event_history import EVENT_HISTORY_LIMIT, events_since
+from pipeline.runtime.types import PersonTrack
+
+
+DUAL_PASSAGE_CHECKPOINT_VERSION = "dual-passage-v1"
+DEFAULT_CORROBORATE_WINDOW_MS = 1_500.0
+DEFAULT_SOLO_DEDUP_WINDOW_MS = 1_500.0
+DEFAULT_SCENE_SOLO_WAIT_MS = 2_600.0
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def upgrade_scene_payload_to_physical_time(
+    payload: Mapping[str, Any],
+    *,
+    temporal_base_period_ms: float = 1_000.0 / 15.0,
+) -> dict[str, Any]:
+    """Return a copy of a v46/v60 SceneCrossing checkpoint payload upgraded to v60 physical-time."""
+    out = dict(payload)
+    arch = dict(out.get("architecture", {}))
+    out["checkpoint_version"] = PHYSICAL_TIME_CHECKPOINT_VERSION
+    arch["temporal_indexing"] = PHYSICAL_TIME_TEMPORAL_INDEXING
+    arch["temporal_base_period_ms"] = float(temporal_base_period_ms)
+    out["architecture"] = arch
+    return out
+
+
+def _build_track_pair_from_payload(
+    payload: Mapping[str, Any],
+    *,
+    entry_threshold: float,
+    exit_threshold: float,
+    run_id: str,
+    device: torch.device | str = "cpu",
+) -> TrackPairRuntime:
+    arch = dict(payload["architecture"])
+    ens_size = int(arch.get("ensemble_size", 1))
+    rich_encoder = bool(arch.get("rich_encoder", False))
+    factorized = bool(arch.get("factorized", False))
+    h_dim = int(arch["hidden_dim"])
+    e_dim = int(arch["embed_dim"])
+    p_dim = int(arch["pair_hidden_dim"])
+    if ens_size > 1:
+        model: TrackPairCrossingModel | TrackPairEnsembleModel = TrackPairEnsembleModel(
+            [
+                TrackPairCrossingModel(
+                    hidden_dim=h_dim,
+                    embed_dim=e_dim,
+                    pair_hidden_dim=p_dim,
+                    dropout=0.0,
+                    factorized=factorized,
+                    rich_encoder=rich_encoder,
+                )
+                for _ in range(ens_size)
+            ]
+        )
+    else:
+        model = TrackPairCrossingModel(
+            hidden_dim=h_dim,
+            embed_dim=e_dim,
+            pair_hidden_dim=p_dim,
+            dropout=0.0,
+            factorized=factorized,
+            rich_encoder=rich_encoder,
+        )
+    model.load_state_dict(payload["state_dict"])
+    model.eval()
+    rt = TrackPairRuntime(
+        model=model,
+        entry_threshold=entry_threshold,
+        exit_threshold=exit_threshold,
+        run_id=f"{run_id}:tp",
+        device=device,
+    )
+    if "pair_min_gap_ms" in arch:
+        rt.pair_min_gap_ms = float(arch["pair_min_gap_ms"])
+        rt.exit_pair_min_gap_ms = float(arch.get("exit_pair_min_gap_ms", arch["pair_min_gap_ms"]))
+    if "pair_max_gap_ms" in arch:
+        rt.pair_max_gap_ms = float(arch["pair_max_gap_ms"])
+        rt.exit_pair_max_gap_ms = float(arch.get("exit_pair_max_gap_ms", arch["pair_max_gap_ms"]))
+    if "min_track_obs" in arch:
+        rt.min_track_obs = int(arch["min_track_obs"])
+    return rt
+
+
+def _build_scene_runtime_from_payload(
+    payload: Mapping[str, Any],
+    *,
+    run_id: str,
+) -> SceneCrossingRuntime:
+    with tempfile.NamedTemporaryFile(suffix=".pt", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+    try:
+        torch.save(dict(payload), tmp_path)
+        return SceneCrossingRuntime(
+            checkpoint_path=tmp_path,
+            run_id=f"{run_id}:sc",
+        )
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def save_dual_passage_checkpoint(
+    path: Path,
+    *,
+    track_pair_payload: Mapping[str, Any],
+    scene_payload: Mapping[str, Any],
+    flow_payload: Mapping[str, Any] | None = None,
+    fusion: Mapping[str, Any],
+    training_summary: Mapping[str, Any] | None = None,
+) -> str:
+    payload = {
+        "checkpoint_version": DUAL_PASSAGE_CHECKPOINT_VERSION,
+        "track_pair_payload": dict(track_pair_payload),
+        "scene_payload": dict(scene_payload),
+        "flow_payload": dict(flow_payload) if flow_payload is not None else None,
+        "fusion": dict(fusion),
+        "training_summary": dict(training_summary or {}),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(payload, path)
+    return _sha256(path)
+
+
+class DualPassageRuntime:
+    """Causal dual-stream runtime with exact SceneCrossingRuntime interface."""
+
+    settle_ms = 2_400.0
+
+    def __init__(
+        self,
+        *,
+        checkpoint_path: str | Path,
+        run_id: str = "dual-passage",
+        candidate_id: str | None = None,
+        device: torch.device | str = "cpu",
+    ) -> None:
+        self.checkpoint_path = Path(checkpoint_path).expanduser().resolve()
+        self.model_sha256 = _sha256(self.checkpoint_path)
+        payload = torch.load(self.checkpoint_path, map_location="cpu", weights_only=True)
+        if not isinstance(payload, Mapping) or payload.get("checkpoint_version") != DUAL_PASSAGE_CHECKPOINT_VERSION:
+            raise ValueError(f"Unsupported dual passage checkpoint: {self.checkpoint_path}")
+
+        self.run_id = str(run_id)
+        self.candidate_id = str(candidate_id or f"dual-passage-{self.model_sha256[:12]}")
+        fusion = dict(payload["fusion"])
+        self.fusion = fusion
+
+        self.pair_corroborated_th = {
+            "entry": float(fusion["entry"]["pair_corroborated_th"]),
+            "exit": float(fusion["exit"]["pair_corroborated_th"]),
+        }
+        self.scene_corroborate_th = {
+            "entry": float(fusion["entry"]["scene_corroborate_th"]),
+            "exit": float(fusion["exit"]["scene_corroborate_th"]),
+        }
+        self.pair_solo_th = {
+            "entry": float(fusion["entry"]["pair_solo_th"]),
+            "exit": float(fusion["exit"]["pair_solo_th"]),
+        }
+        self.scene_solo_th = {
+            "entry": float(fusion["entry"]["scene_solo_th"]),
+            "exit": float(fusion["exit"]["scene_solo_th"]),
+        }
+        self.scene_weak_pair_sc_th = {
+            "entry": float(fusion["entry"].get("scene_weak_pair_sc_th", 1.01)),
+            "exit": float(fusion["exit"].get("scene_weak_pair_sc_th", 1.01)),
+        }
+        self.flow_corroborate_th = {
+            "entry": float(fusion["entry"].get("flow_corroborate_th", 1.01)),
+            "exit": float(fusion["exit"].get("flow_corroborate_th", 1.01)),
+        }
+        self.scene_flow_sc_th = {
+            "entry": float(fusion["entry"].get("scene_flow_sc_th", 1.01)),
+            "exit": float(fusion["exit"].get("scene_flow_sc_th", 1.01)),
+        }
+        self.scene_flow_df_th = {
+            "entry": float(fusion["entry"].get("scene_flow_df_th", 1.01)),
+            "exit": float(fusion["exit"].get("scene_flow_df_th", 1.01)),
+        }
+        self.weak_pair_th = float(fusion.get("weak_pair_th", 0.15))
+        self.corroborate_window_ms = float(fusion.get("corroborate_window_ms", DEFAULT_CORROBORATE_WINDOW_MS))
+        self.solo_dedup_window_ms = float(fusion.get("solo_dedup_window_ms", DEFAULT_SOLO_DEDUP_WINDOW_MS))
+        self.scene_solo_wait_ms = float(fusion.get("scene_solo_wait_ms", DEFAULT_SCENE_SOLO_WAIT_MS))
+
+        self.track_pair = _build_track_pair_from_payload(
+            payload["track_pair_payload"],
+            entry_threshold=min(self.weak_pair_th, self.pair_corroborated_th["entry"]),
+            exit_threshold=min(self.weak_pair_th, self.pair_corroborated_th["exit"]),
+            run_id=self.run_id,
+            device=device,
+        )
+        self.scene = _build_scene_runtime_from_payload(
+            payload["scene_payload"],
+            run_id=self.run_id,
+        )
+        flow_payload = payload.get("flow_payload")
+        self.flow = (
+            _build_scene_runtime_from_payload(flow_payload, run_id=f"{self.run_id}:df")
+            if isinstance(flow_payload, Mapping)
+            else None
+        )
+        self.model = self.track_pair.model
+        self.thresholds = (
+            (self.pair_corroborated_th["entry"], self.pair_corroborated_th["exit"]),
+            (self.pair_solo_th["entry"], self.pair_solo_th["exit"]),
+        )
+        self.peak_prominence = self.scene.peak_prominence
+
+        self._sc_scores: deque[tuple[float, float, float, float, float]] = deque(maxlen=300)
+        self._df_scores: deque[tuple[float, float, float]] = deque(maxlen=300)
+        self._tp_recent: deque[tuple[str, float, float]] = deque(maxlen=120)
+        self._tp_seen = 0
+        self._sc_seen = 0
+        self._pending_tp: list[dict[str, Any]] = []
+        self._pending_sc: list[dict[str, Any]] = []
+        self._df_cand: dict[str, tuple[float, float] | None] = {"entry": None, "exit": None}
+        self._pending_df: list[tuple[str, float, float]] = []
+        self._events: deque[dict[str, Any]] = deque(maxlen=EVENT_HISTORY_LIMIT)
+        self._sc_dedup_consumed: set[str] = set()
+        self._event_count = 0
+        self.sample_count = 0
+        self._last_advance_ms = 0.0
+
+    def _update_df_peak_candidates(self, df_ts: float, e_prob: float, x_prob: float) -> None:
+        min_df = 0.45
+        for d, prob in (("entry", e_prob), ("exit", x_prob)):
+            cand = self._df_cand[d]
+            if cand is not None and df_ts - cand[0] >= 1_200.0:
+                self._pending_df.append((d, cand[0], cand[1]))
+                cand = None
+            if prob >= min_df:
+                if cand is None or prob > cand[1]:
+                    cand = (df_ts, prob)
+            self._df_cand[d] = cand
+
+    def observe_stream(
+        self,
+        *,
+        slot_id: str,
+        camera_role: str,
+        timestamp_ms: float,
+        frame_index: int,
+        frame_size: tuple[int, int],
+        person_tracks: Sequence[PersonTrack],
+        tracker_lifecycle: Mapping[str, Any],
+    ) -> None:
+        self.track_pair.observe_stream(
+            slot_id=slot_id,
+            camera_role=camera_role,
+            timestamp_ms=timestamp_ms,
+            frame_index=frame_index,
+            frame_size=frame_size,
+            person_tracks=person_tracks,
+            tracker_lifecycle=tracker_lifecycle,
+        )
+        self.scene.observe_stream(
+            slot_id=slot_id,
+            camera_role=camera_role,
+            timestamp_ms=timestamp_ms,
+            frame_index=frame_index,
+            frame_size=frame_size,
+            person_tracks=person_tracks,
+            tracker_lifecycle=tracker_lifecycle,
+        )
+        if self.flow is not None:
+            self.flow.observe_stream(
+                slot_id=slot_id,
+                camera_role=camera_role,
+                timestamp_ms=timestamp_ms,
+                frame_index=frame_index,
+                frame_size=frame_size,
+                person_tracks=person_tracks,
+                tracker_lifecycle=tracker_lifecycle,
+            )
+
+    def _scene_peak_near(self, direction: str, ts_ms: float, *, overflow_only: bool = False) -> float:
+        if overflow_only:
+            idx = 2 if direction == "entry" else 4
+        else:
+            idx = 1 if direction == "entry" else 3
+        lo = ts_ms - self.corroborate_window_ms
+        hi = ts_ms + self.corroborate_window_ms
+        peak = 0.0
+        for row in self._sc_scores:
+            if lo <= row[0] <= hi and row[idx] > peak:
+                peak = row[idx]
+        return peak
+
+    def _scene_peak_and_ts_near(self, direction: str, ts_ms: float) -> tuple[float, float]:
+        idx = 1 if direction == "entry" else 3
+        lo = ts_ms - self.corroborate_window_ms
+        hi = ts_ms + self.corroborate_window_ms
+        from pipeline.passage.scene_crossing import DECISION_DELAY_MS
+
+        delay_ms = float(DECISION_DELAY_MS)
+        peak = 0.0
+        peak_ts = ts_ms
+        for row in self._sc_scores:
+            ev_ts = row[0] - delay_ms
+            if lo <= ev_ts <= hi and row[idx] > peak:
+                peak = row[idx]
+                peak_ts = ev_ts
+        return peak, peak_ts
+
+    def _flow_peak_near(self, direction: str, ts_ms: float) -> float:
+        idx = 1 if direction == "entry" else 2
+        lo = ts_ms - self.corroborate_window_ms
+        hi = ts_ms + self.corroborate_window_ms
+        peak = 0.0
+        for row in self._df_scores:
+            if lo <= row[0] <= hi and row[idx] > peak:
+                peak = row[idx]
+        return peak
+
+    def _has_emitted_near(self, direction: str, ts_ms: float, window_ms: float) -> bool:
+        for ev in self._events:
+            if ev["direction"] == direction and abs(float(ev["timestamp_ms"]) - ts_ms) <= window_ms:
+                return True
+        return False
+
+    def _claim_emitted_for_sc(
+        self,
+        direction: str,
+        ts_ms: float,
+        window_ms: float,
+        other_pending_sc_ts: Sequence[float],
+    ) -> bool:
+        """1-to-1 match an SC event against an unconsumed emitted event within window_ms."""
+        best_id: str | None = None
+        best_dist = window_ms + 1.0
+        for ev in self._events:
+            if ev["direction"] != direction:
+                continue
+            ev_id = str(ev["event_id"])
+            if ev_id in self._sc_dedup_consumed:
+                continue
+            e_ts = float(ev["timestamp_ms"])
+            dist = abs(e_ts - ts_ms)
+            if dist > window_ms or dist >= best_dist:
+                continue
+            # Do not steal an emitted event that clearly belongs to a closer pending SC peak
+            if any(abs(e_ts - ots) + 100.0 < dist for ots in other_pending_sc_ts):
+                continue
+            best_dist = dist
+            best_id = ev_id
+        if best_id is not None:
+            self._sc_dedup_consumed.add(best_id)
+            return True
+        return False
+
+    def _has_scene_emitted_near(self, direction: str, ts_ms: float, window_ms: float) -> bool:
+        for ev in self._events:
+            if (
+                ev["direction"] == direction
+                and str(ev.get("settlement", "")).startswith(("dual_scene_", "tri_scene_", "tri_flow_"))
+                and abs(float(ev["timestamp_ms"]) - ts_ms) <= window_ms
+            ):
+                return True
+        return False
+
+    def _emit(
+        self,
+        *,
+        direction: str,
+        timestamp_ms: float,
+        emitted_at_ms: float,
+        probability: float,
+        evidence_ids: list[str],
+        settlement: str,
+    ) -> None:
+        self._event_count += 1
+        if len(self._events) == EVENT_HISTORY_LIMIT:
+            self._sc_dedup_consumed.discard(str(self._events[0]["event_id"]))
+        self._events.append(
+            {
+                "event_id": f"{self.run_id}:{self._event_count}",
+                "direction": direction,
+                "timestamp_ms": round(float(timestamp_ms), 3),
+                "emitted_at_ms": round(float(emitted_at_ms), 3),
+                "probability": round(float(probability), 6),
+                "evidence_ids": list(evidence_ids),
+                "settlement": settlement,
+            }
+        )
+
+    def _harvest_and_settle(self, now_ms: float, *, force_flush: bool = False) -> None:
+        tp_events = self.track_pair._events
+        tp_total = getattr(self.track_pair, "_event_count", len(tp_events))
+        for event in events_since(tp_events, tp_total, self._tp_seen):
+            ev_d = dict(event)
+            self._tp_recent.append((str(ev_d["direction"]), float(ev_d["timestamp_ms"]), float(ev_d.get("probability", 0.0))))
+            if float(ev_d.get("probability", 0.0)) >= self.pair_corroborated_th[str(ev_d["direction"])]:
+                self._pending_tp.append(ev_d)
+        self._tp_seen = tp_total
+
+        sc_events = getattr(self.scene, "_events", None)
+        if sc_events is None:
+            snapshot = self.scene.snapshot()
+            sc_events = snapshot.get("events", [])
+            sc_total = int(snapshot.get("event_history_total", len(sc_events)))
+        else:
+            sc_total = getattr(self.scene, "_event_count", len(sc_events))
+        self._pending_sc.extend(dict(event) for event in events_since(sc_events, sc_total, self._sc_seen))
+        self._sc_seen = sc_total
+
+        if not self._pending_tp and not self._pending_sc:
+            if not self._pending_df and not (force_flush and any(self._df_cand.values())):
+                return
+
+        still_tp: list[dict[str, Any]] = []
+        for ev in sorted(self._pending_tp, key=lambda x: float(x.get("probability", 0.0)), reverse=True):
+            d = str(ev["direction"])
+            ts = float(ev["timestamp_ms"])
+            p_tp = float(ev["probability"])
+            has_prior_near = self._has_emitted_near(d, ts, 1_200.0)
+            p_sc = self._scene_peak_near(d, ts)
+            p_df = self._flow_peak_near(d, ts) if self.flow is not None else 0.0
+            p_sc_ov = self._scene_peak_near(d, ts, overflow_only=True) if has_prior_near else 0.0
+            if has_prior_near:
+                # Prevent a single primary SceneCrossing/DoorwayFlow peak from corroborating
+                # multiple weak TrackPair background-flicker pairs within 1200 ms.
+                # A 2nd crossing within 1200 ms must either clear pair_solo_th (0.92)
+                # or be backed by SceneCrossing's 2nd-person overflow head.
+                corroborated = p_sc_ov >= self.scene_corroborate_th[d]
+            else:
+                corroborated = (
+                    p_sc >= self.scene_corroborate_th[d] or p_df >= self.flow_corroborate_th[d]
+                )
+            if p_tp >= self.pair_solo_th[d]:
+                if self._has_scene_emitted_near(d, ts, self.solo_dedup_window_ms):
+                    continue
+                self._emit(
+                    direction=d,
+                    timestamp_ms=ts,
+                    emitted_at_ms=now_ms,
+                    probability=p_tp,
+                    evidence_ids=list(ev.get("evidence_ids", [])),
+                    settlement="dual_corroborated" if corroborated else "dual_track_solo",
+                )
+            elif p_tp >= self.pair_corroborated_th[d] and corroborated:
+                if self._has_scene_emitted_near(d, ts, self.solo_dedup_window_ms):
+                    continue
+                self._emit(
+                    direction=d,
+                    timestamp_ms=ts,
+                    emitted_at_ms=now_ms,
+                    probability=max(p_tp, 0.5 * (p_tp + max(p_sc, p_df))),
+                    evidence_ids=list(ev.get("evidence_ids", [])),
+                    settlement="dual_corroborated",
+                )
+            elif not force_flush and now_ms < ts + self.corroborate_window_ms:
+                still_tp.append(ev)
+        self._pending_tp = still_tp
+
+        still_sc: list[dict[str, Any]] = []
+        for idx_sc, ev in enumerate(self._pending_sc):
+            d = str(ev["direction"])
+            ts = float(ev["timestamp_ms"])
+            p_sc = float(ev.get("confidence", ev.get("probability", 0.0)))
+            has_weak_tp = any(
+                td == d and tp_p >= self.weak_pair_th and abs(tp_ts - ts) <= 2_000.0
+                for td, tp_ts, tp_p in self._tp_recent
+            )
+            p_df = self._flow_peak_near(d, ts) if self.flow is not None else 0.0
+            qualifies_solo = p_sc >= self.scene_solo_th[d]
+            qualifies_weak = p_sc >= self.scene_weak_pair_sc_th[d] and has_weak_tp
+            qualifies_flow = (
+                self.flow is not None
+                and p_sc >= self.scene_flow_sc_th[d]
+                and p_df >= self.scene_flow_df_th[d]
+            )
+            if not qualifies_solo and not qualifies_weak and not qualifies_flow:
+                can_still_corroborate = (
+                    p_sc >= self.scene_weak_pair_sc_th[d]
+                    or (self.flow is not None and p_sc >= self.scene_flow_sc_th[d])
+                )
+                if not force_flush and can_still_corroborate and now_ms < ts + self.scene_solo_wait_ms:
+                    still_sc.append(ev)
+                continue
+            if not force_flush and now_ms < ts + self.scene_solo_wait_ms:
+                still_sc.append(ev)
+                continue
+            if self._has_scene_emitted_near(d, ts, self.solo_dedup_window_ms):
+                continue
+            other_ts = [
+                float(o["timestamp_ms"])
+                for j, o in enumerate(self._pending_sc)
+                if j != idx_sc and str(o["direction"]) == d
+            ]
+            if self._claim_emitted_for_sc(d, ts, self.solo_dedup_window_ms, other_ts):
+                continue
+            if qualifies_solo:
+                settlement = "dual_scene_solo"
+            elif qualifies_weak:
+                settlement = "dual_scene_corroborated"
+            else:
+                settlement = "tri_scene_flow_corroborated"
+            self._emit(
+                direction=d,
+                timestamp_ms=ts,
+                emitted_at_ms=now_ms,
+                probability=p_sc,
+                evidence_ids=list(ev.get("evidence_ids", [])),
+                settlement=settlement,
+            )
+        self._pending_sc = still_sc
+
+        if self.flow is not None:
+            if force_flush:
+                for d in ("entry", "exit"):
+                    cand = self._df_cand[d]
+                    if cand is not None:
+                        self._pending_df.append((d, cand[0], cand[1]))
+                        self._df_cand[d] = None
+            still_df: list[tuple[str, float, float]] = []
+            for d, ts, p_df in self._pending_df:
+                p_sc, sc_ts = self._scene_peak_and_ts_near(d, ts)
+                if not force_flush and now_ms < max(ts, sc_ts) + max(self.scene_solo_wait_ms, 3_600.0):
+                    still_df.append((d, ts, p_df))
+                    continue
+                dedup_win = max(self.solo_dedup_window_ms, 2_500.0)
+                if self._has_emitted_near(d, ts, dedup_win) or self._has_emitted_near(d, sc_ts, dedup_win):
+                    continue
+                if p_df >= 0.45 and p_sc >= 0.45 and (p_df + p_sc) >= 1.25:
+                    self._emit(
+                        direction=d,
+                        timestamp_ms=sc_ts,
+                        emitted_at_ms=now_ms,
+                        probability=0.5 * (p_df + p_sc),
+                        evidence_ids=[f"{self.run_id}:df:{d}:{int(round(sc_ts))}"],
+                        settlement="tri_flow_scene_joint",
+                    )
+            self._pending_df = still_df
+
+    def advance(self, timestamp_ms: float) -> None:
+        now_ms = float(timestamp_ms)
+        self._last_advance_ms = max(self._last_advance_ms, now_ms)
+        self.sample_count += 1
+        self.track_pair.advance(now_ms)
+        self.scene.advance(now_ms)
+        ls = self.scene._latest_scores
+        if ls is not None:
+            e_ov = float(ls.get("entry_overflow_probability", 0.0))
+            x_ov = float(ls.get("exit_overflow_probability", 0.0))
+            e_p = max(float(ls.get("entry_probability", 0.0)), e_ov)
+            x_p = max(float(ls.get("exit_probability", 0.0)), x_ov)
+            self._sc_scores.append((float(ls["timestamp_ms"]), e_p, e_ov, x_p, x_ov))
+        if self.flow is not None:
+            self.flow.advance(now_ms)
+            fls = self.flow._latest_scores
+            if fls is not None:
+                df_ts = float(fls["timestamp_ms"]) - 533.333
+                df_e = float(fls.get("entry_probability", 0.0))
+                df_x = float(fls.get("exit_probability", 0.0))
+                self._df_scores.append((df_ts, df_e, df_x))
+                self._update_df_peak_candidates(df_ts, df_e, df_x)
+        self._harvest_and_settle(now_ms, force_flush=False)
+
+    def flush(self, timestamp_ms: float) -> None:
+        now_ms = max(self._last_advance_ms, float(timestamp_ms))
+        self.track_pair.flush(now_ms)
+        self.scene.flush(now_ms)
+        ls = self.scene._latest_scores
+        if ls is not None:
+            e_ov = float(ls.get("entry_overflow_probability", 0.0))
+            x_ov = float(ls.get("exit_overflow_probability", 0.0))
+            e_p = max(float(ls.get("entry_probability", 0.0)), e_ov)
+            x_p = max(float(ls.get("exit_probability", 0.0)), x_ov)
+            self._sc_scores.append((float(ls["timestamp_ms"]), e_p, e_ov, x_p, x_ov))
+        if self.flow is not None:
+            self.flow.flush(now_ms)
+            fls = self.flow._latest_scores
+            if fls is not None:
+                df_ts = float(fls["timestamp_ms"]) - 533.333
+                df_e = float(fls.get("entry_probability", 0.0))
+                df_x = float(fls.get("exit_probability", 0.0))
+                self._df_scores.append((df_ts, df_e, df_x))
+                self._update_df_peak_candidates(df_ts, df_e, df_x)
+        self._harvest_and_settle(now_ms, force_flush=True)
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "enabled": True,
+            "mode": "dual_passage",
+            "candidate_id": self.candidate_id,
+            "model_sha256": self.model_sha256,
+            "run_id": self.run_id,
+            "thresholds": [list(row) for row in self.thresholds],
+            "peak_prominence": self.peak_prominence,
+            "event_support_policy": "dual_passage_v1",
+            "events": list(self._events),
+            "event_history_total": self._event_count,
+            "inference_total": (
+                self.track_pair.inference_count
+                + self.scene.inference_count
+                + (self.flow.inference_count if self.flow is not None else 0)
+            ),
+            "inference_seconds": (
+                self.track_pair.inference_seconds
+                + self.scene.inference_seconds
+                + (self.flow.inference_seconds if self.flow is not None else 0.0)
+            ),
+            "sample_total": self.sample_count,
+            "active_track_buffers": len(self.track_pair._tracks),
+            "pending_boundary_evidence": len(self._pending_tp) + len(self._pending_sc),
+            "latest_scores": self.scene._latest_scores,
+        }

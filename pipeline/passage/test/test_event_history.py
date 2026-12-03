@@ -1,0 +1,117 @@
+from collections import deque
+from types import SimpleNamespace
+
+import pytest
+
+from pipeline.passage.dual_passage import DualPassageRuntime
+from pipeline.passage.event_history import EVENT_HISTORY_LIMIT, events_since
+from pipeline.passage.training.runtime_replay import replay_runtime_tape
+from pipeline.passage.training.runtime_tape import CameraSample, RuntimeTape
+
+
+def _fusion():
+    runtime = DualPassageRuntime.__new__(DualPassageRuntime)
+    runtime.run_id = "history"
+    runtime.track_pair = SimpleNamespace(_events=deque(maxlen=EVENT_HISTORY_LIMIT), _event_count=0)
+    runtime.scene = SimpleNamespace(_events=deque(maxlen=EVENT_HISTORY_LIMIT), _event_count=0)
+    runtime.flow = None
+    runtime._tp_seen = runtime._sc_seen = 0
+    runtime._pending_tp = []
+    runtime._pending_sc = []
+    runtime._pending_df = []
+    runtime._df_cand = {"entry": None, "exit": None}
+    runtime._tp_recent = deque(maxlen=120)
+    runtime._sc_scores = deque(maxlen=300)
+    runtime._df_scores = deque(maxlen=300)
+    runtime._events = deque(maxlen=EVENT_HISTORY_LIMIT)
+    runtime._event_count = 0
+    runtime._sc_dedup_consumed = set()
+    runtime.scene_solo_th = {"entry": .5, "exit": .5}
+    runtime.scene_weak_pair_sc_th = {"entry": 2., "exit": 2.}
+    runtime.pair_solo_th = {"entry": .5, "exit": .5}
+    runtime.pair_corroborated_th = {"entry": .5, "exit": .5}
+    runtime.scene_corroborate_th = {"entry": .5, "exit": .5}
+    runtime.flow_corroborate_th = {"entry": 2., "exit": 2.}
+    runtime.solo_dedup_window_ms = 1500.
+    runtime.corroborate_window_ms = 1500.
+    return runtime
+
+
+@pytest.mark.parametrize("producer", ["scene", "track_pair"])
+def test_fusion_keeps_harvesting_after_multiple_history_wraps(producer):
+    runtime = _fusion()
+    source = getattr(runtime, producer)
+    for i in range(600):
+        source._event_count += 1
+        source._events.append(dict(event_id=f"source:{i}", direction="entry",
+                                   timestamp_ms=i * 5000., probability=.9))
+        runtime._harvest_and_settle(i * 5000., force_flush=True)
+        runtime._harvest_and_settle(i * 5000., force_flush=True)  # No duplicate harvest.
+    assert runtime._event_count == 600
+    assert len(runtime._events) == EVENT_HISTORY_LIMIT
+    assert runtime._events[-1]["timestamp_ms"] == 599 * 5000.
+    assert (runtime._sc_seen if producer == "scene" else runtime._tp_seen) == 600
+
+
+def test_consumed_dedup_ids_expire_with_retained_events():
+    runtime = _fusion()
+    for i in range(600):
+        runtime._emit(direction="entry", timestamp_ms=i * 5000., emitted_at_ms=i * 5000.,
+                      probability=.9, evidence_ids=[], settlement="dual_track_solo")
+        assert runtime._claim_emitted_for_sc("entry", i * 5000., 100., [])
+        assert len(runtime._sc_dedup_consumed) <= EVENT_HISTORY_LIMIT
+    assert runtime._sc_dedup_consumed == {e["event_id"] for e in runtime._events}
+
+
+def test_delayed_harvest_uses_absolute_cursor_and_detects_missed_window():
+    history = deque([{"id": i} for i in range(256, 512)], maxlen=256)
+    assert [e["id"] for e in events_since(history, 512, 509)] == [509, 510, 511]
+    assert events_since(history, 512, 512) == ()
+    with pytest.raises(RuntimeError, match="overrun"):
+        events_since(history, 512, 255)
+    with pytest.raises(RuntimeError, match="reset"):
+        events_since(history, 512, 513)
+
+
+def test_offline_replay_preserves_every_event_from_a_bounded_runtime():
+    class Runtime:
+        settle_ms = 0
+
+        def __init__(self):
+            self.events = deque(maxlen=4)
+            self.total = 0
+
+        def observe_stream(self, **kwargs):
+            pass
+
+        def advance(self, timestamp_ms):
+            self.events.append(dict(event_id=str(self.total)))
+            self.total += 1
+
+        def flush(self, timestamp_ms):
+            self.advance(timestamp_ms)
+
+        def snapshot(self):
+            return dict(events=list(self.events), event_history_total=self.total)
+
+    runtime = Runtime()
+    tape = RuntimeTape(observations=(), camera_samples=tuple(
+        CameraSample("A", "inside", i * 100., i) for i in range(600)))
+    result = replay_runtime_tape(runtime, tape)
+    assert len(runtime.events) == 4
+    assert result["event_history_total"] == 601
+    assert [e["event_id"] for e in result["events"]] == [str(i) for i in range(601)]
+
+
+def test_doorway_flow_decoder_bounds_history_without_resetting_lifetime_count():
+    from pipeline.passage.doorway_flow import DoorwayFlowModel, DoorwayFlowRuntime
+
+    runtime = DoorwayFlowRuntime(model=DoorwayFlowModel(
+        tok_hidden=16, pool_heads=1, tcn_channels=16, dilations=(1, 2)))
+    for i in range(600):
+        runtime._score_hist["entry"] = deque([(i * 5000., .9)], maxlen=64)
+        runtime._decode_peaks(i * 5000., force_flush=True)
+    snapshot = runtime.snapshot()
+    assert snapshot["event_history_total"] == 600
+    assert len(snapshot["events"]) == EVENT_HISTORY_LIMIT
+    assert snapshot["events"][-1]["event_id"].endswith(":600")

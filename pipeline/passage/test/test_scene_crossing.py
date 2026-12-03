@@ -3163,3 +3163,43 @@ def test_prepared_calibration_keeps_counterflow_and_capacity_after_queue_wrap() 
         support_steps=_calibration_support_steps(example, frames), **arguments)
     assert prepared == ordinary
     assert [event.direction for event in prepared] == ["exit", "exit", "entry", "exit"]
+
+
+def test_pack_people_prioritizes_doorway_proximity_when_crowded() -> None:
+    stream = SceneCrossingFeatureStream()
+    # Inside camera ("A"): doorway is on the left (cx -> 0).
+    # 9 seated far-right tracks with high confidence + 1 low-confidence doorway track at left.
+    inside_tracks = [
+        PersonTrack(track_id=i, bbox=(600 + i * 50, 300, 680 + i * 50, 500), confidence=0.95)
+        for i in range(1, 10)
+    ]
+    inside_tracks.append(PersonTrack(track_id=99, bbox=(10, 200, 90, 520), confidence=0.40))
+    people_in, mask_in, count_in = stream._pack_people(
+        slot_id="A",
+        timestamp_ms=100.0,
+        person_tracks=inside_tracks,
+        frame_size=(1280, 720),
+        tracker_lifecycle=None,
+    )
+    assert count_in == MAX_PEOPLE
+    assert int(mask_in.sum()) == MAX_PEOPLE
+    # Slot 0 must be the doorway track (cx ~ 50/1280 = 0.039), not dropped by -confidence.
+    assert float(people_in[0, 0]) < 0.10
+
+    # Outside camera ("B"): doorway is on the right (cx -> 1).
+    outside_tracks = [
+        PersonTrack(track_id=i, bbox=(40 + i * 50, 300, 120 + i * 50, 500), confidence=0.95)
+        for i in range(1, 10)
+    ]
+    outside_tracks.append(PersonTrack(track_id=199, bbox=(1180, 200, 1270, 520), confidence=0.40))
+    people_out, mask_out, count_out = stream._pack_people(
+        slot_id="B",
+        timestamp_ms=100.0,
+        person_tracks=outside_tracks,
+        frame_size=(1280, 720),
+        tracker_lifecycle=None,
+    )
+    assert count_out == MAX_PEOPLE
+    assert int(mask_out.sum()) == MAX_PEOPLE
+    # Slot 0 must be the right-edge doorway track (cx ~ 1225/1280 = 0.957).
+    assert float(people_out[0, 0]) > 0.90

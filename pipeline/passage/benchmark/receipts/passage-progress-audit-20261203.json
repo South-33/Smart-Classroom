@@ -1,0 +1,161 @@
+{
+  "kind": "passage_progress_audit",
+  "date": "2026-12-03",
+  "head": "70b384db9ed03cf185af6b6254ed4ddb57d511a0",
+  "scope": "Read-only audit of saved benchmark evidence and current code; no model training, new candidate real scoring, runtime edits, deployment or Jetson access.",
+  "verdict": "Meaningful measured progress over P065 on consumed reviewed-real diagnostic scopes; independent promotion and latest-device claims remain unqualified.",
+  "scoreboard": {
+    "reports": {
+      "original_p065": {
+        "tp": 232,
+        "fp": 24,
+        "fn": 35,
+        "unlabelled_emitted_events": 69
+      },
+      "original_champion": {
+        "tp": 244,
+        "fp": 11,
+        "fn": 23,
+        "unlabelled_emitted_events": 58
+      },
+      "original_predecessor": {
+        "tp": 242,
+        "fp": 11,
+        "fn": 25,
+        "unlabelled_emitted_events": 58
+      },
+      "fresh_p065": {
+        "tp": 165,
+        "fp": 38,
+        "fn": 30,
+        "unlabelled_emitted_events": 14
+      },
+      "fresh_champion": {
+        "tp": 181,
+        "fp": 11,
+        "fn": 14,
+        "unlabelled_emitted_events": 6
+      }
+    },
+    "total_evaluated_sessions": 642,
+    "total_aggregate_sessions": 609,
+    "total_diagnostic_only_sessions": 33,
+    "total_aggregate_truths": 462,
+    "champion": {
+      "tp": 425,
+      "fp": 22,
+      "fn": 37,
+      "unlabelled_emitted_events": 64
+    },
+    "p065_same_review_scope": {
+      "tp": 397,
+      "fp": 62,
+      "fn": 65
+    },
+    "delta_vs_p065": {
+      "tp": 28,
+      "fp": -40,
+      "fn": -28
+    },
+    "latest_original_recoveries": [
+      {
+        "session": "20260923_085835_7d36618b",
+        "truth": "exit-00229067-00230867"
+      },
+      {
+        "session": "20260923_092235_e297fbb6",
+        "truth": "entry-00025400-00027200"
+      }
+    ],
+    "latest_original_lost_truths": [],
+    "limits": "642 sessions replayed; only 609 aggregate. Precision is conditional on reviewed event coverage; 64 unlabelled emitted events are not silently treated as correct or false. Aggregate arithmetic and current truth hashes verified. Original P065 and champion manifests differ in bytes but have identical session identities, label hashes and aggregation flags."
+  },
+  "findings": [
+    {
+      "priority": 1,
+      "owner": "pipeline/passage/dual_passage.py",
+      "issue": "SceneCrossing harvesting stops at rolling-history capacity",
+      "evidence": "SceneCrossing keeps deque(maxlen=256); fusion advances _sc_seen against len(history). Reproduced 300 source events, cursor stuck at256,44 not harvested. SC discrete-event contributions stop; TrackPair and neural-score corroboration can continue.",
+      "next": "Use the producer absolute event count and retained tail (or monotonic event IDs), with a regression test exceeding256 emissions and delayed harvesting. Short-clip scores do not establish continuous-run correctness."
+    },
+    {
+      "priority": 1,
+      "owner": "pipeline/passage/benchmark/installed_benchmark.py",
+      "issue": "Aggregate reports discard runtime and trace bindings",
+      "evidence": "evaluate_installed_scene_crossing returns bindings including runtime_source_sha256 and traces; suite aggregation keeps metrics but discards bindings. Same checkpoint hash occurs across changing source-level gates.",
+      "next": "Retain exact effective runtime and trace provenance and check source stability across the complete suite. Do not fabricate historical source hashes for existing reports."
+    },
+    {
+      "priority": 1,
+      "owner": "pipeline/passage/passage.md",
+      "issue": "Repeated diagnostic selection is described as fresh confirmation",
+      "evidence": "Both current saved suites use split=diagnostic. Candidate-hidden review flags describe label creation; commit history repeatedly compares real scores to retain/revert code and model recipes.",
+      "next": "Freeze one complete candidate and evaluate a new prediction-blind confirmation scope. No evidence of raw real examples entering neural fitting was found in the inspected trainers; that is not a complete historical fit census."
+    },
+    {
+      "priority": 2,
+      "owner": "pipeline/passage/output/tri_passage_v6/jetson_bench_crowded.json",
+      "issue": "Zero extra Jetson latency and general loaded-capacity claims exceed measurements",
+      "evidence": "Opt4 mean5.3731ms/p95 8.7491ms had maximum camera population2. Separate crowded bucket: mean9.1373ms/p95 41.2058ms, maximum camera population12; both use model SHA55ba..., current model SHA66d2.... Latest top8 source has not been device-benchmarked.",
+      "next": "Keep historical timings scoped to their exact payload/workload. Qualify the actual winner under sustained crowd load after Jetson returns; do not optimize or deploy during this audit."
+    },
+    {
+      "priority": 2,
+      "owner": "pipeline/passage/dual_passage.py",
+      "issue": "Live histories grow without a bound and dedup scans all past events",
+      "evidence": "DualPassage and TrackPair append events to lists; _sc_dedup_consumed is an unbounded set. _has_emitted_near and _claim_emitted_for_sc scan complete history.",
+      "next": "Separate recent dedup history from lifetime counters and bound retained event/state history without breaking producer-consumer cursors."
+    },
+    {
+      "priority": 2,
+      "owner": "pipeline/passage/training/calibrate_dual_passage.py",
+      "issue": "Replay calibration cache is reused by existence without input provenance",
+      "evidence": "dev_replay_cache.pt is loaded without validating source checkpoint hashes, dev dataset identity, or effective runtime version. TrackPair dataset cache similarly keys only scale/seed by default despite extraction/generator changes.",
+      "next": "Bind effective cache inputs before reuse; reject drift instead of trusting the directory or refreshing hashes. Reuse the existing source-binding owner."
+    },
+    {
+      "priority": 2,
+      "owner": "pipeline/passage/scene_crossing.py",
+      "issue": "Lost-token overflow proposal is unfinished",
+      "evidence": "Uncommitted active+lost proximity pool; existing101 tests pass but no new lost-overflow regression test was added. orig304_v6_prox_lost.json was absent while the matching bench process was running.",
+      "next": "Finish the exact running comparison without changing its bound source, then verify fresh diagnostic regressions and active/lost capacity cases before acceptance."
+    }
+  ],
+  "repository": {
+    "local_commits_ahead": 20,
+    "untracked_durable_label_files": 348,
+    "canonical_manifest_sessions": 652,
+    "latest_champion_commit": "70b384db",
+    "selected_production_config": "pipeline/passage/tri_passage_v6.pt",
+    "device_state": "Jetson reported offline by owner; installed revision and model were not verified. A config change or local main commit is not a deployment receipt."
+  },
+  "checks": {
+    "focused_tests": "101 passed (SceneCrossing and TrackPair)",
+    "original_provenance": "304 sessions / 274 aggregate; valid, zero errors/warnings",
+    "fresh_provenance": "338 sessions / 335 aggregate; valid, zero errors/warnings",
+    "promotion": "Current combined diagnostic95.08% reviewed-coverage precision /91.99% recall does not meet99%/95%; fresh scope has195 aggregate truths before independent-confirmation limits. Recording dates alone do not confirm attendance.",
+    "visual_review": "Existing metadata/provenance audited; all642 videos were not independently re-reviewed in this pass."
+  },
+  "bindings": {
+    "pipeline/passage/output/baseline_p065_check.json": "7e56c904a13ad3667b0c72fefe82a1aa12bbff8b3e23d021d3f4d60b694aa0d2",
+    "pipeline/passage/output/orig304_v6_prox.json": "d53683ca369f8009ac7d3cfae15216e15dcb9f5bcde2c1cafdfee8881ec7cf00",
+    "pipeline/passage/output/orig304_v6_farzone.json": "4d6e2f2ee0899472a3a35e79e8f5ef0329512ef6871f90f77e875fe2d8e9ca70",
+    "pipeline/passage/output/fresh_all_p065.json": "86bd1fddb1a22f2794f7b511c1b243a4e4880d3bfe3007caa31afd81ccbdd5c4",
+    "pipeline/passage/output/fresh_all_v6_prox.json": "a827b5253cba1b6cfaf92c1a180d076935ef0036864f49230d532fe09cf6ade2",
+    "pipeline/passage/output/tri_passage_v6/jetson_bench_opt4.json": "4e8ac63c40bf34e8024880ca644a25cecd27c085462631095e90a42150e03ba0",
+    "pipeline/passage/output/tri_passage_v6/jetson_bench_crowded.json": "896aa5e1af6c2c3ef4b9111bb7376948c52b98a7e0275627a790a1a43d450745",
+    "pipeline/passage/dual_passage.py": "fa9874f1124c08f930b830eb60d0cce21c8240c2c9451fe9cd3a453b285e3b6f",
+    "pipeline/passage/scene_crossing.py": "7b3d149532eb1609c1f3b23e680fe7d5d0fcaf1901939ea989773711026b4199",
+    "pipeline/passage/track_pair.py": "7cccea7b0ebd606384cbc7547c9ce3624683e5a305fa281ab237b110a6124026",
+    "pipeline/passage/benchmark/installed_benchmark.py": "951516c9f678f6c5aeeb74569172e7242c6b5d13cfcba0a16f28bed5b47483be",
+    "pipeline/passage/benchmark/installed_evaluation.py": "8a2e7934ea3efe5e57d3f6a4bf70674e8c0246844dc2ace46a458381f50de567",
+    "pipeline/passage/training/calibrate_dual_passage.py": "a73bfdda8a0e6f265ba4657c1f62ed5b5e7e39ca4e3257f6a8d76159902da479",
+    "pipeline/passage/training/train_track_pair.py": "dbe1c10d75787479be71bb25dc7dca0fd1cb2971623055ce1856d4ac62a6ea9a",
+    "pipeline/passage/tri_passage_v6.pt": "66d2376a13e4747dafb311f3f2ef7b2132c60760920b4de981172e29d396d081",
+    "pipeline/passage/output/orig_304_manifest.json": "26e67f7281f5eaa195ee109f8a739bf5f7b78f290a10dcf3a39b70199477d6e7",
+    "pipeline/passage/output/fresh_all_manifest.json": "a89e58f7358e7b1b300b9ba4872b37be0c3d342dfc15bbb3f8f53d7a789af600",
+    "pipeline/passage/benchmark/output/progress-audit-20261203/fresh_all-provenance.json": "5c7abeb0c4cc01853c9591c68d189b02ef6077b1385d421d2fba0c0f04aa159b",
+    "pipeline/passage/benchmark/output/progress-audit-20261203/orig_304-provenance.json": "1886f27681fa0f7f9aa7d2fcc4077487e1f7a6ba7da46589d0281455920609ca",
+    "pipeline/passage/benchmark/output/progress-audit-20261203/rolling-history.json": "2502a17759b2e5ede394c8f06e006479cf1005e9fe26e65d2efa9c2eb94edf59"
+  }
+}

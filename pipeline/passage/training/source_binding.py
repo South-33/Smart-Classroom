@@ -126,3 +126,15 @@ def require_stable_source_binding(
             "discarding the mixed-source result and requiring a clean rerun"
             + (": " + "; ".join(details) if details else "")
         )
+
+
+def synthetic_cache_binding(parameters: Mapping, inputs: Mapping[str, Path | None] | None = None) -> dict:
+    """Bind synthetic cache contents to their recipe, files and effective source."""
+    return dict(parameters=dict(parameters), inputs=artifact_bindings(**(inputs or {})),
+                sources=source_bindings(scored_runtime_only=True))
+
+
+def require_cache_binding(cached: Mapping, expected: Mapping) -> None:
+    """Preserve legacy evidence; require a new cache for changed or unbound inputs."""
+    if not isinstance(cached, Mapping) or cached.get("binding") != expected:
+        raise ValueError("Synthetic cache inputs changed or are unbound; use a new cache/output path")

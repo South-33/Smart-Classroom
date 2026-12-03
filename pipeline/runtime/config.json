@@ -220,7 +220,7 @@
   },
   "passage": {
     "enabled": true,
-    "model_path": "../passage/scene_crossing_p065_frozen_direction_heads.pt"
+    "model_path": "../passage/tri_passage_v6.pt"
   },
   "resources": {
     "memory_warning_mib": 1024,
