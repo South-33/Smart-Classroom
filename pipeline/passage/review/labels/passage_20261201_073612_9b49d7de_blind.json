@@ -1,0 +1,81 @@
+{
+  "events": [
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-6aafbfb62cc64bfd.mp4",
+          "recorded_end_at": "2026-12-01T07:36:17.026+07:00",
+          "recorded_start_at": "2026-12-01T07:36:08.128+07:00",
+          "source_end_frame": 133,
+          "source_start_frame": 5
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 8.933333,
+      "event_id": "entry-00000333-00008933",
+      "start_seconds": 0.333333
+    },
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-6aafbfb62cc64bfd.mp4",
+          "recorded_end_at": "2026-12-01T07:36:16.026+07:00",
+          "recorded_start_at": "2026-12-01T07:36:08.861+07:00",
+          "source_end_frame": 121,
+          "source_start_frame": 16
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 8.133333,
+      "event_id": "entry-00001067-00008133",
+      "start_seconds": 1.066667
+    },
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-6aafbfb62cc64bfd.mp4",
+          "recorded_end_at": "2026-12-01T07:36:17.026+07:00",
+          "recorded_start_at": "2026-12-01T07:36:14.393+07:00",
+          "source_end_frame": 133,
+          "source_start_frame": 99
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 8.933333,
+      "event_id": "entry-00006600-00008933",
+      "start_seconds": 6.6
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/pipeline/passage/review/data/reviews/20261201_073612_9b49d7de/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261201_073612_9b49d7de",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 136,
+      "sha256": "5daa6f03b967f0f53700490675c88f6fbd8f1d1b660ce136807b29d82907c215"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 136,
+      "sha256": "b4a5ae24841889e5159f3fef7d0b0ac97e47902a2ec970dda6c645e326b81191"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

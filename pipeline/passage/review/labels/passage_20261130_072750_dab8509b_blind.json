@@ -1,0 +1,65 @@
+{
+  "events": [
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-27ef514d531c2074.mp4",
+          "recorded_end_at": "2026-11-30T07:27:50.398+07:00",
+          "recorded_start_at": "2026-11-30T07:27:45.399+07:00",
+          "source_end_frame": 80,
+          "source_start_frame": 5
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 5.4,
+      "event_id": "entry-00000333-00005400",
+      "start_seconds": 0.333333
+    },
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-27ef514d531c2074.mp4",
+          "recorded_end_at": "2026-11-30T07:27:58.539+07:00",
+          "recorded_start_at": "2026-11-30T07:27:53.932+07:00",
+          "source_end_frame": 200,
+          "source_start_frame": 133
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 13.4,
+      "event_id": "entry-00008867-00013400",
+      "start_seconds": 8.866667
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/pipeline/passage/review/data/reviews/20261130_072750_dab8509b/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261130_072750_dab8509b",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 203,
+      "sha256": "f1c2ad6dc4a369fab45def06082b99aa1a89462caaaa4e82a855d99a24f5d554"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 203,
+      "sha256": "32111c434993a7de86574bd1b92d0c9e41cf1f69258927e6d65167908714e57c"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

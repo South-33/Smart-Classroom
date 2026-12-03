@@ -1,0 +1,125 @@
+{
+  "audit_capture": {
+    "manifest_declared": true,
+    "marker_present": true,
+    "source_cadence": {
+      "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+      "cameras": {
+        "A": {
+          "distinct_source_frames": 3214,
+          "max_source_gap_ms": 367.19699999998556,
+          "measured_fps": 15.315285019098702,
+          "repeated_samples": 0,
+          "trailing_source_gap_ms": 0.0,
+          "verified": true
+        },
+        "B": {
+          "distinct_source_frames": 3214,
+          "max_source_gap_ms": 297.8289999999979,
+          "measured_fps": 15.315285019098702,
+          "repeated_samples": 0,
+          "trailing_source_gap_ms": 0.0,
+          "verified": true
+        }
+      },
+      "elapsed_seconds": 209.790415,
+      "verified": true
+    },
+    "timing_index_sha256": "db140b485c197478844e893aff0aae2a3db68a02b942a9a7b32be6a814ce9ea1"
+  },
+  "events": [
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-051c100170c37693.mp4",
+          "recorded_end_at": "2026-12-01T08:54:05.718+07:00",
+          "recorded_start_at": "2026-12-01T08:53:58.899+07:00",
+          "source_end_frame": 1127,
+          "source_start_frame": 1025
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 75.2,
+      "event_id": "entry-00068333-00075200",
+      "start_seconds": 68.333333
+    },
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-051c100170c37693.mp4",
+          "recorded_end_at": "2026-12-01T08:54:29.313+07:00",
+          "recorded_start_at": "2026-12-01T08:54:21.848+07:00",
+          "source_end_frame": 1481,
+          "source_start_frame": 1369
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 98.8,
+      "event_id": "entry-00091267-00098800",
+      "start_seconds": 91.266667
+    },
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-051c100170c37693.mp4",
+          "recorded_end_at": "2026-12-01T08:55:27.701+07:00",
+          "recorded_start_at": "2026-12-01T08:55:20.270+07:00",
+          "source_end_frame": 2357,
+          "source_start_frame": 2245
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 157.2,
+      "event_id": "entry-00149667-00157200",
+      "start_seconds": 149.666667
+    },
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-051c100170c37693.mp4",
+          "recorded_end_at": "2026-12-01T08:56:24.808+07:00",
+          "recorded_start_at": "2026-12-01T08:56:18.392+07:00",
+          "source_end_frame": 3210,
+          "source_start_frame": 3117
+        }
+      },
+      "direction": "entry",
+      "end_seconds": 214.066667,
+      "event_id": "entry-00207800-00214067",
+      "start_seconds": 207.8
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/pipeline/passage/review/data/reviews/20261201_085255_608edfcd/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261201_085255_608edfcd",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 3214,
+      "sha256": "21ae9a5f58c76ccbde485155359705b152efc08791ebc5522e26cbad68116e6f"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 3214,
+      "sha256": "709424ec228bf1351b98c1a5a41073c9d1ba0c882de0a8464d96fee6f25d3c31"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
