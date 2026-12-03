@@ -1000,6 +1000,51 @@ it("names a persisted automatic profile from its exact lifecycle source snapshot
   });
 });
 
+it("filters automatic profiles by lock state, labels mature state, and deletes an automatic profile atomically", async () => {
+  const report = candidateReport();
+  report.lifecycle = {
+    candidate_id: "adaface-staged-provisional-v4",
+    full_profiles_loaded: 6,
+    half_profiles: 2,
+    locked_half_profiles: 1,
+    persisted: true,
+  };
+  report.lifecycle_profiles = [
+    {
+      ...report.profiles![0]!,
+      profile_id: "half:encounter-a",
+      display_name: "Unnamed encounter-a",
+      lifecycle_state: "locked",
+    },
+    {
+      ...report.profiles![0]!,
+      profile_id: "half:encounter-b",
+      encounter_id: "encounter-b",
+      encounter_ids: ["encounter-b"],
+      display_name: "Unnamed encounter-b",
+      lifecycle_state: "mature",
+    },
+  ];
+  vi.mocked(apiGet).mockResolvedValue(report);
+  vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({ ok: true });
+  const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    await act(async () => root.render(<CandidateProfilesPage active />));
+    expect(host.textContent).toContain("Locked half identity");
+    expect(host.textContent).toContain("Mature half identity");
+    const lockedBtn = [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Locked (1)");
+    await act(async () => lockedBtn?.click());
+    expect(host.querySelectorAll(".candidate-profile-card")).toHaveLength(1);
+    expect(host.textContent).not.toContain("Mature half identity");
+    await act(async () => host.querySelector<HTMLButtonElement>(".candidate-profile-card")?.click());
+    const deleteBtn = [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Delete profile");
+    await act(async () => deleteBtn?.click());
+    expect(setFaceGalleryReviewAction).toHaveBeenCalledWith("delete", "encounter-a", undefined, ["encounter-a", "encounter-b"]);
+  } finally {
+    confirmSpy.mockRestore();
+  }
+});
+
 it("names only explicitly included encounters and the displayed source faces", async () => {
   vi.mocked(apiGet).mockResolvedValue(candidateReport());
   vi.mocked(sendControl).mockResolvedValue({ ok: true });
