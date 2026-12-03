@@ -12,9 +12,6 @@ from typing import Any, Mapping, Sequence
 TIMING_INDEX_VERSION = 1
 TIMING_INDEX_FILENAME = "timing.jsonl"
 WALL_CLOCK_STEP_THRESHOLD_MS = 250.0
-# A long camera dropout can hide an entire doorway crossing even when the
-# whole-file mean source rate stays above 10 FPS. Freeze this continuity floor
-# before the prospective independently scheduled school footage is collected.
 MAX_AUDIT_SOURCE_GAP_MS = 500.0
 
 
@@ -68,9 +65,6 @@ def measured_source_cadence(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]
             distinct.append((offset, key))
             last_unique_index = sample_index
         gaps = [b[0] - a[0] for a, b in zip(distinct, distinct[1:])]
-        # A frozen final source frame has no following distinct source timestamp
-        # to expose its stall. Compare the final unique sample to the recorder
-        # clock as well, so a long stale tail cannot qualify by whole-file FPS.
         trailing_gap_ms = float(recorded[-1]) - float(recorded[last_unique_index]) if valid else None
         result["cameras"][side] = {
             # Preserve full precision across the 10 FPS qualification boundary.
@@ -299,9 +293,6 @@ def build_timing_summary(
     for current in local_times[1:]:
         delta = current - previous
         if delta < 0.0:
-            # Monotonic source time should never run backward inside one boot.
-            # Preserve encoded order but split coverage rather than fabricating
-            # a continuous wall timeline.
             intervals.append((current_start, current_end))
             gap_start = current_end
             next_start = max(gap_start, current)

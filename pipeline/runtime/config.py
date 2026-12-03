@@ -94,9 +94,6 @@ class AdaptiveExposureConfig:
     shutter_control_name: str | None = "exposure_time_absolute"
     min_shutter_exposure: int | None = None
     target_shutter_exposure: int | None = None
-    # Optional middle shutter bound for dual-control cameras. When set, the
-    # controller spends this extra motion-tolerated shutter range before
-    # touching gain; the range above it stays reserved until gain is exhausted.
     extended_shutter_exposure: int | None = None
     max_shutter_exposure: int | None = None
     immediate_subject_shutter_restore: bool = True
@@ -146,9 +143,6 @@ class AdaptiveExposureConfig:
     ignore_scene_clipping: bool = False
     post_write_settle_seconds: float = 0.35
     face_meter_inset_ratio: float = 0.20
-    # Normalized [x1, y1, x2, y2] region used by the fixed inside camera.
-    # It intentionally covers the useful lower room rather than the bright
-    # windows/doorway in the upper background.
     room_meter_region: tuple[float, float, float, float] = (0.05, 0.55, 0.90, 0.95)
     head_width_ratio: float = 0.62
     head_height_ratio: float = 0.38

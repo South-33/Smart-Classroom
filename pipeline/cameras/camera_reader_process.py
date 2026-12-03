@@ -33,8 +33,6 @@ from pipeline.cameras.frame_lease import FrameLease
 logger = logging.getLogger(__name__)
 
 _FRAME_SLOT_COUNT = 5
-# One frame may still be in downstream work while the next prepared frame is
-# borrowed. More depth only queues extra CPU preparation behind the live pair.
 _MAX_ACTIVE_LEASES = 2
 _NO_SLOT = -1
 _READ_FAILURES_BEFORE_RECONNECT = 3
@@ -170,7 +168,6 @@ def _read_capture_frame(capture: Any, destination: np.ndarray | None) -> tuple[b
     try:
         return capture.read(image=destination)
     except (TypeError, cv2.error):
-        # Older capture interfaces can reject the optional output argument.
         return capture.read()
 
 
@@ -417,8 +414,6 @@ def _camera_reader_child(
         reconnect_attempts = 0
         while not stop_event.is_set():
             _drain_control_commands(camera_index, command_queue, response_queue)
-            # Reserve an unpublished, unleased slot before blocking on the
-            # next camera frame. Protected parent slots are never overwritten.
             with metadata_lock:
                 write_slot = _next_write_slot(
                     int(published_slot.value), int(protected_slots_mask.value),
@@ -531,8 +526,6 @@ def _camera_reader_child(
             else:
                 failures = 0
                 if direct_read:
-                    # The active profile has no flips; normalization is an
-                    # identity transform. Keep the original pixel buffer.
                     frame = raw_frame
                     normalize_ms = 0.0
                 else:
@@ -541,14 +534,8 @@ def _camera_reader_child(
                     normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
 
             if write_slot is None:
-                # Capture must never wait for a consumer. A slow inference or
-                # preview consumer already implies latest-frame dropping, so
-                # dropping this unpublished ring write preserves freshness and
-                # keeps the camera process alive under backpressure.
+                # Never block capture on slow consumers; drop unpublished ring write to stay fresh.
                 ring_no_free_slots += 1
-                # Sequence IDs count captured frames, not only publications.
-                # The next published frame now exposes this loss to the
-                # parent's independent sequence-gap accounting as well.
                 next_seq += 1
                 freshness_metrics = freshness_meter.update(frame, captured_at)
                 if freshness_metrics is not None:
@@ -728,17 +715,11 @@ class CameraReaderProcess:
 
     def _borrow_latest(self, last_seq: int) -> tuple[FrameLease | None, int, float]:
         with self._lease_condition:
-            # A few independent pins let the next frame prepare while the
-            # engine/preview still uses the previous one. Reserve one free
-            # writer slot; never turn slow consumers into an unbounded queue.
             if self._stopped or self._active_leases >= _MAX_ACTIVE_LEASES:
                 return None, last_seq, 0.0
             frame, sequence, captured_at, slot = self._reserve_latest(last_seq)
             if frame is None or slot is None:
                 return None, last_seq, 0.0
-            # Consumers receive a borrowed read-only view. A fresh subview is
-            # created on each borrow, so this does not change the writer's
-            # child-owned ndarray flags.
             frame.flags.writeable = False
             self._active_leases += 1
         lease = FrameLease(frame, lambda: self._release_reserved_slot(slot))
@@ -800,9 +781,6 @@ class CameraReaderProcess:
             if remaining <= 0.0:
                 return None, last_seq, 0.0
 
-            # Only wait for a released lease if the bounded pin limit was
-            # reached. Otherwise sleep for a new camera frame, not for work
-            # on the previous frame to finish.
             with self._lease_condition:
                 if self._active_leases >= _MAX_ACTIVE_LEASES:
                     self._lease_condition.wait(timeout=remaining)
@@ -915,10 +893,7 @@ class CameraReaderProcess:
                     self._region = None
                     self._slots = None
                 else:
-                    # Unmapping a borrowed NumPy view can invalidate memory in
-                    # another thread. Remove the shared-memory name so the OS
-                    # can reclaim it later, but keep this reader and mapping
-                    # alive for the outstanding lease's lifetime.
+                    # Unlink shared-memory name but keep mapping alive while borrowed NumPy views remain leased.
                     logger.error(
                         "Camera %d shutdown timed out with %d frame lease(s) still held; "
                         "leaving the mapping open for safe deferred cleanup",

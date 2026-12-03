@@ -232,11 +232,6 @@ def lifecycle_windows(
             counters["censored_start"] += 1
         else:
             start_cutoff_ms = float(first["timestamp_ms"]) + start_observe_seconds * 1_000.0
-            # A start decision is not available until the configured observation
-            # horizon has actually elapsed. Use the first real observation at or
-            # after that horizon, rather than back-dating the decision to the last
-            # earlier observation. Short-lived fragments therefore do not create
-            # premature start decisions.
             decision_rows = [
                 row for row in rows
                 if float(row["timestamp_ms"]) >= start_cutoff_ms - 1e-9
@@ -425,9 +420,6 @@ def recorded_runtime_tape(
             previous = previous_tracker_state.get(slot_id)
             if run_id and live_ids is not None:
                 if previous is None or previous[0] != run_id:
-                    # The first sampled state of an engine run cannot prove when
-                    # already-live tracks were born. A process change also ends
-                    # the old local-ID namespace without implying retirement.
                     lifecycle_censored_births.update(
                         (slot_id, int(track_id)) for track_id in live_ids
                     )

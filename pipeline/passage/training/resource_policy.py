@@ -71,10 +71,6 @@ def recommended_dataset_workers() -> int:
         memory_bound = 2
     else:
         memory_gib = total_memory / float(1 << 30)
-        # Windows exposes the installed 16 GB machine as about 15.2 GiB. Seven
-        # GiB of physical RAM per worker is conservative enough to leave room
-        # for the parent, CUDA driver, browser, and cached examples while still
-        # selecting the empirically fastest two-worker profile on that host.
         memory_bound = max(1, int(memory_gib // 7.0))
     return max(1, min(4, cpu_bound, memory_bound))
 
@@ -205,11 +201,7 @@ def _pid_is_alive(pid: int) -> bool:
     if pid <= 0:
         return False
     if os.name == "nt":
-        # `os.kill(pid, 0)` is a Unix liveness idiom.  CPython's Windows
-        # implementation can leave the caller with a non-zero process exit
-        # status even though signal zero did not terminate it, which made a
-        # successful pytest process look failed after probing its own lock.
-        # Query the process handle without sending any signal instead.
+        # Avoid os.kill(pid, 0) on Windows; it can corrupt caller exit status.
         process_query_limited_information = 0x1000
         still_active = 259
         kernel32 = ctypes.windll.kernel32

@@ -154,7 +154,6 @@ def test_identity_can_be_student_and_admin_at_the_same_time(tmp_path) -> None:
 
     assert store.set_roles("alice", ["admin", "staff", "student"]) is True
     assert store.identity_states()[0]["roles"] == ["student", "staff", "admin"]
-    # Keep the legacy scalar for older clients while roles[] is the source of truth.
     assert store.identity_states()[0]["role"] == "student"
 
     path = tmp_path / "identities.json"

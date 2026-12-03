@@ -60,10 +60,6 @@ class AutomaticRecordingPolicy:
     validation_audit_require_passage_input_usable: bool = False
     validation_audit_output_width: int = 0
     validation_audit_output_height: int = 0
-    # Optional predeclared local-time sampling scope. ISO weekdays are 1=Mon
-    # through 7=Sun. Empty weekdays means every day; empty windows means all
-    # day. A fixed UTC offset is intentional for this installed-camera site so
-    # the acquisition claim does not depend on host timezone configuration.
     validation_audit_local_utc_offset_minutes: int = 0
     validation_audit_weekdays: tuple[int, ...] = ()
     validation_audit_local_windows: tuple[str, ...] = ()
@@ -73,10 +69,6 @@ class AutomaticRecordingPolicy:
     temperature_degrade_c: float = 65.0
     temperature_suspend_c: float = 70.0
     recording_reserve_bytes: int = 24 * GIB
-    # Prefer a simple DVR contract: keep every recording segment in this
-    # recent window, regardless of background/context/event mode, unless the
-    # hard disk reserve itself is threatened. Older footage falls back to the
-    # semantic evidence priorities in RecordingRetention.
     continuous_review_seconds: float = 48 * 60 * 60
     # Working room above the floor. Cleanup starts halfway into this allowance
     # and refills it; zero preserves floor-only cleanup for explicit policies.

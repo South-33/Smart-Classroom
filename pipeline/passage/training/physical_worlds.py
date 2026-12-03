@@ -99,8 +99,6 @@ class Scene:
     floor_min_y: float = -4.0
     floor_max_y: float = 7.0
     furniture: tuple[Furniture, ...] = ()
-    # Explicit solids replace the historical implicit partition when supplied.
-    # Headers above people affect sight, but do not block the floor underneath.
     obstacles: tuple[StaticObstacle, ...] = ()
     camera_origins: tuple[tuple[Role, tuple[float, float, float]], ...] = ()
     floor_outline: tuple[tuple[float, float], ...] = ()
@@ -122,8 +120,6 @@ class Camera:
         forward = _normalize(self.forward)
         right = _cross(forward, (0.0, 0.0, 1.0))
         if _dot(right, right) <= 1e-12:
-            # A straight-down research view has no natural image roll. Choose
-            # a stable horizontal reference so the projection stays defined.
             right = _cross(forward, (0.0, 1.0, 0.0))
         return _normalize(right)
 
@@ -159,9 +155,6 @@ class Actor:
     height: float
     start_ms: float = 300.0
     end_ms: float = 4200.0
-    # Reconstruction trajectory controls are shared with the active worlds
-    # layer so crowded generators do not silently lose geometry when they use
-    # the historical Actor type. Historical scenarios ignore these defaults.
     near_offset_x_m: float = 0.55
     near_y_m: float = 0.36
     sweep_width_m: float = 0.28
@@ -350,9 +343,6 @@ def installed_research_cameras() -> dict[Role, Camera]:
         "inside": Camera(
             slot_id="A",
             role="inside",
-            # Approximate front of the angled lower lens barrel. The optical
-            # axis itself is directly recoverable from three collinear ring
-            # components in the checked-in STEP mesh.
             origin=(3.1537, 0.2211, 1.6160),
             forward=inside_forward,
             hfov_deg=88.0,
@@ -578,10 +568,6 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         heading = (0.0, 1.0)
     elif scenario in {"inside_edge_entry_left", "inside_edge_entry_right"}:
         y = -1.45 + 3.05 * s
-        # Keep the doorway crossing near actor.x, then fan out quickly inside.
-        # The turn starts just before the partition so Camera A can observe a
-        # near-field body that moves laterally and changes scale during its
-        # bounded start window, as installed replay demonstrates can happen.
         turn = _smoothstep((progress - 0.40) / 0.50)
         target_x = -2.30 if scenario == "inside_edge_entry_left" else 3.20
         x = actor.x + (target_x - actor.x) * turn
@@ -591,11 +577,6 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         x = actor.x - 0.05 * math.sin(progress * math.pi)
         heading = (0.0, -1.0)
     elif scenario in {"near_jamb_entry", "near_jamb_exit"}:
-        # Ordinary smoothstep motion is fastest at the partition. Installed
-        # camera-B traces show the opposite practical observation regime: a
-        # crossing person remains close to the camera/doorway for a meaningful
-        # part of the transfer. A quadratic half-trajectory preserves a single
-        # monotonic crossing while slowing only the near-partition segment.
         if progress <= 0.5:
             normalized = 1.0 - 2.0 * progress
             entry_y = -1.45 * normalized * normalized
@@ -619,25 +600,15 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         y = 0.90
         heading = (1.0, 0.0)
     elif scenario == "inside_retreat":
-        # Mirror of hall_retreat: approach the doorway from inside, then turn
-        # back into the room without crossing. This is a hard false-exit negative.
         triangle = 1.0 - abs(2.0 * progress - 1.0)
         y = 1.40 - 1.15 * _smoothstep(triangle)
         x = actor.x
         heading = (0.0, -1.0 if progress < 0.5 else 1.0)
     elif scenario == "inside_edge_linger":
-        # Real-archive-inspired negative. A person can remain partially clipped
-        # near the inside camera edge and later disappear without crossing.
-        # Small motion prevents this from degenerating into a static-box test.
         x = actor.x + 0.035 * math.sin(progress * math.tau)
         y = 0.90 + 0.035 * math.sin(progress * math.tau * 1.7)
         heading = (1.0, 0.0)
     elif scenario == "inside_edge_wander":
-        # Same-side hard negative with the geometry that makes real tracker
-        # fragmentation dangerous: broad lateral sweeps, large scale changes,
-        # and repeated visits near the doorway/camera without crossing y=0.
-        # Two cycles give forced detector blackouts multiple distinct motion
-        # contexts instead of teaching a single stationary disappearance cue.
         phase = progress * math.tau * 2.0
         x = actor.x + 1.28 * math.sin(phase)
         y = 0.20 + 1.15 * (0.5 + 0.5 * math.cos(phase + 0.55))
@@ -645,12 +616,6 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         dy = -0.575 * math.sin(phase + 0.55)
         heading = (dx, dy)
     elif scenario == "inside_extreme_edge_wander":
-        # Same-side perspective stress. The normal wanderer stays near the
-        # doorway center and therefore under-covers the extreme clipped boxes
-        # seen when a person moves close to the inside camera and far across
-        # its lateral field. Traverse a wide, strictly-inside loop that visits
-        # both near-partition image edges and a deeper-room point without ever
-        # crossing y=0. ``actor.x`` is a small per-world lateral offset.
         waypoints = (
             (-2.75 + actor.x, 0.12),
             (2.95 + actor.x, 0.12),
@@ -669,15 +634,10 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         y = start_y + (end_y - start_y) * eased
         heading = (end_x - start_x, end_y - start_y)
     elif scenario == "outside_edge_linger":
-        # Independent outside-side person. Used with inside_edge_linger to
-        # exercise invented cross-camera handoffs when both sides contain people.
         x = actor.x + 0.045 * math.sin(progress * math.tau * 1.3)
         y = -0.90 + 0.045 * math.sin(progress * math.tau * 0.9)
         heading = (1.0, 0.0)
     elif scenario == "exit_return_entry":
-        # Same physical actor exits, spends time outside, then re-enters. This
-        # reconstructs the archive out-and-back failure class while allowing
-        # duration/position variation in the caller.
         if progress <= 0.42:
             leg = progress / 0.42
             y = 1.60 - 3.05 * _smoothstep(leg)
@@ -691,7 +651,6 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
             heading = (0.0, 1.0)
         x = actor.x + 0.05 * math.sin(progress * math.tau)
     else:
-        # Approach the doorway from the hall and retreat without crossing.
         triangle = 1.0 - abs(2.0 * progress - 1.0)
         y = -1.40 + 1.15 * _smoothstep(triangle)
         x = actor.x
@@ -739,7 +698,6 @@ def articulated_body_points(
     cx, cy, _ = (float(value) for value in center)
     points: list[tuple[float, float, float]] = []
 
-    # Torso volume. Four horizontal rings preserve body extent under clipping.
     for z_fraction, half_width, half_depth in (
         (0.52, 0.15, 0.11),
         (0.64, 0.17, 0.12),
@@ -757,7 +715,6 @@ def articulated_body_points(
                     )
                 )
 
-    # Head surface.
     head_center = (cx, cy, height * 0.92)
     head_radius = min(0.115, height * 0.067)
     points.extend(
@@ -942,15 +899,11 @@ def stressed_detection(
     )
     if state.rng.random() < dropout_probability:
         if profile.max_burst_frames > 1:
-            # Poorer observations are more likely to turn one miss into a
-            # two-frame hole. The cap stays explicit and small.
             burst_risk = max(visibility_risk, scale_risk, clipping_risk)
             if state.rng.random() < 0.20 + 0.55 * burst_risk:
                 state.burst_remaining = profile.max_burst_frames - 1
         return np.empty((0, 6), dtype=np.float32), True
 
-    # AR(1)-style image perturbation makes neighboring frames similar instead
-    # of adding independent frame noise. Fractions are relative to the frame.
     smoothing = 0.82
     state.dx_fraction = smoothing * state.dx_fraction + (1.0 - smoothing) * state.rng.gauss(
         0.0, profile.center_jitter_fraction

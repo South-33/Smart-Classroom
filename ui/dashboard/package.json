@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "pnpm run typecheck && vite build",
     "typecheck": "tsc --noEmit --pretty false && knip",
-    "test": "vitest run"
+    "test": "vitest run --no-isolate"
   },
   "dependencies": {
     "react": "^19.3.1",

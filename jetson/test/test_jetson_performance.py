@@ -475,8 +475,6 @@ def test_oc3_recovers_in_steps_with_margin_and_slower_retries(monkeypatch, tmp_p
     )
     assert lease.acquire()
     calls.clear()
-    # First event reduces clocks. Near-limit power postpones recovery. Further
-    # events reduce another step and extend the next quiet period to 120 seconds.
     samples = iter([
         (0, 1, 10, 816), (29, 1, 10, 816), (30, 1, 24, 816),
         (59, 1, 10, 816), (60, 1, 10, None),

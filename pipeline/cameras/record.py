@@ -47,15 +47,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-# ── Defaults ──────────────────────────────────────────────────────────────────
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Camera device indices on the Jetson
 CAM_A_INDEX = 0   # ELP 16MP USB (MJPEG, inside)
 CAM_B_INDEX = 2   # Arducam B0497 (YUYV, outside)
 
-# Dataset-capture baselines. Adaptive exposure is intentionally inactive so the
-# operator can sweep controls without production policy correcting them.
 CAM_A_DEFAULTS = {
     "auto_exposure":          1,    # 1 = manual mode
     "exposure_time_absolute": 150,
@@ -72,7 +68,6 @@ CAM_B_DEFAULTS = {
     "power_line_frequency":   1,
 }
 
-# UVC control ranges for sliders
 CAM_A_RANGES = {
     "exposure_time_absolute": (1, 5000, 1),
     "gain":                   (0, 100, 1),
@@ -88,8 +83,6 @@ TARGET_FPS = 30.0
 PREVIEW_W = 640
 PREVIEW_H = 360
 QUEUE_MAX = 3   # bounded; captures run ahead of display at most this many frames
-# A decoded 1080p BGR frame is about 6 MiB. Twelve slots per camera absorb short
-# encoder stalls while keeping the recorder below roughly 150 MiB of queue memory.
 RECORD_QUEUE_MAX = 12
 
 OUTPUT_DIR = REPO_ROOT / "pipeline" / "cameras" / "data" / "dataset_recordings"
@@ -102,7 +95,6 @@ class CapturedFrame:
     frame: np.ndarray
 
 
-# ── v4l2-ctl helpers ──────────────────────────────────────────────────────────
 
 def v4l2_set(device_index: int, controls: dict[str, int]) -> str | None:
     """Apply a dict of UVC controls via v4l2-ctl. Returns error string or None."""
@@ -119,7 +111,6 @@ def v4l2_set(device_index: int, controls: dict[str, int]) -> str | None:
         return str(exc)
 
 
-# ── Capture thread ────────────────────────────────────────────────────────────
 
 class CaptureThread(threading.Thread):
     def __init__(self, index: int, label: str) -> None:
@@ -145,7 +136,6 @@ class CaptureThread(threading.Thread):
             rq = self._rec_queue
             self._rec_queue = None
         if rq is not None:
-            # A full recording queue must never freeze the GUI while the writer drains it.
             threading.Thread(target=rq.put, args=(None,), daemon=True).start()
 
     def stop(self) -> None:
@@ -180,7 +170,6 @@ class CaptureThread(threading.Thread):
                 ts_window = [t for t in ts_window if now - t <= 2.0]
                 self.fps_actual = len(ts_window) / 2.0
 
-                # Preview is best-effort, so drop when the display queue is full.
                 try:
                     self.frame_queue.put_nowait(captured)
                 except queue.Full:
@@ -190,7 +179,6 @@ class CaptureThread(threading.Thread):
                     except queue.Empty:
                         pass
 
-                # Recording never blocks physical capture. Overflow is recorded in metadata.
                 with self._rec_lock:
                     rq = self._rec_queue
                 if rq is not None:
@@ -202,7 +190,6 @@ class CaptureThread(threading.Thread):
             cap.release()
 
 
-# ── Writer thread ─────────────────────────────────────────────────────────────
 
 class WriterThread(threading.Thread):
     def __init__(
@@ -310,7 +297,6 @@ class WriterThread(threading.Thread):
         self.browser_path = destination
 
 
-# ── Camera control widget ─────────────────────────────────────────────────────
 
 class CameraControlBox(QGroupBox):
     def __init__(self, label: str, device_index: int, ranges: dict[str, tuple[int, int, int]]) -> None:
@@ -398,7 +384,6 @@ class CameraControlBox(QGroupBox):
                 slider.blockSignals(False)
 
 
-# ── Main window ───────────────────────────────────────────────────────────────
 
 class RecorderWindow(QWidget):
     writers_finished = Signal()
@@ -413,7 +398,6 @@ class RecorderWindow(QWidget):
         self.resize(1400, 820)
         self._apply_stylesheet()
 
-        # Camera state
         self.cap_a = CaptureThread(self.cam_a_index, "A")
         self.cap_b = CaptureThread(self.cam_b_index, "B")
         self.recording = False
@@ -485,7 +469,6 @@ class RecorderWindow(QWidget):
         root.setContentsMargins(14, 14, 14, 14)
         root.setSpacing(12)
 
-        # ── Left: previews ────────────────────────────────────────────────────
         left = QVBoxLayout()
         left.setSpacing(10)
 
@@ -498,7 +481,6 @@ class RecorderWindow(QWidget):
         )
         left.addWidget(title)
 
-        # Previews side-by-side
         preview_row = QHBoxLayout()
         preview_row.setSpacing(8)
 
@@ -526,7 +508,6 @@ class RecorderWindow(QWidget):
 
         left.addLayout(preview_row, 1)
 
-        # ── Recording controls ─────────────────────────────────────────────────
         rec_group = QGroupBox("Recording")
         rec_layout = QVBoxLayout(rec_group)
         rec_layout.setSpacing(8)
@@ -558,7 +539,6 @@ class RecorderWindow(QWidget):
 
         left.addWidget(rec_group)
 
-        # Sessions list
         sessions_group = QGroupBox("Recorded sessions")
         sessions_layout = QVBoxLayout(sessions_group)
         self.sessions_list = QListWidget()
@@ -571,7 +551,6 @@ class RecorderWindow(QWidget):
 
         root.addLayout(left, 3)
 
-        # ── Right: camera controls ─────────────────────────────────────────────
         right = QVBoxLayout()
         right.setSpacing(10)
 
@@ -656,7 +635,6 @@ class RecorderWindow(QWidget):
 
             rgb = cv2.cvtColor(frame.frame, cv2.COLOR_BGR2RGB)
             h, w = rgb.shape[:2]
-            # Scale to fit preview label
             ph = preview_lbl.height()
             pw = preview_lbl.width()
             scale = min(pw / w, ph / h)
@@ -728,7 +706,6 @@ class RecorderWindow(QWidget):
         self.rec_status.setText("Finalizing writers and browser MP4 copies…")
         self.rec_status.setStyleSheet("font-size: 11px; color: #ffb347;")
 
-        # Wait for writers in background thread so UI stays responsive
         def finalise():
             if self.writer_a:
                 self.writer_a.join(timeout=30)
@@ -914,7 +891,6 @@ class RecorderWindow(QWidget):
         event.accept()
 
 
-# ── Entry point ───────────────────────────────────────────────────────────────
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

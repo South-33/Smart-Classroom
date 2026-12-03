@@ -65,11 +65,7 @@ def prepare_detector_frame_for_shape(
         and frame.dtype == np.uint8
         and (target_height, target_width) == _QUALIFIED_1080P_DETECTOR_SHAPE
     ):
-        # For the installed 1920x1080 -> 640x360 content scale, OpenCV
-        # INTER_LINEAR maps every destination center to the exact integer
-        # source coordinate (3*x+1, 3*y+1). Sample those same pixels directly
-        # through OpenCV's optimized affine path. This preserves the canonical
-        # letterbox bytes while avoiding the generic bilinear resize work.
+        # Exact 3:1 INTER_LINEAR (1920x1080 -> 640x360) lands on integer centers (3*x+1, 3*y+1).
         prepared = np.empty((target_height, target_width, 3), dtype=np.uint8)
         prepared[:12].fill(114)
         prepared[372:].fill(114)
@@ -91,10 +87,6 @@ def prepare_detector_frame_for_shape(
     right = int(round(pad_width / 2.0 + 0.1))
     top = int(round(pad_height / 2.0 - 0.1))
     bottom = int(round(pad_height / 2.0 + 0.1))
-    # Build the final letterbox once and resize directly into its content ROI.
-    # The previous path allocated an intermediate resized frame and then copied
-    # the whole image again through copyMakeBorder. This produces byte-identical
-    # Ultralytics letterbox pixels with one less full-frame allocation/copy.
     prepared = np.empty(
         (target_height, target_width, frame.shape[2]),
         dtype=frame.dtype,

@@ -27,7 +27,7 @@ The [progress audit](benchmark/receipts/passage-progress-audit-20261203.json) se
   - **Promotion bar**: **99% precision / 95% recall** on fresh, prediction-blind real footage (>= 200 independently reviewed crossings, >= 102 hard-negative minutes, 3 confirmed attended school days) plus Jetson real-time performance.
 - **Scientific rules**:
   - Use only the installed cameras and hardware. Keep the installed Jetson production serving/recording unchanged during laptop research.
-  - Fit weights, architectures, and thresholds **strictly on synthetic data** on the laptop. Use real footage and labels for evaluation, failure diagnosis, and label-quality verification ? never to fit weights or tune thresholds.
+  - Fit weights, architectures, and thresholds **strictly on synthetic data** on the laptop. Use real footage and labels for evaluation, failure diagnosis, and label-quality verification -- never to fit weights or tune thresholds.
   - Report measured event-level accuracy separately from tooling, speed, or simulator progress.
 
 ## 2. Full Permission to Rethink Everything
@@ -37,12 +37,12 @@ You have **explicit, permanent permission** to rethink Passage from the bottom u
 - **Architecture & weights**: Redesign or replace any layer, parameter, temporal model, pooling mechanism, feature representation, loss function, decoder, or settlement logic (or edit/initialize weights directly). You are not bound to the current `v46`/`v60` TCN or its training loop.
 - **Research**: Read and apply relevant papers and modern sequence/set/tracking/spatiotemporal architectures whenever they offer better generalization with lower complexity.
 - **Data & capture**: Redesign the synthetic generator, import or author new 3D animations and scene layouts, adjust recording/capture FPS, and audit/improve real label quality.
-- **Diagnose the real bottleneck first**: Before running another large training sweep, ask *why* the model is failing to generalize ? is it data diversity, simulator-to-real distribution shift, missing features, architectural inductive bias, or loss design?
+- **Diagnose the real bottleneck first**: Before running another large training sweep, ask *why* the model is failing to generalize -- is it data diversity, simulator-to-real distribution shift, missing features, architectural inductive bias, or loss design?
 
 ### Operating Mindset: Be Proactive, Bold & Unafraid to Fail
 
-- **Act like the lead researcher, not a cautious assistant.** Do not wait for the user to ask *"what's the biggest blocker?"* or tell you what to try next. Proactively audit the stack, identify the highest-leverage bottleneck, design a decisive test, run it, and act on the result.
-- **Be free ? do not be scared of failing, trying bold ideas, or throwing away bad ones.** You have a local GPU; failing fast on a bold architectural or simulator bet is far better than playing it safe with tiny hyperparameter tweaks on a broken design.
+- **Act like the lead researcher, not a cautious assistant.** Do not wait for the user to ask *"what's the biggest blocker?* or tell you what to try next. Proactively audit the stack, identify the highest-leverage bottleneck, design a decisive test, run it, and act on the result.
+- **Be free -- do not be scared of failing, trying bold ideas, or throwing away bad ones.** You have a local GPU; failing fast on a bold architectural or simulator bet is far better than playing it safe with tiny hyperparameter tweaks on a broken design.
 - **Prioritize higher quality with lower complexity.** Delete dead code/experiments once a bet is settled, keep the codebase clean, and let real measured evidence (never sunk cost) drive every pivot.
 - **Only three hard guardrails**: (1) never fit weights or tune thresholds on real labels, (2) keep installed Jetson production serving/recording unchanged until a verified winner clears the gates, and (3) protect `pipeline/passage/review/` labels and observations. Everything else is fair game.
 
@@ -58,15 +58,15 @@ Individual candidate progression is recoverable from Git and saved owner outputs
 
 ## 4. Synthetic-to-Real Indistinguishability & Simulator Audit
 
-The model does **not** consume raw RGB pixels ? it consumes camera-projected **2D bounding boxes, pose keypoints, motion/velocity, and visibility/occlusion**.
+The model does **not** consume raw RGB pixels -- it consumes camera-projected **2D bounding boxes, pose keypoints, motion/velocity, and visibility/occlusion**.
 
-**North star**: Make synthetic observations **indistinguishable from real observations** on the signals the model consumes, so the model cannot tell real from synthetic ? then scale variation freely.
+**North star**: Make synthetic observations **indistinguishable from real observations** on the signals the model consumes, so the model cannot tell real from synthetic -- then scale variation freely.
 
 ### Target Simulator Properties
 - **3D map & camera variation**: Build from the 3D classroom and doorway hardware geometry; randomize camera position, yaw, pitch, FOV, and scale around the installed envelope.
 - **Rich human & scene diversity**: Vary person height, body scale, walking speed, and animations (walking, stopping, loitering, sitting at tables/desks, standing, turning, jumping, spinning, retreating, close groups, counterflow, and pass-bys). Add realistic room furniture (tables, chairs, obstacles).
-- **True camera-projected occlusion (no X-ray vision)**: Project 2D bounding boxes from each camera's actual viewpoint with real depth/obstacle/person occlusion. Only emit a detection when at least **~5?10%** of the person is visible in the camera frustum; model realistic detector noise, truncation, and track fragmentation.
-- **Dynamic / variable FPS**: Vary frame cadence dynamically (8?30 FPS, jitter, bursts, and dropped frames) rather than assuming a locked frame rate.
+- **True camera-projected occlusion (no X-ray vision)**: Project 2D bounding boxes from each camera's actual viewpoint with real depth/obstacle/person occlusion. Only emit a detection when at least **~5-10%** of the person is visible in the camera frustum; model realistic detector noise, truncation, and track fragmentation.
+- **Dynamic / variable FPS**: Vary frame cadence dynamically (8-30 FPS, jitter, bursts, and dropped frames) rather than assuming a locked frame rate.
 
 ### Current Simulator Audit (`pipeline/passage/training/`)
 - **Already implemented**:
@@ -75,11 +75,11 @@ The model does **not** consume raw RGB pixels ? it consumes camera-projected **2
   - Blender RGB + visible-instance-mask renderer: `rendered_observation_blender.py`, `rendered_observation.py`, `actor_masks.py`, using `assets/human-motion/` (`locomotion.glb`, `gestures.glb`).
 - **Known gaps to close**:
   - The Blender path currently uses `Walk_Loop` only and lacks tables/furniture, sitting/jumping/spinning animations, and variable FPS jitter.
-  - The procedural path needs a direct distribution audit against real camera observations (box aspect/scale distributions, partial-occlusion cutoff thresholds, detector jitter/dropouts, loitering/retreat kinematics, and 15?30 FPS timing) so synthetic inputs match real inputs tightly.
+  - The procedural path needs a direct distribution audit against real camera observations (box aspect/scale distributions, partial-occlusion cutoff thresholds, detector jitter/dropouts, loitering/retreat kinematics, and 15-30 FPS timing) so synthetic inputs match real inputs tightly.
 
 ## 5. Real Data, Visual Inspection & Labeling
 
-All real labels, heldout confirmation batches, and saved source-bound observations live under `pipeline/passage/review/` (protected ? never delete).
+All real labels, heldout confirmation batches, and saved source-bound observations live under `pipeline/passage/review/` (protected -- never delete).
 
 - **Diagnostic benchmark**: `pipeline/passage/review/labels/passage_current_real_benchmark.json` (267 truths / 245 sessions).
 - **Visual review & labeling**: Visually inspect clips to verify label quality and diagnose failure modes. Left is outside; right is inside. Label one traversal per person using source frame bounds (`F N`), or `no_crossing` / `defer` when appropriate.
@@ -107,26 +107,26 @@ All real labels, heldout confirmation batches, and saved source-bound observatio
 Summarized in `benchmark/receipts/physical-time-mixed-cadence-v17-to-v42-summary-20261129.json` so we do not repeat closed dead ends:
 
 1. **Physical-time causal taps (`v60`) work structurally**: Replacing frame-index dilations with millisecond-interpolated taps (`physical_time_linear_v1` in `scene_crossing.py`, tested in `test_physical_time_model.py`) fixed 8/15 FPS cadence dilation. Loading P065's exact weights zero-shot into `v60` gained `+10 TP` on 8 FPS dev and scored `22/0/6` (`+2 TP, 0 FP`, `7/8` counterflow) vs. P065 `20/0/8` on 16 unseen 15 FPS scenes.
-2. **Why the V17?V42 fine-tuning loop plateaued (now retired)**:
+2. **Why the V17-V42 fine-tuning loop plateaued (now retired)**:
    - Three unseen 15 FPS final tests missed the `+3 TP, <= P065 FP` gate (`V17: 20/0/6 vs 21/0/5`, `V21: 23/1/5 vs 21/0/7`, `V38: 20/2/8 vs 20/0/8`).
-   - Repeatedly selecting checkpoints and thresholds on small (32?40 scene) rendered dev sets caused adaptive dev overfitting (`84/1/28` dev ? `20/2/8` unseen).
-   - Pure focal fine-tuning of `P065(v60)` reached `100/126` dev TP (`proc_dev 141/14` vs. P065 `132/27`) with near-zero non-negative FP, but simultaneous **bilateral retreats** (one person retreating into the hall while another retreats into the room) spiked entry probability to `0.68?0.74`; heavy `peak_loss` / OHEM suppressed those retreats only by collapsing positive and counterflow recall.
+   - Repeatedly selecting checkpoints and thresholds on small (32-40 scene) rendered dev sets caused adaptive dev overfitting (`84/1/28` dev -> `20/2/8` unseen).
+   - Pure focal fine-tuning of `P065(v60)` reached `100/126` dev TP (`proc_dev 141/14` vs. P065 `132/27`) with near-zero non-negative FP, but simultaneous **bilateral retreats** (one person retreating into the hall while another retreats into the room) spiked entry probability to `0.68-0.74`; heavy `peak_loss` / OHEM suppressed those retreats only by collapsing positive and counterflow recall.
 3. **Closed dead ends**: 8-FPS frame-step evolution strategies, hard-freezing P065 spatial/temporal layers, heavy `co_occurring_upsample >= 3`, and setting `overflow_entry_th == primary_entry_th` (causes Lane-1 duplicate FPs on single-person retreats).
 
 ## 7. Codebase Map
 
-- `pipeline/passage/scene_crossing.py` ? Streaming causal model (`v46` P065 and `v60` physical-time), feature buffering, and `SceneCrossingRuntime`.
+- `pipeline/passage/scene_crossing.py` -- Streaming causal model (`v46` P065 and `v60` physical-time), feature buffering, and `SceneCrossingRuntime`.
 - `pipeline/passage/track_pair.py` â€” Track-centric continuous-time `TrackPairCrossingModel` (`track-pair-v1`, 86k params) and `TrackPairRuntime` (bipartite one-to-one matching, dispatched via `SceneCrossingRuntime`).
 - `pipeline/passage/doorway_flow.py` â€” Zero-cap (`MAX_SLOTS=24`) strictly causal 15 Hz `DoorwayFlowModel` and `O(1)` streaming `DoorwayFlowRuntime` (`doorway-flow-v1`).
 - `pipeline/passage/dual_passage.py` â€” 2-stream / 3-stream causal fusion runtime (`dual-passage-v1`) combining `TrackPair` + `SceneCrossing(v60)` + optional `DoorwayFlow`.
 - `pipeline/passage/training/train_track_pair.py` â€” Synthetic-only pair extraction, domain randomization, GPU training, and streaming dev calibration for `TrackPair`.
 - `pipeline/passage/training/train_doorway_flow.py` â€” Synthetic-only trainer for `DoorwayFlowModel`.
 - `pipeline/passage/training/calibrate_dual_passage.py` â€” Synthetic-dev-only threshold calibrator for 2-stream / 3-stream `DualPassageRuntime`.
-- `pipeline/passage/settlement.py` ? Bounded event settlement and downstream endpoint-track support (identity attaches after settlement).
-- `pipeline/passage/features.py`, `track_sequence.py` ? Person/camera feature extraction and track sequence utilities.
-- `pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt` ? Production P065 checkpoint (do not modify).
+- `pipeline/passage/settlement.py` -- Bounded event settlement and downstream endpoint-track support (identity attaches after settlement).
+- `pipeline/passage/features.py`, `track_sequence.py` -- Person/camera feature extraction and track sequence utilities.
+- `pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt` -- Production P065 checkpoint (do not modify).
 - `pipeline/passage/tri_passage_v6.pt` â€” Selected TriPassage v6 checkpoint; installation unverified while Jetson is offline (`TrackPair v12` + `SceneCrossing v60` + `DoorwayFlow v2`, 100% synthetic-trained/calibrated; Jetson Orin Nano Super off-path benchmark: `5.37 ms` mean / `4.26 ms` p50 / `8.75 ms` p95 via JIT-frozen kernels, endpoint embedding cache, active-token slicing, and exact steady-state idle gating; `95.92% prec / 94.00% rec` on 82 fresh Nov 26â€“30 sessions vs P065 `73.33% / 88.00%`).
-- `pipeline/passage/training/` ? 3D classroom simulator, procedural worlds, Blender renderer, motion assets, and training utilities.
-- `pipeline/passage/benchmark/` ? Real/synthetic benchmark runners, replay/audit tools, and experiment receipts.
-- `pipeline/passage/review/` ? Real footage review CLI, canonical benchmark manifest, blind labels, and saved observations.
-- `pipeline/passage/test/` & `pipeline/passage/test_physical_time_model.py` ? Unit and parity tests (`pytest pipeline/passage`).
+- `pipeline/passage/training/` -- 3D classroom simulator, procedural worlds, Blender renderer, motion assets, and training utilities.
+- `pipeline/passage/benchmark/` -- Real/synthetic benchmark runners, replay/audit tools, and experiment receipts.
+- `pipeline/passage/review/` -- Real footage review CLI, canonical benchmark manifest, blind labels, and saved observations.
+- `pipeline/passage/test/` -- Unit and parity tests (`pytest pipeline/passage`).

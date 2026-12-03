@@ -63,9 +63,7 @@ class RoomAutomation:
         self.session_path = self.config_path.with_name("room-session-state.json")
         self._saved_room_state = self._load_room_state()
         self._lock = threading.Lock()
-        # Policy updates and automatic actions are linearized. This prevents a
-        # command chosen under an old policy from being sent after a user saves
-        # a new policy while the automation thread is mid-tick.
+        # Serialize policy saves and automation ticks so stale policies cannot fire mid-tick.
         self._operation_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="room-automation", daemon=True)
@@ -160,9 +158,6 @@ class RoomAutomation:
                     self._last_eligible = None
                     self._state = "disabled"
                 elif not was_enabled:
-                    # Enabling automation converges once against current room
-                    # occupancy. Ordinary edits while already enabled do not
-                    # replay arrival actions just because the policy was saved.
                     self._baseline_needed = True
                     self._empty_since = None
                     self._light_shutdown_done = False
@@ -170,10 +165,6 @@ class RoomAutomation:
                     self._last_eligible = None
                     self._state = "starting"
                 else:
-                    # Keep the current occupancy timeline. If a policy edit
-                    # changes who is eligible, the next tick becomes a normal
-                    # transition. Preserve both an already-completed shutdown
-                    # and any startup baseline that has not run yet.
                     pass
                 self._save_policy(policy)
         return self.snapshot()
@@ -201,8 +192,6 @@ class RoomAutomation:
         if load not in {"front", "back"} or type(state) is not bool:
             return
         with self._lock:
-            # Once automation has shut the room down, OFF is automation's state,
-            # not the configuration that should be restored on the next arrival.
             if not self.policy.enabled or self._light_shutdown_done:
                 return
             lights = dict((self._saved_room_state or {}).get("lights") or {})
@@ -273,9 +262,6 @@ class RoomAutomation:
                 self._baseline_needed = False
                 self._last_eligible = eligible
                 if eligible:
-                    # Automation is desired-state based. After a service restart,
-                    # an occupied room should immediately converge to its configured
-                    # arrival behavior instead of waiting for another exit/entry.
                     actions = _arrival_actions(self.policy, self._saved_room_state)
                     action_reason = self.policy.arrival_action
                     self._state = "access active"
@@ -323,8 +309,6 @@ class RoomAutomation:
                     actions.extend(_ac_shutdown_actions())
                     self._ac_shutdown_done = True
                 if actions:
-                    # A newly due shutdown is also a useful opportunity to retry
-                    # an earlier failed shutdown path without delaying this one.
                     actions = _merge_actions(self._pending_actions, actions)
                     action_reason = "shutdown"
                 if self._light_shutdown_done and self._ac_shutdown_done:
@@ -340,9 +324,7 @@ class RoomAutomation:
                 actions = [dict(action) for action in self._pending_actions]
                 action_reason = self._pending_reason
 
-        # Seed restore state only when there has never been a remembered light
-        # configuration. Once we have one, accepted light commands keep it
-        # current; do not overwrite it with potentially lagging Tuya readback.
+        # Seed remembered lights only once; accepted commands stay authoritative over lagging Tuya readback.
         if action_reason == "shutdown" and self._saved_room_state is None:
             try:
                 light_state = self.controller.light_status()
@@ -416,7 +398,6 @@ class RoomAutomation:
         except FileNotFoundError:
             return AutomationPolicy()
         except Exception:
-            # A broken local policy must never silently enable automation.
             return AutomationPolicy()
 
     def _save_policy(self, policy: AutomationPolicy) -> None:
@@ -465,8 +446,6 @@ def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
     mode = str(payload.get("access_mode") or "").strip().lower()
     arrival_action = str(payload.get("arrival_action") or "restore").strip().lower()
     if not mode:
-        # Migrate the former arrival policy. The old known-person trigger maps
-        # to strict recognized occupancy; both anyone triggers map to open.
         mode = (
             "recognized_only"
             if str(payload.get("arrival_trigger") or "").strip().lower() == "known"
@@ -508,8 +487,6 @@ def _validated_arrival_setup(payload: Any) -> ArrivalSetup:
 
 
 def _empty_timeout_seconds(minutes: int) -> float:
-    # Zero is an intentional quick-test mode, but one bad 2 Hz observation
-    # must not black out a permitted room. Require continuous ineligibility.
     return (
         PRESENCE_DEBOUNCE_SECONDS
         if minutes == 0
@@ -574,8 +551,7 @@ def _arrival_actions(
     if policy.arrival_action == "nothing":
         return []
     if policy.arrival_action == "restore":
-        # Restore is intentionally lights-only because these relays have real
-        # readback. The Panasonic units are controlled by one-way IR.
+        # Restore is lights-only; relays have readback while Panasonic AC is one-way IR.
         return _restore_actions(saved_state)
     setup = policy.arrival_setup
     return [

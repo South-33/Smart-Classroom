@@ -59,9 +59,6 @@ class LowPriorityGpuQueue:
         remaining = max(0.0, deadline - time.monotonic())
         if not request.completed.wait(remaining):
             with self._condition:
-                # A pending request is safe to retract. Once process_one has
-                # claimed it, CUDA may already be running, so the caller times
-                # out without trying to interrupt that in-flight operation.
                 if self._pending is request and not request.in_flight:
                     self._pending = None
                     request.error = timeout_error
@@ -195,10 +192,6 @@ class EnrollmentEmbedderProxy:
             raise ValueError(
                 f"Pose batch {len(frames)} exceeds maximum {self.max_detection_batch_size}"
             )
-        # Resize/letterbox/blob work is CPU-only. Keep it on the enrollment
-        # worker so the live scheduler is blocked only for the shared pose
-        # accelerator forward and device-to-host output transfer. Alignment
-        # and quality work resume on this worker afterward.
         prepared = self._detection_preparer(frames)
         outputs = self._gpu_queue.call("pose", prepared)
         return self._detection_finisher(frames, prepared, outputs)

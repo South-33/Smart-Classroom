@@ -129,8 +129,6 @@ PASSAGE_PROVENANCE_FIELDS = (
     "profile_sha256",
 )
 SOURCE_REQUEST_LEAD_SECONDS = 1.0 / 30.0
-# Leave two seconds of approach before the first contact, even when the second
-# contact takes the full pairing window. One second covers status delivery.
 RECORDING_LOOKBACK_SECONDS = PASSAGE_CONTACT_PAIR_SECONDS + 3.0
 FACE_EVIDENCE_POST_ROLL_SECONDS = 3.0
 VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS = tuple(
@@ -251,14 +249,7 @@ class RecorderHealthGate:
         if ring_incremented:
             hard_reasons.append("camera_ring_backpressure")
 
-        # Engine throughput is deliberately not a recorder health gate. The
-        # recorder is already CPU/IO deprioritized, bounded, and non-blocking;
-        # ring exhaustion is the direct signal that it is interfering with
-        # capture. Installed-camera evidence showed person-heavy throughput
-        # dips persisted after recording stopped while ring_no_free_slots stayed
-        # at zero. Suspending on the correlated throughput metric therefore hid
-        # the crossings we need to preserve without relieving engine load.
-        # Persistent telemetry remains responsible for reporting throughput.
+        # Gate on ring exhaustion, not engine throughput; recorder is deprioritized and non-blocking.
 
         if hard_reasons:
             self._suspended_until = max(
@@ -337,9 +328,6 @@ def useful_face_capture_epochs(status: Mapping[str, Any]) -> set[tuple[str, int,
                 continue
             if add_queued_epoch(str(slot), track):
                 continue
-            # Backward compatibility for status produced by an older engine:
-            # a currently visible PAD-live, eligible face is still a useful
-            # acquisition signal even without the durable queued marker.
             quality = capture.get("quality")
             quality = quality if isinstance(quality, Mapping) else {}
             if capture.get("pad_status") != "live" or quality.get("eligible") is not True:
@@ -469,7 +457,6 @@ class RecordingRetention:
         protected = {Path(path) for path in protected_paths}
         now_unix = current_time.timestamp()
         root.mkdir(parents=True, exist_ok=True)
-        # Unknown free space must never become a request to delete evidence.
         free_bytes = int(shutil.disk_usage(root).free)
         all_sessions: list[dict[str, Any]] = []
         for session_dir, manifest in iter_recordings(root):
@@ -600,29 +587,17 @@ class RecordingRetention:
             )
         )
         recent_audits.sort(key=lambda item: str(item["started_at"]))
-        # Routine cleanup preserves the recent logical DVR even if that means
-        # not completely refilling the optional working room. File rotations
-        # and adaptive FPS are storage details; deleting arbitrary recent
-        # chunks would turn one review period into misleading islands.
         for victim in ordinary:
             if free_bytes >= cleanup_target:
                 break
             remove_session(victim)
 
-        # The hard reserve is the safety boundary. If older disposable data is
-        # insufficient, sacrifice the least valuable recent DVR segments, then
-        # young validation audits, rather than filling the disk or blocking the
-        # camera appliance indefinitely.
         if free_bytes < self.policy.recording_reserve_bytes:
             for victim in [*recent_review, *recent_audits]:
                 if free_bytes >= self.policy.recording_reserve_bytes:
                     break
                 remove_session(victim)
 
-        # ``all_sessions`` already contains the exact byte counts collected for
-        # this enforcement pass. Re-walking every surviving recording just to
-        # publish status doubles the maintenance I/O and CPU cost on a device
-        # with thousands of small recording directories.
         surviving = [item for item in all_sessions if Path(item["path"]).exists()]
         usage = {name: 0 for name in RETENTION_CLASSES}
         counts = {name: 0 for name in RETENTION_CLASSES}
@@ -858,8 +833,6 @@ class AutomaticRecorder:
             if self.stop_event.is_set():
                 return
             started_at = time.monotonic()
-            # Preserve the old start-to-start cadence. A slow maintenance pass
-            # must not drift forever, but it also must never block sampling.
             self.next_retention_at = started_at + interval
             self._run_retention_once()
 
@@ -891,11 +864,7 @@ class AutomaticRecorder:
             self.mode = "stopped"
             self._publish_state(force=True)
             return 0
-        # Publish ownership immediately. Startup recovery/retention can take
-        # several seconds on a large archive; leaving the previous process's
-        # final ``stopped`` record in place makes a healthy restart look dead.
-        # Restore the audit deadline before that scan, but do not consume an
-        # overdue deadline until the recorder is actually ready to start it.
+        # Publish ownership immediately before slow startup recovery/retention scans.
         self.mode = "starting"
         now = time.monotonic()
         if (
@@ -911,10 +880,6 @@ class AutomaticRecorder:
         recovered = recover_interrupted_sessions(self.policy.root)
         if recovered:
             print(f"automatic recorder recovered {recovered} interrupted session(s)", flush=True)
-        # Startup keeps the historical fail-closed behavior: if storage
-        # maintenance cannot establish a sane archive state before recording
-        # begins, surface that failure instead of silently running on. Only
-        # later periodic maintenance is isolated from the sampling clock.
         self._run_retention_once(raise_on_error=True)
         self._restore_pre_roll_history()
         self._start_retention_worker()
@@ -954,10 +919,7 @@ class AutomaticRecorder:
 
         now = time.monotonic()
         acquisition_fps = self._acquisition_fps()
-        # A recording sample can remain deliberately overdue for a few
-        # milliseconds while A/B converge on a fresh pair. Do not let a later
-        # status/retention deadline hide that overdue sample and turn a 10 ms
-        # phase retry into a 100-250 ms sleep.
+        # Do not let a later status/retention deadline mask an overdue A/B sample retry.
         if (
             acquisition_fps > 0.0
             and self.next_sample_at <= now
@@ -987,9 +949,6 @@ class AutomaticRecorder:
         waits = [deadline - now for deadline in deadlines if deadline > now]
         if not waits:
             return 0.01
-        # Status polling is the tightest operational deadline (250 ms by
-        # default). Cap the sleep so a future policy change cannot make SIGTERM
-        # handling or event-mode transitions feel sluggish.
         return max(0.001, min(0.25, min(waits)))
 
     def _poll_status(self, now: float) -> None:
@@ -1017,17 +976,12 @@ class AutomaticRecorder:
                 "cleanup_needed": False,
             }
             storage_reason = "storage_unavailable"
-        # Disk availability is cheap and current; an archive walk may be old.
-        # Wake its existing worker once on pressure, without blocking sampling
-        # or repeatedly scanning an archive whose remaining data is protected.
         if self._storage["cleanup_needed"] and not needed_cleanup:
             self._retention_wake.set()
         if self._storage["storage_pressure"]:
             reasons = tuple(dict.fromkeys((*health.reasons, storage_reason)))
             health = RecorderHealthDecision(False, 0.0, reasons)
         if self._last_health.allowed and health.reasons == ("engine_not_running",):
-            # Stop taking new frames, but save already acquired pairs while
-            # storage and the previous resource decision still permit it.
             self._flush_pending(now, drain=True)
         self._last_health = health
         if status is None:
@@ -1055,9 +1009,7 @@ class AutomaticRecorder:
             self._face_evidence_epochs.clear()
             self.event_reasons.clear()
             self._event_group_id = None
-            # The independent audit clock belongs to the recorder, not an engine
-            # run. Resetting it here would let an engine restart postpone the
-            # samples intended to expose engine-correlated failures.
+            # Audit clock survives engine restarts so restarts cannot postpone audit samples.
         self.engine_run_id = incoming_run_id
         capture_epochs = useful_face_capture_epochs(status)
         new_capture_epochs = capture_epochs - self._face_evidence_epochs
@@ -1112,8 +1064,6 @@ class AutomaticRecorder:
             return
         self.validation_audit_schedule_loaded = True
         if self.next_validation_audit_at > 0.0:
-            # Explicit in-process deadlines are useful in tests and maintenance.
-            # Persist them so the same path still follows restart-safe semantics.
             self._persist_validation_audit_schedule()
             return
         invalid_persisted_state = False
@@ -1357,8 +1307,6 @@ class AutomaticRecorder:
         try:
             _append_jsonl_durable(self.validation_audit_opportunities_path, row)
         except OSError as exc:
-            # The durable `recording_eligible` row is already present. Surface
-            # failure to append the outcome, but do not destroy valid media.
             self._last_error = f"validation_audit_opportunity_write: {type(exc).__name__}: {exc}"
         finally:
             self._pending_validation_audit_opportunity = None
@@ -1375,11 +1323,7 @@ class AutomaticRecorder:
             self.policy.validation_audit_interval_seconds <= 0.0
             or self.policy.validation_audit_duration_seconds <= 0.0
         ):
-            # Persist a disabled state once so re-enabling later cannot revive
-            # a stale deadline and misclassify intentionally disabled time as
-            # recorder downtime. Load the prior schedule first so an intentional
-            # pause clears only the future deadline, not the accumulated
-            # missed/reset history.
+            # Persist disabled state once (keeping prior counters) so re-enabling cannot revive a stale deadline.
             if not self.validation_audit_schedule_loaded:
                 self._load_validation_audit_schedule(now)
             if (
@@ -1401,23 +1345,12 @@ class AutomaticRecorder:
                 scheduled_at,
                 now_monotonic=now,
             ):
-                # Keep advancing the independent random schedule so entering an
-                # allowed window does not create a new outcome-conditioned
-                # phase. Out-of-scope deadlines are deliberately absent from
-                # the opportunity denominator and missed-audit counters.
                 self._advance_validation_audit_schedule(scheduled_at, persist=False)
                 schedule_changed = True
                 continue
             if self.policy.validation_audit_require_passage_input_usable:
-                # Count the independently scheduled opportunity before any
-                # health, lateness, signal, or writer decision. The total is
-                # therefore an all-clock denominator, not just a count of the
-                # opportunities that happened to be convenient to record.
                 self.validation_audit_opportunity_count += 1
             if available and not self.validation_audit_schedule_persisted:
-                # A marked audit is only useful as independent evidence if its
-                # deadline was durable before the sample started. Retry once at
-                # the due boundary, not on the recorder hot path.
                 self._persist_validation_audit_schedule()
             if (
                 available
@@ -1438,9 +1371,6 @@ class AutomaticRecorder:
                         input_snapshot=input_snapshot,
                     )
                     if opportunity is None:
-                        # Without the durable opportunity row the conditional
-                        # cohort denominator would be incomplete. Fail closed
-                        # rather than starting unaccounted media.
                         self.validation_audit_missed_count += 1
                         self.validation_audit_operational_missed_count += 1
                         self._advance_validation_audit_schedule(scheduled_at, persist=False)
@@ -1519,10 +1449,6 @@ class AutomaticRecorder:
         face_evidence_active = self.face_evidence_started_at <= now < self.face_evidence_until
         target_mode = "event" if event_active else "background"
         if validation_audit_active and self._session_validation_audit and self.mode in {"background", "event"}:
-            # A validation audit is a short model-independent holdout window.
-            # Do not let model-driven event/background transitions split one
-            # scheduled audit into multiple marked recorder sessions. Apply
-            # any pending mode transition after the audit boundary instead.
             target_mode = self.mode
         requested = (
             self.policy.event_fps
@@ -1560,9 +1486,6 @@ class AutomaticRecorder:
                     validation_audit=validation_audit_active,
                 )
         elif self.recorder is not None and self._session_validation_audit != validation_audit_active:
-            # Split at audit boundaries even when the writer FPS is already
-            # identical (for example an event overlapping an audit). This
-            # makes marker presence describe the entire saved segment exactly.
             if self.mode == "event":
                 self._rotate_event(
                     now,
@@ -1576,8 +1499,7 @@ class AutomaticRecorder:
                     validation_audit=validation_audit_active,
                 )
         elif self.recorder is not None and abs(self.recorder.fps - effective_fps) > 1e-6:
-            # VideoWriter FPS is fixed in the file header. Rotate when health
-            # changes the sampling rate so playback timing stays truthful.
+            # VideoWriter FPS is fixed in the header; rotate on rate change.
             if self.mode == "event":
                 self._rotate_event(
                     now,
@@ -1735,8 +1657,6 @@ class AutomaticRecorder:
         fps: float | None = None,
         validation_audit: bool = False,
     ) -> None:
-        # A prior writer can still be draining after its stop deadline. Keep
-        # ownership until it stops instead of leaking it behind a new session.
         if self.recorder is not None:
             return
         status = self.latest_status or {}
@@ -1838,24 +1758,12 @@ class AutomaticRecorder:
                 except (OSError, ValueError, TypeError):
                     pass
                 if recorder.error is None:
-                    # Empty candidate-independent completion provenance for
-                    # every healthy automatic-recorder session. This is
-                    # written only after the writer thread has drained, the
-                    # media handles are closed, and any final event metadata
-                    # update above has completed. Blind tooling can therefore
-                    # fetch ordinary background/event media without opening
-                    # manifest.json or relying on a byte-stability heuristic.
+                    # Completion sentinel written only after writer drain and file close.
                     (completed / RECORDING_COMPLETE_MARKER).touch(exist_ok=False)
                     if self._last_error == "RuntimeError: Recording writer did not stop cleanly":
-                        # A later close can finish the same draining writer.
-                        # Its timeout is still recorded in the service journal.
                         self._last_error = None
                 if validation_audit and recorder.error is None:
-                    # This empty, model-independent sentinel is written only
-                    # after the writer thread has drained and all session files
-                    # are closed. Pre-truth tooling can therefore distinguish a
-                    # complete audit from an in-progress one without opening the
-                    # manifest or copying the media twice.
+                    # Audit completion sentinel written only after writer drain and file close.
                     (completed / VALIDATION_AUDIT_COMPLETE_MARKER).touch(exist_ok=False)
                 print(
                     f"automatic recorder closed session={completed.name} "
@@ -1896,8 +1804,6 @@ class AutomaticRecorder:
                 self._service_mode(captured_at, validation_audit_active=audit)
                 if self.recorder is None or self._effective_fps <= 0.0:
                     continue
-                # Full-rate frames have already passed the acquisition clock.
-                # A second clock would discard normal early/late source jitter.
                 if self._effective_fps < acquisition_fps and captured_at + 1e-6 < self._next_write_at:
                     continue
                 self.recorder.submit(
@@ -1916,11 +1822,7 @@ class AutomaticRecorder:
         if fps <= 0.0:
             return
         interval = 1.0 / fps
-        # Ask for exactly one fresh paired source shortly before this cadence
-        # slot is due. The request token persists until RecordingPublisher has
-        # served it, so repeated file touches add work without adding freshness.
-        # Priming by one nominal camera frame overlaps engine dispatch latency
-        # while the anchored recording deadline itself remains unchanged.
+        # Prime one frame early to overlap engine dispatch without changing the anchored deadline.
         request_lead = min(interval, SOURCE_REQUEST_LEAD_SECONDS)
         if (
             self._source_request_token is None
@@ -1942,12 +1844,7 @@ class AutomaticRecorder:
             for item in self.latest_previews.values()
         ):
             return
-        # Do not burn a cadence slot merely because A and B published a few
-        # milliseconds apart.  Both streams must have advanced since the last
-        # accepted pair.  Leaving ``next_sample_at`` due makes the main loop
-        # retry this same slot shortly; once a pair is accepted the phase clock
-        # advances normally and still skips genuinely missed periods instead
-        # of emitting catch-up bursts.
+        # Retry the same slot until both A and B advance; skip genuinely missed periods afterward.
         if any(
             self.sequences[slot_id] is not None
             and self.latest_previews[slot_id].sequence == self.sequences[slot_id]
@@ -1955,8 +1852,6 @@ class AutomaticRecorder:
         ):
             return
         if any(self.latest_previews[slot_id].age_seconds > 1.0 for slot_id in ("A", "B")):
-            # A reply may have expired while a writer was closing. It already
-            # served this token; waiting on that same request cannot refresh it.
             self._source_request_token = None
             return
         dispatch_ids = {
@@ -1964,9 +1859,6 @@ class AutomaticRecorder:
             for slot_id in ("A", "B")
         }
         if all(dispatch_ids.values()) and dispatch_ids["A"] != dispatch_ids["B"]:
-            # Production recording streams carry an engine dispatch ID. Wait
-            # for both latest-only slots to converge on the same inference
-            # batch instead of presenting nearest timestamps as synchronized.
             return
         run_ids = {
             slot_id: str(self.latest_previews[slot_id].metadata.get("engine_run_id") or "").strip()

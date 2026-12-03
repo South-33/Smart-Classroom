@@ -110,9 +110,7 @@ def _remove_review_lease_marker(claim: Mapping[str, Any]) -> None:
 
 
 def _json(path: Path) -> dict[str, Any]:
-    # Windows PowerShell may preserve/write a UTF-8 BOM when an agent updates a
-    # review file. Treat that as normal UTF-8 rather than making reviewed truth
-    # promotion depend on the editor used to freeze the findings.
+    # Accept UTF-8 BOM written by Windows PowerShell.
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
@@ -137,8 +135,6 @@ def _loads_blind_safe_sample(line: str) -> dict[str, Any]:
     comma_pos = text.rfind(",", tracks_pos, passage_pos)
     if comma_pos < 0 or text[comma_pos + 1:passage_pos].strip():
         return json.loads(line)
-    # Remove `, "passage": {...}` and restore only the closing braces for the
-    # parent `tracks` object and the root row object.
     return json.loads(text[:comma_pos] + "}}")
 
 
@@ -219,8 +215,6 @@ def _packet_source_fingerprints(
     mode: str,
     cache_dir: Path | None = None,
 ) -> list[dict[str, Any]]:
-    # Truth/review provenance is always bound to pixels only. Sidecars are
-    # navigation evidence and get a separate cache fingerprint below.
     del mode
     videos = _session_videos(session)
     if cache_dir is None:
@@ -249,8 +243,6 @@ def _navigation_fingerprints(session: Path, *, mode: str) -> list[dict[str, Any]
         paths.append(manifest)
     if samples.is_file():
         paths.append(samples)
-    # Discovery and blind-safe navigation both depend on these bytes. The mode
-    # controls which fields are read, not whether cache provenance exists.
     del mode
     return [_file_fingerprint(path) for path in paths]
 
@@ -554,8 +546,6 @@ def _filter_doorway_windows(sessions: list[dict[str, Any]]) -> None:
                             uncertain = True
                             continue
                         for opposite in intervals:
-                            # A long contact spanning the recording must not qualify
-                            # a late window using opposite-camera contact much earlier.
                             if candidate is row and (int(opposite["last_sample_index"]) < first_frame - padding
                                                      or int(opposite["first_sample_index"]) > last_frame + padding):
                                 continue
@@ -595,7 +585,6 @@ def catalog(
     paths = sorted(path for path in root.iterdir() if path.is_dir())
     if date_key is not None:
         selected = [index for index, path in enumerate(paths) if path.name.startswith(date_key)]
-        # Include adjacent metadata across midnight without including it in day counts.
         paths = paths[max(0, selected[0] - 1):selected[-1] + 2] if selected else []
     for session in paths:
         manifest_path = session / "manifest.json"
@@ -883,9 +872,6 @@ def _cached_safe_plan(
     signature = _navigation_stat_signature(samples_path)
     parameters = {
         "review_version": REVIEW_VERSION,
-        # Keep this separate from review.json schema/versioning. Changing how
-        # unavailable camera evidence affects navigation must invalidate only
-        # the stat-keyed safe-plan cache, not existing human review state.
         "availability_contract": 2,
         "media_fps": media_fps,
         "max_windows": max_windows,
@@ -1232,12 +1218,6 @@ def day_plan(
                     continue
                 if not isinstance(finding.get("end_seconds"), (int, float)):
                     continue
-                # Passage event timestamps can land a few decoded frames away
-                # from the tight visual crossing interval.  Use a modest margin
-                # only for queue de-duplication of a reviewed crossing.  When
-                # both sides have a direction, require it to match before using
-                # the larger margin so a nearby opposite-direction event stays
-                # reviewable.  This never expands certified truth/no-crossing.
                 finding_truth = str(finding.get("truth") or "").strip().lower()
                 finding_direction = str(finding.get("direction") or "").strip().lower()
                 if finding_truth == "crossing":
@@ -1622,8 +1602,6 @@ def day_plan(
                 "view": "timeline",
             }
         else:
-            # For a whole active/no-event session, let safe metadata choose a
-            # few windows before spending any vision budget on pixels.
             candidate["suggested_inspect"] = {
                 "session": candidate["session"],
                 "mode": "blind",
@@ -1861,8 +1839,6 @@ def review_queue(
         ]
         if not candidates:
             break
-        # Greedy coverage: new days first, then underrepresented strata. Static
-        # archive rarity breaks early ties so crowd/long regimes cannot starve.
         chosen = min(
             candidates,
             key=lambda row: (
@@ -2202,8 +2178,6 @@ def plan_from_samples(
     if first_ns is None:
         raise RuntimeError(f"samples file is empty: {samples_path}")
 
-    # Tracks with missing pose are still useful evidence, even when another
-    # part of the clip has pose/events. Ranking below spends the window budget.
     chosen = cues
     chosen.sort(key=lambda cue: cue.time_seconds)
     groups: list[list[Cue]] = []
@@ -2451,9 +2425,6 @@ def _contrast_review_candidates(
             continue
         if any(abs(center - float(t)) <= guard_seconds for t in transfer_times):
             continue
-        # A hard-negative review candidate requires usable evidence from both
-        # cameras throughout this bin. Any explicit blackout/unavailable sample
-        # makes the interval unknown rather than negative evidence.
         unavailable = sum(
             int(
                 row.get(f"{side}_evidence_unavailable_samples")
@@ -2477,9 +2448,6 @@ def _contrast_review_candidates(
         a_bottom = float(row.get("A_max_bottom_fraction") or 0.0)
         b_bottom = float(row.get("B_max_bottom_fraction") or 0.0)
         bottom_sides = int(a_bottom >= 0.97) + int(b_bottom >= 0.97)
-        # Bottom-edge proximity is a doorway-activity cue, not crossing truth.
-        # It helps push seated/background classroom occupancy down while keeping
-        # one-camera close passes and two-camera doorway activity visible.
         doorway_adjustment = {0: -22.0, 1: 10.0, 2: 24.0}[bottom_sides]
         score = (
             45.0
@@ -2685,10 +2653,7 @@ def plan_from_safe_samples(
                 evidence_unavailable = _camera_evidence_unavailable(row, side)
                 if evidence_unavailable:
                     bucket[f"{side}_evidence_unavailable_samples"] += 1
-                    # A blackout is an observation gap, not a track loss. Break
-                    # temporal continuity without manufacturing lifecycle cues;
-                    # the first usable frame after recovery establishes a new
-                    # baseline instead of appearing as a mass birth.
+                    # Blackout breaks temporal continuity without fabricating a track-loss lifecycle event.
                     previous_ids[side] = set()
                     previous_ambiguous[side] = 0
                     previous_centers[side] = {}
@@ -2819,10 +2784,6 @@ def plan_from_safe_samples(
                     min_gap=1.5,
                 )
 
-            # Pair anonymous camera-local lifecycle changes only as review-order
-            # candidates. Prefer causal loss->birth ordering; permit only a tiny
-            # birth-before-loss overlap for overlapping camera views. Stability is
-            # checked after the full sidecar has been streamed.
             recent_changes = [item for item in recent_changes if t - item[0] <= 2.0]
             for side, kind, track_id in sample_changes:
                 for prior_t, prior_side, prior_kind, prior_track_id in recent_changes:
@@ -2858,9 +2819,6 @@ def plan_from_safe_samples(
     if first_ns is None:
         raise RuntimeError(f"samples file is empty: {samples_path}")
 
-    # Promote only lifecycle pairs backed by tracks that persist for multiple
-    # samples. This stays candidate-blind and camera-local; it is review ordering,
-    # never cross-camera identity or crossing truth.
     best_transfer: dict[tuple[str, int, str, int], dict[str, Any]] = {}
     for candidate in transfer_candidates:
         key = (
@@ -3129,9 +3087,6 @@ def metadata_inspect(
                 media_fps=source_fps,
             )
 
-        # Full metadata drill-down is most useful on a bounded range. Keep it
-        # deterministic and capped so an agent can inspect actual safe rows
-        # without dumping an entire recording or leaking Passage/identity data.
         if start_seconds is not None:
             first_ns: int | None = None
             allowed_track_fields = (
@@ -3254,8 +3209,7 @@ def _localized_motion(previous: np.ndarray | None, current: np.ndarray) -> float
     gray_previous = cv2.cvtColor(previous, cv2.COLOR_BGR2GRAY)
     gray_current = cv2.cvtColor(current, cv2.COLOR_BGR2GRAY)
     difference = gray_current.astype(np.float32) - gray_previous.astype(np.float32)
-    # Exposure pumping is not body motion. Remove the common brightness shift
-    # before asking whether local structure changed enough to spend more images.
+    # Subtract common brightness shift so exposure pumping is not treated as body motion.
     delta = np.abs(difference - np.median(difference)).reshape(-1)
     count = max(1, int(round(delta.size * 0.05)))
     top = np.partition(delta, delta.size - count)[-count:]
@@ -3373,11 +3327,7 @@ def _sample_frames_sequential(path: Path, times: Sequence[float], width: int) ->
     probe = _probe(path)
     fps = float(probe["fps"])
     count = int(probe["frame_count"])
-    # A media timestamp belongs to the saved frame whose interval contains it.
-    # Using round() here skips alternating frames whenever a review window starts
-    # half-way between frame timestamps, which can falsely make a native-FPS
-    # review look exhaustive. Keep timestamp-to-frame mapping deterministic and
-    # interval based instead.
+    # Map timestamps by containing frame interval (round() skips alternating frames on half-step starts).
     targets = [max(0, min(count - 1, int(math.floor(t * fps + 1e-9)))) for t in times]
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
@@ -3430,9 +3380,6 @@ def _sample_frames_sparse_seek(path: Path, times: Sequence[float], width: int) -
             ok, frame = cap.read()
             landed = int(round(cap.get(cv2.CAP_PROP_POS_FRAMES))) - 1
             if not ok or frame is None or landed != frame_index:
-                # Some codecs/backends do not honor exact random seeks. Fall
-                # back to the deterministic sequential path rather than risk
-                # attaching the wrong pixels to a requested timestamp.
                 fallback = True
                 break
             h, w = frame.shape[:2]
@@ -3455,11 +3402,7 @@ def _sample_frames_auto(path: Path, times: Sequence[float], width: int) -> list[
     targets = [max(0, min(count - 1, int(math.floor(t * fps + 1e-9)))) for t in times]
     unique_count = len(set(targets))
     span_frames = max(targets) - min(targets) + 1
-    # Jetson profiling on retained H.264/MP4 clips showed sequential decode is
-    # faster for the common 4-12 second first-look windows because each random
-    # H.264 seek can restart from a keyframe. Sparse seeking wins once the span
-    # grows to roughly >=24 source frames per requested sample (about 13 seconds
-    # for 8 samples at 15 FPS) and remains much faster for broad overviews.
+    # Sequential decode beats random H.264 seeks on short 4-12s windows.
     if unique_count <= 24 and span_frames >= max(96, unique_count * 24):
         return _sample_frames_sparse_seek(path, times, width)
     return _sample_frames_sequential(path, times, width)
@@ -3530,7 +3473,6 @@ def storyboard(
         if not times:
             raise ValueError("sample_times contains no values inside the storyboard window")
         sampling_mode = "explicit_times"
-    # Never spend visual tokens showing the same decoded frame pair repeatedly.
     unique_times: list[float] = []
     frame_refs: list[dict[str, Any]] = []
     seen_pairs: set[tuple[int, ...]] = set()
@@ -4085,8 +4027,6 @@ def trail(
         raise ValueError("trail window is outside video duration")
 
     times = np.linspace(start_seconds, end_seconds, frame_budget).tolist()
-    # Deduplicate decoded frame tuples exactly like storyboard so a short span
-    # cannot waste work/tokens on the same saved frame repeatedly.
     unique_times: list[float] = []
     seen: set[tuple[int, ...]] = set()
     for seconds in times:
@@ -4154,7 +4094,6 @@ def trail(
     for panel in panels:
         canvas[y:y + panel.shape[0], :panel.shape[1]] = panel
         y += panel.shape[0]
-    # Compact legend that survives thumbnailing.
     for x in range(width):
         progress = x / max(1, width - 1)
         canvas[y:y + 8, x] = (int(255 * (1 - progress)), 72, int(255 * progress))
@@ -4263,8 +4202,6 @@ def _review_draft(
         prior = _json(path)
         updated = False
         if prior.get("source_fingerprints") != list(fingerprints) or prior.get("session") != str(session.resolve()):
-            # The recording owner may move. Preserve truth while requiring the
-            # same session and each camera's exact bytes before rebinding paths.
             previous = prior.get("source_fingerprints") or []
             same_source = (
                 Path(str(prior.get("session") or "")).name == session.name
@@ -4929,7 +4866,6 @@ def save_sessions(root: Path, review_root: Path, payload: Mapping[str, Any]) -> 
         if not re.fullmatch(r"[A-Za-z0-9_-]+", session_id):
             raise ValueError("unsafe session id")
         session = root / session_id
-        # Check the exact reviewed source before modifying any durable label.
         source_videos = row.get("source_videos")
         if not source_videos:
             raise ValueError("saved decisions require reviewed source video hashes")
@@ -4971,13 +4907,11 @@ def save_sessions(root: Path, review_root: Path, payload: Mapping[str, Any]) -> 
             promote_passage_review(review_path, output_path=truth, require_provenance=True)
             freeze_recording_observations(session, truth, review_path.parent / "observations")
         elif replace:
-            # A deferred-only revision must not leave stale benchmark truth active.
             review_path.with_name("frozen_truth.json").unlink(missing_ok=True)
         receipts.append({"session_id": session.name, "benchmark_wired": has_labels})
     descriptor, name = tempfile.mkstemp(prefix="smartcampus-review-", suffix=".tar.gz")
     os.close(descriptor)
     archive = Path(name)
-    # Only durable labels and anonymous observations travel back, never pixels.
     with tarfile.open(archive, "w:gz") as bundle:
         for receipt in receipts:
             directory = review_root / receipt["session_id"]
@@ -5361,8 +5295,6 @@ def promote_passage_review(
     if abs(float(probes["inside"]["fps"]) - float(probes["outside"]["fps"])) > 1e-6:
         raise ValueError("Passage promotion requires paired videos with equal FPS")
 
-    # An audit marker and the recorder's manifest must both be retained.
-    # Bind actual, distinct source-frame cadence before the media can expire.
     manifest_path = session / "manifest.json"
     recording = _json(manifest_path) if manifest_path.is_file() else {}
     audit_marked = (session / VALIDATION_AUDIT_MARKER).is_file()
@@ -5521,7 +5453,6 @@ def freeze_recording_observations(session: Path, truth_path: Path, output_dir: P
                 for slot in ("A", "B"):
                     camera = sample[slot]
                     stream = sample["tracks"][slot]
-                    # Local IDs, geometry and lifecycle survive; identities do not.
                     tracks = [{**{key: track[key] for key in tracks_keys if key in track},
                                "frame_index": count}
                               for track in stream.get("tracks") or []]
@@ -5655,8 +5586,6 @@ def wire_passage_benchmark_truth(
         for key in ("mode", "master_camera", "master_file"):
             if prior.get("timebase", {}).get(key) != truth.get("timebase", {}).get(key):
                 raise ValueError(f"cannot revise canonical truth bound to different timebase {key}: {canonical_truth}")
-    # Re-reviewing an existing diagnostic source cannot make its original
-    # selection independent of candidate output or earlier labels.
     if existing is not None and not existing.get("aggregate_metrics", True):
         aggregate = False
 
@@ -5769,8 +5698,6 @@ def zoom(
             times = np.arange(start_seconds, end_seconds, 1.0 / rate).tolist() + [end_seconds]
         sampling = {"method": "explicit_fps_bounded_by_frames", "requested_fps": sample_fps}
     else:
-        # A 1 FPS probe is sufficient to allocate attention, not to establish
-        # absence. It costs decoding time but no image tokens in the agent.
         coarse = np.linspace(start_seconds, end_seconds,
                              min(frame_budget, max(2, math.ceil(duration) + 1))).tolist()
         frames = _sample_camera_frames(videos, coarse, 160)
@@ -5827,7 +5754,6 @@ def _motion_sample_times(
         for value in np.linspace(start, end, count):
             time = round(float(value), 6)
             near_center = center_seconds is not None and abs(time - center_seconds) <= focus_seconds / 2
-            # Preserve the movement's extent before its intermediate detail.
             weight = score + (1.0 if time in {round(start, 6), round(end, 6)} else 0.0)
             candidates[time] = max(candidates.get(time, 0), weight + (0.1 if near_center else 0))
     ranked = sorted(set(candidates) - selected, key=lambda value: (-candidates[value], value))

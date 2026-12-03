@@ -394,10 +394,6 @@ banner that changes rail height; nearest-frame scrubbing semantics are
 unchanged. Retained coverage uses the stronger green band so it remains legible
 without adding another legend or status surface.
 
-Unnamed Attendance groups anonymous confirmed Passage crossings by hour and
-ten-minute block for navigation. The rows are crossing events, not persistent
-people, tracker fragments or generic unknown-presence periods.
-
 The production DOM drives the approved reference's motion hooks directly:
 startup camera wipe, staggered screen/calendar entry, live Health number/ring
 updates, timeline band/tick/tooltip motion, Attendance selection/connectors,

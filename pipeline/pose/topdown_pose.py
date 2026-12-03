@@ -58,10 +58,6 @@ class PoseEnricher:
         self.last_pose_preprocess_worker_timelines: list[
             dict[str, dict[str, object]]
         ] = []
-        # Detector GPU work completes before this worker starts. Pose then owns
-        # the GPU while TrackTrack performs CPU association on the same-frame
-        # detector rows, so neither model nor identity state becomes pipelined
-        # across camera frames.
         self._pose_executor = ThreadPoolExecutor(
             max_workers=1,
             thread_name_prefix="PoseCuda",
@@ -236,11 +232,6 @@ class PoseEnricher:
                 return
             shared_input = getattr(self.base, "last_prepared_model_input", None)
 
-            # Camera-only pose can queue on the GPU as soon as detector rows
-            # are available. The worker still owns completion and decoding, so
-            # same-frame TrackTrack CPU work overlaps the pose graph exactly as
-            # before. Enrollment keeps its worker-side preparation because that
-            # CPU upload work is useful overlap rather than launch delay.
             if not enrollment_frames and shared_input is not None:
                 pose_input = None
                 if pose_output_indices == list(range(len(frames))):
@@ -269,11 +260,6 @@ class PoseEnricher:
                         output_index = pose_output_indices[0]
                         pose_input = shared_input[output_index : output_index + 1]
 
-                # The detector and pose TensorRT engines share the exact same
-                # normalized camera tensor. When that tensor is accepted,
-                # building 384x640 CPU letterboxes solely so infer_frames can
-                # read their shapes is redundant. Enrollment images remain
-                # uploaded by prepare_mixed_input above.
                 def canonical_pose_frames():
                     prepared = [
                         (
@@ -300,8 +286,6 @@ class PoseEnricher:
                 except RuntimeError as exc:
                     if pose_frames is not None or "shared pose model input" not in str(exc):
                         raise
-                    # Preserve the qualified generic path if the shared tensor
-                    # seam is unexpectedly unavailable for this backend.
                     pose_frames = canonical_pose_frames()
                     detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
                         pose_frames,
@@ -346,8 +330,6 @@ class PoseEnricher:
         pose_batch_size = 0
         tracked_ids_by_output = [set(stream_rois) for stream_rois in rois_by_output]
 
-        # Test doubles and portable alternate bases may not expose the
-        # detections-ready callback. Preserve their old synchronous behavior.
         if pose_future is None:
             pose_output_indices = [
                 output_index

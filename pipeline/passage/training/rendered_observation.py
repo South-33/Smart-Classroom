@@ -49,10 +49,6 @@ DEFAULT_RENDER_WIDTH = 1920
 DEFAULT_RENDER_HEIGHT = 1080
 FAST_RENDER_WIDTH = 640
 FAST_RENDER_HEIGHT = 360
-# The supplied doorway photo shows open air above a balcony parapet, while the
-# recovered GLB carries a full-height opposite hall wall. Height and exterior
-# photometry are not measured; keep the correction explicit in each render
-# specification so it cannot be mistaken for calibrated geometry.
 HALL_PARAPET_HEIGHT_ASSUMPTION_M = 1.05
 EXTERIOR_BACKDROP_COLOR_ASSUMPTION = (0.68, 0.74, 0.82)
 
@@ -192,10 +188,6 @@ def sampled_actor_trajectory_on_clock(
 
     initial_heading = tuple(float(value) for value in start_state[1])
     if math.hypot(*initial_heading) <= 1e-9 and str(actor.scenario) == "goal_walk":
-        # A goal-walk can begin with a stationary hold.  Seeding that zero
-        # heading from the final state leaks branch-specific tail direction
-        # into frames that precede the branch.  Use the first real owned
-        # movement instead so matched prefixes remain visually matched.
         if actor.floor_headings:
             for heading in actor.floor_headings:
                 candidate = (float(heading[0]), float(heading[1]))
@@ -488,10 +480,6 @@ def build_owned_world_render_spec(
                 "animation_glb": str(selected_animation),
                 "clip": str(clip),
                 "clip_fps": 24.0,
-                # Rendering-only nuisance variation prevents a busy scene from
-                # freezing every stationary actor at the same walk pose.  The
-                # world-owned seed is a separate hash stream, so actor identity
-                # and scorer labels never enter the rendered phase.
                 "animation_phase_offset_fraction": phase_offset_fraction,
                 "route_x_m": float(actor.x),
                 "start_y_m": float(trajectory["samples"][0]["position_m"][1]),

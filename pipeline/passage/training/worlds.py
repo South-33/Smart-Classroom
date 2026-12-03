@@ -69,11 +69,7 @@ class Actor:
     retreat_y_m: float = 1.20
     entry_excursion_x_m: float = 0.0
     entry_excursion_y_m: float = 0.0
-    # Reconstruction-only source-side depth for edge-entry paths. The default
-    # preserves the historical trajectory exactly; failure families may opt in
-    # to a closer outside-side start without changing shared camera geometry.
     entry_source_y_m: float = -1.45
-    # Relative time keeps source-clock phase shifts independent of motion.
     floor_trajectory: tuple[tuple[float, float, float], ...] = ()
     floor_distance_m: tuple[float, ...] = ()
     floor_headings: tuple[tuple[float, float], ...] = ()
@@ -150,8 +146,7 @@ def generate_tangential_edge_transfer_worlds(
     if count == 0:
         return []
 
-    # Use the same nominal camera owner as active synthetic training. Import
-    # lazily to avoid a module cycle through geometry -> physical_worlds.
+    # Lazy import avoids geometry cycle.
     from pipeline.passage.training.geometry import recording_constrained_cameras
 
     explicit_scene = scene is not None
@@ -191,18 +186,9 @@ def generate_tangential_edge_transfer_worlds(
             )
             for bearing in bearings
         )
-        # A center point can remain inside while a realistic pedestrian body
-        # already overlaps the partition. Keep the camera-edge prefix only
-        # while a body with the same maximum radius used by dense crowd worlds
-        # still clears the wall. The subject then moves parallel to the
-        # partition into the doorway before crossing.
         prefix_rows = []
         for point in raw_prefix:
             if explicit_scene:
-                # Explicit authored scenes can contain wall thickness and
-                # transparent colliders that the historical y-only partition
-                # approximation cannot represent. Import lazily to avoid the
-                # worlds <-> crowd_motion module cycle at import time.
                 from pipeline.passage.training.crowd_motion import _wall_clear
 
                 if not _wall_clear(point, point, _TANGENTIAL_BODY_CLEARANCE_M, active_scene):
@@ -370,7 +356,6 @@ def actor_state(
         a, b = path[index], path[index + 1]
         fraction = (progress - a[0]) / max(1e-12, b[0] - a[0])
         heading = (b[1] - a[1], b[2] - a[2])
-        # Preserve the most recent facing direction while waiting in a queue.
         if actor.floor_headings:
             heading = actor.floor_headings[index]
         else:
@@ -394,49 +379,24 @@ def actor_state(
         1.0, float(actor.end_ms - actor.start_ms)
     )
     if scenario == "fragmented_jamb_exit":
-        # Purpose-built reconstruction of Session4's first exit. Keep the
-        # actor very close to the inside camera before the doorway so a
-        # post-retirement fragment can respawn as a large/clipped box, then
-        # continue outward immediately after the crossing. The historical
-        # near-jamb primitive lingers near the partition on both sides; over a
-        # long retirement-stress trajectory that can delay Camera B beyond the
-        # bounded settlement horizon and tests a different failure mechanism.
         shelf_y = max(0.30, float(getattr(actor, "near_y_m", 0.36)))
         pre_cross_y = max(0.24, shelf_y - 0.08)
         if progress <= 0.42:
-            # Camera A's synthetic lens front is at y ~= 0.22 m. Approach a
-            # near-camera shelf without passing behind the lens before the
-            # forced retirement gap ends.
+            # Camera A synthetic lens front is at y ~= 0.22 m.
             local = _smoothstep(progress / 0.42)
             y = 1.35 + (shelf_y - 1.35) * local
         elif progress <= 0.47:
             local = _smoothstep((progress - 0.42) / 0.05)
             y = shelf_y + (pre_cross_y - shelf_y) * local
         elif progress <= 0.5:
-            # Cross only in the final short leg. This leaves roughly the same
-            # bottom-clipped source fragment seen immediately before the real
-            # Session4 exit, instead of making the synthetic actor invisible
-            # behind Camera A for the last half-second.
             local = _smoothstep((progress - 0.47) / 0.03)
             y = pre_cross_y * (1.0 - local)
         else:
             outward = min(1.0, max(0.0, 2.0 * progress - 1.0))
-            # The handoff reconstruction should enter Camera B promptly after
-            # crossing.  A smoothstep here keeps the actor near the partition
-            # for several seconds on the long retirement-stress trajectory,
-            # which creates an evidence desert unlike Session4.  A square-root
-            # ramp clears the near-partition blind region early while remaining
-            # monotonic and ending at the same physical point.
             y = -1.45 * math.sqrt(outward)
         x = float(actor.x) - 0.012 * math.sin(progress * math.pi)
         return ((x, y, 0.0), (0.0, -1.0))
     if scenario == "hidden_exit_prefix_retreat":
-        # Counterfactual hard negative for anonymous long-gap transfer. Match
-        # the ordinary exit path exactly through the visible source prefix.
-        # After a quarter of the trajectory, which is later than the P019/P028
-        # forced source blackout, mirror the remaining exit path back into the
-        # room. Mirroring preserves arc length, so actor_at_speed gives the
-        # same duration and visible time parameterization as an equal-speed exit.
         exit_y = 1.60 - 3.05 * _smoothstep(progress)
         exit_x = float(actor.x) - 0.05 * math.sin(progress * math.pi)
         turn_progress = 0.25
@@ -445,11 +405,6 @@ def actor_state(
             return ((exit_x, exit_y, 0.0), (0.0, -1.0))
         return ((exit_x, 2.0 * turn_y - exit_y, 0.0), (0.0, 1.0))
     if scenario in {"hidden_entry_prefix_retreat", "inside_entry_suffix"}:
-        # Short-gap entry counterfactuals. Both use the exact near-jamb entry
-        # trajectory while it is visible, then reflect only the hidden portion
-        # across a fixed y plane. Reflection preserves path length, so an equal
-        # speed gives the same duration and visible time parameterization as a
-        # true near_jamb_entry without either counterfactual crossing y=0.
         if progress <= 0.5:
             normalized = 1.0 - 2.0 * progress
             entry_y = -1.45 * normalized * normalized
@@ -457,9 +412,7 @@ def actor_state(
             normalized = 2.0 * progress - 1.0
             entry_y = 1.60 * normalized * normalized
         entry_x = float(actor.x) + 0.012 * math.sin(progress * math.pi)
-        # Align the two hidden turn points to actor_at_speed's 1/256 arc-length
-        # integration grid. This makes the reflected path numerically identical
-        # in total length to the true entry, not merely analytically equivalent.
+        # Align hidden turns to actor_at_speed's 1/256 arc-length grid.
         turn_progress = 0.4375 if scenario == "hidden_entry_prefix_retreat" else 0.5625
         if turn_progress <= 0.5:
             normalized = 1.0 - 2.0 * turn_progress
@@ -475,20 +428,11 @@ def actor_state(
             return ((entry_x, 2.0 * turn_y - entry_y, 0.0), (0.0, -1.0))
         return ((entry_x, entry_y, 0.0), (0.0, 1.0))
     if scenario == "outside_exit_suffix":
-        # Independent outside-only actor that reproduces the visible suffix of
-        # an ordinary exit without ever occupying the inside half-plane. This
-        # is a counterfactual destination for testing whether anonymous local
-        # observations can distinguish a real transfer from unrelated activity.
         exit_progress = 0.80 + 0.20 * progress
         y = 1.60 - 3.05 * _smoothstep(exit_progress)
         x = float(actor.x) - 0.05 * math.sin(exit_progress * math.pi)
         return ((x, y, 0.0), (0.0, -1.0))
     if scenario in _INSIDE_EDGE_ENTRY_SCENARIOS:
-        # The reviewed near-camera entry reaches Camera A immediately after the
-        # doorway crossing, while the actor is still very large in-frame, then
-        # fans laterally and recedes into the room.  The historical primitive
-        # started the lateral fan before the partition, which moved the actor
-        # away from Camera A too early and produced the opposite scale trend.
         side = -1.0 if scenario.endswith("_left") else 1.0
         source_y = float(getattr(actor, "entry_source_y_m", -1.45))
         source_depth_is_overridden = source_y > -1.45 + 1e-9
@@ -501,12 +445,6 @@ def actor_state(
         excursion_x = max(0.0, float(getattr(actor, "entry_excursion_x_m", 0.0)))
         excursion_y = float(getattr(actor, "entry_excursion_y_m", 0.0))
         if excursion_x > 0.0 and excursion_y > near_y:
-            # Some near-camera entries do not fan monotonically toward their
-            # eventual room-side edge. They first move across Camera A's field
-            # toward image center, continue deeper for a short shoulder, then
-            # return sharply toward the eventual side. Keep this optional so
-            # the established entry primitive is byte-for-byte unchanged when
-            # reconstruction families do not request the excursion.
             retreat_x = max(0.40, raw_retreat_x)
             retreat_y = max(0.35, raw_retreat_y)
             shoulder_y = max(excursion_y + max(0.05, float(actor.sweep_depth_m)), retreat_y)
@@ -571,10 +509,6 @@ def actor_state(
         y = start[1] + (end[1] - start[1]) * local
         return ((x, y, 0.0), (end[0] - start[0], end[1] - start[1]))
     if scenario == "inside_camera_approach_return_left":
-        # Inside-only hard negative: start deeper and left of Camera A's view,
-        # sweep toward image center, then approach the camera while returning
-        # left. Apparent scale grows strongly, but y remains positive for the
-        # whole path so there is no partition crossing.
         near_y = max(0.12, float(getattr(actor, "near_y_m", 0.38)))
         deep_y = max(near_y + 0.18, float(getattr(actor, "retreat_y_m", 0.72)))
         center_depth = max(0.0, float(getattr(actor, "sweep_depth_m", 0.10)))
@@ -604,15 +538,6 @@ def actor_state(
         y = start[1] + (end[1] - start[1]) * local
         return ((x, y, 0.0), (end[0] - start[0], end[1] - start[1]))
     if scenario == "inside_camera_approach_then_exit_left":
-        # Positive continuation of the reviewed inside approach/return shape.
-        # The early path intentionally matches the hard-negative mechanism:
-        # deeper-left -> image center -> near-camera return-left, all while
-        # physically inside. The same actor then continues through one exit.
-        # Camera A can lose the actor near the final inside point, so runtime
-        # end evidence may remain the same approach-like history even though
-        # truth crosses shortly afterward. This is the lifecycle ambiguity the
-        # real Session-4 A:7 track exposed and must be learned from trajectories,
-        # not patched with a hand-written end rule.
         near_y = max(0.12, float(getattr(actor, "near_y_m", 0.38)))
         deep_y = max(near_y + 0.18, float(getattr(actor, "retreat_y_m", 0.72)))
         center_depth = max(0.0, float(getattr(actor, "sweep_depth_m", 0.10)))
@@ -635,8 +560,6 @@ def actor_state(
             (crossing_x, 0.0),
             (crossing_x - 0.08, -1.10),
         )
-        # Spend most of the trajectory on the reviewed inside mechanism. The
-        # physical crossing is a later continuation, not a replacement for it.
         knots = (0.0, 0.18, 0.38, 0.55, 0.72, 0.88, 1.0)
         segment = next(
             (index for index in range(len(knots) - 1) if progress <= knots[index + 1]),
@@ -667,9 +590,6 @@ def actor_state(
         getattr(actor, "exit_crossing_offset_x_m", 0.0)
     )
 
-    # Waypoints deliberately separate visible near-camera motion from physical
-    # crossing. Camera A sits just inside the partition and looks into the room,
-    # so after the final near-field point the actor naturally moves behind it.
     points = (
         (float(actor.x) + side * 0.18, 1.20),
         (near_x, near_y),
@@ -696,7 +616,6 @@ def actor_state(
 def _truth_for_actor(world_id: str, actor: Actor | _LegacyActor) -> list[TruthEvent]:
     scenario = str(actor.scenario)
     if scenario == "goal_walk":
-        # Truth comes from realized center motion, not the requested goal.
         result = []
         previous = None
         last_plane = None

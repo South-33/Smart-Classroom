@@ -54,9 +54,6 @@ class RollingMetric:
             recent_two_sum = 0.0
             recent_two_count = 0
             recent_two_cutoff = timestamp - 2.0
-            # Samples are chronological, so walk backward only through the
-            # small 2-second tail instead of rescanning the full 30-second
-            # window on every status refresh.
             for sample_at, value in reversed(self.samples):
                 if sample_at < recent_two_cutoff:
                     break
@@ -76,9 +73,7 @@ class RollingMetric:
             lifetime_min = self.lifetime_min
             lifetime_max = self.lifetime_max
 
-        # Percentile sorting is telemetry work, not inference work. Keep it out
-        # of the metric lock so hot-path ``add()`` calls never wait behind a
-        # 30-second sample sort. Sort once and reuse the ordering for p50/p95.
+        # Sort percentiles outside the lock so hot-path add() never blocks on telemetry.
         if recent is not None:
             ordered = sorted(recent)
             cached_p50 = _percentile_from_sorted(ordered, 0.50)
@@ -155,10 +150,6 @@ class RollingRate:
             recent_seconds = min(2.0, lifetime_seconds)
             recent_cutoff = timestamp - recent_seconds
             recent_count = 0
-            # The deque is chronological. The full-window rate already owns
-            # every retained timestamp after _prune(), so only the 2-second
-            # tail needs a scan instead of walking the same 30-second window
-            # twice on every status snapshot.
             for marked_at in reversed(self.timestamps):
                 if marked_at < recent_cutoff:
                     break

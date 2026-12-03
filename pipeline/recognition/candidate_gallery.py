@@ -480,8 +480,6 @@ def _delete_review_state(
 
 
 def _prune_deleted_encounters(database: sqlite3.Connection) -> None:
-    # Old run/epoch IDs cannot reappear after the engine that created them is
-    # gone. Keep only a bounded recent tombstone set for the active pilot.
     database.execute(
         "DELETE FROM deleted_encounters WHERE rowid IN ("
         "SELECT rowid FROM deleted_encounters ORDER BY deleted_at DESC "
@@ -671,8 +669,6 @@ class CandidateFaceStore:
             database.execute(
                 f"PRAGMA user_version={CANDIDATE_GALLERY_SCHEMA_VERSION}"
             )
-            # Refresh missing derived measurements once from verified pixels.
-            # Readers remain read-only; ordinary writer flushes do not repeat it.
             for capture_id, raw in database.execute("SELECT capture_id,quality_json FROM captures").fetchall():
                 metrics = json.loads(raw)
                 if "aligned_chroma_noise_ratio" in metrics:
@@ -724,8 +720,6 @@ class CandidateFaceStore:
                     ).fetchall()
                 }
                 actions = _read_actions(database)
-                # Every member of an explicitly reviewed component occurs in
-                # a review action; replaying singleton groups adds no evidence.
                 protected = {
                     encounter_id
                     for action in actions
@@ -994,17 +988,10 @@ class CandidateFaceStore:
             "pad_status": candidate.pad_status,
             "pad_live_score": candidate.pad_live_score,
             "quality": decision.quality,
-            # Keep the last queued source durable across later quality/PAD/rate
-            # decisions. The recorder polls status asynchronously and otherwise
-            # can miss a useful capture when a later rejection overwrites this
-            # diagnostic before the next poll. These fields are acquisition
-            # provenance only and never change capture or identity admission.
+            # Keep last queued source durable across later rejections for async recorder polling.
             "last_queued_source_frame_index": queued_source_frame_index,
             "last_queued_source_timestamp_ms": queued_source_timestamp_ms,
             "last_queued_track_epoch_frame_index": queued_track_epoch_frame_index,
-            # Diagnostic only. This exposes whether a rejected later crop
-            # agreed with the exact immutable source seeds already owned by
-            # this tracker epoch. It never changes capture admission.
             "seed_reference_count": seed_reference_count,
             "seed_similarity_min": seed_similarity_min,
         }
@@ -1091,8 +1078,6 @@ class CandidateFaceStore:
         metrics = dict(quality_metrics or {})
         metrics.update(measure_aligned_face(face))
         metrics["capture_contract"] = CAPTURE_CONTRACT
-        # Diagnostics only. Neither named predictions nor their scores decide
-        # capture admission, view selection or anonymous profile membership.
         metrics["runtime_decision_status"] = str(decision_status)
         metrics["runtime_best_score"] = None if best_score is None else float(best_score)
         quality = sample_quality(metrics, face_bbox, float(metrics.get("face_confidence", 1.0)))
@@ -1105,8 +1090,6 @@ class CandidateFaceStore:
                 return CaptureDecision("deleted", quality)
             count = self._encounter_counts.get(encounter_id, 0)
             saved = self._samples_by_encounter.get(encounter_id, [])
-            # Track continuity is only a nomination. Each new face must also
-            # agree with the first two immutable source faces in this epoch.
             if any(
                 sample["embedding"].shape != normalized.shape
                 or float(sample["embedding"] @ normalized) < PROFILE_MATCH_THRESHOLD
@@ -1264,12 +1247,8 @@ class CandidateFaceStore:
         )
 
     def flush(self, *, force_lifecycle: bool = False) -> int:
-        # Encoding stays off the camera thread. Serialize flushes so a later
-        # replacement cannot commit before the source it supersedes.
         with self._flush_lock:
             flushed = self._flush_pending()
-            # Lifecycle persistence is intentionally downstream of durable
-            # capture writes. A sidecar failure must not lose native evidence.
             self._refresh_lifecycle_state_safely(force=force_lifecycle)
             return flushed
 
@@ -1298,8 +1277,6 @@ class CandidateFaceStore:
                 database.execute("BEGIN IMMEDIATE")
                 deleted = {str(row[0]) for row in database.execute("SELECT encounter_id FROM deleted_encounters")}
                 retained = [(item, row) for item, row in zip(batch, rows, strict=True) if item.encounter_id not in deleted]
-                # A replacement's original is released only in the same
-                # transaction that durably inserts its better exact source.
                 database.executemany(
                     "DELETE FROM captures WHERE capture_id=?",
                     [(item.replaces_capture_id,) for item, _row in retained if item.replaces_capture_id],
@@ -1338,18 +1315,11 @@ class CandidateFaceStore:
                 derived_lifecycle: dict[str, Any] | None = None
                 rows: list[sqlite3.Row] = []
                 if excess > 0:
-                    # Removing only a group's root would let its admitted
-                    # members become new references on the next rebuild.
-                    # Leave 10% headroom so every small incoming batch does
-                    # not repeat the full grouping work at the storage cap.
+                    # Evict full groups and leave 10% headroom to avoid re-grouping at the cap.
                     target = excess + max(1, self.max_captures // 10)
                     topology = replay_review_topology(_existing_encounter_ids(database), actions)
                     rows = _capture_rows(database)
                     lifecycle_protected: set[str] | None = None
-                    # Persisted anonymous identities own their source roots.
-                    # At the retention boundary derive the current lifecycle
-                    # from the just-inserted transaction so a fresh provisional
-                    # root cannot be evicted before the normal sidecar refresh.
                     if self.registry_path.is_file():
                         try:
                             derived_lifecycle, lifecycle_protected = _derive_lifecycle_state(
@@ -1362,9 +1332,6 @@ class CandidateFaceStore:
                     if lifecycle_protected is not None:
                         protected.update(lifecycle_protected)
                     else:
-                        # Without the enrollment registry we cannot derive exact
-                        # full+half routing, so fall back to the conservative
-                        # registry-free superset to protect possible roots/locks.
                         protected.update(retention_evidence_encounters(rows))
                     profiles = build_candidate_profiles(rows, topology)
                     removed = 0
@@ -1382,10 +1349,6 @@ class CandidateFaceStore:
                     database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]
                 ) - self.max_captures
                 if remaining_excess > 0 and derived_lifecycle is not None:
-                    # If unprotected eviction could not restore the cap, retire
-                    # the oldest unreviewed single-encounter provisional profiles
-                    # before dropping incoming captures. Locked, mature,
-                    # multi-encounter and human-reviewed evidence stay protected.
                     batch_encounters = {item.encounter_id for item in batch}
                     last_seen_by_encounter: dict[str, float] = {}
                     for row in rows:
@@ -1413,9 +1376,6 @@ class CandidateFaceStore:
                         ).rowcount
                         remaining_excess -= max(0, int(deleted))
                 if remaining_excess > 0:
-                    # Existing reviewed/profile evidence remains preferred.
-                    # If every old row is protected, drop newest rows from this
-                    # just-flushed batch rather than exceeding the privacy cap.
                     for item in reversed(batch):
                         if remaining_excess <= 0:
                             break
@@ -2095,9 +2055,6 @@ def candidate_profile_export(
     dimensions = {int(row["embedding_dim"]) for row in rows}
     if len(backend_ids) != 1 or len(dimensions) != 1:
         raise ValueError("reviewed profile mixes incompatible embedding backends")
-    # The dashboard names this exact source snapshot. Preserve its confirmations
-    # even when only five representatives become model references. Older callers
-    # without a source snapshot confirm only the exported representatives.
     reviewed_sources = []
     for row in rows if capture_ids is not None else selected:
         digest = str(row["face_sha256"])

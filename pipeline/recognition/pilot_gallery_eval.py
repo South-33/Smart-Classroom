@@ -151,9 +151,6 @@ def _registry_admission_diagnostics(
     ]
     for person, vectors in enumerate(distinct):
         for panel, own_pair in enumerate(pairs[person]):
-            # One frozen pair per identity. Cycle rival pairs deterministically;
-            # do not fit references to the held-out query or enumerate a huge
-            # Cartesian product of all enrollment reference choices.
             roots = [(owner, own_pair if owner == person else choices[panel % len(choices)])
                      for owner, choices in enumerate(pairs) if choices]
             root_vectors = np.stack([distinct[owner][list(pair)] for owner, pair in roots])
@@ -365,8 +362,6 @@ def review_candidates(root: Path, *, per_session: int = 8) -> dict[str, Any]:
                         quality = float(raw_quality) if isinstance(raw_quality, (int, float)) else None
                         if quality is not None and not np.isfinite(quality):
                             quality = None
-                        # Rank large usable faces, with live PAD and available
-                        # quality evidence. This selects review moments, not IDs.
                         rank = (pad == "live", quality is not None,
                                 -1.0 if quality is None else quality, face_side)
                         key = (camera, int(track_id))
@@ -481,9 +476,6 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
                         label = str(track.get("decision_label") or "").strip()
                         if label:
                             for event_index, start_frame, end_frame in track_windows:
-                                # Passage review frames refer to the saved-media
-                                # / sidecar sample timebase, not the camera's
-                                # long-running source frame_index.
                                 if start_frame <= sample_index <= end_frame:
                                     evidence[event_index][label] += 1
                                     raw_score = track.get("decision_score")
@@ -856,10 +848,6 @@ def runtime_risk_diagnostics(
                                     and (prior_age is None or face_age < float(prior_age))
                                 )
                             ):
-                                # A cached result can repeat over many recorder
-                                # rows. Keep the row closest to the actual face
-                                # match so age/quality diagnostics are not biased
-                                # toward the last stale repetition.
                                 unique_matches[match_key] = match_value
                             track_candidate_labels[track_key].add(label)
                         scored_tracks.append({
@@ -1094,8 +1082,6 @@ def _chronological_candidate_diagnostics(
         current = {str(rows[position]["encounter_id"]) for position in visits[label]}
         current_profiles = {profile_of[member]["profile_id"]: profile_of[member] for member in current}
         included = {member for profile in current_profiles.values() for member in profile["encounter_ids"]}
-        # A mixed encounter's later source must not contaminate an earlier
-        # score; until all its reviewed pixels arrive it remains unresolved.
         complete_mixed = {member for member in mixed if last_capture[member] < cutoff}
         wrong = bool(included & complete_mixed) or any(member in truth and truth[member][0] != person for member in included)
         unresolved = bool(included - (truth.keys() | complete_mixed))
@@ -1391,8 +1377,6 @@ def candidate_diagnostics(
              "group_id": profile_of[str(row["encounter_id"])]}
             for row in rows
         ])
-        # Encounters are tracker nominations, not verified identity units.
-        # A mixed encounter cannot be repaired by changing which encounters join.
         encounter_audit = audit_labels(crop_labels, assignments=[
             {"item_id": str(row["capture_id"]), "source_sha256": str(row["face_sha256"]),
              "group_id": str(row["encounter_id"])} for row in rows
@@ -1460,8 +1444,6 @@ def compare_collected_profiles(
             unbound_receipts += 1
     selected_rows = [row for row in all_rows if selected_day is None or datetime.fromtimestamp(float(row["created_at"]), campus_zone).date() == selected_day]
     current_rows = [row for row in selected_rows if json.loads(str(row["quality_json"] or "{}")).get("capture_contract") == CAPTURE_CONTRACT]
-    # Reproduce automatic collection without allowing manual corrections or
-    # existing names to hide a raw grouping mistake in this comparison.
     topology = replay_review_topology({str(row["encounter_id"]) for row in current_rows}, [])
     profiles = build_candidate_profiles(current_rows, topology)
     by_encounter: dict[str, list[Any]] = defaultdict(list)

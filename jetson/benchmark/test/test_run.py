@@ -100,7 +100,6 @@ def test_full_gc_trace_preserves_collecting_thread_and_avoids_observer_locks(tmp
 
     def collect():
         thread_id.append(threading.get_native_id())
-        # A GC callback can interrupt either of these non-reentrant locks.
         with trace.count_lock, trace.events.mutex:
             callback("start", {"generation": 0})
             callback("stop", {"generation": 0})
@@ -818,8 +817,6 @@ def test_synthetic_enrollment_frames_reuse_distinct_contiguous_seeded_views() ->
         np.testing.assert_array_equal(frame, expected[lane])
     assert all(not np.shares_memory(first[a], first[b]) for a in range(4) for b in range(a))
 
-    # The second batch is a row-rolled view of the same independent lanes,
-    # preserving high-entropy pixels without another full-frame RNG allocation.
     for lane, frame in enumerate(second):
         assert frame.flags.c_contiguous
         np.testing.assert_array_equal(frame, np.roll(expected[lane], -97, axis=0))
@@ -1334,7 +1331,6 @@ def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch,mask_failur
         with benchmark.PilotServices(tmp_path/"services.json"):
             assert active == set(benchmark.PASSIVE_UNITS)
             assert masked == set(benchmark.PAUSED_UNITS)
-            # An outside recovery/start attempt cannot steal the cameras or IPC.
             systemctl(["systemctl","--user","start",*benchmark.PAUSED_UNITS])
             assert active == set(benchmark.PASSIVE_UNITS)
     assert active == set(benchmark.UNITS)
@@ -1823,8 +1819,6 @@ def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path, caps
     assert "Detector wait diagnostic" in report
 
     assert "1 phases; 15 seconds per phase; 20 seconds warmup" in report
-    # Earlier runs stored slow status in resource rows. Rebuilding their
-    # report must retain measured CPU instead of turning it into missing data.
     legacy_rows = [json.loads(line) for line in (root / "status.jsonl").read_text().splitlines()]
     (root / "status.jsonl").unlink()
     for index, row in enumerate(legacy_rows):
@@ -2076,7 +2070,6 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
     assert comparison["candidate_minus_reference"]["normal"]["cpu_temp_c"] == 0
     assert comparison["clock_note"] is None
 
-    # Prefer the counter already read by the fast loop over stale slow status.
     fast = [json.loads(line) for line in (root/"resources.jsonl").read_text().splitlines()]
     for row, count in zip(fast, (3, 3, 4, 4)):
         row["oc3_count"] = count
@@ -2188,7 +2181,6 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
                 "frame_ids":[f"benchmark:{slot}:{offset}" for slot in ("A","B")],
                 "start":{"wall_ns":1,"thread_cpu_ns":1},
                 "end":{"wall_ns":2,"thread_cpu_ns":2}} for offset in (100,1100,2100)]
-    # Output may arrive after the source phase; repeated viewers share one ID.
     events += [{"stage":"preview_delivery","phase":"recovery","count":1,
                 "slot":slot,"frame_index":100,"viewer":viewer,
                 "start":{"wall_ns":3,"thread_cpu_ns":2},

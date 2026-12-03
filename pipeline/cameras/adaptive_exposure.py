@@ -127,8 +127,6 @@ class AdaptiveExposureController:
             if self.config.max_shutter_exposure is not None
             else (100 if self.config.firmware_low_light_available else 667)
         )
-        # Optional middle bound: shutter may climb this far before gain is
-        # spent. Unset means the target itself is the gain-first boundary.
         self._extended_shutter_exposure = min(
             self._max_shutter_exposure,
             self.config.extended_shutter_exposure
@@ -138,10 +136,7 @@ class AdaptiveExposureController:
         configured_shutter = profile.uvc_controls.get(self._shutter_control_name)
         self._shutter_exposure = int(round(float(configured_shutter if configured_shutter is not None else self._target_shutter_exposure)))
         self._shutter_exposure = _clamp_int(self._shutter_exposure, self._min_shutter_exposure, self._max_shutter_exposure)
-        # UVC controls persist on the device across engine restarts while the
-        # configured startup values do not. The engine calls sync_from_device()
-        # once capture can answer control reads so this shadow model starts
-        # matching the hardware.
+        # UVC controls persist across restarts; sync_from_device() aligns shadow state.
 
         self._last_metered_at = float("-inf")
         self._last_subject_at = float("-inf")
@@ -166,9 +161,7 @@ class AdaptiveExposureController:
         self._last_direction_change_at = float("-inf")
         self._last_shutter_direction = 0
         self._last_shutter_direction_change_at = float("-inf")
-        # Indoor settle bypass is only allowed to reverse a completed brighten
-        # when a newly available close face shows that the brighter setting is
-        # unsafe. Darkening writes still get the full settle window.
+        # Settle bypass only reverses a recent brighten when a close face clips.
         self._last_inside_command_direction = 0
         self._prev_measured_luma: float | None = None
         self._prev_luma_source: str = "idle"
@@ -272,15 +265,7 @@ class AdaptiveExposureController:
                 self._telemetry.stale_frames = self._stale_frames
             return
 
-        # Camera B looks into a much brighter exterior. A tracked person can
-        # become a backlit silhouette with bright edge flare; using any frame
-        # containing that person to steer exposure makes the controller chase
-        # the subject/sun interaction instead of the slowly changing ambient
-        # light. Freeze manual metering while any person is tracked, then keep
-        # a short grace period after the last sighting so one dropped tracker
-        # frame cannot reopen the loop. Day/night adaptation resumes from a
-        # clear background frame. Firmware low-light, once active, remains the
-        # camera's own night behavior and is intentionally not toggled here.
+        # Freeze Camera B manual metering while any person is tracked (+grace) to avoid chasing backlit silhouettes.
         if self._outside_policy and self.config.metering_mode == "scene":
             if snapshots:
                 self._last_subject_at = current_time
@@ -309,8 +294,6 @@ class AdaptiveExposureController:
                 self.config,
             )
         if regions:
-            # Refresh subject presence on every AI observation even when the
-            # slower UVC metering cadence suppresses this particular update.
             self._last_subject_at = current_time
         settle_time = capture_time if captured_at is not None else current_time
         settling = (
@@ -364,9 +347,6 @@ class AdaptiveExposureController:
         )
         self._last_source = source
 
-        # The indoor ladder changes where we meter as evidence improves, but
-        # pose/face/person all share one normal subject target so source
-        # promotion does not also change the requested brightness.
         meter_percentile = (
             self.config.scene_meter_percentile
             if source == "scene"
@@ -376,12 +356,7 @@ class AdaptiveExposureController:
         )
         region_samples: list[tuple[_MeteringRegion, _RegionSample]] = []
         room_sample: _RegionSample | None = None
-        # Indoor face pixels are only an upper safety bound for a close face.
-        # Meter the room first. If no face is geometrically close, or every
-        # sampled face channel is already below the highlight headroom bound,
-        # the weighted face percentiles provably cannot affect the decision.
-        # The latter check is only an upper bound: any ambiguous/bright face
-        # falls through to the exact weighted-percentile path below.
+        # Close-face pixels are only an upper safety bound; skip weighted percentiles if headroom is clearly safe.
         if self._inside_policy and source == "face":
             room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
             if room_sample is not None:
@@ -449,9 +424,6 @@ class AdaptiveExposureController:
             self._has_subject_metering = True
 
         lumas = [sample.measured_luma for sample in samples]
-        # Indoors we care about the darker useful subject when several people
-        # are visible. A fixed quantile over all ROIs is stable across tracker
-        # IDs because no individual track owns the exposure loop.
         raw_measured_luma = _linear_quantile(lumas, self.config.multi_subject_quantile)
         clipped_fraction = float(np.mean([sample.clipped_fraction for sample in samples]))
         highlight_luma = _linear_quantile(
@@ -490,8 +462,6 @@ class AdaptiveExposureController:
                     0.75,
                 )
             else:
-                # Bright windows, shirts, and lights inside the broader
-                # subject ROI are not face-overexposure evidence.
                 clipped_fraction = 0.0
         target_luma = {
             "face": self.config.face_target_luma,
@@ -515,8 +485,6 @@ class AdaptiveExposureController:
         )
         urgent_darken = subject_clipped
         measured_luma = raw_measured_luma
-        # Person/pose/face are one continuous subject signal. Promotion changes
-        # the ROI quality, not the temporal filter identity.
         smoothing_source = "subject" if source in {"face", "pose", "person"} else source
         if (
             not subject_transition
@@ -532,8 +500,6 @@ class AdaptiveExposureController:
         self._prev_measured_luma = measured_luma
         self._prev_luma_source = smoothing_source
         if source == "scene":
-            # Firmware low-light thresholds use the current ambient frame;
-            # smoothing remains limited to ordinary gain correction.
             scene_luma = raw_measured_luma
             scene_clipped_fraction = clipped_fraction
         else:
@@ -618,16 +584,9 @@ class AdaptiveExposureController:
 
         raw_ratio = target_luma / max(8.0, measured_luma)
         if face_safety and direction < 0:
-            # A close-face brake is allowed to react faster than room control.
-            # Keep that reaction bounded to 25%.  More importantly, the
-            # face-safety branch below moves only one actuator per write.  The
-            # old path could zero gain and shorten shutter at the same time,
-            # which produced a visible dark step and then made the slower room
-            # loop climb all the way back up.
+            # Close-face brake caps at 25% and moves only one actuator per write.
             ratio = max(0.75, min(1.0, raw_ratio))
         else:
-            # Normal room control deliberately moves only half the error and
-            # remains capped at 12% per decision.
             ratio = 1.0 + 0.5 * (raw_ratio - 1.0)
             ratio = max(0.88, min(1.12, ratio))
         if direction > 0:
@@ -641,9 +600,7 @@ class AdaptiveExposureController:
 
         def shutter_target(upper: int | None = None) -> int:
             scaled = shutter * ratio
-            # Keep exact ratio caps exact despite binary float noise. Without
-            # the tiny tolerance, 100 * 1.12 can become 112.00000000000001
-            # and ceil to 113.
+            # Tolerance avoids float noise (e.g. 100 * 1.12 -> 112.00000000000001 -> ceil 113).
             quantized = (
                 math.ceil(scaled - 1e-9)
                 if direction > 0
@@ -682,10 +639,6 @@ class AdaptiveExposureController:
                     return ((self._shutter_control_name, target),), gain, "brighten_emergency_shutter"
         else:
             if face_safety:
-                # Follow the same reverse ladder as ordinary darkening, but
-                # with the faster close-face ratio.  One fresh measurement
-                # must land between actuator changes so a transient hot face
-                # cannot compound a gain drop with a shutter drop.
                 if shutter > self._extended_shutter_exposure:
                     target = max(self._extended_shutter_exposure, shutter_target())
                     if target != shutter:
@@ -698,8 +651,6 @@ class AdaptiveExposureController:
                     target = shutter_target()
                     if target != shutter:
                         return ((self._shutter_control_name, target),), gain, "darken_face"
-            # Reverse the normal brightening ladder so emergency shutter is
-            # removed first, then gain, then normal shutter.
             if shutter > self._extended_shutter_exposure:
                 target = shutter_target()
                 target = max(self._extended_shutter_exposure, target)
@@ -730,12 +681,7 @@ class AdaptiveExposureController:
         highlight_luma: float,
         roi_count: int,
     ) -> None:
-        # Scene selection already sampled these exact native-frame pixels.
-        # Do not mask and percentile the room a second time in the same update.
-        # Face-source calls have already sampled the room before deciding
-        # whether the cheap headroom proof can replace exact face metering.
-        # Preserve a measured ``None`` (room occluded) instead of scanning the
-        # same room grid a second time on the exact-face fallback.
+        # Reuse room sample already computed during scene selection (including measured None).
         room_sample = (
             scene_room_sample
             if source == "face" or scene_room_sample is not None
@@ -744,10 +690,6 @@ class AdaptiveExposureController:
         room_luma = None if room_sample is None else float(room_sample.measured_luma)
         scene_clipped_fraction = 0.0 if room_sample is None else room_sample.clipped_fraction
 
-        # Camera A has one baseline objective: keep the useful room at its
-        # calibrated brightness. Tracked people are masked out of that room
-        # sample, so clothing or a close body can never make the room appear
-        # darker. If too little real room remains, hold instead of guessing.
         control_source = "scene"
         target_luma = float(self.config.scene_target_luma)
         if room_luma is None:
@@ -762,10 +704,6 @@ class AdaptiveExposureController:
 
         close_face = source == "face" and self._inside_face_is_close(frame.shape, regions)
         if close_face:
-            # A close current recognition face is not a second brightness
-            # target. It is only an upper safety bound: keep the room as bright
-            # as possible for detector/pose/tracking, and reduce exposure only
-            # when the bright end of the face is becoming unusable.
             face_highlight_target = float(self.config.close_face_highlight_target_luma)
             face_highlight = float(highlight_luma)
 
@@ -779,7 +717,6 @@ class AdaptiveExposureController:
                 ))
 
             if darken_candidates:
-                # Use whichever face constraint needs the larger reduction.
                 _ratio, decision, measured_luma, target_luma = min(
                     darken_candidates,
                     key=lambda candidate: candidate[0],
@@ -787,9 +724,6 @@ class AdaptiveExposureController:
                 control_source = "face"
                 direction = -1
             else:
-                # Room brightening is allowed only while the close face is
-                # clearly below both limits. Near either limit, hold and wait
-                # for the next fresh frame rather than stepping into clipping.
                 face_has_headroom = (
                     face_highlight
                     < face_highlight_target - self.config.deadband_luma
@@ -802,8 +736,6 @@ class AdaptiveExposureController:
                     decision = "close_face_hold"
 
             if close_face_reversal_only and not (control_source == "face" and direction < 0):
-                # We bypassed settle only to undo an unsafe brighten. Do not
-                # stack another room correction on top of an unsettled frame.
                 control_source = "face"
                 measured_luma = face_highlight
                 target_luma = face_highlight_target
@@ -875,9 +807,6 @@ class AdaptiveExposureController:
         frame_shape: tuple[int, ...],
         regions: Sequence[_MeteringRegion],
     ) -> bool:
-        # The current face regions are already inset by face_meter_inset_ratio.
-        # Convert the configured original-face threshold to the equivalent
-        # inset height so the threshold remains intuitive in config.
         frame_height = max(1, int(frame_shape[0]))
         inset_scale = max(0.30, 1.0 - (2.0 * self.config.face_meter_inset_ratio))
         close_threshold = self.config.close_face_height_ratio * inset_scale
@@ -1074,10 +1003,7 @@ class AdaptiveExposureController:
             and self._shutter_exposure > self._min_shutter_exposure
             and overexposed
         )
-        # Brightening ladder: shutter first up to the extended motion-tolerated
-        # bound (shutter adds photons, gain only amplifies noise), then gain,
-        # then the emergency range above the extended bound once gain is
-        # exhausted.
+        # Brighten order: shutter to extended bound -> gain -> emergency shutter.
         shutter_needs_scale_up = dual_control and underexposed and (
             self._shutter_exposure < self._extended_shutter_exposure
             or (self._exposure >= self._max_exposure and self._shutter_exposure < self._max_shutter_exposure)
@@ -1100,11 +1026,7 @@ class AdaptiveExposureController:
                 ) ** self.config.exposure_response_power
             target_ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, target_ratio))
             if not subject_clipped and not scene_clip_requires_darken:
-                # Shutter is the preferred actuator on the inside camera, but
-                # historically it bypassed the damping used by gain. That
-                # turned the camera's delayed response into a two-point limit
-                # cycle. Apply the same configured response filter to either
-                # actuator; only clipping safety corrections remain immediate.
+                # Damp shutter like gain to prevent a two-point limit cycle; only clipping stays immediate.
                 response_speed = (
                     self.config.darken_filter_speed
                     if target_ratio < 1.0
@@ -1116,26 +1038,16 @@ class AdaptiveExposureController:
                 and source in {"face", "person"}
                 and self.config.immediate_subject_shutter_restore
             ):
-                # Restore the cadence-safe subject shutter immediately after
-                # an empty bright scene shortened it; do not make a new face
-                # wait through many multiplicative steps.
                 target_ratio = max(
                     target_ratio,
                     self._target_shutter_exposure / max(1, self._shutter_exposure),
                 )
             scaled_shutter = self._shutter_exposure * target_ratio
-            # Shutter is also an integer UVC control. Preserve the requested
-            # direction at the last few steps (2 * 0.75 must become 1, not
-            # round back to 2) for the same reason as gain quantization.
             quantized_shutter = (
                 math.floor(scaled_shutter)
                 if shutter_needs_scale_down
                 else math.ceil(scaled_shutter)
             )
-            # A large underexposure ratio must not jump across the extended
-            # motion-tolerated shutter boundary. Reach that boundary first,
-            # spend gain, and permit the emergency shutter range only after
-            # gain is already exhausted.
             shutter_upper_bound = self._max_shutter_exposure
             if (
                 shutter_needs_scale_up
@@ -1154,11 +1066,7 @@ class AdaptiveExposureController:
                     and now - self._last_shutter_direction_change_at
                     < self.config.direction_hold_seconds
                 )
-                # A clipped face may always force an immediate darkening
-                # correction. In the opposite direction, wait for more than
-                # one delayed ELP observation before brightening again; a
-                # single stale/misaligned face ROI must not create a visible
-                # shutter limit cycle.
+                # Clipping darkens immediately; brightening waits for >1 delayed ELP frame.
                 if reversing_too_soon and not (
                     shutter_direction < 0 and subject_clipped
                 ):
@@ -1168,9 +1076,6 @@ class AdaptiveExposureController:
                     self._last_shutter_direction_change_at = now
                 if shutter_needs_scale_down:
                     return ((self._shutter_control_name, target_shutter),), self._exposure
-                # Increasing shutter while also resetting gain to minimum
-                # creates a severe dark/bright limit cycle. Keep the applied
-                # gain and let the writer confirm only the shutter change.
                 return ((self._shutter_control_name, target_shutter),), self._exposure
 
         if not self.config.firmware_low_light_available:
@@ -1242,11 +1147,7 @@ class AdaptiveExposureController:
         )
 
     def _leave_firmware_low_light_commands(self) -> tuple[tuple[str, int], ...]:
-        # Firmware auto is allowed to lengthen the shutter while it is in
-        # low-light mode.  Always restore the production-safe manual shutter
-        # before handing control back to this controller; otherwise the next
-        # manual frame can retain a value such as 292 even though the
-        # controller's shadow state still says the manual motion-safe target.
+        # Always restore manual shutter when leaving firmware auto low-light mode.
         commands: list[tuple[str, int]] = [
             (
                 self.config.firmware_low_light_auto_control,
@@ -1353,27 +1254,15 @@ class AdaptiveExposureController:
             and (source == "scene" or error <= 0)
         ):
             if error > 0:
-                # Highlight blooms (streetlights through the glass door) clip
-                # while the scene is still underexposed. A brake ratio below
-                # 1.0 here would invert brightening into darkening and pump
-                # against the bloom threshold forever; hold instead because the
-                # lights clip regardless of exposure, so darkening only
-                # starves the subject.
+                # Hold on highlight blooms in an underexposed scene rather than oscillating against streetlights.
                 ratio = min(ratio, 1.0)
             else:
                 ratio = min(ratio, self.config.clipped_step_ratio)
 
-        # Some gain controls are zero-based even though zero means the
-        # camera's 1x baseline, not zero physical sensitivity. Calibrating
-        # that baseline as an actuator offset lets a dark camera move directly
-        # from gain zero to the gain needed for the target instead of creeping
-        # upward from an arbitrary one-unit seed.
+        # Offset zero-based gain controls so gain=0 maps to 1x baseline sensitivity.
         response_offset = max(0.0, float(self.config.control_response_offset))
         response_value = max(1.0, float(self._exposure) + response_offset)
         raw_target = (response_value * ratio) - response_offset
-        # On the first face/person observation after a scene/idle period, skip
-        # the EMA filter and jump straight to the computed target so the face
-        # brightens instantly rather than ramping over several seconds.
         if hard_subject_clip or subject_transition:
             effective_filter_speed = 1.0
         elif error < 0:
@@ -1381,11 +1270,7 @@ class AdaptiveExposureController:
         else:
             effective_filter_speed = self.config.filter_speed
         filtered = self._exposure + effective_filter_speed * (raw_target - self._exposure)
-        # Integer UVC controls need directional rounding. Python's round(1.6)
-        # leaves a gain of 2 unchanged, which can trap an overexposed camera
-        # above its true minimum forever. Floor darkening requests and ceil
-        # brightening requests so every correction that survives the deadband
-        # can make one hardware step, including 2 -> 1 -> 0.
+        # Floor darken / ceil brighten so integer UVC controls never stall at 2 -> 1 -> 0.
         if error < 0:
             quantized = math.floor(filtered)
         else:
@@ -1395,11 +1280,7 @@ class AdaptiveExposureController:
             1,
             round(max(1, self._exposure) * self.config.min_change_ratio),
         )
-        # Do not let the minimum-change hysteresis strand a severely dark
-        # camera just below its physical ceiling (or a clipped camera just
-        # above its floor).  The low-light fallback is intentionally gated on
-        # reaching the exact ceiling, so the endpoint correction must win over
-        # the normal noise filter when the error is clearly severe.
+        # Bypass hysteresis near physical ceiling/floor so low-light fallback can trigger.
         endpoint_correction = (
             (
                 requested == self._max_exposure
@@ -1536,8 +1417,6 @@ class AdaptiveExposureController:
             self._firmware_exposure = value
             with self._lock:
                 self._telemetry.firmware_exposure = value
-                # Auto mode can move shutter beyond our manual ceiling. Keep
-                # its readback separate from the manual controller's state.
                 self._telemetry.firmware_shutter_exposure = shutter
                 self._telemetry.error = None
         except Exception as exc:  # pragma: no cover - hardware error surface
@@ -1571,12 +1450,8 @@ def _inside_metering_regions(
         person = _clip_bbox(snapshot.bbox, width, height)
         metering_face_bbox = getattr(snapshot, "metering_face_bbox", None)
         if metering_face_bbox is not None:
-            # Recognition projects this box onto the current person track even
-            # after a known identity stops frequent face re-checks. It is the
-            # right geometry for exposure metering and does not imply identity.
             face_bbox = metering_face_bbox
         else:
-            # Raw recognition boxes are safe only on the frame they were seen.
             if _face_age_frames(snapshot) not in {None, 0}:
                 continue
             face_bbox = getattr(snapshot, "face_bbox", None)
@@ -1612,9 +1487,6 @@ def _metering_candidates(
         if pose_bbox is not None:
             posed_people.append(_MeteringRegion(pose_bbox))
 
-        # Face priority means a face actually observed on this frame. Cached or
-        # projected face boxes would make the feedback signal depend on old
-        # recognition state instead of the image being controlled now.
         face_bbox = snapshot.face_bbox
         face_age = _face_age_frames(snapshot)
         if (
@@ -1909,9 +1781,6 @@ def _inside_room_sample_stats(
             + sampled[..., 2] * _LUMA_RED
         )
 
-    # A person walking close to Camera A can cover most of the fixed lower-room
-    # ROI. That must not turn dark clothing into a false "dark room" signal.
-    # Mask current tracked bodies before building the room histogram.
     keep = np.ones(luma.shape, dtype=bool)
     if snapshots:
         height, width = frame.shape[:2]
@@ -1933,10 +1802,6 @@ def _inside_room_sample_stats(
     if all_values.size < minimum_room:
         return None
 
-    # A fixed bright window or doorway should not tell the indoor camera that
-    # the room is bright. Ignore saturated samples when enough real room
-    # midtones remain. If the remaining room is itself mostly saturated, fall
-    # back to all unmasked samples so genuine room overexposure can recover.
     non_saturated = all_values[all_values < 250.0]
     values = non_saturated if non_saturated.size >= minimum_room else all_values
     measured, highlight = np.percentile(
@@ -1999,8 +1864,6 @@ def _scene_sample_stats(
             keep[top:bottom, left:right] = False
 
     values = luma[keep]
-    # A person extremely close to the camera can cover nearly the entire
-    # metering area. Holding is safer than estimating from a tiny edge sliver.
     if values.size < max(16, round(luma.size * 0.10)):
         return None
     quantiles = np.percentile(
@@ -2053,8 +1916,6 @@ def _linear_quantile(values: Sequence[float], quantile: float) -> float:
         raise ValueError("values must not be empty")
     q = max(0.0, min(1.0, float(quantile)))
     if len(values) == 1:
-        # Match the existing float32 conversion but avoid the full NumPy
-        # quantile machinery for the common one-region/one-face observation.
         return float(np.float32(values[0]))
     ordered = np.sort(np.asarray(values, dtype=np.float32))
     position = (len(ordered) - 1) * q
@@ -2065,10 +1926,7 @@ def _linear_quantile(values: Sequence[float], quantile: float) -> float:
         return float(lower)
     upper = ordered[upper_index]
     fraction = position - lower_index
-    # Match NumPy's float32 linear-quantile interpolation exactly, including
-    # its two-sided lerp that avoids avoidable precision loss near the upper
-    # endpoint. The subject list is tiny (<= current tracked faces), so sorting
-    # it directly avoids the much larger generic np.quantile dispatch path.
+    # Match np.quantile float32 linear interpolation directly for tiny subject lists.
     difference = np.subtract(upper, lower)
     if fraction >= 0.5:
         return float(np.subtract(upper, difference * (1.0 - fraction)))

@@ -67,7 +67,6 @@ def test_worker_processes_fifo_and_publishes_health() -> None:
     runtime = _Runtime()
     replay_runtime = _Runtime()
     batches = [_batch(1), _batch(2)]
-    # The second camera has its own timestamp and lost-track lifecycle.
     batches[0] = PassageObservationBatch(
         streams=batches[0].streams + (PassageStreamObservation(
             slot_id="B", camera_role="inside", timestamp_ms=31.0, frame_index=3,

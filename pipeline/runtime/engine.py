@@ -393,9 +393,6 @@ class CaptureWorker:
                         if error:
                             raise RuntimeError(error)
                         continue
-                    # Count frames the camera child published but the parent
-                    # never borrowed. A child restart resets the sequence;
-                    # do not mistake that reset for missing frames.
                     self._record_capture_sequence_gap(previous_sequence, sequence)
                     previous_sequence = sequence
                     frame = lease.frame
@@ -440,11 +437,7 @@ class CaptureWorker:
                         self.scheduler.publish(
                             FramePacket(
                                 slot_id=self.slot_id,
-                                # Child-local sequences restart at zero after a
-                                # capture-process recovery. Keep the engine-facing
-                                # index monotonic so scheduler and recognition
-                                # cadence cannot mistake recovered frames for old
-                                # ones.
+                                # Keep engine-facing sequence monotonic across capture-process restarts.
                                 frame_index=frame_index,
                                 captured_at=captured_at,
                                 published_at=copied_at,
@@ -724,9 +717,6 @@ class ProductionEngine:
         try:
             self.attendance = AttendanceStore(path=self.attendance_path, run_id=self.run_id)
         except Exception:
-            # Attendance is an application journal, not a prerequisite for
-            # camera inference. A broken/unwritable history path must not take
-            # the classroom engine offline, and it must not depend on passage.
             logger.exception("Could not initialize attendance history")
             self.attendance = None
         devices = discover_linux_cameras(self.config.camera)
@@ -765,8 +755,6 @@ class ProductionEngine:
         )
         remove_ipc_files(ipc_dir=self.ipc_dir)
 
-        # Import native model wrappers only in the engine process. Live and
-        # canonical replay use the same factory so model wiring cannot drift.
         from pipeline.runtime.backends import create_face_embedder, create_person_tracker
         from pipeline.recognition.pose_face_crop import (
             PoseEnrollmentDetector,
@@ -820,16 +808,11 @@ class ProductionEngine:
         )
         native_pose_geometry_ready = False
         if is_jetson():
-            # Build/load before camera processing starts so the first crowded
-            # frame never pays compiler or dynamic-loader latency. Failure is
-            # non-fatal: pose_face_geometries preserves the exact scalar path.
             from pipeline.recognition.native_pose_geometry import (
                 warm_native_pose_geometry,
             )
 
             native_pose_geometry_ready = warm_native_pose_geometry()
-        # Record policy once per run, separately from exact-frame evidence.
-        # Face settings contain no credentials or enrollment data.
         from pipeline.recognition.pose_face_crop import (
             MIN_POSE_EYE_SPAN_PX,
             NATIVE_POSE_GEOMETRY_MIN_TRACKS,
@@ -1014,9 +997,6 @@ class ProductionEngine:
         self.control.start()
         for stream in self.streams.values():
             stream.capture.start()
-        # UVC controls persist on the device across restarts. Once each reader
-        # is delivering frames, adopt its actual gain/shutter into the
-        # exposure controller instead of trusting configured startup values.
         for stream in self.streams.values():
             if stream.capture.ready.wait(timeout=15.0):
                 _sync_exposure_if_capture_changed(stream)
@@ -1042,9 +1022,7 @@ class ProductionEngine:
             if not self._status_started or self._status_stop:
                 self._publish_status(state, error=error)
                 return
-            # Status is telemetry, not a work queue. Keep only the newest
-            # requested snapshot so a slow JSON/status read cannot backlog the
-            # inference loop or make shutdown wait through stale updates.
+            # Keep only the newest status snapshot so slow reads never backlog inference.
             self._status_pending = (str(state), error)
             self._status_condition.notify()
 
@@ -1124,8 +1102,6 @@ class ProductionEngine:
                 else:
                     self.global_metrics.add("detector_prefetch_waste", 1.0)
             batch_started = time.perf_counter()
-            # Dispatch cadence includes fresh-frame waits and all work between
-            # batches, including bounded recognition and enrollment service.
             if previous_batch_started is not None:
                 self.global_metrics.add(
                     "batch_cycle_ms", (batch_started - previous_batch_started) * 1000.0,
@@ -1154,9 +1130,6 @@ class ProductionEngine:
                 self.streams[packet.slot_id].recognition for packet in packets
             ]
             inference_enabled = [packet.inference_enabled for packet in packets]
-            # Capture current batch facts without retaining frames. The status
-            # thread adds the diagnostic digest so JSON and SHA-256 work never
-            # competes with fresh camera inference.
             manifest_started = time.perf_counter()
             self._last_model_batch_input_metadata = capture_model_batch_input_metadata(
                 frames=frames,
@@ -1183,11 +1156,7 @@ class ProductionEngine:
             )
             model_finished_at = time.monotonic()
             model_ms = (time.perf_counter() - model_started) * 1000.0
-            # If camera children have already prepared the next complete pair,
-            # launch only its detector graph now so GPU work overlaps the current
-            # batch's CPU-only publication/exposure tail. The scheduler still
-            # chooses the actual newest pair later; a replaced speculative pair
-            # is finished and discarded instead of being processed.
+            # Speculatively launch detector on the next ready pair to overlap CPU tail work.
             next_packets = self.scheduler.peek_batch()
             if (
                 self._detector_prefetch is None
@@ -1208,16 +1177,11 @@ class ProductionEngine:
                     self._detector_prefetch_key = tuple(
                         (packet.slot_id, packet.frame_index) for packet in next_packets
                     )
-            # YOLO must describe model prediction only. track_frames also
-            # performs pose transfer and tracking; timing that entire call
-            # here double-counted tracking in the desktop diagnostics.
             self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
             for component in ("preprocess", "inference", "postprocess", "output_copy", "rows_decode"):
                 value = self.tracker.last_predict_breakdown_ms.get(component)
                 if value is not None:
                     self.global_metrics.add(f"yolo_{component}_ms", value)
-            # Model-call costs exclude idle camera updates and detector decoding.
-            # Otherwise occasional pose calls appear cheap with a rounded zero batch.
             pose_batch_size = int(getattr(self.tracker, "last_topdown_pose_batch_size", 0))
             if any(inference_enabled) and pose_batch_size > 0:
                 pose_ms = 0.0
@@ -1422,11 +1386,7 @@ class ProductionEngine:
                         packet.detector_frame,
                         packet.frame.shape,
                     )
-                    # detector_frame is a unique per-capture allocation whose
-                    # model use has completed. Transfer that view directly to
-                    # the preview worker instead of copying ~1.4 MiB per camera
-                    # on the inference thread. The NumPy view keeps its base
-                    # allocation alive after this FramePacket is released.
+                    # Hand off detector_frame view directly to preview (avoids ~1.4 MiB copy per camera).
                     preview_copy_frame = False
                     if preview_lease is not None:
                         preview_lease.release()
@@ -1459,18 +1419,9 @@ class ProductionEngine:
                 batch_preview_submit_ms += (
                     time.perf_counter() - preview_submit_started
                 ) * 1000.0
-                # Recording keeps the genuinely higher-detail 1080p source,
-                # but the 960x540 resize no longer belongs on the inference
-                # thread. The active batch already pins these camera pixels;
-                # give the recording worker one extra reference so it can
-                # resize and publish in parallel with later engine work.
                 recording_hotpath_started = time.perf_counter()
                 detector_signal = packet.detector_signal
                 recording_available = detector_signal_usable
-                # A dark/flat inside frame is intentionally not evidence. Do
-                # not pin those full-resolution camera pixels merely to write
-                # them to disk; the recorder publisher emits a synchronized
-                # blank placeholder carrying this exact gate decision instead.
                 recording_lease = packet.retain() if recording_available else None
                 recording_items.append(
                     RecordingPublishItem(
@@ -1538,9 +1489,6 @@ class ProductionEngine:
                 "batch_other_ms",
                 max(0.0, batch_total_ms - batch_accounted_ms),
             )
-            # Camera preparation can overlap inference, leaving a fresh pair
-            # ready after every batch. Still advance overdue face/enrollment
-            # work; otherwise a continuously ready camera starves identity.
             self._service_one_slack_unit()
 
             now = time.monotonic()
@@ -1609,9 +1557,6 @@ class ProductionEngine:
                 self._last_recognition_service_at = time.monotonic()
                 return True
 
-        # Finish an already-cleared face before another PAD sample. Ambiguous
-        # presentations can generate PAD work every camera tick; giving them
-        # unconditional priority strands usable faces until they leave view.
         pad_count = sum(
             stream.recognition.pending_anti_spoof_count()
             for stream in self.streams.values()
@@ -1629,12 +1574,7 @@ class ProductionEngine:
             >= FACE_GPU_MAX_DEFER_SECONDS
         )
         if pad_capacity or pad_due:
-            # The qualified MiniFAS engine is optimized for B2: saved Jetson
-            # traces show B2 is no slower than B1, while overload otherwise
-            # forces one overdue PAD face every defer interval and strands the
-            # rest of the already-admitted queue. Keep the forced batch small
-            # so camera work remains bounded; normal slack still controls
-            # larger opportunistic batches above.
+            # MiniFAS B2 is as fast as B1 on Jetson; force up to 2 overdue PAD faces to clear backlogs.
             overdue_batch = min(pad_count, 2)
             if self._service_anti_spoof(
                 batch_size=pad_capacity or overdue_batch
@@ -1805,9 +1745,6 @@ class ProductionEngine:
                 if force_progress_only
                 else self._gpu_batch_capacity(self.face_embedder)
             ),
-            # Camera frames always take priority. Live faces keep normal
-            # priority; force_progress_only is used only after this request
-            # has made no progress for the bounded defer interval.
             max_defer_seconds=(
                 FACE_GPU_MAX_DEFER_SECONDS
                 if force_progress_only or not self.scheduler.has_waiting_frame()
@@ -1896,10 +1833,6 @@ class ProductionEngine:
             except Exception:
                 logger.exception("Could not flush candidate face evidence")
         self._status_snapshot_count += 1
-        # Current/lifetime counters stay fresh on every snapshot. Percentiles
-        # are telemetry and need not sort up to 30 seconds of samples twice a
-        # second; the complete metric snapshots refresh every two seconds
-        # while frame/state fields continue updating in between.
         include_percentiles = self._status_snapshot_count % 2 == 1
         cached_streams = (
             {}
@@ -1984,9 +1917,6 @@ class ProductionEngine:
                 "last_person_detected_at_ns": stream.last_person_detected_at_ns,
                 "last_bottom_contact_at_ns": stream.last_bottom_contact_at_ns,
                 "frame_size": stream.latest_frame_size,
-                # Exposure metering stays on the current camera frame, but
-                # payload serialization is status work rather than inference
-                # work. Avoid rebuilding the telemetry dataclass every 30 FPS.
                 "exposure": stream.exposure.telemetry(),
                 "detector_signal": (
                     {"enabled": False, "usable": True}
@@ -2275,11 +2205,7 @@ class ProductionEngine:
                 enabled = bool(params.get("enabled"))
                 recovered_capture = False
                 if enabled and str(stream.profile.role).strip().lower() == "inside_cam":
-                    # The ELP can retain a 10 FPS timing state after aperture
-                    # priority or dynamic-framerate experiments even when the
-                    # shutter control reads back at its safe manual value.
-                    # Reopening only this reader reapplies the configured
-                    # manual controls and renegotiates the 30 FPS stream.
+                    # Reopen ELP reader to clear sticky 10 FPS firmware state and renegotiate 30 FPS.
                     stream.exposure.set_enabled(False)
                     stream.capture.restart()
                     stream.exposure.sync_from_device()
@@ -2442,9 +2368,6 @@ class ProductionEngine:
                 label,
                 **options,
             )
-            # Promotion changes both candidate evidence and the enrollment
-            # registry. Bypass the normal lifecycle refresh throttle so the
-            # persisted half state cannot lag the completed naming action.
             self.face_gallery.flush(force_lifecycle=True)
             self._request_status("running")
             return result

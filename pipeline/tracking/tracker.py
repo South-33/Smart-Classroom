@@ -74,8 +74,6 @@ def split_prepared_end2end_rows(
         (scores > tracker_confidence) & (class_ids == 0.0)
     ][: max(0, int(person_limit))]
     if person_iou is not None and len(people) > 1:
-        # Low-score recovery exposes duplicate end-to-end predictions. Apply
-        # the configured detector overlap policy before they compete in tracking.
         order = np.argsort(-people[:, 4], kind="stable")
         ordered = people[order]
         area = np.prod(np.maximum(ordered[:, 2:4] - ordered[:, :2], 0), axis=1)
@@ -170,11 +168,7 @@ class BatchedPersonTracker:
             else "pytorch"
         )
         tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
-        # Ultralytics' normal ``model.track`` path fills this field from the
-        # predictor device. The direct batched adapter constructs trackers
-        # itself, so fill it explicitly; otherwise AutoBackend receives a
-        # CUDA device with ``index=None`` and Jetson ONNX Runtime can reject
-        # the provider options before falling back to CPU.
+        # Set predictor device explicitly so AutoBackend does not pass CUDA index=None to ONNX Runtime.
         model_device = getattr(self.model, "device", None)
         if isinstance(model_device, torch.device) and model_device.type == "cuda":
             tracker_cfg.device = torch.device(
@@ -199,9 +193,6 @@ class BatchedPersonTracker:
         self.frame_rates: tuple[int, ...] = ()
         self.set_frame_rates(frame_rates)
         self.confidence = float(confidence)
-        # Trackers with a low-confidence recovery stage must actually receive
-        # those detections. Keep the normal configured confidence for auxiliary
-        # evidence and use the tracker's low tier only for person tracking.
         tracker_low_threshold = float(
             getattr(self._tracker_cfg, "track_low_thresh", self.confidence)
         )
@@ -224,9 +215,7 @@ class BatchedPersonTracker:
         self._prepared_cuda_input: torch.Tensor | None = None
         self._prepared_rgb_index: torch.Tensor | None = None
         self._prepared_output_cpu: torch.Tensor | None = None
-        # Borrowed by the downstream pose model during the same observation
-        # tick. It is valid only until the next detector call and must never be
-        # retained by pose/recognition code.
+        # Borrowed by same-tick pose only; invalidated on the next detector call.
         self.last_prepared_model_input: torch.Tensor | None = None
         from pipeline.runtime.tensorrt_graph import YoloCudaGraphs
 
@@ -270,7 +259,6 @@ class BatchedPersonTracker:
         return self._tracker_type(args=self._tracker_cfg)
 
     def _update_tracker(self, tracker, boxes, frame):
-        # Fixed-camera TrackTrack runs motion-only: no GMC and no body ReID.
         return tracker.update(boxes, img=None)
 
     def _predict_kwargs(
@@ -308,16 +296,11 @@ class BatchedPersonTracker:
         compact_results: list[Any] = []
         for frame, result in zip(frames, results, strict=True):
             if len(result.boxes) == 0:
-                # Preserve the empty-scene fast path: callers can skip both
-                # host transfer and tracker update when no live track exists.
                 compact_results.append(result)
                 continue
             raw_boxes = result.boxes.cpu().numpy()
             raw_data = getattr(raw_boxes, "data", raw_boxes)
             if not isinstance(raw_data, (np.ndarray, torch.Tensor)):
-                # Synthetic/alternate wrappers may expose only the object the
-                # tracker consumes. They cannot be normalized, but remain
-                # valid for the generic tracker path.
                 compact_results.append(result)
                 continue
             rows = np.asarray(raw_data, dtype=np.float32).reshape(-1, 6)
@@ -451,9 +434,6 @@ class BatchedPersonTracker:
         host_uint8 = self._prepared_host_uint8
         host_numpy = self._prepared_host_numpy
 
-        # The two camera frames are already detector-sized and independently
-        # owned for this model batch. CUDA uses one reusable pinned B2 staging
-        # buffer so the driver does not stage two pageable uploads itself.
         if host_uint8 is not None and host_numpy is not None:
             for index, frame in enumerate(model_frames):
                 np.copyto(host_numpy[index], frame)
@@ -462,8 +442,6 @@ class BatchedPersonTracker:
             for index, frame in enumerate(model_frames):
                 cuda_uint8[index].copy_(torch.from_numpy(frame), non_blocking=True)
         if cuda_rgb is None:
-            # The detector graph converts this raw buffer before inference.
-            # Its normalized output remains the same tensor borrowed by pose.
             return cuda_input
         torch.index_select(
             cuda_uint8.permute(0, 3, 1, 2),
@@ -471,8 +449,6 @@ class BatchedPersonTracker:
             rgb_index,
             out=cuda_rgb,
         )
-        # Convert uint8 -> model dtype and normalize in one CUDA kernel. The
-        # previous copy_ + mul_ sequence launched twice for the same tensor.
         torch.mul(cuda_rgb, 1.0 / 255.0, out=cuda_input)
         return cuda_input
 
@@ -551,10 +527,6 @@ class BatchedPersonTracker:
         inference_ms = (inference_end_ns - inference_started_ns) / 1_000_000.0
         postprocess_ms = (postprocess_end_ns - postprocess_started_ns) / 1_000_000.0
         self.last_predict_ms = (postprocess_end_ns - predict_started_ns) / 1_000_000.0
-        # These are caller-wall buckets. The production CUDA-graph runner uses
-        # an async TensorRT launch internally, then synchronizes its private
-        # stream before returning. Any queued GPU input conversion therefore
-        # lands in this inference bucket without an extra diagnostic barrier.
         self.last_predict_breakdown_ms = {
             "preprocess": preprocess_ms,
             "inference": inference_ms,
@@ -768,8 +740,6 @@ class BatchedPersonTracker:
             ]
         )
         batch_imgsz = common_detector_imgsz(detector_imgszs)
-        # A mixed 4:3 + 16:9 pair at max_side=800 needs only 608x800,
-        # rather than falling back to an unnecessarily square 800x800.
         predict_kwargs = self._predict_kwargs(imgsz=batch_imgsz)
         use_prepared_detector_frames = bool(
             detector_frames is not None
@@ -788,8 +758,6 @@ class BatchedPersonTracker:
             predict_started = time.perf_counter()
             results = self.model.predict(model_frames, **predict_kwargs)
             self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
-            # Ultralytics repeats per-image timing in each result. Convert it
-            # to batch time for comparison with the outer measurement.
             speed = getattr(results[0], "speed", None) if results else None
             batch_size = len(results)
             self.last_predict_breakdown_ms = {
@@ -829,20 +797,12 @@ class BatchedPersonTracker:
             decoded_boxes = None
             decoded_records: np.ndarray | None = None
             if len(result.boxes):
-                # Decode the GPU Results box wrapper once. The same NumPy-backed
-                # Boxes object is consumed by TrackTrack below; a second
-                # ``cpu().numpy()`` here was an avoidable device/host copy on
-                # every non-empty stream.
                 decoded_boxes = (
                     result.boxes
                     if isinstance(result.boxes, np.ndarray)
                     else result.boxes.cpu().numpy()
                 )
-                # NumPy arrays expose .data as a memoryview. That is not the
-                # Ultralytics Boxes tensor payload and must not be unwrapped.
-                # Keep the native-track fast path as the actual float32 row
-                # array so downstream bottom-contact/recording evidence sees
-                # the same detector rows as the Boxes path.
+                # Do not unwrap ndarray.data (it is a memoryview, not an Ultralytics Boxes payload).
                 raw_data = (
                     decoded_boxes
                     if isinstance(decoded_boxes, np.ndarray)
@@ -865,10 +825,6 @@ class BatchedPersonTracker:
                     else:
                         detection_records.append([])
                 else:
-                    # Test doubles and alternate tracker wrappers may expose
-                    # only the object consumed by the tracker, not numeric box
-                    # storage. Saved-detection replay is unavailable for those
-                    # synthetic results, but normal tracking remains valid.
                     detection_records.append([])
             else:
                 detection_records.append([])
@@ -879,15 +835,11 @@ class BatchedPersonTracker:
             has_live_state = self._tracker_has_live_state(tracker)
             stream_tracking_ms = 0.0
             if empty_scene and not has_live_state:
-                # An empty update is useful only while the tracker has a tracked or
-                # lost object to age. Avoid the CPU transfer and tracker machinery
-                # for the common empty-scene case.
                 tracked = np.empty((0, 7), dtype=np.float32)
                 pose_data = None
             else:
                 decode_started = time.perf_counter()
-                # Keep the tracker's small masks and slices in NumPy; CPU
-                # PyTorch tensors cost roughly twice as much on this Jetson.
+                # Keep small tracker slices in NumPy (~2x faster than CPU torch tensors on Jetson).
                 boxes = (
                     decoded_boxes
                     if decoded_boxes is not None

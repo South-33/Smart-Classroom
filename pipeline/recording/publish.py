@@ -52,8 +52,6 @@ class RecordingPublishItem:
         for track in self.person_tracks:
             if track.track_id in payloads:
                 continue
-            # Preserve tracker output even when a caller has no recognition snapshot.
-            # Missing face evidence is not an identity decision.
             payloads[track.track_id] = {
                 "track_id": track.track_id,
                 "frame_index": self.frame_index,
@@ -296,20 +294,11 @@ class RecordingPublisher:
                         if recording_frame is not item.frame:
                             self._resize_buffers[item.slot_id] = recording_frame
                     else:
-                        # Keep A/B video indices aligned without storing dark
-                        # camera pixels. Burn the reason into the cached frame
-                        # so every existing playback client explains the gap
-                        # without a second cross-stack availability protocol.
                         recording_frame = self._unavailable_frame(
                             item.source_frame_size,
                             item.recording_unavailable_reason,
                         )
-                    # The requested 1080p source is no longer needed once a
-                    # separately owned 960x540 recording image exists. Release
-                    # its camera-ring lease before serializing tracks, remapping
-                    # boxes and copying pixels into recording IPC. When resize
-                    # returns a view of the source, keep the lease until IPC
-                    # has finished reading those exact native pixels.
+                    # Release the 1080p camera-ring lease as soon as the 960x540 copy is owned.
                     if item.frame is None or not np.shares_memory(recording_frame, item.frame):
                         item.release()
                         released_native_lease = True
@@ -338,14 +327,10 @@ class RecordingPublisher:
                     if item.exposure is not None:
                         metadata["exposure"] = dict(item.exposure)
                     if item.detection_rows is not None:
-                        # Decode was already paid for by tracking. Convert only
-                        # requested recordings here, without another GPU copy.
                         rows = item.detection_rows.copy()
                         if item.detection_frame_shape is not None:
                             source_width, source_height = item.source_frame_size
                             if len(rows) >= 6:
-                                # Reuse the tracker's scalar-exact dense box
-                                # projection. The small case avoids NumPy setup.
                                 rows[:, :4] = detector_to_original_xyxy_batch(
                                     rows, item.detection_frame_shape,
                                     (source_height, source_width),

@@ -151,9 +151,6 @@ def test_review_uses_default_full_and_half_competition_without_persisting_links(
     assert report["review_store"]["review_actions"] == 0
     assert report["review_store"]["linked_profiles"] == 0
 
-    # The first encounter clearly matches the full enrollment and therefore
-    # never appears as an anonymous card. Adding the half person's full
-    # enrollment must also invalidate the cached view without touching the DB.
     _write_registry(registry, [[1.0, 0.0], [0.0, 1.0]])
     refreshed = candidate_review_payload(path)
     assert refreshed["lifecycle"]["full_profiles_loaded"] == 2
@@ -230,9 +227,6 @@ def test_writer_persists_stable_half_lifecycle_across_restart_and_registry_chang
     assert restarted["lifecycle"]["persisted"] is True
     assert restarted["lifecycle_profiles"][0]["profile_id"] == stable_id
 
-    # A new full enrollment invalidates the old anonymous snapshot without
-    # requiring candidate SQLite bytes to change. The reader derives the fresh
-    # result immediately; the writer then persists the same superseding state.
     _write_registry(registry, [[0.0, 1.0]])
     stale = candidate_review_payload(path)
     assert stale["lifecycle"]["persisted"] is False
@@ -386,8 +380,6 @@ def test_candidate_audit_reports_retained_source_freshness_and_scene_coverage(tm
     assert with_orphan["orphan_scene_frames"] == 1
     assert with_orphan["scene_backed_captures"] == 2
 
-    # Legacy crop stores can exist without the later scene table. Their crops
-    # remain readable; the report must not claim reconstructed native context.
     with sqlite3.connect(path) as database:
         database.execute("DROP TABLE capture_scenes")
     legacy = candidate_diagnostics(path)["source_coverage"]
@@ -907,8 +899,6 @@ def test_live_store_refreshes_external_delete_tombstone_without_pending_rows(tmp
     encounter_id = candidate_review_payload(path)["encounters"][0]["encounter_id"]
     apply_candidate_review_action(path, "delete", encounter_id)
 
-    # The engine status publisher calls flush even when there is no new batch.
-    # That refreshes review/tombstone state written by the dashboard process.
     assert store.flush() == 0
     assert not _record(
         store,
@@ -1206,8 +1196,6 @@ def test_persisted_lifecycle_naming_requires_its_exact_sources_without_using_rev
         if capture["eligible"]
     ]
 
-    # Review labels are evaluation/operator state. They must not alter the
-    # automatic profile used for direct naming.
     apply_candidate_review_action(path, "cannot_link", members[0], members[1])
     exported = candidate_profile_export(
         path,
@@ -1261,7 +1249,6 @@ def test_naming_receipts_cover_exact_reviewed_sources_beyond_export_limit(tmp_pa
     assert len(exported["reviewed_source_sha256s"]) == 6
     legacy = candidate_profile_export(path, members[0], confirmed_encounter_ids=members)
     assert len(legacy["reviewed_source_sha256s"]) == 5
-    # A newer image in an included encounter was not part of the naming snapshot.
     assert _record(store, track_id=3, frame_index=33, timestamp_ms=33000, vector=[1, 0], face_value=83)
     store.flush()
     publication = {"backend_id": store.backend_id, "source_session_id": "published-session",
@@ -1386,7 +1373,6 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     assert failed["reviewed_pair_join_precision"] == 0
     assert failed["reviewed_cross_visit_pair_recall"] == 0
 
-    # One labelled member must not certify its unreviewed joined neighbour.
     original_labels = labels.read_text(encoding="utf-8").splitlines()
     partial = tmp_path / "partial.jsonl"
     unbound = json.loads(original_labels[0])
@@ -1411,7 +1397,6 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     with pytest.raises(ValueError, match="source images changed"):
         candidate_diagnostics(path, partial)
 
-    # A manual merge must not improve or corrupt the automatic system's score.
     identifiers = {row["track_id"]: row["encounter_id"] for row in report["encounters"]}
     apply_candidate_review_action(path, "link", identifiers[1], identifiers[3],
                                  confirmed_encounter_ids=list(identifiers.values()))
@@ -1429,7 +1414,6 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     with pytest.raises(ValueError, match="conflicting identity truth"):
         candidate_diagnostics(path, labels)
 
-    # More pixels in an existing encounter must not inherit its old review.
     labels.write_text("\n".join(original_labels), encoding="utf-8")
     assert _record(store, track_id=1, frame_index=13, timestamp_ms=13000,
                    vector=[1, 0], face_value=33, quality_metrics={"capture_view": "left"})
@@ -1692,7 +1676,6 @@ def test_retention_preserves_possible_half_lifecycle_root_and_lock_evidence(tmp_
         max_captures_per_encounter=3,
     )
 
-    # Three strong crops make the oldest encounter a possible mature half root.
     for index in (1, 2, 3):
         assert _record(
             store,
@@ -1702,8 +1685,6 @@ def test_retention_preserves_possible_half_lifecycle_root_and_lock_evidence(tmp_
             vector=[1.0, 0.0],
             face_value=50 + index,
         )
-    # A later one-crop visit is too small to become a root, but similarity 0.5
-    # can independently confirm a mature profile under the frozen v2 rule.
     assert _record(
         store,
         track_id=2,
@@ -1734,8 +1715,6 @@ def test_retention_preserves_possible_half_lifecycle_root_and_lock_evidence(tmp_
         database.execute("UPDATE captures SET created_at=timestamp_ms/1000")
         database.commit()
 
-    # Crossing the cap used to evict the oldest legacy suggestion as one
-    # group, which could remove the mature root and silently erase continuity.
     assert _record(
         store,
         track_id=7,
@@ -1845,9 +1824,6 @@ def test_retention_uses_exact_lifecycle_protection_when_registry_is_available(tm
         max_captures_per_encounter=3,
         registry_path=registry_path,
     )
-    # Track 1 matches full-enrolled Alice with 3 strong crops. The registry-free
-    # superset would protect it as a possible mature root, but exact full+half
-    # routing recognizes it as match_full so retention can reclaim it.
     for index in (1, 2, 3):
         assert _record(
             store,
@@ -1857,7 +1833,6 @@ def test_retention_uses_exact_lifecycle_protection_when_registry_is_available(tm
             vector=[1.0, 0.0, 0.0],
             face_value=50 + index,
         )
-    # Track 2 is a genuine novel provisional half profile (2 strong crops).
     for index in (1, 2):
         assert _record(
             store,
@@ -1873,8 +1848,6 @@ def test_retention_uses_exact_lifecycle_protection_when_registry_is_available(tm
         db.execute("UPDATE captures SET created_at=timestamp_ms/1000")
         db.commit()
 
-    # Track 3 pushes over max_captures=6; Alice's redundant match_full encounter
-    # should be evicted while Track 2's provisional root and Track 3 survive.
     for index in (1, 2):
         assert _record(
             store,
@@ -1905,7 +1878,6 @@ def test_retention_retires_oldest_unreviewed_provisional_before_dropping_new_cap
         max_captures_per_encounter=2,
         registry_path=registry_path,
     )
-    # Three distinct 2-crop provisional half profiles fill the entire cap (6/6).
     basis = np.eye(4, dtype=np.float32)
     for track in (1, 2, 3):
         for index in (1, 2):
@@ -1922,16 +1894,12 @@ def test_retention_retires_oldest_unreviewed_provisional_before_dropping_new_cap
         db.execute("UPDATE captures SET created_at=timestamp_ms/1000")
         db.commit()
 
-    # Mark track 1 with a review action so it stays protected; track 2 becomes
-    # the oldest unreviewed single-encounter provisional profile.
     enc_by_track = {
         row["track_id"]: row["encounter_id"]
         for row in candidate_review_payload(path, registry_path=registry_path)["encounters"]
     }
     apply_candidate_review_action(path, "cannot_link", enc_by_track[1], enc_by_track[3])
 
-    # Track 4 arrives at full cap; track 2 should be retired to make room while
-    # reviewed track 1, newer track 3, and incoming track 4 survive.
     for index in (1, 2):
         assert _record(
             store,

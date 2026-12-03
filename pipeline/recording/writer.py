@@ -53,9 +53,6 @@ def _ffmpeg_executable() -> str:
         try:
             import imageio_ffmpeg
         except ImportError:
-            # Keep recovery/debug environments usable even when optional device
-            # dependencies have not been provisioned yet. The production Jetson
-            # dependency set pins imageio-ffmpeg explicitly.
             return "ffmpeg"
         return str(imageio_ffmpeg.get_ffmpeg_exe())
     return "ffmpeg"
@@ -109,8 +106,6 @@ class _DurabilitySyncWorker:
             self._await_pending()
 
     def request(self, fds: tuple[int, ...], paths: tuple[Path, ...]) -> None:
-        # Waiting here can happen only when the previous one-second checkpoint
-        # itself lasted about a full second. Never queue a second hidden sync.
         self._await_pending()
         if self._closed:
             raise RuntimeError("recording durability worker is closed")
@@ -158,8 +153,6 @@ class FragmentedVideoWriter:
         self.close_input()
         closed_at = self._input_closed_at
         if closed_at is None:
-            # A nonstandard caller may have closed stdin directly. Keep the
-            # same bounded fallback instead of inventing an older close time.
             closed_at = time.monotonic()
             self._input_closed_at = closed_at
         remaining = max(
@@ -345,20 +338,10 @@ class RecordingReviewSummary:
                     event_timestamp_ms = _safe_float(event.get("timestamp_ms"))
                     sample_timestamp_ns = _safe_float(captured_at_ns)
                     if event_timestamp_ms is not None and sample_timestamp_ns is not None:
-                        # Passage timestamps and frame capture timestamps share
-                        # the same monotonic clock. This keeps the crossing at
-                        # its real place in the clip even when last_event stays
-                        # attached to later samples.
                         at_seconds += (
                             event_timestamp_ms - (sample_timestamp_ns / 1_000_000.0)
                         ) / 1000.0
-                    # Passage exposes a short recent-event ring so downstream
-                    # consumers do not miss a crossing between samples. Do not
-                    # let that ring turn every later recording into a copy of
-                    # old crossings. A new event must actually fall at (or very
-                    # slightly before) the current clip position when we first
-                    # observe it. The small negative tolerance preserves
-                    # pre-roll/capture jitter without accepting stale history.
+                    # Ignore stale entries from the recent-event ring so they do not pollute later recordings.
                     current_at_seconds = self._seconds(sample_index)
                     if at_seconds < -0.5 or at_seconds > current_at_seconds + 0.5:
                         continue
@@ -596,8 +579,6 @@ def _sample_capture_ns(sample: Mapping[str, Any]) -> float | None:
             captured.append(value)
     if captured:
         return max(captured)
-    # Older recordings may not have frame capture metadata. The writer clock is
-    # less exact under queueing, but it is still in the same monotonic domain.
     return _safe_float(sample.get("recorded_at_monotonic_ns"))
 
 
@@ -858,9 +839,6 @@ class DualPreviewRecorder:
     @property
     def queue_pressure(self) -> dict[str, int]:
         with self._lock:
-            # The producer may be preempted after Queue.put_nowait returns but
-            # before it updates the mirrored counter in submit(). Read the
-            # enqueue-time peak as well so observers never miss that burst.
             queue_peak = 0 if self._queue is None else self._queue.peak
             return {"capacity": self._queue_size,
                     "high_watermark": max(self._queue_high_watermark, queue_peak),
@@ -982,8 +960,6 @@ class DualPreviewRecorder:
         work_queue = self._queue
         if thread is None or work_queue is None:
             return self._session_dir
-        # Shutdown is control state, not another item competing with frames
-        # for a full queue. A timed-out caller must still leave a stop request.
         self._stopping.set()
         thread.join(timeout=RECORDER_THREAD_STOP_TIMEOUT_SECONDS)
         if thread.is_alive():
@@ -1075,11 +1051,6 @@ class DualPreviewRecorder:
                     )
                     timing.write(json.dumps(saved_timing, separators=(",", ":")) + "\n")
                     if time.monotonic() - last_flush >= 1:
-                        # Flush Python's userspace sidecar buffers on the writer
-                        # thread, then let one bounded worker wait for storage.
-                        # A second durability checkpoint cannot queue behind the
-                        # first, so the one-second policy never turns into an
-                        # unbounded hidden backlog under slow storage.
                         for handle in (samples, timing):
                             handle.flush()
                         durability.request(
@@ -1100,10 +1071,7 @@ class DualPreviewRecorder:
             except Exception as exc:
                 with self._lock:
                     self._error = self._error or str(exc)
-            # Closing both inputs first lets both independent FFmpeg processes
-            # flush concurrently. Waiting for A before sending EOF to B can use
-            # the whole paired-writer stop budget even when both encoders are
-            # behaving within their individual bounded timeout.
+            # Close both pipes first so both FFmpeg processes flush concurrently.
             for writer in writers.values():
                 close_input = getattr(writer, "close_input", None)
                 if close_input is None:
@@ -1177,10 +1145,6 @@ class DualPreviewRecorder:
                 if width > 0 and height > 0:
                     payload["source_frame_size"] = [width, height]
 
-        # Keep only compact frame-identity and availability facts here. Tracks
-        # are already stored once in the sample's top-level ``tracks`` payload;
-        # copying the whole IPC metadata object would duplicate the largest
-        # per-frame data and couple the recording file format to IPC details.
         for key in ("engine_run_id", "frame_key", "dispatch_id"):
             value = metadata.get(key)
             if value not in (None, ""):
@@ -1252,9 +1216,6 @@ class DualPreviewRecorder:
             {
                 "state": "complete" if self.error is None else "failed",
                 "finished_at": _utc_now(),
-                # Kept for compatibility with old manifest readers. New review
-                # code takes footage coverage from ``timing`` instead of
-                # treating recorder lifetime as media duration.
                 "duration_seconds": recorder_elapsed_seconds,
                 "recorder_elapsed_seconds": recorder_elapsed_seconds,
                 "paired_samples": self.written_pairs,

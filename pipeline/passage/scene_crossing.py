@@ -44,8 +44,7 @@ _MOTION_TIMESTAMP = attrgetter("timestamp_ms")
 MAX_TRACK_STATES_PER_SLOT = 32
 LOST_TRACKLET_MAX_AGE_MS = MOTION_MAX_GAP_MS
 RETIRED_TRACKLET_MAX_AGE_MS = 2_500.0
-# Frozen checkpoint architecture identifiers keep their historical SFSORT names
-# for compatibility. They describe tensor semantics, not the active tracker.
+# Keep historical SFSORT architecture IDs for frozen checkpoint compatibility.
 V46_LOST_TRACKLET_POLICY = "recent_lost_sfsort_tokens_motion_marker"
 LOST_TRACKLET_POLICY = V46_LOST_TRACKLET_POLICY
 RETIRED_MEMORY_TRACKLET_POLICY = "recent_lost_and_retired_sfsort_tokens_motion_markers"
@@ -62,28 +61,12 @@ DECISION_DELAY_MS = 700.0
 EVENT_SUPPORT_MAX_DELAY_MS = 3_000.0
 EVENT_SUPPORT_LOOKBACK_MS = TEMPORAL_RECEPTIVE_SPAN_MS
 EVENT_SUPPORT_ROLE_SLACK_MS = 300.0
-# Count edges and neural evidence are sampled on independent clocks. Allow one
-# model sample of phase quantization when deciding whether a role edge is close
-# enough to the decoded peak; this is timing tolerance, not extra causal range.
 EVENT_SUPPORT_ROLE_QUANTIZATION_MS = SAMPLE_PERIOD_MS
 EVENT_SUPPORT_EXTENDED_SOURCE_STABILITY_MS = EVENT_SUPPORT_MAX_DELAY_MS
 EVENT_SUPPORT_COUNTERFLOW_PAIR_MAX_GAP_MS = EVENT_SUPPORT_ROLE_SLACK_MS
 EVENT_SUPPORT_ENDPOINT_MAX_AGE_MS = MAX_CAMERA_AGE_MS + SAMPLE_PERIOD_MS
-# P037 synthetic-only calibration over 96 broad-camera near-jamb entries and
-# 96 varied same-side pass-by negatives found this conservative boundary
-# rejected 0/96 true-entry source candidates while rejecting 26/52 negatives
-# that produced an anonymous outside-loss -> inside-birth pair. This is an
-# entry-source settlement veto only. It does not alter V46 logits, exits,
-# ambiguous/multi-person count edges, or support without a causal endpoint.
 EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX = 1.5
-# The model can legitimately place a decoded peak well after source-camera
-# disappearance because its causal receptive span is 6.3 s. Keep future
-# settlement bounded at 3 s, but retain source-side support for the same causal
-# history the model was allowed to use. Long-range bridges are more ambiguous,
-# so an old source departure is usable only when that source camera did not
-# already produce another departure during the ordinary 3 s support horizon.
-# This rejects repeated source-side churn without requiring the destination
-# track to stay continuously visible after a genuine blind-zone transfer.
+# Allow causal receptive-span lag (6.3s) while keeping settlement bounded.
 EVENT_SUPPORT_POLICY = (
     "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow"
 )
@@ -549,9 +532,6 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
                 (camera_meta, history.clone(), index.clone()),
                 check_trace=False,
             ))
-            # These runtime-only passes fold/fuse the already-frozen directional
-            # graphs. The installed V46 checkpoint is CPU-bound here; optimized
-            # graphs are rebuilt at startup and never persisted as model artifacts.
             kernel = torch.jit.optimize_for_inference(kernel)
             empty_kernel = torch.jit.optimize_for_inference(empty_kernel)
         return SceneCrossingStepState(
@@ -1776,7 +1756,6 @@ class SceneCrossingFeatureStream:
         now_ms = float(timestamp_ms)
         dt_ms = 0.0 if previous is None else max(0.0, now_ms - previous.timestamp_ms)
         usable = previous is not None and 1e-6 < dt_ms <= MOTION_MAX_GAP_MS
-        # Every history horizon uses the same current box dimensions.
         safe_width, safe_height = max(width, 1e-6), max(height, 1e-6)
 
         def rates(reference: _TrackMotionState, elapsed_ms: float) -> tuple[float, ...]:
@@ -1810,9 +1789,6 @@ class SceneCrossingFeatureStream:
             confidence_delta,
         ]
         if history:
-            # Histories are chronological and bounded. Binary search keeps the
-            # exact "newest state at or before the horizon" rule without
-            # rescanning up to ~1.25 seconds of observations for every person.
             for horizon_ms in MOTION_HORIZONS_MS:
                 cutoff_ms = now_ms - horizon_ms + 1e-9
                 reference_index = (
@@ -2068,9 +2044,7 @@ class SceneCrossingFeatureStream:
                 self._track_seen_lost.add((slot, int(track_id)))
 
         if len(person_tracks) > MAX_PEOPLE:
-            # Inside doorway is on the left edge (cx -> 0); outside doorway is on the right edge (cx -> 1).
-            # When crowded classrooms exceed MAX_PEOPLE=8, prioritize the 8 people closest to the doorway
-            # rather than high-confidence seated students in the back of the room.
+            # Inside doorway is cx->0, outside is cx->1; prioritize the 8 closest when crowded.
             is_inside = str(slot_id) == "A"
             ranked = sorted(
                 person_tracks,
@@ -2113,8 +2087,6 @@ class SceneCrossingFeatureStream:
         tokens = np.concatenate((base, motion), axis=1)
         for track, token in zip(person_tracks, tokens, strict=True):
             token_by_track[int(track.track_id)] = token
-            # This fresh batch is never mutated. Lost-token decoration copies
-            # it before writing markers, so cached rows need no per-person copy.
             self._track_last_token[(str(slot_id), int(track.track_id))] = token
         active_people = len(ranked)
         if active_people:
@@ -2123,10 +2095,6 @@ class SceneCrossingFeatureStream:
             ])
             people_mask[:active_people] = True
 
-        # V44/V46 checkpoints were trained before retired-fragment memory
-        # existed. Keep their feature path byte-for-byte equivalent in meaning
-        # instead of routing them through the newer generalized retention code.
-        # This is a checkpoint compatibility boundary, not an ablation switch.
         if not self.retain_retired_tracklets:
             if self.retain_lost_tracklets and len(ranked) < MAX_PEOPLE and lost_ids:
                 lost_candidates: list[tuple[float, tuple[str, int]]] = []
@@ -2215,11 +2183,6 @@ class SceneCrossingFeatureStream:
         retained_keys: set[tuple[str, int]] = set()
         available = MAX_PEOPLE - len(ranked)
         if available > 0:
-            # V56 is a strict extension of the V46 feature contract: active
-            # tokens and currently-lost tokens keep their exact prefix and
-            # priority. Retired fragments may use only slots V46 would have
-            # left empty, so a newer retired fragment can never displace a
-            # still-lost token.
             for missing_age_ms, key in lost_candidates[:available]:
                 token = self._track_last_token[key].copy()
                 token[BASE_PERSON_DIM] = -1.0
@@ -2232,9 +2195,7 @@ class SceneCrossingFeatureStream:
         if available > 0:
             for missing_age_ms, key in retired_candidates[:available]:
                 token = self._track_last_token[key].copy()
-                # Live motion usability is 0/1. Reserve -1 for tracker-lost
-                # tokens and -2 for a recently retired local fragment. This
-                # preserves anonymous continuity without widening the model.
+                # Motion usability: 0/1 live, -1 tracker-lost, -2 recently retired fragment.
                 token[BASE_PERSON_DIM] = -2.0
                 token[BASE_PERSON_DIM + 1] = min(2.0, missing_age_ms / 250.0)
                 index = int(np.count_nonzero(people_mask))
@@ -2321,11 +2282,7 @@ class SceneCrossingFeatureStream:
             self._next_sample_ms = now_ms
         if now_ms + 1e-9 < self._next_sample_ms:
             return None
-        # Preserve the requested sample phase instead of scheduling from the
-        # arrival that happened to satisfy it. At 30 FPS, ``now + period``
-        # silently turns a 20 Hz clock into about 15 Hz. Skip missed periods
-        # after gaps rather than replaying them, so runtime remains latest-only
-        # and bounded.
+        # Anchor to requested sample phase so 30 FPS arrival jitter does not drift a 20 Hz clock.
         lateness_ms = max(0.0, now_ms - self._next_sample_ms)
         elapsed_periods = int(math.floor(lateness_ms / SAMPLE_PERIOD_MS + 1e-9)) + 1
         self._next_sample_ms += elapsed_periods * SAMPLE_PERIOD_MS
@@ -2800,11 +2757,6 @@ class SceneCrossingSettlement:
         self._support_departure_edges: list[deque[tuple[int, float, int]]] = [
             deque(maxlen=128) for _ in CAMERA_ROLES
         ]
-        # A one-for-one local replacement can hide a real source departure
-        # from the net live-count delta. Keep those anonymous departures in a
-        # separate bounded lane. They are fallback source support only; a
-        # destination still needs an ordinary count-arrival edge, so local
-        # lifecycle churn cannot confirm a crossing by itself.
         self._masked_replacement_departure_edges: list[
             deque[tuple[int, float, int]]
         ] = [deque(maxlen=128) for _ in CAMERA_ROLES]
@@ -2940,7 +2892,6 @@ class SceneCrossingSettlement:
                     retained.append(edge)
                 elif edge.timestamp_ms >= lower_ms - 1e-9:
                     eligible.append(edge)
-                # Older causal edges cannot explain this sampled count delta.
             queue.extend(retained)
             drained[kind] = tuple(eligible)
         return drained["arrival"], drained["departure"]
@@ -3004,13 +2955,7 @@ class SceneCrossingSettlement:
                     ),
                 )
             elif len(arrivals) == 1 and len(departures) == 1:
-                # TrackTrack can lose one anonymous local track in the same sample
-                # that a different local track is born. Net occupancy then
-                # stays unchanged even though the source-side departure is
-                # causally real. Preserve only that hidden departure as a
-                # fallback support edge. The opposing birth is deliberately
-                # not promoted: fallback settlement still requires an
-                # ordinary destination count-arrival on the other camera.
+                # Track simultaneous track loss+birth even when net occupancy stays flat.
                 self._append_support_edge(
                     role_index=role_index,
                     kind="departure",
@@ -3139,10 +3084,6 @@ class SceneCrossingSettlement:
             )
         if not source_events:
             return None
-        # Direction supplies the only ordering assumption. The latest
-        # source-camera count departure before the earliest usable
-        # destination-camera count arrival forms one anonymous support pair,
-        # without cross-camera identity.
         for destination_ms, destination_edge_id in destination_events:
             eligible_sources = [
                 (source_ms, source_edge_id)
@@ -3157,9 +3098,6 @@ class SceneCrossingSettlement:
                     direction=direction,
                     source_edge_id=source_edge_id,
                 ):
-                    # Do not reach behind a newer lateral source departure to
-                    # an older count edge. A later destination may pair with a
-                    # genuinely newer compatible source departure instead.
                     continue
                 if not self._support_role_quantization_compatible(
                     evidence_timestamp_ms=evidence_timestamp_ms,
@@ -3182,12 +3120,6 @@ class SceneCrossingSettlement:
                         ]
                     )
                     if prior_source_departure:
-                        # An old source edge is too ambiguous after repeated
-                        # source-camera disappearances. Keep the normal 3 s path
-                        # unchanged. Reject this candidate, but keep searching:
-                        # a later destination arrival can legitimately have a
-                        # newer source departure that was not yet temporally
-                        # eligible for the current destination edge.
                         continue
                 return (
                     source_ms,
@@ -3625,10 +3557,6 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
                     "retired_tracklet_max_age_ms", RETIRED_TRACKLET_MAX_AGE_MS
                 )
             ),
-            # Base V46 ignores lifecycle_events in forward_step, so endpoint
-            # capture can safely feed settlement metadata without changing the
-            # learned model input/output contract. Lifecycle residual models
-            # already consume the same tensor.
             capture_endpoint_lifecycle=True,
             endpoint_lifecycle_geometry=(
                 checkpoint_version

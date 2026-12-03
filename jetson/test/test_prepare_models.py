@@ -196,7 +196,6 @@ def test_candidate_promotion_rolls_back_both_files_on_failure(
     with pytest.raises(OSError, match="promotion failure"):
         prepare_models.promote_candidate(candidate, output)
     if failure_step == 5:
-        # A second failure during rollback must retain both recovery copies.
         assert output.with_name(output.name + ".previous").read_bytes() == b"old-engine"
         assert output_manifest.with_name(output_manifest.name + ".previous").read_bytes() == b"old-manifest"
         candidate.write_bytes(b"next-engine")

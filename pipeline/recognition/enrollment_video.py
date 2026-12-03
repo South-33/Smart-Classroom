@@ -31,13 +31,11 @@ LEGACY_CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("vertical", 1, "Lift your chin slightly"),
     ("down", 1, "Lower your chin slightly"),
 )
-# Previous three-pose phone sessions remain readable.
 PREVIOUS_CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("frontal", 1, "Look forward"),
     ("left_34", 1, "Turn gently left"),
     ("right_34", 1, "Turn gently right"),
 )
-# Current phone: neutral frontal plus three visible up/left/right directions.
 CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("frontal", 1, "Look forward"),
     ("vertical", 1, "Lift your chin slightly"),
@@ -49,14 +47,8 @@ MAX_SAMPLES_PER_BUCKET = 5
 MIN_SAMPLE_GAP_SECONDS = 0.35
 DUPLICATE_SIMILARITY = 0.985
 OUTLIER_SIMILARITY = 0.85
-# Browser enrollment currently produces JPEG frames from a 1080p camera.  Keep
-# this generous enough for the existing 16MP camera while bounding a decoded
-# frame before OpenCV can allocate a decompressed pixel buffer.
 MAX_ENROLLMENT_IMAGE_SIDE = 8192
 MAX_ENROLLMENT_IMAGE_PIXELS = 20_000_000
-# Enrollment is a background workload while the 60-FPS camera path remains
-# authoritative. Submit up to the resident engine's B4 capacity; the shared
-# GPU queue splits a request when only a smaller quantum fits the camera deadline.
 ENROLLMENT_EMBED_BATCH_SIZE = 4
 
 
@@ -147,8 +139,6 @@ class VideoEnrollmentSample:
     source_object_key: str | None = None
     source_sha256: str | None = None
     source_media_manifest_hash: str | None = None
-    # Transient frontal crop used for the profile avatar; never serialized or
-    # copied into the persisted embedding registry.
     face_crop: np.ndarray | None = field(default=None, repr=False)
 
 
@@ -193,8 +183,6 @@ def enroll_from_frame_files(
     if frame_source_metadata is not None and len(frame_source_metadata) != len(frame_paths):
         raise ValueError("Enrollment source metadata must align with frame files")
 
-    # Choose only explicitly identified, supported contracts; preserve
-    # in-progress three- and seven-view uploads during website deployment.
     challenge_buckets = {str(item.get("bucket") or "") for item in (challenge_timeline or [])}
     capture_plan = next((plan for plan in (CAPTURE_PLAN, PREVIOUS_CAPTURE_PLAN, LEGACY_CAPTURE_PLAN)
                          if len(frame_paths) == sum(target for _bucket, target, _instruction in plan)
@@ -839,10 +827,6 @@ def _finalize_enrollment_result(
         result.latest_rejection_reason = "Accepted samples were pruned as unusable outliers"
         return result
 
-    # A guided enrollment is a complete replacement for this label.  Keeping
-    # old vectors here would make a re-enrollment silently mix identities and
-    # would also leave cloud provenance pointing at more than one source
-    # session.
     store.replace_samples(result.label, curated_samples, result.embedding_backend)
     result.status = "completed"
     result.saved_embedding_count = len(curated_samples)
@@ -1012,9 +996,7 @@ def _reject(result: VideoEnrollmentResult, reason: str) -> None:
 
 
 def _sample_payload(sample: VideoEnrollmentSample) -> dict[str, Any]:
-    # Avoid dataclasses.asdict here: it recursively copies the large NumPy
-    # arrays before they are discarded.  The payload is diagnostics/metadata,
-    # not an embedding transport, so a shallow field projection is sufficient.
+    # Avoid dataclasses.asdict here (it deep-copies large NumPy arrays).
     payload = {
         item.name: getattr(sample, item.name)
         for item in fields(sample)

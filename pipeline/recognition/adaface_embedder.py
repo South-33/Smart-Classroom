@@ -21,9 +21,6 @@ from pipeline.runtime.config import DEFAULT_ADAFACE_MODEL_SOURCE
 from pipeline.runtime.types import FaceObservation
 
 
-# ---------------------------------------------------------------------------
-# Intermediate detection result (before AdaFace embedding)
-# ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class _FaceDetection:
@@ -42,11 +39,8 @@ class _FaceDetection:
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/resolve/main/pretrained_model/model.pt"
 DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[2] / DEFAULT_ADAFACE_MODEL_SOURCE
-# The active CVLFace IR101 checkpoints publish ``color_space: RGB``.  Capture,
-# OpenCV crops remain BGR; conversion happens once at this
-# model boundary so persisted embeddings follow the checkpoint contract.
+# Checkpoints expect RGB; convert once from OpenCV BGR here.
 ADAFACE_INPUT_COLOR_SPACE = "RGB"
-# Four aligned crops fit the measured Jetson budget.
 JETSON_ADAFACE_MAX_BATCH_SIZE = 4
 logger = logging.getLogger(__name__)
 
@@ -130,18 +124,12 @@ class AdaFaceEmbedder:
             self._model_lock = threading.RLock()
             self.forensic_trace_enabled = False
             self.last_model_timeline: dict[str, dict[str, object]] | None = None
-            # CUDA libraries keep handles/workspaces per host thread. Running
-            # one shared model from either downstream camera worker can create
-            # a second late cuBLAS workspace after Jetson memory is already
-            # full. Keep every AdaFace forward on one persistent host thread.
+            # Keep all AdaFace forwards on one host thread to avoid late per-thread cuBLAS workspaces.
             self._model_executor = (
                 ThreadPoolExecutor(max_workers=1, thread_name_prefix="AdaFaceCuda")
                 if self.device.type == "cuda"
                 else None
             )
-            # AdaFace uses ready batches from B1 through B4 on the Jetson. Reuse
-            # one normalized CUDA input tensor per shape so the allocator does
-            # not create and discard a copy for every face check.
             self._cuda_input_buffers: dict[tuple[int, ...], torch.Tensor] = {}
             self.batch_seconds: dict[int, float] = {}
             if self._model_executor is not None:
@@ -318,8 +306,6 @@ class AdaFaceEmbedder:
                             assert self.model is not None
                             embeddings, norms = self.model(batch)
                 mark("inference_end")
-            # Complete the device-to-host transfer on the same CUDA owner
-            # thread before returning to either camera worker.
             result = embeddings.detach().cpu().float(), norms.detach().cpu().float()
             mark("owner_end")
             self.last_model_timeline = timeline
@@ -354,11 +340,7 @@ class AdaFaceEmbedder:
         return embeddings, norms
 
     def embed_detections_batch(self, dets: list[_FaceDetection]) -> list[FaceObservation]:
-        """Embed a list of pre-detected faces in a single GPU call.
-
-        Accepts already aligned pose crops, preserving their source evidence.
-        Returns one FaceObservation per detection, in the same order.
-        """
+        """Embed aligned face detections (chunked to max_embedding_batch_size), preserving order and source evidence."""
         if not dets:
             return []
         embeddings, embedding_norms = self._encode_batch([det.aligned for det in dets])

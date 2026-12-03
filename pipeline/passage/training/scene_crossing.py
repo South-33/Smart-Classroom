@@ -135,9 +135,6 @@ class SceneCrossingExample:
     observable_event_keys: frozenset[tuple[str, str, str, float]]
     lifecycle_events: torch.Tensor | None = None
     endpoint_edges: tuple[tuple[_EndpointLifecycleEdge, ...], ...] = ()
-    # Optional synthetic-training policy. This is deliberately not part of the
-    # generation cache: experiments may derive it from a frozen source model
-    # after loading the same observation tensors.
     source_preservation_mode: torch.Tensor | None = None
 
 
@@ -221,11 +218,6 @@ def _apply_source_fps_domain_randomization(
         return item
     if any(not math.isfinite(value) or value <= 0.0 for value in values):
         raise ValueError("source FPS values must be finite and positive")
-    # Authored observation options often define a mechanism-specific synthetic
-    # probe (forced blackout, detector stress, camera geometry, reconstructed
-    # failure, etc.).  Changing source cadence can destroy the mechanism itself,
-    # as the handoff-fragmentation family demonstrates.  Domain-randomize only
-    # unconstrained base worlds; authored stress families keep their contract.
     if item.observation_options:
         return item
     options: dict[str, Any] = {}
@@ -509,7 +501,6 @@ def _supervision_for(
             if mask_start_ms - 1e-9 <= timestamp <= mask_end_ms + 1e-9:
                 mask[index, direction_index, :] = 0.0
 
-    # Nearby unsupported truth must never erase a valid observable heatmap.
     mask = torch.where(labels > 0.0, torch.ones_like(mask), mask)
     return labels, mask
 
@@ -750,10 +741,6 @@ def build_examples(
         return collect(map(build_example, items))
 
     if family_specs:
-        # Reconstruction training is intentionally additive. Reuse the exact
-        # base-population cache and build only the real-failure-derived synthetic
-        # shard, rather than invalidating expensive base features whenever a new
-        # family is appended.
         base_examples = build_examples(
             split=split,
             scale=scale,
@@ -819,9 +806,7 @@ def build_examples(
 
 class _SequenceDataset(Dataset):
     def __init__(self, examples: Sequence[SceneCrossingExample]) -> None:
-        # Keep the sequence lazy. Large Passage experiments persist one compact
-        # example per scene and load it on demand; materializing the sequence
-        # here defeats that cache and can exhaust laptop RAM before training.
+        # Keep sequence lazy so large Passage runs do not materialize every scene in RAM.
         self.examples = examples
 
     def __len__(self) -> int:
@@ -1054,11 +1039,6 @@ def _source_preservation_kl(
     nonincrease_mask = preservation_mode == SOURCE_PRESERVATION_NOINCREASE
     expanded_full = full_mask[..., None, None]
     expanded_nonincrease = nonincrease_mask[..., None, None]
-    # Negative reconstruction controls should be allowed to correct an existing
-    # source-model false positive, but never invent stronger event evidence.  A
-    # one-sided KL keeps the same probability-space scale as full preservation
-    # while zeroing gradients whenever the student is already no higher than
-    # the frozen source model.
     nonincrease_violation = expanded_nonincrease & (student_logits > teacher_logits.detach())
     constrained = expanded_full | nonincrease_violation
     numerator = (kl * constrained.to(kl.dtype)).sum()

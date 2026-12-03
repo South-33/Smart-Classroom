@@ -112,9 +112,7 @@ def _export_engine(args: argparse.Namespace) -> Path:
         print(f"TensorRT engine already current: {output_path}")
         return output_path
 
-    # Ultralytics always exports beside the source .pt. Build from a temporary
-    # copy so an interrupted/unsafe build can never overwrite the selected
-    # production engine before the deployment wrapper approves the candidate.
+    # Ultralytics exports beside the .pt; build from a temp copy so failures cannot overwrite live engines.
     with tempfile.TemporaryDirectory(prefix="smartcampus-yolo-trt-") as directory:
         temporary_model = Path(directory) / model_path.name
         shutil.copy2(model_path, temporary_model)
@@ -127,9 +125,7 @@ def _export_engine(args: argparse.Namespace) -> Path:
             "workspace": float(args.workspace),
             "verbose": bool(args.verbose),
         }
-        # Both YOLO26 tasks need explicit head selection. Omitting nms also turns
-        # pose into raw output, disables its CUDA graphs and leaves cold enrollment
-        # without the batch timings required for deadline admission.
+        # Both YOLO26 tasks require explicit nms selection; omitting it breaks pose CUDA graphs.
         export_kwargs["nms"] = DEFAULT_DETECTOR_NMS
         try:
             exported = Path(model.export(**export_kwargs, quantize=16))

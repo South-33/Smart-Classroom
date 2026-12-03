@@ -164,10 +164,7 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
   }
 
   useEffect(() => {
-    // Camera panels stay mounted even while another page is visible. Do not
-    // probe the engine control socket during desktop startup just because the
-    // hidden Cameras page exists. Load immediately when the operator opens the
-    // page, or when status comes back after a disconnect.
+    // Panels stay mounted while hidden; only probe camera controls when active.
     if (!active || !statusAvailable || controls.length) return;
     void loadControls();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,11 +172,7 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
 
   useEffect(() => {
     if (!active || !loadError || !statusAvailable) return;
-    // Status is polled every second and returns a new object each time. Using
-    // the whole status object as a dependency used to reset a 1.5 s retry
-    // timer every 1 s, so a single transient control-socket miss could stay on
-    // screen forever even while preview/status were healthy. Retry from stable
-    // booleans instead, and schedule one attempt at a time.
+    // Depend on primitive status fields rather than the polled status object so retries do not reset.
     const timer = window.setTimeout(() => void loadControls(), live ? 1000 : 3000);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -192,9 +185,6 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
     if (liveShutterName && liveShutterValue != null) liveValues.set(liveShutterName, liveShutterValue);
     if (!liveValues.size) return;
 
-    // Status already arrives at 2 Hz, so use the controller's confirmed
-    // values instead of adding camera-control reads to the Jetson. Preserve a
-    // value the operator has edited locally until Apply is pressed.
     setDraft((current) => {
       let changed = false;
       const next = { ...current };
@@ -219,8 +209,6 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
       });
       return changed ? next : current;
     });
-    // controls.length is sufficient here. Live status values drive later
-    // refreshes, while keeping the full controls array out avoids a render loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, adaptive, controls.length, liveControlName, liveControlValue, liveShutterName, liveShutterValue]);
 

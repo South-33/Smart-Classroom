@@ -103,7 +103,6 @@ def test_discard_preserves_raw_evidence_without_a_readable_summary(closed, summa
 
 
 def test_collection_checks_all_bytes_before_releasing_any_evidence(closed):
-    # Video replay owns summary.json and need not produce result.json.
     (closed / "result.json").unlink()
     (closed / "summary.json").write_text('{"purpose":"video","scope":"recorded production inference"}')
     receipt = collect.snapshot("check")
@@ -153,8 +152,6 @@ def test_compute_collection_excludes_rebuildable_reports(closed):
     assert "report.html" not in receipt["files"]
     assert "detail.html" not in receipt["files"]
 
-    # A report can be regenerated while a large copy is in flight without
-    # changing the immutable run evidence or blocking release.
     (closed / "summary.json").write_text('{"derived":2}')
     (closed / "report.html").write_text("second report")
     assert collect.release("check", receipt["sha256"])["released"]

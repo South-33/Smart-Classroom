@@ -67,9 +67,6 @@ COCO_LEFT_RIGHT_PAIRS = (
     (15, 16),
 )
 
-# The installed cameras do not have a checked-in optical-axis pitch
-# calibration. Do not silently train Passage on the old level-camera
-# assumption. These are broad sensitivity envelopes, not fitted distributions.
 CAMERA_PITCH_ENVELOPE_DEG = {
     "inside": (-20.0, 20.0),
     "outside": (-15.0, 15.0),
@@ -94,9 +91,6 @@ class SyntheticPoseProfile:
     overlap_dropout_weight: float = 0.0
     face_dropout_multiplier: float = 1.0
     unprojectable_joint_confidence: float = 0.001
-    # Sidecars show pose availability/confidence but provide no external joint
-    # ground truth, so ordinary replay must not invent coordinate-error rates.
-    # Non-zero coordinate/candidate-box jitter belongs in explicit stress tests.
     coordinate_jitter_bbox_fraction: float = 0.0
     confidence_base: float = 0.76
     confidence_size_gain: float = 0.16
@@ -104,8 +98,6 @@ class SyntheticPoseProfile:
     confidence_jitter: float = 0.14
     overlap_confidence_penalty: float = 0.18
     candidate_box_jitter_fraction: float = 0.0
-    # Semantic corruption rates are likewise not identifiable from post-TrackTrack
-    # sidecars. Keep them disabled ordinarily and force them in named stresses.
     left_right_swap_probability: float = 0.0
     confidently_wrong_joint_probability: float = 0.0
     candidate_keypoint_permutation_probability: float = 0.0
@@ -515,7 +507,7 @@ def camera_pitch_variants(
     output: dict[str, Camera] = {}
     for role, camera in cameras.items():
         low, high = CAMERA_PITCH_ENVELOPE_DEG[str(role)]
-        # Preserve the seed namespace so reorganizing code cannot change worlds.
+        # Preserve seed namespace so reorganizing code cannot change worlds.
         rng = random.Random(_derived_seed(world_seed, f"successor-camera-pitch:{role}"))
         output[str(role)] = _with_pitch(camera, rng.uniform(low, high))
     return output
@@ -543,9 +535,6 @@ def camera_domain_variants(
         shift_x, shift_y = rng.uniform(-0.02, 0.02), rng.uniform(-0.005, 0.005)
         shift_z, spacing_scale = rng.uniform(-0.08, 0.08), rng.uniform(0.8, 1.2)
         if scene is not None and scene.camera_origins:
-            # Lens fronts at the glass cannot move through a fixed pane. Vary
-            # height/lateral mounting and optics; longitudinal spacing requires
-            # a corresponding physical mount/glass reconstruction first.
             shift_y, spacing_scale = 0.0, 1.0
         center_y = sum(camera.origin[1] for camera in cameras.values()) / len(cameras)
         output = {
@@ -722,8 +711,6 @@ class SyntheticPoseObserver:
         jitter_x = bbox_width * self.profile.coordinate_jitter_bbox_fraction
         jitter_y = bbox_height * self.profile.coordinate_jitter_bbox_fraction
 
-        # Camera rays through nearer bodies hide individual landmarks rather
-        # than uniformly lowering every joint whenever two rectangles overlap.
         occluders = []
         for other in self.world.actors:
             if other.actor_id == actor.actor_id:
@@ -753,11 +740,6 @@ class SyntheticPoseObserver:
         for index, point in enumerate(world_points):
             projected = camera.project(point)
             if projected is None:
-                # YOLO pose emits a full 17-keypoint tensor once a candidate is
-                # matched. The coarse synthetic camera can make an articulated
-                # point unprojectable/occluded even though the detector box is
-                # valid; represent that uncertainty as a very-low-confidence
-                # guess instead of changing the runtime presence bit.
                 output.append(
                     [
                         float((x1 + x2) * 0.5),
@@ -772,11 +754,6 @@ class SyntheticPoseObserver:
                 or not point_visible_to_camera(camera, point, self.scene)
                 or body_occludes(point)
             ):
-                # Production full-frame pose restoration is image-bounded. A
-                # physically off-frame synthetic joint must not re-enter the
-                # model as a confident frame-edge landmark after coordinate
-                # clipping. Keep the 17-keypoint presence contract, but make
-                # the hidden joint an explicitly uncertain image-bounded estimate.
                 output.append(
                     [
                         float(max(0.0, min(camera.width, u))),
@@ -795,8 +772,6 @@ class SyntheticPoseObserver:
 
             confidence = base_confidence + state.rng.gauss(0.0, self.profile.confidence_jitter)
             if index <= 4:
-                # Facing away and the far-side eye/ear remain uncertain even
-                # though their estimated coordinates are still present.
                 view = (camera.origin[0] - frame.center[0], camera.origin[1] - frame.center[1])
                 view_norm = max(1e-9, math.hypot(*view))
                 facing = sum(a * b for a, b in zip(frame.body_heading, view)) / view_norm
@@ -1196,9 +1171,7 @@ def runtime_track_replay(
 
     fps = float(detection_stream["fps"])
     frame_period_ms = 1000.0 / fps
-    # Ultralytics track IDs use a process-global counter. Synthetic replay is a
-    # deterministic isolated experiment, so start each replay from the same ID
-    # state instead of leaking IDs from a previous generated world.
+    # Reset Ultralytics' process-global track ID counter per isolated replay.
     TTSTrack.reset_id()
     trackers = {
         role: TRACKTRACK(args=tracker_args)
@@ -1430,9 +1403,6 @@ def runtime_track_replay(
             int(getattr(tracker_args, "central_timeout", 45) or 0),
             1,
         )
-        # This is only a safety bound. The loop exits as soon as production
-        # TrackTrack has no active/lost tracks. A 100% cadence-gap stress still has
-        # enough wall time to execute every required tracker update.
         maximum_postroll_ms = max(
             5_000.0,
             (max_timeout_updates + 3)
@@ -1476,8 +1446,6 @@ def runtime_track_replay(
                 )
             )
 
-    # Observations and scorer labels stay in the same production replay order.
-    # Never reorder runtime rows using scorer-only identity.
     boundaries.sort(
         key=lambda boundary: (
             boundary.timestamp_ms,

@@ -285,8 +285,6 @@ def remote_transport_summary(events: list[dict]) -> dict[str, object]:
                 isinstance(work, (int, float)) and not isinstance(work, bool)
                 and isinstance(fps, (int, float)) and not isinstance(fps, bool)
             ):
-                # ms/frame * frames/s is ms CPU/s; divide by 10 for percent
-                # of one continuously busy CPU core.
                 estimated_cpu.append(float(work) * float(fps) / 10.0)
         slots[slot] = {
             "encode_thread_cpu_ms_per_frame": stats(encode_cpu),
@@ -505,10 +503,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         stages[event["phase"]][event["stage"]].append(event)
     phases = {}
     missing = []
-    # Saturation losses are benchmark outcomes, not missing workload evidence.
-    # Keep them in the strict coverage result so a run can never claim to be
-    # lossless, but do not let an observed loss make a matched capacity A/B
-    # impossible to compare. Unknown loss counters remain real coverage gaps.
     capacity_limits = []
     written_at = []
     recorded_frame_keys = set()
@@ -544,9 +538,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                     "full_events": full_events,
                 })
         else:
-            # Older manifests did not retain queue pressure. Unknown must stay
-            # distinct from a measured zero so historical runs cannot look
-            # farther from saturation than their evidence supports.
             recording_queue_unknown_sessions += 1
         state = manifest.get("state")
         if manifest.get("error") or state not in (None, "complete"):
@@ -618,9 +609,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         sampled_trace = measurement_method.get("stage_trace") == "sampled"
         for stage, stage_events in stages[name].items():
             if stage == "python_gc":
-                # Scene demand stays at the last phase during cleanup. Keep
-                # complete GC evidence, but assign phase cost by its start
-                # clock so shutdown collections do not become live latency.
                 stage_events = [event for event in stage_events
                                 if phase_start <= event["start"]["wall_ns"] < phase_end]
                 if not stage_events:
@@ -664,9 +652,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if stage in {"detector", "pose"}:
                 gpu_events = [event for event in stage_events if "gpu_execution_ms" in event]
                 timing[stage].update({
-                    # Keep the wall/CPU side of the GPU diagnostic on the exact
-                    # same sampled calls as the CUDA event fields. The normal
-                    # wall_ms/thread_cpu_ms fields above can have more samples.
                     "gpu_sample_interval_samples": len(gpu_events),
                     "gpu_sample_wall_ms": stats(
                         (event["end"]["wall_ns"] - event["start"]["wall_ns"]) / 1e6
@@ -825,7 +810,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         passage = [row.get("passage") or {} for row in phase]
         inferences = [row["inference_total"] for row in passage if row.get("inference_total") is not None]
         inference_count = max(inferences)-min(inferences) if inferences else None
-        # Submission alone does not prove that the worker ran its model.
         checks["passage"] = inference_count is not None and inference_count > 0
         deliveries = defaultdict(list)
         for event in stages[name]["preview_delivery"]:
@@ -852,7 +836,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 if known:
                     checks[f"preview_{key}"] = bool(packets)
         for slot in ("A","B"):
-            # A few frames at phase start must not hide a later camera failure.
             checks[f"camera_{slot}"] = bool(phase) and all(
                 row.get("streams",{}).get(slot,{}).get("processed",{}).get("current_2s",0) > 0 for row in phase)
         checks["engine_owner"] = bool(phase) and all(
@@ -1009,10 +992,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "during this phase. Confirmed tracks correctly stop requesting new face embeddings."
             ),
         }
-        # A usable crop is an identification *opportunity*, not a mandatory
-        # embedding. Locked tracks need no further face-ID calls; unidentified
-        # tracks can have several opportunities before a queued batch runs.
-        # These are compute counts, not evidence of correct identities.
         enrollment_work = enrollment_work_summary(
             stages[name].get("enrollment_request", []),
             name,
@@ -1054,8 +1033,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if measured["fps"] is None:
                 measured["fps"] = status_fps[slot]["mean"]
             throughput[slot] = measured
-        # A benchmark with replaced frames cannot certify no-skip operation,
-        # even when recording itself wrote every pair it was offered.
         for slot in ("A", "B"):
             missing_before = counter_delta(phase, slot, "capture_sequence_missing_total")
             replaced = counter_delta(phase, slot, "replacements")
@@ -1117,9 +1094,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "remote_transport":remote_transport_summary(
                 stages[name].get("remote_transport_sample", [])
             ),
-            # Reuse the engine's existing rolling metrics. These expose both
-            # preparation (color materialization + resize) and the complete
-            # recording-publisher request without adding another Jetson sampler.
             "recording_prepare_current_2s_ms":stats(
                 row.get("global_stages",{}).get("recording_prepare_ms",{}).get("current_2s")
                 for row in clock_samples
@@ -1148,16 +1122,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "capture_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_delivered_fps") for row in phase) for slot in ("A","B")},
             "unique_frame_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_unique_fps") for row in phase) for slot in ("A","B")},
             "prepared_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture",{}).get("current_2s") for row in phase) for slot in ("A","B")},
-            # Monotone counters reveal loss before and after scheduler publish.
-            # Keep endpoint counters, not rolling samples, so no loss is hidden
-            # by reporting just the most recent two-second window.
             "capture_ring_full_frames":{slot:counter_delta(phase, slot, "ring_no_free_slots") for slot in ("A","B")},
             "capture_missing_sequences":{slot:counter_delta(phase, slot, "capture_sequence_missing_total") for slot in ("A","B")},
             "scheduler_replaced_frames":{slot:counter_delta(phase, slot, "replacements") for slot in ("A","B")},
-            # These are deliberately separate accounting domains. ``read_ms``
-            # includes source cadence/blocking, capture CPU includes native
-            # worker threads, and detector preparation is parent critical-path
-            # wall time. They must not be added as one frame latency.
             "detector_prepare_ms":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_stages",{}).get("detector_prepare_ms",{}).get("current_2s") for row in phase) for slot in ("A","B")},
             "capture_process_cpu_ms_per_frame":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_cpu",{}).get("all_threads_ms") for row in phase) for slot in ("A","B")},
             "capture_read_wall_ms":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_stages",{}).get("read_ms",{}).get("current_2s") for row in phase) for slot in ("A","B")},
@@ -1425,8 +1392,6 @@ def brief_run(summary: dict) -> dict:
         model = stages.get("model_batch") or {}
         services = phase.get("service_cgroup_resources") or []
         recorder = next((service for service in services if service.get("service") == "recorder"), {})
-        # These are *per-call* intervals, not an additive critical path or a
-        # CPU budget. Keep the sample count and incomplete-call semantics.
         stage_costs = [
             {
                 "stage": stage,
@@ -1442,9 +1407,6 @@ def brief_run(summary: dict) -> dict:
             measured = [row for row in stage_costs if isinstance(row[metric], (int, float))]
             return sorted(measured, key=lambda row: row[metric], reverse=True)[:3]
 
-        # Only complete stage traces justify a phase-wide caller-CPU cost.
-        # An eight-in-one sampled trace must never be multiplied by the
-        # unobserved call count or presented as a complete CPU budget.
         fully_traced_cpu = [
             {
                 "stage": stage,
@@ -1464,8 +1426,6 @@ def brief_run(summary: dict) -> dict:
             for row in services
             if isinstance((row.get("cpu_percent_one_core") or {}).get("mean"), (int, float))
         ]
-        # The benchmark launches the engine outside its normal service unit.
-        # Service-only rankings would hide the largest running process.
         process_costs = [
             {
                 "role": row.get("role") or row.get("process"),
@@ -1628,8 +1588,6 @@ def report_run(root: Path, *, detail: bool = False) -> dict:
     (root/"report.html").write_text(compact_report(summary),encoding="utf-8")
     if not detail:
         return summary
-    # A self-contained viewer; no dependency, remote scripts or server required.
-    # Trace CPU/wall timings and device load are separate measurements.
     origin = resources[0]["wall_ns"] if resources else 0
     data = [{"t":(row["wall_ns"]-origin)/1e9,"phase":row["phase"],
              "cpu":row["cpu_percent"],"gpu":row["gpu_percent"],
@@ -1872,9 +1830,6 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
     right,_,_ = summarize(candidate)
     same = left["scenario_sha256"] == right["scenario_sha256"]
     reasons = [] if same else ["The workloads differ"]
-    # Legacy reports did not distinguish observed saturation loss from missing
-    # workload evidence. Keep their conservative behavior. New reports can
-    # compare saturated runs when all requested work and loss counters exist.
     if not left.get("workload_complete", left["coverage_complete"]) or not right.get(
         "workload_complete", right["coverage_complete"]
     ):
@@ -1898,8 +1853,6 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
         second = (right.get("provenance") or {}).get(section,{})
         if first.get("digest_sha256") != second.get("digest_sha256"):
             changes[section] = {"reference_digest":first.get("digest_sha256"),"candidate_digest":second.get("digest_sha256")}
-            # The saved manifest already contains the exact changed inputs.
-            # Show them so a worker does not have to compare opaque digests.
             if "files" in first and "files" in second:
                 before = {item["path"]:item.get("sha256") for item in first["files"]}
                 after = {item["path"]:item.get("sha256") for item in second["files"]}

@@ -75,8 +75,6 @@ def test_batched_replay_preserves_causal_scores_lifecycle_and_flush(monkeypatch,
     assert traces[0].keys() == traces[1].keys()
     for index in traces[0]:
         assert traces[0][index] == pytest.approx(traces[1][index], abs=2e-6)
-    # Every non-numerical decision and source/evidence clock must agree, while
-    # batched matrix arithmetic may change a rounded confidence by one unit.
     def compare(a, b):
         if isinstance(a, dict):
             assert a.keys() == b.keys()

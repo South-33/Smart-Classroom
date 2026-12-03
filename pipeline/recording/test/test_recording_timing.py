@@ -320,7 +320,6 @@ def test_index_preserves_duplicate_samples_clock_order_and_seek_ties() -> None:
             (4, None), (4, 6000), (6, 1500),
         ])
     ])
-    # Sample lookup keeps the first row; seek keeps encoded order on a tie.
     assert index.sample_time_seconds(8) == 3.0
     assert index.sample_time_seconds(4) is None
     assert index.sample_time_seconds(6) == 0.0

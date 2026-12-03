@@ -216,12 +216,9 @@ def test_same_event_endpoint_fragments_exclude_hidden_ownership_from_loss() -> N
     assert redundant == {1}
     assert first.label == 1
     assert first.crossing_event_ms == 1_000.0
-    # Hidden actor truth may exclude a redundant fragment from supervision, but
-    # must not turn an otherwise valid crossing witness into a negative label.
     assert second.label == 1
     assert second.crossing_event_ms == 1_000.0
     assert second.crossing_direction == "entry"
-    # Source and destination are distinct witnesses and both stay positive.
     assert destination.label == 1
     assert destination.crossing_event_ms == 1_000.0
 

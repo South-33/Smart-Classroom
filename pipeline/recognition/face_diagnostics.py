@@ -13,9 +13,6 @@ def measure_aligned_face(face: np.ndarray) -> dict[str, float]:
     """
     if face.shape != (112, 112, 3) or face.dtype != np.uint8:
         raise ValueError("Aligned face must be a 112x112 uint8 BGR image")
-    # Cover the canonical eyes, nose and mouth, excluding the outer face box.
-    # Both sides must carry detail; a bright, textured background on one side
-    # must not compensate for a dark or blurred face on the other.
     gray = _luminance(face)[44:96, 32:80]
     halves = np.hsplit(gray, 2)
     means = [float(half.mean()) for half in halves]
@@ -78,9 +75,6 @@ def measure_face_crop(
         raise ValueError("Cannot measure an empty face crop")
 
     mean_luma, contrast_std = _gray_mean_std(luminance)
-    # One uint8 histogram supplies both clipping fractions and entropy.
-    # Recomputing two full-image boolean masks and a separate histogram
-    # needlessly scanned the same native face crop three more times.
     histogram = cv2.calcHist([luminance], [0], None, [256], [0, 256]).reshape(-1)
     histogram_total = float(histogram.sum())
     black_clip_ratio = float(histogram[:9].sum()) / histogram_total
@@ -166,9 +160,7 @@ def _gray_mean_std(gray: np.ndarray) -> tuple[float, float]:
     means, stds = cv2.meanStdDev(gray)
     mean = float(means[0, 0])
     std = float(stds[0, 0])
-    # OpenCV and NumPy can differ by a few ulps. Only re-evaluate a moment
-    # near a 4-decimal tie, where that difference could change the public
-    # rounded face metric. This is numerical equivalence, not a quality gate.
+    # Re-evaluate only near 4-decimal ties where OpenCV/NumPy ulp differences could flip rounding.
     if _near_metric_rounding_tie(mean):
         mean = float(gray.mean())
     if _near_metric_rounding_tie(std):
@@ -203,9 +195,6 @@ def _entropy_from_histogram(hist: np.ndarray, total: float) -> float:
     if total <= 0.0:
         return 0.0
     probs = hist[hist > 0] / total
-    # Histograms are already NumPy arrays. Evaluating the 0..256 entropy
-    # terms in a Python loop creates per-bin interpreter overhead for every
-    # face crop; float64 arithmetic preserves the published 4-decimal metric.
     probabilities = probs.astype(np.float64)
     entropy = float(-(probabilities * np.log2(probabilities)).sum())
     if _near_metric_rounding_tie(entropy):

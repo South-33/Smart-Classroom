@@ -37,7 +37,6 @@ def test_goal_motion_is_reproducible_and_truth_follows_actual_motion():
     assert actors == simulate_goal_walkers(walkers, seed=5, seconds=10)
     assert actors != simulate_goal_walkers(walkers, seed=6, seconds=10)
     assert [(event.actor_id, event.direction) for event in _truth(actors)] == [("0", "exit")]
-    # A requested exit is not a label if the person has not reached the door.
     unfinished = simulate_goal_walkers([_walker(0, (2.35, 4), (2.35, -1), .1)], seed=5, seconds=2)
     assert _truth(unfinished) == []
     shifted = [replace(actor, start_ms=actor.start_ms + 1234, end_ms=actor.end_ms + 1234) for actor in actors]
@@ -91,17 +90,12 @@ def test_dense_goal_worlds_keep_bodies_separate_after_changing_tasks(monkeypatch
         return actors
 
     monkeypatch.setattr(crowd_motion, "simulate_goal_walkers", remember)
-    # This seed historically exposed sustained overlap after walkers changed
-    # goals. The geometric contract below is authoritative: a seed does not
-    # need to be resampled when its realized swept bodies are now clear.
     worlds = generate_dense_crowd_worlds(8, split="live-box-contract-dense-crowd", base_seed=202610209)
     for world in worlds:
         paths = [np.asarray(a.floor_trajectory)[:, 1:] for a in world.actors]
         for i, actor in enumerate(world.actors):
             for j, other in enumerate(world.actors[i + 1:], start=i + 1):
                 n = min(len(paths[i]), len(paths[j]))
-                # The shared suffix has the same simulator clock. Distance to
-                # its relative-motion polyline checks between ticks as well.
                 relative = LineString(paths[i][-n:] - paths[j][-n:])
                 assert relative.distance(Point(0, 0)) >= radii[world.seed][actor.actor_id] + radii[world.seed][other.actor_id] - 1e-6
 
@@ -130,7 +124,6 @@ def test_repeated_body_lean_changes_projection_without_a_passage():
     from pipeline.passage.training.physical_worlds import project_body
     from pipeline.passage.training.worlds import installed_research_cameras
 
-    # Feet stay on one side while the upper body leans across the doorway.
     actor, = simulate_goal_walkers([_walker(0, (2.35, .27), (2.35, .27))], seed=5, seconds=5)
     first = articulated_actor_frame(actor, timestamp_ms=actor.start_ms + 175, style=MotionStyle("lean", vertical="lean"))
     second = articulated_actor_frame(actor, timestamp_ms=actor.start_ms + 525, style=MotionStyle("lean", vertical="lean"))
@@ -142,8 +135,6 @@ def test_repeated_body_lean_changes_projection_without_a_passage():
     assert _truth([actor]) == []
     camera = dict(installed_research_cameras())["inside"]
     boxes = [project_body(camera, p.surface_points, scene=Scene()) for p in (first, second)]
-    # The near-lens body may enter or leave this view as it leans. Neither a
-    # changed box nor disappearing detector evidence is crossing truth.
     assert any(box is not None for box in boxes)
     assert boxes[0] != boxes[1]
 
@@ -161,7 +152,6 @@ def test_dynamic_family_uses_existing_bbox_pose_and_tracker_path():
     build = samples_for_world(item)
     assert build.samples and build.runtime_samples
     assert {event.actor_id for event in _truth(item.world.actors)} == {"actor-0"}
-    # Changing a real provenance label must not change the simulated population.
     spec["real_evidence"]["truth"] = "no_crossing"
     assert item == next(generate_family(spec, count=1, split="unit", base_seed=5))
 

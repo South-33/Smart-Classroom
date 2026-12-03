@@ -78,8 +78,6 @@ def test_engine_manifest_evidence_uses_builder_sidecar(tmp_path: Path) -> None:
 def test_bottom_contact_remembers_capture_time_and_undoes_detector_padding() -> None:
     stream = SimpleNamespace(last_bottom_contact_at_ns=0, last_person_detected_at_ns=0)
     packet = SimpleNamespace(frame=np.zeros((1080, 1920, 3), dtype=np.uint8), captured_at=8.125)
-    # 1080p content occupies y=12..372 in the prepared 384x640 canvas.
-    # A short left-edge detection qualifies without acquiring a tracker ID.
     detections = SimpleNamespace(
         detection_rows=np.array([[0, 340, 40, 358, .2, 0]], dtype=np.float32),
         detection_frame_shape=(384, 640),
@@ -94,7 +92,6 @@ def test_bottom_contact_remembers_capture_time_and_undoes_detector_padding() -> 
     assert stream.last_bottom_contact_at_ns == 8_125_000_000
     assert stream.last_person_detected_at_ns == 8_250_000_000
 
-    # The slow status consumer still sees the remembered brief contact.
     _update_person_activity(stream, packet, SimpleNamespace(detection_rows=None))
     assert stream.last_bottom_contact_at_ns == 8_125_000_000
     assert stream.last_person_detected_at_ns == 8_250_000_000
@@ -896,8 +893,6 @@ def test_scheduler_peek_does_not_consume_and_newer_pair_still_wins() -> None:
     peeked = scheduler.peek_batch()
     assert [(packet.slot_id, packet.frame_index) for packet in peeked] == [("A", 1), ("B", 1)]
 
-    # Speculation must never reserve the pair. A newer camera frame arriving
-    # before real dispatch replaces the peeked packet exactly as before.
     scheduler.publish(_packet("A", 2, 1.01))
     scheduler.publish(_packet("B", 2, 1.01))
     packets, _waited = scheduler.next_batch(stop_event=threading.Event())
@@ -918,9 +913,6 @@ def test_scheduler_at_full_rate_dispatches_as_soon_as_both_frames_are_fresh() ->
     first, _waited = scheduler.next_batch(stop_event=threading.Event())
     assert len(first) == 2
 
-    # A second fresh pair may arrive sooner than the nominal 33.3 ms camera
-    # period because real USB capture jitters. Full-rate mode must not add an
-    # artificial pacing wait on top of the freshness requirement.
     now["value"] += 0.010
     for slot_id in ("A", "B"):
         scheduler.publish(_packet(slot_id, 2, now["value"]))
@@ -1160,7 +1152,6 @@ def test_diagnostics_distinguishes_same_id_recovery_from_new_visible_id(tmp_path
         assert len(publisher._diagnostic_lines(item(6, [4], [3]))) == 3
         assert len(publisher._diagnostic_lines(item(7, [4], slot="B"))) == 1
         assert len(publisher._diagnostic_lines(item(20, [4], [3]))) == 1
-        # Repeated new IDs replace membership, not an ever-growing ID ledger.
         for frame in range(21, 2021):
             publisher._diagnostic_lines(item(frame, [frame], [frame - 1]))
         assert len(publisher._diagnostic_membership) == 2
@@ -1520,9 +1511,6 @@ def test_recording_unavailable_frame_keeps_sync_without_storing_camera_pixels(
         assert len(published) == 1
         frame, metadata = published[0]
         assert frame.shape == (180, 320, 3)
-        # This is a generated explanation frame, not dark camera pixels. The
-        # non-black text means old playback clients can explain the interval
-        # without learning a new transport/UI protocol.
         assert np.count_nonzero(frame) > 0
         assert metadata["tracks"] == []
         assert metadata["recording_available"] is False
@@ -2164,17 +2152,14 @@ def test_enrollment_recovers_after_busy_scene_without_removing_cpu_reserve(monke
     ))
     engine.scheduler = SimpleNamespace(has_nominal_slack=lambda required: required <= .020)
     monkeypatch.setattr("pipeline.runtime.engine.time.monotonic", lambda: 2.0)
-    # A new pose result leaves 25 ms of CPU work. Enrollment must wait.
     engine.tracker.pose.last_finished_at = 1.975
     engine._update_pose_tail(1.0, 1.999)
     assert engine._pose_tail_seconds == pytest.approx(.025)
     assert engine._enrollment_pose_capacity(0) == 0
-    # Empty camera batches still update the reserve, so the old busy cost fades.
     for _ in range(100):
         engine._update_pose_tail(1.975, 1.999)
     assert .002 <= engine._pose_tail_seconds < .004
     assert engine._enrollment_pose_capacity(0) == 2
-    # A later slow batch must increase the reserve immediately, even without pose.
     engine._update_pose_tail(1.975, 1.970)
     assert engine._pose_tail_seconds == pytest.approx(.030)
     assert engine._enrollment_pose_capacity(0) == 0

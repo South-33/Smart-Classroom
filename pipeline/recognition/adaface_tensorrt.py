@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -10,6 +9,8 @@ from typing import Any
 import torch
 from pipeline.runtime.tensorrt_manifest import (
     TENSORRT_DEVICE_MANIFEST_SCHEMA,
+    engine_manifest_path,
+    file_sha256 as _sha256,
     validate_build_device,
 )
 
@@ -27,19 +28,6 @@ def _normalize_adaface_input_(model_input: torch.Tensor) -> torch.Tensor:
     final elementwise divide launch.
     """
     return model_input.div_(127.5).sub_(1.0)
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def engine_manifest_path(engine_path: str | Path) -> Path:
-    engine = Path(engine_path)
-    return engine.with_suffix(engine.suffix + ".json")
 
 
 def validate_engine_manifest(

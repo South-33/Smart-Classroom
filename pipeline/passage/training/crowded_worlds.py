@@ -284,26 +284,13 @@ def generate_dense_crowd_worlds(
 
     if count <= 0:
         raise ValueError("count must be positive")
-    # Dense activity is deliberately balanced between crossing and matched
-    # no-crossing/turnback worlds.  The older 6:2 positive-heavy cycle made
-    # tracker churn itself predictive of an event once dense detector
-    # merge/split stress was introduced.  Repeating the two broad negative
-    # mechanisms keeps the physical generators unchanged while removing that
-    # label-prior shortcut.
     patterns: tuple[CrowdPattern, ...] = (
-        # Preserve the historical first-eight coverage contract.
         "dense_entry", "dense_exit", "dense_double_entry", "dense_double_exit",
         "dense_counterflow", "dense_no_crossing", "dense_shuttle", "dense_turnback",
-        # The next eight rows supply the historical matched negative mass.
         "dense_entry", "dense_exit",
         "dense_no_crossing", "dense_turnback",
         "dense_no_crossing", "dense_turnback",
         "dense_no_crossing", "dense_turnback",
-        # Reproduce the reviewed crowded-exit mechanism: a longer sequence of
-        # source-side replacements while unrelated near-door bodies persist.
-        # Four positive slots are matched by two turnback and two no-crossing
-        # controls. 48/96-world challenger splits are divisible by the full
-        # 24-row cycle and therefore remain exactly 1:1 positive/control.
         "dense_sequential_exit", "dense_sequential_exit",
         "dense_sequential_turnback", "dense_sequential_no_crossing",
         "dense_sequential_exit", "dense_sequential_exit",
@@ -323,10 +310,6 @@ def generate_dense_crowd_worlds(
                     raise
             else:
                 if pattern.startswith("dense_sequential_"):
-                    # This family exists to reproduce a realized sequence, not
-                    # merely to request one. Truth still comes only from the
-                    # simulated trajectories; incomplete positive draws and
-                    # accidentally crossing controls are resampled.
                     from pipeline.passage.training.worlds import truth_for_crowded_world
 
                     truth = sorted(
@@ -387,9 +370,6 @@ def _dense_goal_world(index: int, *, pattern: CrowdPattern, seed: int, split: st
         return (rng.uniform(-1.8, 4.3), rng.uniform(.65, 4.5) if inside else rng.uniform(-2.8, -.65))
 
     def near_inside_point(person: int):
-        # Keep persistent clutter beside the transfer corridor rather than in
-        # its center. The reviewed hard case has nearby bodies that disturb
-        # observations without making the doorway physically impassable.
         if person % 2:
             x = rng.uniform(1.25, 1.58)
         else:
@@ -411,8 +391,6 @@ def _dense_goal_world(index: int, *, pattern: CrowdPattern, seed: int, split: st
         inside = requested[person] == "exit" if crossing else (
             True if sequence_task else rng.random() < inside_probability
         )
-        # Keep initial bodies disjoint; every actor belongs to one world,
-        # including those waiting for their delayed task to start.
         for _ in range(200):
             if sequence_task:
                 start = sequence_source_point(person)
@@ -458,8 +436,6 @@ def _dense_goal_world(index: int, *, pattern: CrowdPattern, seed: int, split: st
         if pattern == "dense_sequential_exit" and sequence_task:
             subsequent = ()
         elif pattern == "dense_shuttle" and crossing:
-            # Short alternating trips still use the same pedestrian solver.
-            # They may queue, turn slowly, or remain unfinished.
             goal = (rng.uniform(2.0, 2.7), rng.uniform(.45, .9) * (1 if not inside else -1))
             subsequent = tuple((rng.uniform(2.0, 2.7), rng.uniform(.45, .9) *
                                 (1 if (inside if task % 2 == 0 else not inside) else -1))
@@ -871,17 +847,6 @@ def generate_handoff_robustness_worlds(
             "inside_fragmented_retreat_negative",
             "fragmented_exit_handoff",
         }:
-            # Session4's first real exit exposed a distinct positive-side
-            # failure: the crossing person was nearly full-frame, vanished
-            # long enough for TrackTrack to retire the track, then reappeared as a
-            # short partial new ID immediately before the handoff. Keep this
-            # subject inside the overlap corridor of the two installed camera
-            # models. ``fragmented_jamb_exit`` keeps the source actor visible
-            # near Camera A until the doorway, then continues outward promptly
-            # enough for Camera B to observe the handoff. This is deliberately
-            # different from ``inside_edge_exit_left``, whose geometry can
-            # leave Camera A before the forced blackout and therefore fail to
-            # exercise a retirement/respawn at all.
             start_ms = rng.uniform(300.0, 700.0)
             duration_ms = rng.uniform(8_500.0, 9_500.0)
             subject = Actor(
@@ -923,8 +888,6 @@ def generate_handoff_robustness_worlds(
         )
         actors: list[Actor] = [churn_actor]
         if positive:
-            # Put the true transfer inside the same churn context rather than
-            # making positives visually cleaner than negatives.
             start_ms = churn_start_ms + churn_duration_ms * rng.uniform(0.28, 0.48)
             duration_ms = rng.uniform(1_700.0, 7_500.0)
             actors.append(
@@ -971,9 +934,6 @@ def generate_slow_passage_worlds(
         seed = _world_seed(base_seed, f"{split}:slow_exit_return_entry", index)
         rng = random.Random(seed)
         start_ms = rng.uniform(350.0, 850.0)
-        # Empirically this range places the final 600 ms source motion in the
-        # same order as reviewed installed-camera exits while keeping the
-        # cross-camera transition inside the existing 2.6 s pairing window.
         duration = rng.uniform(19_000.0, 25_000.0)
         actor = Actor(
             actor_id=f"slow-passage-{index:04d}-returner",
@@ -1028,9 +988,6 @@ def generate_archive_failure_family_worlds(
                     start_ms=inside_start,
                     end_ms=inside_start + duration,
                 )
-                # Outside person overlaps the inside retirement. The offset is
-                # varied around that retirement so local-ID turnover, emergence
-                # timing and appearance ambiguity can all be stressed later.
                 outside_start = max(100.0, inside.end_ms + rng.uniform(-950.0, 250.0))
                 outside = Actor(
                     actor_id=f"archive-failure-{index:04d}-outside",
@@ -1133,10 +1090,6 @@ def generate_crowded_detection_stream(
             role_timestamp_ms = timestamp_ms
             if pair_source_skew_ms is not None:
                 signed_skew_ms = float(pair_source_skew_ms[frame_index])
-                # Camera A is the fixed inside view and Camera B is the fixed
-                # outside view. Split the signed A-minus-B source skew around
-                # the nominal pair center so neither camera receives a built-in
-                # lead or lag bias.
                 role_timestamp_ms += (0.5 if role == "inside" else -0.5) * signed_skew_ms
             projected: list[_ProjectedActor] = []
             for actor in world.actors:
@@ -1224,10 +1177,6 @@ def generate_crowded_detection_stream(
             frame_payload[role] = {
                 "rows": rows,
                 "actors": actors,
-                # Research-only metadata. The legacy detection digest below intentionally
-                # remains rows+actor IDs only so every frozen pre-existing stream digest
-                # keeps its original meaning. New appearance-stress plans must bind the
-                # stress settings separately.
                 "appearance_overlap": [
                     {
                         "occluder_actor_id": item.appearance_occluder_actor_id,
@@ -1235,9 +1184,6 @@ def generate_crowded_detection_stream(
                     }
                     for item in kept
                 ],
-                # Observable crowding proxy. Unlike ``appearance_overlap`` this
-                # does not use synthetic depth or identify a foreground actor;
-                # it can be reproduced from production person boxes alone.
                 "crowd_overlap_fraction": crowd_overlap_fractions,
             }
             if pair_source_skew_ms is not None:

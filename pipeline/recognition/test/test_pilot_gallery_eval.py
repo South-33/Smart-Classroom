@@ -74,9 +74,6 @@ def test_registry_holdout_uses_live_margin_and_probes_withheld_identities(tmp_pa
     assert report["counts"]["withheld_identity_cases"] == 12
     assert report["counts"]["withheld_identity_false_admissions"] == 0
 
-    # Different confirmed people with indistinguishable vectors must abstain
-    # with competitors present; withholding one exposes unsafe novel-person
-    # acceptance. High similarity alone must not count as success.
     second["embeddings"] = first["embeddings"]
     path.write_text(json.dumps({"identities": [first, second]}))
     report = registry_diagnostics(path)["stores"][0]["live_admission_holdout"]
@@ -155,9 +152,6 @@ def test_reviewed_identity_candidates_requires_event_specific_track_evidence(tmp
                     "decision_score": 0.55,
                 })
             rows.append({"sample_index": sample_index, "tracks": {"A": {"tracks": tracks}, "B": {"tracks": []}}})
-        # A tracker-ID reuse/identity change inside the track fragment but
-        # outside the agent-reviewed source window must not contaminate the
-        # event candidate.
         rows.append({"sample_index": 2, "tracks": {"A": {"tracks": [{
             "track_id": track_id,
             "decision_status": "accepted",
@@ -302,7 +296,6 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
             "pose_direction": "FRONT",
         }
 
-    # The same completed match is repeated across recorder rows; it counts once.
     rows.append({"sample_index": 0, "tracks": {"A": {"tracks": [
         track(1, "private-a", 0.35, 10),
         track(2, "private-a", 0.36, 11, bbox=[300, 0, 400, 200]),
@@ -311,7 +304,6 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
         track(1, "private-a", 0.35, 10, face_age=9),
         track(2, "private-a", 0.36, 11, bbox=[300, 0, 400, 200], face_age=9),
     ]}, "B": {"tracks": []}}})
-    # A later face result on track 1 changes the nearest candidate.
     rows.append({"sample_index": 2, "tracks": {"A": {"tracks": [
         track(1, "private-b", 0.55, 12, status="accepted"),
         track(3, "private-b", 0.54, 13, status="accepted", bbox=[500, 0, 600, 200]),

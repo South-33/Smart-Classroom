@@ -12,7 +12,6 @@ from pipeline.runtime.config import FaceConfig
 
 
 def _detection_row() -> np.ndarray:
-    # 320px letterboxed face, with image-left eye/mouth appearing second.
     return np.array([
         82, 45, 156, 212,
         194, 124, 123, 122, 158, 165, 186, 205, 130, 204, .96,
@@ -86,7 +85,6 @@ def test_pose_enrollment_uses_face_fallback_only_for_zero_people(monkeypatch):
 
 
 def test_genuine_yunet_model_rejects_empty_frame():
-    # Real ONNX inference, not just a mocked detection result.
     assert detector._MODEL.stat().st_size > 100_000
     face, reason = detector.detect_single_phone_face(
         np.zeros((480, 320, 3), dtype=np.uint8),

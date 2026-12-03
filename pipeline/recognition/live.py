@@ -307,8 +307,6 @@ def _project_face(
 
 MAX_PENDING_FACES_PER_STREAM = 8
 LOCKED_IDENTITY_RECHECK_SECONDS = 6.0
-# Overlap is only a crop-contamination warning now. It can suppress face/body
-# sampling, but it never decides whether an existing hard identity is safe.
 
 
 class RecognitionPipeline:
@@ -342,10 +340,6 @@ class RecognitionPipeline:
         self._pending_faces: dict[int, PendingFace] = {}
         self._approved_faces: dict[int, PendingFace] = {}
         self._recent_retirements: deque[dict[str, Any]] = deque(maxlen=32)
-        # Once an empty frame has retired any previous track state, later empty
-        # frames do not need to repeatedly walk the full recognition policy.
-        # The next real track (or enrollment revision) automatically leaves
-        # this fast path.
         self._idle_clean = True
 
     def _new_state(self) -> IdentityEvidence:
@@ -357,9 +351,6 @@ class RecognitionPipeline:
         state = self.states.get(track.track_id)
         if state is not None:
             return state
-        # A new tracker ID is a new identity claim. Reusing accepted face state
-        # by spatial proximity can put the previous person's name on whoever
-        # appears after an occlusion or detector dropout.
         state = self._new_state()
         self.states[track.track_id] = state
         return state
@@ -456,8 +447,6 @@ class RecognitionPipeline:
         lost_track_ids: tuple[int, ...] = (),
     ) -> None:
         active_ids = {track.track_id for track in tracks}
-        # TrackTrack owns lifetime, including brief detector dropouts. Retain the
-        # same ID's evidence until TrackTrack expires it; never transfer by location.
         for track_id in set(self.states) - active_ids:
             if track_id in lost_track_ids:
                 continue
@@ -670,11 +659,7 @@ class RecognitionPipeline:
         geometry_for_tracks = getattr(self.face_embedder, "geometry_for_tracks", None)
         copy_opportunity = getattr(self.face_embedder, "copy_opportunity", None)
         if geometry_for_track is not None and copy_opportunity is not None:
-            # Give every persistent unknown track one queue opportunity before
-            # tracks that already had a turn can consume newly freed slots.
-            # The partition is stable, so tracker order remains unchanged
-            # within each group. Already-queued tracks are still evaluated
-            # below and may refresh their own slot with a better crop.
+            # Round-robin unknown tracks so every new track gets a queue turn before repeats.
             never_admitted = [
                 track
                 for track in tracks
@@ -695,9 +680,6 @@ class RecognitionPipeline:
                 return values
 
             ordered_tracks = rotate_after(never_admitted) + rotate_after(already_admitted)
-            # Lazily normalize shared display geometry only when a usable face
-            # needs PAD routing. A frame with no valid faces must not touch
-            # potentially malformed auxiliary boxes (as in the original path).
             device_regions: list[tuple[tuple[int, int, int, int], Any]] | None = None
             eligible_tracks: list[PersonTrack] = []
             for track in ordered_tracks:
@@ -853,7 +835,6 @@ class RecognitionPipeline:
                 state.first_eligible_frame_index = int(frame_index)
                 state.first_eligible_timestamp_ms = float(timestamp_ms)
             if state.first_admitted_frame_index is None:
-                # This older direct path has no deferred queue stage.
                 state.first_admitted_frame_index = int(frame_index)
                 state.first_admitted_timestamp_ms = float(timestamp_ms)
 
@@ -903,17 +884,11 @@ class RecognitionPipeline:
     ) -> tuple[str, PendingFace | None]:
         existing = target.get(track_id)
         if existing is not None:
-            # PAD approval comes first; within that class prefer useful frontal
-            # evidence, then geometric size/confidence. Tracks keep their slots.
             if (pending.pad_status == "live", pending.capture_rank) > (existing.pad_status == "live", existing.capture_rank):
                 target[track_id] = pending
             return "existing", None
         if len(target) >= MAX_PENDING_FACES_PER_STREAM:
-            # Keep a bounded first-come slot for each unknown track. A queued
-            # track may still replace its own crop with a better one above,
-            # but a different track must wait for service to free capacity.
-            # This prevents high-scoring faces from repeatedly evicting lower-
-            # scoring people before they ever reach PAD/identity service.
+            # Keep first-come slots per unknown track; never evict another track before service.
             return "rejected", None
         target[track_id] = pending
         return "added", None
@@ -1104,8 +1079,6 @@ class RecognitionPipeline:
         else:
             state.pad_status = "ambiguous"
 
-        # A later PAD result can update track display state while an older,
-        # better crop is still queued for embedding. Keep this crop's verdict.
         candidate.pending.pad_status = state.pad_status
         candidate.pending.pad_live_score = float(result.live_score)
         if state.pad_status != "spoof":
@@ -1209,9 +1182,6 @@ class RecognitionPipeline:
             state.gallery_epoch_frame_index != previous_gallery_epoch
             and state.gallery_epoch_frame_index == candidate.frame_index
         ):
-            # A strong contradiction can start a new identity epoch at the
-            # source face that caused it. Keep that observation with the new
-            # epoch while preserving old queued faces in their captured epoch.
             candidate.track_epoch_frame_index = state.gallery_epoch_frame_index
         self._refresh_retired_progress(candidate.track.track_id, state)
 
@@ -1266,8 +1236,6 @@ class RecognitionPipeline:
             state.decision_status = "hold"
             state.decision_reason = "Need a stronger face match"
             return False
-        # Strong competing evidence invalidates the earlier pending votes.
-        # Weak/ambiguous frames do not vote and leave useful evidence intact.
         scores = state.scores_by_label.get(match.best_label, [])
         state.scores_by_label = {match.best_label: scores}
         scores.append(match.best_score)
@@ -1277,8 +1245,6 @@ class RecognitionPipeline:
             state.decision_reason = f"Need {required - len(scores)} more strong sample(s)"
             return True
         if self.states.get(track_id) is not state:
-            # The saved crop still proves a source-timed observation, but an
-            # expired tracker must not claim live identity ownership afterward.
             state.locked_label = match.best_label
             state.locked_score = sum(scores) / len(scores)
             state.decision_status = "accepted"
@@ -1326,7 +1292,6 @@ class RecognitionPipeline:
         state.decision_label = state.locked_label
         state.decision_score = state.locked_score
         state.decision_reason = "Accepted after repeated strong face matches"
-        # Pending snapshots from before the lock no longer need model time.
         self._pending_faces.pop(track_id, None)
         self._approved_faces.pop(track_id, None)
         return True

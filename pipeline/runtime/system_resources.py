@@ -69,10 +69,7 @@ def _linux_memory_snapshot(
     torch = sys.modules.get("torch")
     try:
         if torch is not None and torch.cuda.is_available():
-            # Keep the allocator stats nested. ``memory_stats()`` flattens the
-            # same mapping with a recursive closure, creating cyclic Python
-            # garbage on every health sample. The nested API exposes the same
-            # counters directly and avoids that observer work entirely.
+            # Keep nested allocator stats; memory_stats() uses a recursive closure that creates cyclic garbage.
             cuda_stats = torch.cuda.memory_stats_as_nested_dict()
             allocated = cuda_stats.get("allocated_bytes", {}).get("all", {})
             reserved = cuda_stats.get("reserved_bytes", {}).get("all", {})
@@ -252,9 +249,6 @@ def jetson_clock_snapshot(
     cpu_current = _path_int_values(cpufreq_root.glob("policy*/scaling_cur_freq"))
     cpu_maximum = _path_int_values(cpufreq_root.glob("policy*/scaling_max_freq"))
     return {
-        # Policies can expose separate clusters.  The maximum current clock is
-        # the useful active-rate sample, while the maximum configured ceiling
-        # catches any policy that escaped a benchmark CPU cap.
         "cpu_clock_khz": max(cpu_current) if cpu_current else None,
         "cpu_max_khz": max(cpu_maximum) if cpu_maximum else None,
         "gpu_clock_hz": gpu_hz,

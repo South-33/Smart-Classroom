@@ -65,9 +65,7 @@ def expanded_face_crop(
     if box_width < 2 or box_height < 2:
         return None
 
-    # Match the released MiniFAS ONNX reference exactly: if a 2.7x crop would
-    # leave the image, reduce the scale rather than pad with synthetic pixels,
-    # clamp inclusive x2/y2, then resize that real-pixel crop.
+    # Match MiniFAS ONNX reference: shrink scale at image edges instead of padding.
     usable_scale = min(
         float(scale),
         (height - 1) / box_height,
@@ -109,9 +107,6 @@ def prepare_minifas_batch(crops: Sequence[np.ndarray]) -> np.ndarray:
             )
         if crop.ndim != 3 or crop.shape[2] != 3:
             raise ValueError("MiniFAS crop must be a BGR HxWx3 image")
-        # Cast directly into the final contiguous batch. Building one float
-        # array per crop and stacking them immediately afterward only adds an
-        # allocation and full second copy of the same 80x80 pixels.
         batch[index] = np.transpose(crop, (2, 0, 1))
     return batch
 

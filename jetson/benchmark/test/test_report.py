@@ -92,7 +92,6 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
     assert "incomplete workload coverage" in comparison["reasons"][0]
     candidate["workload_complete"] = True
 
-    # A relocated trial config can spell the same selected model path differently.
     reference["resolved_settings"] = candidate["resolved_settings"] = {"app":{"model":{"path":"/models/selected.engine"}}}
     reference["settings"] = {"model":{"path":"../models/selected.engine"}}
     candidate["settings"] = {"model":{"path":"/models/selected.engine"}}
@@ -103,7 +102,6 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
     comparison = report.compare_runs(Path("reference"), Path("candidate"))
     assert "resolved_settings" in comparison["changed_inputs"]
 
-    # Extra CUDA timing belongs to the comparison's measurement scope.
     reference["measurement_method"] = {"detector_gpu_events_requested": False}
     candidate["measurement_method"] = {"detector_gpu_events_requested": True}
     comparison = report.compare_runs(Path("reference"), Path("candidate"))

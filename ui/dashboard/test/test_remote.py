@@ -47,9 +47,6 @@ def _publish_preview_frames(
 
 
 def _server_thread(server: RemoteServer) -> threading.Thread:
-    # Production keeps a relaxed 500 ms HTTP poll because shutdown is rare.
-    # Tests start/stop a bridge per scenario, so avoid paying that idle wait
-    # repeatedly while still exercising the full server lifecycle.
     return threading.Thread(
         target=server.serve_forever,
         kwargs={"poll_interval": 0.01},
@@ -159,9 +156,6 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         deadline = time.monotonic() + 2.0
         transport = {}
         while time.monotonic() < deadline:
-            # The real engine publishes status continuously. This fixture
-            # otherwise goes stale after three seconds when the encoder's
-            # first fragment starts slowly on a loaded development machine.
             write_status({"state": "running", "pid": 123, "streams": {}}, ipc_dir=tmp_path)
             streamed_status = client.get_status()
             assert streamed_status is not None
@@ -362,7 +356,6 @@ def test_remote_bridge_serves_compiled_dashboard(tmp_path, profile) -> None:
             directive.strip().split(" ", 1)
             for directive in response.getheader("Content-Security-Policy").split(";")
         )
-        # MediaSource playback uses a blob URL in both dashboard profiles.
         assert set(policy["media-src"].split()) == {"'self'", "blob:"}
         assert "SmartCampus" in body
 
@@ -634,10 +627,6 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
         connection = http.client.HTTPConnection(
             "127.0.0.1",
             server.httpd.server_port,
-            # Full-suite CPU contention can make the first OpenCV decode take
-            # a few seconds on Windows. This test verifies the response, not a
-            # latency SLA, so leave enough room to avoid aborting a valid JPEG
-            # request while the rest of the suite is busy.
             timeout=10.0,
         )
         try:
@@ -794,8 +783,6 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
         finally:
             connection.close()
 
-        # Full-enrollment changes also affect derived anonymous cards. The
-        # HTTP revision must change even when candidate SQLite bytes do not.
         (tmp_path / "enrollment_registry.json").write_text(
             json.dumps({
                 "stores": [{

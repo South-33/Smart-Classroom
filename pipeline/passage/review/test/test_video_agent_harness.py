@@ -103,18 +103,13 @@ def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details
     assert all((review_root / row["session_id"] / "frozen_truth.json").is_file() for row in staged["sessions"])
     wired = wire_review_bundle(archive, tmp_path / "mirror", manifest, **options)
     assert all(row["split"] == split for row in json.loads(manifest.read_text())["sessions"])
-    # The same staged bytes are safe to retry after a transfer/completion failure.
     assert wire_review_bundle(archive, tmp_path / "mirror", manifest, **options) == wired
     finished = finish_sessions(review_root, {"sessions": wired["sessions"], "archive": staged["archive"]})
     assert all(row["state"]["sweep"]["status"] == "complete" for row in finished["sessions"])
     assert not archive.exists()
 
-    # Re-review replaces prior events/coverage, updates the same benchmark row,
-    # and remains retryable without duplicating either events or retractions.
     revisions = [{**row, "replace": True, "decisions": [{"case_id": "group", "truth": "exit", "start_seconds": .6, "end_seconds": 1.2}]}
                  for row in decisions]
-    # Existing pixel-replay entries retain their canonical filename and diagnostic
-    # selection when migrated to the validated recorded-observation evidence.
     inventory = json.loads(manifest.read_text())
     legacy = inventory["sessions"][0]
     old_path = Path(legacy["ground_truth"])
@@ -152,7 +147,6 @@ def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details
         save_sessions(root, review_root, {"sessions": [invalid]})
     assert (review_root / invalid["session_id"] / "review.json").read_text() == before
 
-    # Withdrawing all labels into a defer also removes their active benchmark truth.
     deferred = {**revisions[0], "decisions": [{"action": "defer", "start_seconds": .5, "end_seconds": 1.5, "reason": "insufficient visual evidence"}]}
     staged_defer = save_sessions(root, review_root, {"sessions": [deferred]})
     remaining = json.loads(manifest.read_text())["sessions"]
@@ -1266,16 +1260,11 @@ def test_navigation_resolves_file_edges_from_metadata_before_pixels(tmp_path: Pa
                                           for first, last in windows]},
         }))
 
-    # A genuine crossing straddles midnight and two files, one second apart.
     recording("20260923_235950_previous", "2026-09-23T23:59:50+07:00", [], [9.5], [(75, 99)])
     recording("20260924_000000_crossing", "2026-09-24T00:00:00+07:00", [.5], [], [(0, 25)])
-    # A file-edge passby has seated inside detections, but no inside bottom contact.
     recording("20260924_140000_passby", "2026-09-24T14:00:00+07:00", [], [0], [(0, 29)])
-    # Old wider navigation windows cannot qualify contact five source seconds apart.
     recording("20260924_150000_unrelated", "2026-09-24T15:00:00+07:00", [5], [0], [(0, 79)])
     recording("20260924_160000_unknown", "2026-09-24T16:00:00+07:00", [0], [0], [(0, 29)], indexed=False)
-    # A stationary inside contact lasting the file cannot pair a late edge
-    # window with an outside contact that happened only at the beginning.
     stationary = "20260924_170000_stationary"
     recording("20260924_165950_previous", "2026-09-24T16:59:50+07:00", [], [9.5], [(75, 99)])
     recording(stationary, "2026-09-24T17:00:00+07:00", [0], [0], [(0, 29), (70, 99)])

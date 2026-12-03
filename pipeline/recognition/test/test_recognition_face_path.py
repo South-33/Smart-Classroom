@@ -273,8 +273,6 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
 def test_shared_pose_face_is_not_borrowed_by_another_track_even_when_owner_is_locked() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source))
-    # Rebased eye/nose geometry from the reported same-frame failure. Two
-    # distinct pose boxes predicted effectively one head, with high confidence.
     heads = (
         ((231.25, 230.5, .958), (255.25, 179.875, .887), (152.5, 180.25, .997)),
         ((247, 230.875, .993), (250, 177.625, .896), (154, 167.5, .999)),
@@ -294,7 +292,6 @@ def test_shared_pose_face_is_not_borrowed_by_another_track_even_when_owner_is_lo
     assert pipeline.pending_face_count() == 0
     assert pipeline.states[7].locked_label == "Known"
 
-    # Clear separation resumes sampling. The locked owner's identity persists.
     tracks[1] = replace(tracks[1], pose_keypoints=_pose_points(offset_x=300))
     pipeline.prepare(frame, tracks, frame_index=3, timestamp_ms=99)
     assert pipeline.pending_face_count() == 1
@@ -714,7 +711,6 @@ def test_known_visitor_finishes_initial_collection_then_returns_to_sparse_rechec
     candidate = pipeline.pop_pending_anti_spoof_candidate()
     assert candidate is not None
     assert candidate.pending.frame_index == 3
-    # A rejected collection sample cannot finish collection.
     state.last_match_timestamp_ms = 1350
     pipeline.prepare(frame, [_track()], frame_index=4, timestamp_ms=1700)
     assert pipeline.pop_pending_anti_spoof_candidate() is not None
@@ -930,7 +926,6 @@ def test_low_association_margin_does_not_revoke_owned_names() -> None:
     assert prepared.labels[22] == "Background"
     assert pipeline.states[22].locked_label == "Background"
 
-    # A non-reciprocal match is diagnostic too; it is not a second tracker.
     background = replace(background, association_margin=-0.02, association_reciprocal=False)
     after = pipeline.prepare(frame, [foreground, background], frame_index=3,
                              timestamp_ms=99.0)

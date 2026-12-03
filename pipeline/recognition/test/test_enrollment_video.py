@@ -269,8 +269,6 @@ def test_curated_enrollment_builds_four_pose_cluster_templates() -> None:
 
 def test_jpeg_dimensions_are_checked_before_decode(tmp_path: Path) -> None:
     path = tmp_path / "frame.jpg"
-    # A minimal JPEG SOF segment is enough for the header probe; no pixel
-    # buffer is needed to exercise the pre-decode safety check.
     path.write_bytes(
         b"\xff\xd8"
         + b"\xff\xc0"

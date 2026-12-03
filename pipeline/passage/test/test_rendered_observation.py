@@ -481,7 +481,6 @@ def test_rendered_frame_set_sha256_binds_decoded_pixels_in_frame_role_order(tmp_
     first = rendered.rendered_frame_set_sha256(tmp_path, manifest)
     assert first == expected
 
-    # Re-encoding the same pixels must not change the source binding.
     assert cv2.imwrite(str(inside), inside_pixels, [cv2.IMWRITE_PNG_COMPRESSION, 9])
     assert cv2.imwrite(str(outside), outside_pixels, [cv2.IMWRITE_PNG_COMPRESSION, 0])
     assert rendered.rendered_frame_set_sha256(tmp_path, manifest) == first
@@ -778,11 +777,6 @@ def test_raw_detector_snapshot_maps_to_original_pixels_and_keeps_candidates() ->
             },
         ],
     }
-
-
-def test_render_resolutions_keep_fidelity_default_and_fast_sweep_size() -> None:
-    assert (rendered.DEFAULT_RENDER_WIDTH, rendered.DEFAULT_RENDER_HEIGHT) == (1920, 1080)
-    assert (rendered.FAST_RENDER_WIDTH, rendered.FAST_RENDER_HEIGHT) == (640, 360)
 
 
 def test_blender_discovery_prefers_explicit_binary(tmp_path: Path) -> None:

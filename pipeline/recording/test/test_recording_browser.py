@@ -360,9 +360,6 @@ def test_footage_links_complete_attendance_index_keeps_overlapping_import_fallba
             recorder_elapsed_seconds=1.0,
         )
 
-    # The sparse attendance index is complete but intentionally empty because
-    # this imported clip has no embedded attendance evidence.  It can still be
-    # the exact footage for an authoritative journal timestamp.
     assert publish_recording_attendance_index(tmp_path, set())
     library = RecordingLibrary(root=tmp_path)
     try:
@@ -556,8 +553,6 @@ def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path) -
     assert recovered["historical_source"] == "recording"
     assert payload["movement_summary"] == {"entries": 1, "exits": 0, "needs_review": 0}
     assert payload["review_events"] == []
-    # Exact first appearance is sample 3 at 4 FPS, not the summary's final
-    # occurrence at 1.75 seconds.
     expected = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp() + 0.75
     assert recovered["occurred_at"] == pytest.approx(expected)
 
@@ -888,9 +883,6 @@ def test_linked_passage_without_footage_timing_is_not_a_recording_event(tmp_path
         "confidence": 0.9,
         "source": {"slot_id": "B", "camera_role": "outside_cam"},
         "arrival": {"slot_id": "A", "camera_role": "inside_cam"},
-        # This is the broken historical shape seen on the live Jetson: a
-        # group-finalized passage was attached to an older clip without any
-        # sample or in-clip time proving that the crossing exists in the video.
         "at_seconds": None,
     }]
     manifest["review_summary"]["passage_events"] = []
@@ -1066,7 +1058,6 @@ def test_historical_attendance_evidence_is_cached(tmp_path) -> None:
         assert first["events"] == []
 
         assert library.attendance_evidence("2026-08-25") is first
-        # Newly restored footage must invalidate an empty-day result immediately.
         _make_recording(tmp_path)
         second = library.attendance_evidence("2026-08-25")
     finally:
@@ -1169,9 +1160,6 @@ def test_source_indexed_frame_uses_observation_time_and_truncated_video_tail(tmp
     )
     library = RecordingLibrary(root=tmp_path)
     try:
-        # The timing index claims ten samples, but the fixture video contains
-        # only eight frames. Review must stop at the last decodable observation
-        # instead of repeating it through the nominal timing tail.
         item = library.frame(session.name, "A", at_seconds=20.0)
     finally:
         library.close()
@@ -1747,7 +1735,6 @@ def test_catalog_and_calendar_refresh_manifest_rewritten_without_new_session(tmp
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         assert root.stat().st_mtime_ns == root_mtime_ns
 
-        # Frequent remote polls use the cheap cached snapshot.
         assert library.list_day("2026-08-25", include_days=False)["recordings"][0]["known_labels"] == ["Alice"]
         assert calendar.month("2026-08")["days"][0]["labels"] == ["Alice"]
 
@@ -1769,9 +1756,6 @@ def test_day_refresh_reuses_unchanged_parsed_manifests(tmp_path, monkeypatch):
         assert [item["session_id"] for item in initial["recordings"]] == [first.name]
 
         second = _make_recording(root, "20260825_130000_second")
-        # Day refresh must reuse its own prior snapshot. The general manifest
-        # LRU is deliberately smaller than a busy production day and cannot be
-        # the correctness or performance mechanism for rotation refreshes.
         with library._session_lock:
             library._session_cache.clear()
         original_load_manifest = recording_library.load_manifest

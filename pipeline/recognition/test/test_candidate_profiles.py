@@ -56,9 +56,6 @@ def test_one_lucky_embedding_does_not_join_profiles() -> None:
 @pytest.mark.parametrize("query_angles", [[0, 45], [45, 0]])
 def test_group_minimum_cannot_hide_a_source_that_favors_another_root(rival_visit, query_angles) -> None:
     rows = _rows("a", [0, 1], visit=1) + _rows("b", [60, 61], visit=rival_visit)
-    # These are embedding-space angles, not physical head poses. The first
-    # query source favors a, while the second strongly favors b. Taking a
-    # minimum over the whole query hides b behind the first source's low score.
     rows += _rows("query", query_angles, visit=3)
     assert sorted(sorted(profile["encounter_ids"]) for profile in _profiles(rows)) == [["a"], ["b"], ["query"]]
 
@@ -76,9 +73,6 @@ def test_physical_conflict_cannot_hide_an_ambiguous_identity_competitor() -> Non
     roots = _rows("a", [0, 1], visit=1) + _rows("b", [100, 101], visit=2)
     query = _rows("query", [50, 51], visit=3)
     assert sorted(sorted(profile["encounter_ids"]) for profile in _profiles(roots + query)) == [["a"], ["b"], ["query"]]
-    # Deliberately model an incorrect prior admission. The query coappears with
-    # that member, so it cannot be the member's person. That conflict must not
-    # hide root a and make equally similar root b look like a confident match.
     wrong_member = _rows("wrong", [0, 1], visit=3)
     rows = roots + wrong_member + query
     for index, row in enumerate(rows):

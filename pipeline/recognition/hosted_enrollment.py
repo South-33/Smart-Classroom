@@ -410,9 +410,7 @@ def sync_enrollment_identities(
                 cloud_keys = set(cloud.get("embeddingKeys", []))
                 changed_identities += 1
             elif not source_backed and cloud is not None and _is_source_backed_identity(cloud):
-                # Cloud replacement is committed before the local registry is
-                # saved.  If the Jetson dies in that small window, never
-                # merge its stale legacy vectors back into the new snapshot.
+                # Cloud replacement commits before local save; never merge stale local vectors back.
                 with runtime.enrollment_lock:
                     store = runtime.enrollment_registry.get_store(backend)
                     store.model_manifest = dict(cloud["modelManifest"])
@@ -607,16 +605,10 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
             pose_roll = float(guidance["relativeRoll"])
         except (KeyError, TypeError, ValueError):
             return False
-        # Current browsers use 60 as the absolute inner-face focus floor and
-        # a stricter session-relative floor on sharper cameras. Match that
-        # absolute floor here: later phone detections intentionally do not
-        # solve a second head-pose estimate, so accepted browser pose evidence
-        # must remain trusted without admitting frames the browser would reject.
+        # Match browser's 60 inner-face focus floor; browser metadata owns pose checks.
         if blur < (28.0 if legacy_relative else 60.0) or center > 0.22 or not (0.20 <= scale <= 0.68):
             return False
         if legacy_relative:
-            # Previously uploaded neutral-calibrated sessions have no hold
-            # progress. Preserve their original quality and pose checks.
             try:
                 brightness = float(guidance["brightnessMean"])
                 contrast = float(guidance["brightnessStd"])
@@ -644,8 +636,6 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
                 return pitch_matches_vertical_target(pose_pitch, bucket) and abs(pose_yaw) <= 24.0
             return False
     else:
-        # Backwards compatibility for pre-hold browser sessions. New captures
-        # always use the neutral-calibrated branch above.
         try:
             brightness = float(guidance["brightnessMean"])
             contrast = float(guidance["brightnessStd"])
@@ -735,8 +725,6 @@ def _download_processing_frame(
         raise RuntimeError("Enrollment source verification changed during derivative download")
     return frame_path, {
         "sessionId": session_id,
-        # Provenance always points at the verified high-quality source object,
-        # even when the retained processing derivative is used for the fast path.
         "objectKey": str(frame["objectKey"]),
         "sha256": str(expected_source["sha256"]),
         "sourceMediaManifestHash": source_manifest_hash,
@@ -834,10 +822,7 @@ def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return []
     duration_seconds = max(1.0, len(frames) * 0.35)
     timeline: list[dict[str, Any]] = []
-    # Frame files are downloaded in their reserved object-key order. Their
-    # synthetic pose windows must follow the SAME order, even if the user
-    # completed up/left/right out of sequence. Sorting only the metadata by
-    # timestamp assigned the wrong pose to otherwise valid source images.
+    # Keep synthetic pose windows in reserved object-key order, not upload timestamp order.
     for index, frame in enumerate(frames):
         timestamp_ms = (index / max(len(frames) - 1, 1)) * duration_seconds * 1000.0
         previous_timestamp_ms = (
@@ -963,9 +948,6 @@ def process_uploaded_session(
         )
     claimed_at = time.perf_counter()
 
-    # The Convex/R2 manifest is the source-of-truth boundary.  Do this before
-    # touching the active registry so a missing or altered object cannot turn
-    # into a seemingly successful enrollment.
     source_verification = client.action(
         "r2:verifySourceMediaForWorker",
         {"sessionId": session_id, **worker_args(token)},
@@ -1074,9 +1056,7 @@ def process_uploaded_session(
 
             payload = video_enrollment_result_payload(result, store)
             if result.status == "completed":
-                # Renew immediately before publication. A worker whose ten-minute
-                # lease was reclaimed must fail here before it can change either
-                # the canonical cloud identity or the active local matcher.
+                # Renew lease right before publishing so a reclaimed worker fails before mutating state.
                 renew_processing_claim(
                     client,
                     session_id=session_id,
@@ -1103,9 +1083,6 @@ def process_uploaded_session(
                             "workerToken": token,
                         },
                     )
-                # Mark the canonical session complete before committing the local
-                # staged store. If the local save fails, the immediate identity
-                # convergence pass can safely restore it from the cloud snapshot.
                 update_processing_status(
                     client,
                     session_id=session_id,
@@ -1147,8 +1124,6 @@ def process_uploaded_session(
                             raise RuntimeError("frontal enrollment crop could not be encoded")
                         logger.info("Saved local profile thumbnail for %s", result.label)
                     except Exception as exc:
-                        # The avatar is presentation-only. Never turn a successful,
-                        # source-backed enrollment into a recognition outage.
                         logger.warning(
                             "Enrollment %s completed without a local profile thumbnail: %s",
                             result.label,
@@ -1202,8 +1177,6 @@ def process_uploaded_sessions(
 ) -> int:
     """Process a bounded enrollment queue snapshot supplied by Convex."""
     processed = 0
-    # Build the face embedder once for the whole batch to avoid reloading
-    # Shared pose + AdaFace from disk/VRAM on every session (Jetson OOM risk).
     owns_embedder = False
     if sessions and shared_embedder is None and allow_embedder_creation:
         try:
@@ -1254,9 +1227,6 @@ def process_uploaded_sessions(
                         },
                     )
                 except Exception as defer_exc:
-                    # If the initial session query failed, it never left the
-                    # uploaded state and retrySessionForWorker rejects it. It is
-                    # already eligible for the next subscription result in that case.
                     print(f"[convex-enrollment] {session_id} deferral check: {defer_exc}")
                 print(f"[convex-enrollment] {session_id} deferred: {exc}")
                 raise
@@ -1273,9 +1243,7 @@ def process_uploaded_sessions(
                 print(f"[convex-enrollment] {session_id} failed: {exc}")
                 processed += 1
     finally:
-        # Only an embedder created by this worker belongs to this worker. A
-        # borrowed live embedder remains resident and must not have its CUDA
-        # allocator emptied underneath the active pipeline.
+        # Never empty CUDA cache on a borrowed live embedder.
         if owns_embedder:
             close_embedder = getattr(shared_embedder, "close", None)
             if callable(close_embedder):
@@ -1400,10 +1368,7 @@ class HostedEnrollmentSync:
         args: dict[str, Any],
         on_update: Callable[[Any], None],
     ) -> None:
-        # convex-py's synchronous subscription iterator blocks in Rust while
-        # retaining the Python GIL. In an in-process Jetson worker that freezes
-        # inference after the initial value. The async iterator releases the
-        # interpreter while it waits for the next reactive result.
+        # Use async iterator: convex-py's sync subscription blocks in Rust while holding the GIL.
         reactive_client = self._subscription_client_factory(self.convex_url)
         retry_seconds = self.base_retry_seconds
         while not self._stop_event.is_set():
@@ -1507,10 +1472,6 @@ class HostedEnrollmentSync:
         self._unsubscribe_all()
         deadline = time.monotonic() + max(0.0, float(timeout))
         for thread in self._watch_threads:
-            # Watchers run concurrently, so their shutdown grace period should
-            # be concurrent too. A per-thread timeout serializes identical
-            # waits (two watchers used to cost up to 4 seconds) without giving
-            # either watcher any additional opportunity to finish.
             thread.join(timeout=max(0.0, deadline - time.monotonic()))
         self._watch_threads = []
 
@@ -1596,9 +1557,6 @@ class HostedEnrollmentSync:
                                  and existing.get("enabled", True))
             if not _is_source_backed_identity(existing) or not (same_publication or reviewed_existing):
                 raise ValueError(f"Identity '{normalized_label}' already exists")
-            # A previous request may have committed before its reply was lost.
-            # Converge through the existing identity owner, then release only
-            # the operator-confirmed candidate encounters.
             if same_publication:
                 sync_enrollment_identities(self.client, self.runtime, self.worker_token)
             publication_receipts = {
@@ -1789,8 +1747,6 @@ class HostedEnrollmentSync:
             try:
                 self.client.mutation("identitySync:replaceForWorker", publication)
             except Exception:
-                # Resolve an ambiguous network acknowledgement against the
-                # canonical source-backed record instead of publishing twice.
                 identities = self.client.query(
                     "identitySync:listForWorker",
                     {"embeddingBackend": active_backend, **worker_args(self.worker_token)},

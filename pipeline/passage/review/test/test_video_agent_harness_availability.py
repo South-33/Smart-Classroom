@@ -78,11 +78,8 @@ def test_blackout_breaks_lifecycle_without_creating_transfer_cue(tmp_path: Path)
     rows = [
         _row(0, a_tracks=[_track(11)]),
         _row(1, a_tracks=[_track(11)]),
-        # A becomes unavailable exactly when B appears. Missing A tracks are an
-        # observation gap, not an A loss that may be paired with the B birth.
         _row(2, b_tracks=[_track(22)], a_available=False),
         _row(3, b_tracks=[_track(22)], a_available=False),
-        # First recovered A sample establishes a new baseline; it is not a birth.
         _row(4, a_tracks=[_track(33)], b_tracks=[_track(22)]),
         _row(5, a_tracks=[_track(33)], b_tracks=[_track(22)]),
     ]
@@ -129,9 +126,6 @@ def test_metadata_inspect_marks_unavailable_tracks_untrusted(tmp_path: Path) -> 
         samples,
         [
             _row(0, a_tracks=[_track(11)]),
-            # Deliberately include a stale track in an unavailable row. The
-            # harness must surface that it ignored the track rather than expose
-            # it as valid evidence.
             _row(1, a_tracks=[_track(11)], a_available=False),
             _row(2, a_tracks=[_track(12)]),
         ],

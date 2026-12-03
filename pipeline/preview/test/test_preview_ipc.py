@@ -66,15 +66,12 @@ def test_preview_reader_after_sequence_and_reopen_recovery(tmp_path):
         seq1 = writer.publish(frame1, frame_index=1, captured_at_ns=100)
         res1 = reader.read(after_sequence=None)
         assert res1 is not None and res1.sequence == seq1
-        # Unchanged poll returns None immediately
         assert reader.read(after_sequence=seq1) is None
 
     reader.close()
 
 
 def test_preview_reader_detects_reused_sequence_after_writer_restart(tmp_path, monkeypatch):
-    # Windows monotonic clocks can advance in ~15 ms ticks. Freeze the clock so
-    # the restart discriminator cannot accidentally rely on scheduler timing.
     monkeypatch.setattr("pipeline.preview.ipc.time.monotonic_ns", lambda: 123_456_000_000)
     reader = PreviewStreamReader("A", ipc_dir=tmp_path)
     frame = np.full((4, 4, 3), 25, dtype=np.uint8)
@@ -98,7 +95,6 @@ def test_preview_reader_detects_reused_sequence_after_writer_restart(tmp_path, m
         assert restarted.published_at_ns != first_published
 
     reader.close()
-    # Recreate the writer with a different capacity after an engine restart.
     with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=8) as writer2:
         frame2 = np.full((8, 8, 3), 20, dtype=np.uint8)
         seq2 = writer2.publish(frame2, frame_index=2, captured_at_ns=200)

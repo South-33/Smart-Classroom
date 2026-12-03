@@ -77,8 +77,6 @@ def test_handoff_audit_counts_only_complete_anonymous_empty_frames(tmp_path) -> 
     assert control['both_cameras_without_tracks_frames'] == 5
     assert f'passage-review inspect --session {session_id}' in control['inspect_command']
 
-    # Missing one outside-camera tick invalidates the *entire gap* claim:
-    # do not silently promote four known empty ticks into five reviewed ticks.
     with gzip.open(traces / 'camera_B.samples.jsonl.gz', 'wt') as f:
         for frame in range(46):
             if frame == 36:

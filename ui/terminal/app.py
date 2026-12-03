@@ -27,12 +27,6 @@ from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_stat
 
 logger = logging.getLogger("smartcampus.terminal")
 WINDOW_NAME = "SmartCampus Terminal"
-# Status publication is deliberately off the inference thread and can pause
-# briefly while it flushes durable attendance/gallery work. The camera preview
-# keeps flowing during those pauses, so a short telemetry delay must not make
-# the physical terminal tear down its readers and flash PIPELINE OFFLINE.
-# Production health uses a separate, stricter freshness check; this grace is
-# only for the local display's offline transition.
 ENGINE_STALE_SECONDS = 10.0
 FRAME_STALE_SECONDS = 2.0
 STATUS_POLL_SECONDS = 0.5
@@ -89,9 +83,6 @@ def run_terminal(
     window.setStyleSheet("background: black;")
     window.setFocusPolicy(Qt.StrongFocus)
     if fullscreen:
-        # The physical display is a dedicated appliance surface. A desktop
-        # helper that somehow survives the session lockdown must not be able to
-        # cover the terminal with an ordinary application window.
         window.setWindowFlag(Qt.FramelessWindowHint, True)
         window.setWindowFlag(Qt.WindowStaysOnTopHint, True)
 

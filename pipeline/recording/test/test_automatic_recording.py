@@ -192,13 +192,9 @@ def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, 
     recorder.next_sample_at = 10.05
     assert recorder._seconds_until_next_work() == pytest.approx(0.05 - 1.0 / 30.0)
 
-    # Once the single source request is primed, sleep to the real sample
-    # deadline rather than polling or issuing another request.
     recorder._source_request_token = 123
     assert recorder._seconds_until_next_work() == pytest.approx(0.05)
 
-    # An overdue recording slot is waiting for a paired A/B source, so it
-    # must retry promptly instead of sleeping until a later status deadline.
     recorder.next_sample_at = 9.99
     assert recorder._seconds_until_next_work() == pytest.approx(0.01)
 
@@ -446,8 +442,6 @@ def test_delayed_selection_preserves_the_first_side_before_paired_contact(tmp_pa
     approach = [row for row in saved if 1.1 <= row[0] / 15 < 4.2]
     assert len(approach) == 46
     assert all(a == b == marker and fps == 15 for a, b, fps, marker in approach)
-    # The first contact is at 4.2s, well before confirmation at 6s. Every
-    # acquired frame in that lead-up survives at event rate, with its own facts.
     lead_up = [row for row in saved if 4.2 <= row[0] / 15 < 6]
     assert len(lead_up) == 27
     assert all(a == b == marker and fps == 15 for a, b, fps, marker in lead_up)
@@ -548,7 +542,6 @@ def test_contact_pairing_uses_source_time_and_expires(inside, outside, published
     status["streams"]["A"]["last_bottom_contact_at_ns"] = inside
     status["streams"]["B"]["last_bottom_contact_at_ns"] = outside
     status["published_at_monotonic_ns"] = published
-    # The contact can have disappeared from current tracks before status polls.
     assert activity_from_status(status) == (
         (True, ("paired_bottom_contact",)) if active else (False, ())
     )
@@ -626,14 +619,12 @@ def test_storage_pressure_uses_current_disk_and_recovers_without_waiting_for_cle
     recorder._retention_wake.clear()
     recorder._poll_status(10.25)
     assert not recorder._retention_wake.is_set()
-    # Old cleanup results must not keep a now-healthy disk suspended either.
     recorder._last_retention = {"storage_pressure": True, "disk_free_bytes": 50}
     free, unavailable = 200, False
     recorder._poll_status(10.5)
     assert recorder._last_health.allowed
     recorder._publish_state(force=True)
     assert json.loads((tmp_path / "status.json").read_text())["retention"]["disk_free_bytes"] == 200
-    # Entering working room wakes cleanup before the protected floor is hit.
     recorder._retention_wake.clear()
     free = 150
     recorder._poll_status(10.75)
@@ -687,8 +678,6 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
         )
         for slot in ("A", "B")
     }
-    # Deliberately stale status frame indices must no longer erase the exact
-    # metadata carried atomically with the recording frame.
     status = _status(
         event={
             "event_id": "passage-now",
@@ -1450,18 +1439,10 @@ def test_retention_runs_off_the_sampling_thread_on_deadline_or_pressure(tmp_path
         assert recorder._retention_running
         assert retention_threads == [recorder._retention_thread.ident]
         assert retention_threads[0] != caller_thread
-        # A slow archive walk is still in progress, but the recorder control
-        # thread remains free to compute its next sampling deadline.
         recorder.next_status_poll_at = time.monotonic() + 0.1
         recorder.next_state_publish_at = time.monotonic() + 0.2
-        # monotonic() may be a large floating-point value on a long-lived host,
-        # so adding/subtracting 100 ms can round a few picoseconds above 0.1.
         assert recorder._seconds_until_next_work() <= 0.1 + 1e-6
     finally:
-        # Stop scheduling before unblocking the in-flight pass. With the
-        # production start-to-start cadence, a pass that runs longer than this
-        # test's 20 ms interval is immediately due again; releasing first makes
-        # a second run race the shutdown assertion.
         recorder.request_stop()
         release.set()
         deadline = time.monotonic() + 1.0
@@ -1636,8 +1617,6 @@ def test_out_of_scope_audit_deadline_is_not_an_opportunity_or_miss(tmp_path, mon
         status_path=tmp_path / "status.json",
     )
     recorder.next_validation_audit_at = 5.0
-    # 2026-09-12 01:00Z is Saturday 08:00 at UTC+7, explicitly outside the
-    # weekday population even though a monotonic deadline is due.
     monkeypatch.setattr(
         "pipeline.recording.recorder.time.time",
         lambda: datetime(2026, 9, 12, 1, 0, tzinfo=timezone.utc).timestamp(),
@@ -1669,8 +1648,6 @@ def test_in_scope_weekday_audit_still_uses_normal_input_qualified_ledger(tmp_pat
     )
     recorder.latest_status = _status_with_inside_signal(usable=False)
     recorder.next_validation_audit_at = 5.0
-    # Monday 08:00 local, so the full five-minute capture belongs to the
-    # predeclared operational-hours population.
     monkeypatch.setattr(
         "pipeline.recording.recorder.time.time",
         lambda: datetime(2026, 9, 14, 1, 0, tzinfo=timezone.utc).timestamp(),
@@ -1763,18 +1740,22 @@ def test_validation_audit_due_while_recorder_is_down_is_missed_not_postponed(tmp
     assert restarted.validation_audit_until == 0.0
 
 
-def test_validation_audit_due_during_health_suspension_is_counted_and_skipped(tmp_path):
+def _audit_recorder(tmp_path):
     policy = _policy(
         tmp_path / "recordings",
         validation_audit_interval_seconds=30.0,
         validation_audit_duration_seconds=10.0,
         validation_audit_jitter_seconds=0.0,
     )
-    recorder = AutomaticRecorder(
+    return AutomaticRecorder(
         policy,
         ipc_dir=tmp_path / "ipc",
         status_path=tmp_path / "status.json",
     )
+
+
+def test_validation_audit_due_during_health_suspension_is_counted_and_skipped(tmp_path):
+    recorder = _audit_recorder(tmp_path)
     recorder.next_validation_audit_at = 5.0
     recorder._last_health = RecorderHealthDecision(False, 0.0, ("memory_critical",))
 
@@ -1828,7 +1809,6 @@ def test_input_qualified_audit_skips_unusable_inside_signal_without_rotating_vid
         "candidate_id": "production-candidate",
         "model_sha256": "a" * 64,
     }
-    # The opportunity ledger is deliberately blind to semantic runtime state.
     serialized = json.dumps(rows)
     assert "private-event" not in serialized
     assert "tracks" not in serialized
@@ -2212,17 +2192,7 @@ def test_validation_audit_does_not_restore_deadline_without_boot_id(tmp_path, mo
 
 
 def test_validation_audit_reuses_background_mode_and_splits_exact_marker_boundaries(tmp_path):
-    policy = _policy(
-        tmp_path / "recordings",
-        validation_audit_interval_seconds=30.0,
-        validation_audit_duration_seconds=10.0,
-        validation_audit_jitter_seconds=0.0,
-    )
-    recorder = AutomaticRecorder(
-        policy,
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
-    )
+    recorder = _audit_recorder(tmp_path)
     recorder.latest_status = _status()
     recorder.mode = "background"
     recorder._last_health = RecorderHealthDecision(True, 15.0, ())
@@ -2278,10 +2248,6 @@ def test_validation_audit_recovery_gap_creates_distinct_marked_sessions(tmp_path
     assert first_audit is not None
     assert (first_audit / VALIDATION_AUDIT_MARKER).is_file()
 
-    # The recovery interval must be observable as a non-audit recorder state.
-    # Without this transition, a later due deadline can be folded into the
-    # previous validation-marked session and leave recording_eligible without
-    # a recording_started outcome.
     recorder._service_mode(15.0)
     recovery_session = recorder.current_session
     assert recovery_session is not None and recovery_session != first_audit
@@ -2334,8 +2300,6 @@ def test_long_validation_audit_stays_one_session_across_normal_chunk_boundaries(
     assert audit is not None
     assert (audit / VALIDATION_AUDIT_MARKER).is_file()
 
-    # Ordinary chunk deadlines must never fragment one independently scheduled
-    # audit, even when the audit spans several normal chunk lengths.
     for now in (35.0, 65.0, 125.0, 185.0, 245.0, 304.9):
         recorder._service_mode(now)
         assert recorder.current_session == audit
@@ -2434,17 +2398,7 @@ def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatc
 
 
 def test_validation_audit_splits_an_existing_event_without_changing_event_group(tmp_path):
-    policy = _policy(
-        tmp_path / "recordings",
-        validation_audit_interval_seconds=30.0,
-        validation_audit_duration_seconds=10.0,
-        validation_audit_jitter_seconds=0.0,
-    )
-    recorder = AutomaticRecorder(
-        policy,
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
-    )
+    recorder = _audit_recorder(tmp_path)
     recorder.latest_status = _status()
     recorder.mode = "event"
     recorder.event_until = 100.0
@@ -2477,17 +2431,7 @@ def test_validation_audit_splits_an_existing_event_without_changing_event_group(
 
 
 def test_validation_audit_defers_event_entry_until_audit_ends(tmp_path):
-    policy = _policy(
-        tmp_path / "recordings",
-        validation_audit_interval_seconds=30.0,
-        validation_audit_duration_seconds=10.0,
-        validation_audit_jitter_seconds=0.0,
-    )
-    recorder = AutomaticRecorder(
-        policy,
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
-    )
+    recorder = _audit_recorder(tmp_path)
     recorder.latest_status = _status()
     recorder.mode = "background"
     recorder._last_health = RecorderHealthDecision(True, 15.0, ())
@@ -2515,17 +2459,7 @@ def test_validation_audit_defers_event_entry_until_audit_ends(tmp_path):
 
 
 def test_validation_audit_defers_event_exit_until_audit_ends(tmp_path):
-    policy = _policy(
-        tmp_path / "recordings",
-        validation_audit_interval_seconds=30.0,
-        validation_audit_duration_seconds=10.0,
-        validation_audit_jitter_seconds=0.0,
-    )
-    recorder = AutomaticRecorder(
-        policy,
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
-    )
+    recorder = _audit_recorder(tmp_path)
     recorder.latest_status = _status()
     recorder.mode = "event"
     recorder.event_until = 100.0
@@ -2555,17 +2489,7 @@ def test_validation_audit_defers_event_exit_until_audit_ends(tmp_path):
 
 
 def test_validation_audit_remains_fail_closed_under_health_degradation(tmp_path):
-    policy = _policy(
-        tmp_path / "recordings",
-        validation_audit_interval_seconds=30.0,
-        validation_audit_duration_seconds=10.0,
-        validation_audit_jitter_seconds=0.0,
-    )
-    recorder = AutomaticRecorder(
-        policy,
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
-    )
+    recorder = _audit_recorder(tmp_path)
     recorder.latest_status = _status(memory="warning")
     recorder.mode = "background"
     recorder._last_health = RecorderHealthDecision(True, 5.0, ("memory_warning",))

@@ -139,7 +139,6 @@ def test_nominal_mount_matches_reported_jamb_height_and_lens_directions() -> Non
     scene = Scene()
     for role in ("inside", "outside"):
         assert first[role].origin[2] == 1.60
-        # +x is left when walking out (-y), right when walking in (+y).
         assert first[role].origin[0] > scene.doorway_max_x
     assert first["inside"].origin[1] > scene.partition_y > first["outside"].origin[1]
     assert first["inside"].origin[1] - first["outside"].origin[1] == pytest.approx(
@@ -179,7 +178,6 @@ def test_mount_variation_is_shared_bounded_and_reproducible() -> None:
             assert abs(math.degrees(yaw - nominal_yaw)) <= 5.0
             assert abs(camera.forward[2] - nominal[role].forward[2]) < 0.09
             assert abs(camera.hfov_deg - nominal[role].hfov_deg) <= (10 if role == "inside" else 4)
-    # Explicit diagnostic/reconstruction fields override a draw, not add to it.
     controlled = camera_domain_variants(nominal, {
         "outside_yaw_offset_deg": 0, "outside_pitch_deg": 5, "outside_hfov_deg": 88,
     }, world_seed=12)
@@ -319,8 +317,6 @@ def test_recording_constrained_crossing_geometry_matches_broad_development_envel
     outside = _crossing_geometry("outside")
     inside = _crossing_geometry("inside")
 
-    # Broad size/visibility guards. A crossing near this jamb appears at the
-    # outside right edge; hallway pass-bys, not crossings, span the whole view.
     assert outside["count"] >= 100
     assert 0.30 <= outside["height_p50"] <= 0.60
     assert outside["height_p95"] <= 0.75
@@ -344,9 +340,6 @@ def test_recording_constrained_crossing_geometry_matches_broad_development_envel
 def test_camera_a_edge_entry_family_covers_broad_installed_birth_envelope() -> None:
     edge = _inside_edge_entry_geometry()
 
-    # Session 4 established that valid Camera A births can arrive strongly
-    # clipped near one image edge or continue laterally toward the other side.
-    # These are intentionally broad guards, not the reviewed clip coordinates.
     assert edge["center_x_min"] < 0.10
     assert edge["center_x_max"] > 0.60
     assert edge["width_min"] < 0.07

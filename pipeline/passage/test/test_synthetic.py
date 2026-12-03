@@ -154,8 +154,6 @@ def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
         ]
         for pattern in Counter(world.pattern for world in worlds)
     }
-    # Requested trips may remain blocked. Labels follow realized traversal,
-    # rather than assuming every task completed in the finite horizon.
     allowed = {"dense_entry": {"entry"}, "dense_exit": {"exit"},
                "dense_double_entry": {"entry"}, "dense_double_exit": {"exit"},
                "dense_counterflow": {"entry", "exit"}, "dense_no_crossing": set(),
@@ -206,20 +204,25 @@ def test_dense_crowd_worlds_reach_high_observed_tracker_occupancy() -> None:
     items = build_curriculum(split="unit-dense-observed", counts=counts, base_seed=3579)
 
 
-    def peak_tracks(item, role: str) -> int:
+    peak_inside = 0
+    peak_outside = 0
+    for item in items:
         build = samples_for_world(item, include_pose=False)
         assert build.tape is not None
-        by_timestamp: dict[float, set[int]] = {}
+        by_role: dict[str, dict[float, set[int]]] = {"inside": {}, "outside": {}}
         for row in build.tape.observations:
-            if row["camera_role"] != role:
-                continue
-            by_timestamp.setdefault(float(row["timestamp_ms"]), set()).add(
-                int(row["local_track_id"])
-            )
-        return max((len(track_ids) for track_ids in by_timestamp.values()), default=0)
+            role = row["camera_role"]
+            if role in by_role:
+                by_role[role].setdefault(float(row["timestamp_ms"]), set()).add(
+                    int(row["local_track_id"])
+                )
+        peak_inside = max(peak_inside, max((len(ids) for ids in by_role["inside"].values()), default=0))
+        peak_outside = max(peak_outside, max((len(ids) for ids in by_role["outside"].values()), default=0))
+        if peak_inside > 8 and peak_outside >= 3:
+            break
 
-    assert max(peak_tracks(item, "inside") for item in items) > 8
-    assert max(peak_tracks(item, "outside") for item in items) >= 3
+    assert peak_inside > 8
+    assert peak_outside >= 3
 
 
 def test_dense_crowd_curriculum_applies_merge_split_stress_to_controls_too() -> None:
@@ -558,8 +561,6 @@ def test_authored_blackouts_survive_an_independent_low_confidence_seed() -> None
     })
     items = build_curriculum(split="p066-train", counts=counts, base_seed=202610221)
     negative = items[0]
-    # Generic detector stress previously removed every observation in this
-    # independent world, bypassing the intended retirement/respawn control.
     assert negative.world.seed == 1884355349890580863
     build = samples_for_world(negative, include_pose=False)
     assert build.fragmented_actor_role_pairs >= 1
@@ -678,8 +679,6 @@ def test_handoff_reacquisition_curriculum_forces_same_track_reappearance() -> No
     items = build_curriculum(
         split="handoff-transition-decoy-fifo-v1-train-broad",
         counts=counts,
-        # This exact split/seed exposed a false curriculum failure when camera
-        # randomization made every recoverable blackout respawn a new local ID.
         base_seed=2026127601,
     )
     negative = next(
@@ -1181,9 +1180,6 @@ def test_inside_edge_entry_source_depth_is_opt_in_and_preserves_default() -> Non
     assert crossing is not None
     assert crossing[0][1] == pytest.approx(0.0)
 
-    # Existing worlds keep the historical 0.26 m destination floor. An
-    # explicit source-depth reconstruction may exercise the closer 0.12 m
-    # inside shelf without changing historical defaults.
     default_near_ms = default.start_ms + 0.56 * (default.end_ms - default.start_ms)
     custom_near_ms = near_lens.start_ms + 0.56 * (near_lens.end_ms - near_lens.start_ms)
     default_near = actor_state(default, default_near_ms)
@@ -1786,8 +1782,6 @@ def test_wrong_person_pose_payload_still_goes_through_production_pose_matcher() 
     }
     common_keys = baseline_by_key.keys() & wrong_by_key.keys()
     assert common_keys
-    # Tracking owns the box and remains unchanged. Only the independently
-    # generated pose payload is deliberately assigned to the wrong candidate.
     assert any(
         baseline_by_key[key]["bbox"] == wrong_by_key[key]["bbox"]
         and baseline_by_key[key]["pose_keypoints"] != wrong_by_key[key]["pose_keypoints"]

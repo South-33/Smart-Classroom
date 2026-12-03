@@ -63,9 +63,6 @@ def test_source_manifest_prunes_runtime_data_before_descending(
         assert callable(onerror)
         dirnames = ["data", "live"]
         yield str(package), dirnames, []
-        # Top-down os.walk uses the caller-mutated list to decide where it
-        # descends next. If data remains here, provenance would still race
-        # recorder retention inside the excluded runtime tree.
         assert dirnames == ["live"]
         yield str(live), [], ["runtime.py"]
         if unreadable:

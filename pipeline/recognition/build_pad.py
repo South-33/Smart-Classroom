@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,20 +15,14 @@ from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, load_production_conf
 from pipeline.runtime.tensorrt_manifest import (
     TENSORRT_DEVICE_MANIFEST_SCHEMA,
     build_device_fingerprint,
+    engine_manifest_path,
+    file_sha256 as _sha256,
 )
 
 _SELECTED = load_production_config(PRODUCTION_CONFIG_PATH).anti_spoof
 DEFAULT_MODEL = Path(_SELECTED.model_path)
 DEFAULT_ENGINE = Path(_SELECTED.engine_path)
 MAX_BATCH = 6
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _manifest(model: Path, trt_version: str) -> dict[str, object]:
@@ -47,7 +40,7 @@ def _manifest(model: Path, trt_version: str) -> dict[str, object]:
 
 
 def _current(engine: Path, expected: dict[str, object]) -> bool:
-    manifest_path = engine.with_suffix(engine.suffix + ".json")
+    manifest_path = engine_manifest_path(engine)
     if not engine.is_file() or not manifest_path.is_file():
         return False
     try:

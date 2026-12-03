@@ -90,8 +90,6 @@ def test_room_automation_pauses_for_every_unavailable_presence_source(tmp_path) 
 
 def automation(tmp_path, controller, current, **policy):
     if "empty_minutes" in policy and "ac_empty_minutes" not in policy:
-        # Most tests exercise a single deadline. Keep those focused while
-        # split-deadline behavior is covered explicitly below.
         policy["ac_empty_minutes"] = policy["empty_minutes"]
     room = RoomAutomation(
         controller,
@@ -285,8 +283,6 @@ def test_recognized_only_requires_a_current_recognized_track(tmp_path) -> None:
     assert controller.actions == restore_actions()
     controller.actions.clear()
 
-    # Once the accepted identity disappears, an anonymous track cannot keep
-    # recognized-only access active.
     current["value"] = status(live_total=1)
     room.tick(now=100)
     assert controller.actions == []
@@ -295,7 +291,6 @@ def test_recognized_only_requires_a_current_recognized_track(tmp_path) -> None:
     room.tick(now=103)
     assert controller.actions == shutdown_actions()
 
-    # An unknown person alone cannot reactivate strict recognized access.
     controller.actions.clear()
     room.tick(now=104)
     assert controller.actions == []
@@ -317,27 +312,23 @@ def test_hosted_guests_remain_allowed_until_the_occupied_session_ends(tmp_path) 
     assert controller.actions == shutdown_actions()
     controller.actions.clear()
 
-    # A recognized host starts the session and restores the saved room setup.
     current["value"] = status(live_total=2, live_known=("Alice",))
     room.tick(now=4)
     assert controller.actions == restore_actions()
     controller.actions.clear()
 
-    # Alice leaves, but her guest remains entitled for this occupied session.
     current["value"] = status(live_total=1)
     room.tick(now=20)
     assert controller.actions == []
     assert room.snapshot()["hosted_session_active"] is True
     assert room.snapshot()["eligible"] is True
 
-    # The guest leaves: the session ends and normal shutdown applies.
     current["value"] = status()
     room.tick(now=21)
     room.tick(now=24)
     assert controller.actions == shutdown_actions()
     controller.actions.clear()
 
-    # A later unknown entrant does not inherit the previous hosted session.
     current["value"] = status(live_total=1)
     room.tick(now=25)
     assert controller.actions == []
@@ -504,8 +495,6 @@ def test_restore_uses_last_manual_light_state_before_shutdown(tmp_path) -> None:
     room.tick(now=0)
     controller.actions.clear()
 
-    # User turns the front light off while the room is occupied. This accepted
-    # command is the restore source of truth even if Tuya readback still lags.
     room.control_manual({"target": "light", "load": "front", "state": False})
     saved = json.loads((tmp_path / "room-last-state.json").read_text(encoding="utf-8"))
     assert saved["lights"] == {"front": False, "back": False}

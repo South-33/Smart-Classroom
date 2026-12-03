@@ -25,9 +25,6 @@ class FrameSignalGate:
             if self._dark_frames >= self.consecutive_frames:
                 self.usable = False
         else:
-            # Recovery is intentionally immediate. The gate still observes
-            # every captured frame while inference is suppressed, so the first
-            # frame with useful signal can return to YOLO in the same batch.
             if self.luma >= self.resume_above:
                 self.usable = True
                 self._dark_frames = 0
@@ -49,10 +46,7 @@ def sparse_bright_luma(frame: np.ndarray) -> float:
     """Return noise-resistant sparse p95 luma on the 0..255 scale."""
 
     luma = _sparse_luma(frame).reshape(-1)
-    # Production 1920x1080 uint8 input yields a fixed 49x64 grid. Its linear
-    # p95 is always 25% of the way from order statistic 2978 to 2979. Partition
-    # the fresh luma array in place and avoid NumPy's generic percentile work.
-    # Every other geometry/dtype retains the established implementation.
+    # 1920x1080 -> 49x64 grid: linear p95 is 25% between order stats 2978 and 2979.
     if frame.dtype == np.uint8 and frame.shape[:2] == (1080, 1920):
         luma.partition((2978, 2979))
         lower = luma[2978]

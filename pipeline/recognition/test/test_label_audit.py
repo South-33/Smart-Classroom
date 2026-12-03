@@ -233,7 +233,6 @@ def test_review_attestation_separates_independence_from_human_authorship(tmp_pat
     report = import_review(packet, path)
     assert report["label_evidence"]["human_review_attested"] is True
     assert report["label_evidence"]["independent_visual_review_attested"] is (method == "visual_only")
-    # Changing metadata alone cannot upgrade a previously assisted or legacy response.
     evidence_path = packet / "label-evidence.json"
     evidence = json.loads(evidence_path.read_bytes())
     evidence["review_method"] = "model_assisted" if method == "visual_only" else "visual_only"
@@ -307,8 +306,6 @@ def _context_packet(tmp_path, monkeypatch):
             return SimpleNamespace(sample_index=0, jpeg=jpeg.tobytes(), width=80, height=50)
 
         def _sample_tracks(self, *_):
-            # The second source has no matching recorded body. Never use its
-            # old capture box to invent a person view at this nearby exposure.
             return [{"track_id": 10, "frame_index": 100, "bbox": [10, 5, 60, 45]}], (80, 50)
 
         def close(self):
@@ -326,8 +323,6 @@ def test_recorded_video_does_not_replace_a_saved_capture_scene(tmp_path, monkeyp
     context = json.loads((packet / 'review-context.json').read_bytes())
     saved = {**context['items']['item-1'], 'origin': 'capture', 'exact_exposure': True,
              'source_clock_delta_ms': 0, 'recorded_frame_key': 'run:A:99'}
-    # Keep the exact capture's pixel binding when a later video attachment
-    # nominates a different source exposure.
     manifest['capture_context'] = {'item-1': saved}
     (packet / 'manifest.json').write_text(json.dumps(manifest))
     digest = hashlib.sha256((packet / 'manifest.json').read_bytes()).hexdigest()

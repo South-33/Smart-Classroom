@@ -279,8 +279,6 @@ def test_directional_scene_checkpoint_preserves_functions_and_streaming(tmp_path
     payload = torch.load(path, map_location="cpu", weights_only=True)
     entry = SceneCrossingModel().eval()
     exit = SceneCrossingModel().eval()
-    # The deployed exit function excludes detector confidence, pose and
-    # association diagnostics, while the entry function keeps its inputs.
     with torch.no_grad():
         exit.person[0].weight[:, 6:68].zero_()
     model = SceneCrossingDirectionalModel().eval()
@@ -575,8 +573,6 @@ def test_directional_empty_step_preserves_full_kernel_state() -> None:
     candidate = model.new_step_state()
     people, people_mask, camera_meta = _random_inputs(180)
 
-    # Exercise long empty runs plus populated transitions. Masked person values
-    # remain arbitrary so the specialization proves it depends only on the mask.
     people_mask.zero_()
     people_mask[:, 44:71, 0, :2] = True
     people_mask[:, 44:71, 1, :1] = True
@@ -971,8 +967,6 @@ def test_scene_crossing_motion_horizons_use_newest_eligible_history_state() -> N
     frame = stream.advance(1_300.0)
     assert frame is not None
     motion = frame.people[0, 0, BASE_PERSON_DIM:]
-    # At 1300 ms the newest states at least 250/750/1250 ms old are the
-    # observations at 800/520/0 ms respectively.
     assert motion[7].item() == 1.0
     assert motion[8].item() == pytest.approx(500.0 / 250.0)
     assert motion[13].item() == 1.0
@@ -1533,10 +1527,6 @@ def test_scene_crossing_support_tolerates_one_sample_role_edge_quantization(
         timestamp_ms=1_000.0,
         capacity=1,
     )
-    # This destination edge is 301 ms before the learned evidence peak. The
-    # semantic slack is 300 ms, but independent 20 Hz sampling can shift the
-    # observed edge by up to one 50 ms model step. The extra tolerance is
-    # reserved for a destination count edge backed by a genuine local birth.
     runtime._append_support_edge(
         role_index=0,
         kind="arrival",
@@ -1827,10 +1817,6 @@ def test_scene_crossing_runtime_accepts_source_departure_from_model_causal_histo
         confidence=0.9,
     )
 
-    # The outside source disappears four seconds before the learned peak. That
-    # is older than the former 3 s settlement lookback but still inside the
-    # model's own 6.3 s causal receptive span. The destination arrival remains
-    # close to the learned peak.
     _record_runtime_support(runtime, 900.0, inside_people=0, outside_people=1)
     _record_runtime_support(runtime, 1_000.0, inside_people=0, outside_people=0)
     _record_runtime_support(runtime, 5_200.0, inside_people=1, outside_people=0)
@@ -1917,9 +1903,6 @@ def test_scene_crossing_runtime_skips_stale_pair_for_later_fresh_source(
         confidence=0.9,
     )
 
-    # The first outside arrival can only pair with a stale, churned inside
-    # departure. A fresh inside departure occurs later and must remain eligible
-    # for the next outside arrival instead of being vetoed by the stale pair.
     _record_runtime_support(runtime, 900.0, inside_people=1, outside_people=0)
     _record_runtime_support(runtime, 1_000.0, inside_people=0, outside_people=0)
     _record_runtime_support(runtime, 1_200.0, inside_people=1, outside_people=0)
@@ -2059,9 +2042,6 @@ def test_scene_crossing_runtime_prefers_newly_available_count_support_over_count
     runtime._accept_or_defer(lane_index=0, decoded=entry, now_ms=3_900.0)
     assert runtime.snapshot()["pending_boundary_evidence"] == 1
 
-    # Entry support arrives after the decoded entry was deferred but before an
-    # unsupported opposite peak appears. Counterflow must not consume the
-    # entry as a peer once ordinary directional support exists.
     _record_runtime_support(runtime, 3_000.0, inside_people=0, outside_people=1)
     _record_runtime_support(runtime, 3_100.0, inside_people=0, outside_people=0)
     _record_runtime_support(runtime, 3_300.0, inside_people=1, outside_people=0)
@@ -2114,8 +2094,6 @@ def test_scene_crossing_runtime_requires_directional_support_order(tmp_path: Pat
         decision_timestamp_ms=1_700.0,
         confidence=0.9,
     )
-    # Inside arrival followed by a later outside departure has the wrong
-    # temporal order for an entry and must not confirm it.
     _record_runtime_support(
         runtime, 1_100.0, inside_people=1, outside_people=1
     )
@@ -2144,12 +2122,9 @@ def test_scene_crossing_runtime_uses_one_for_one_masked_source_departure(
         confidence=0.8,
     )
 
-    # Establish one inside person without creating a source departure.
     _record_runtime_support(
         runtime, 1_400.0, inside_people=1, outside_people=0
     )
-    # One local inside track is lost exactly as another is born. Net occupancy
-    # remains one, so ordinary count-edge settlement has no source departure.
     runtime._record_support_endpoint_lifecycle(
         (
             _endpoint_lifecycle_edge(
@@ -2169,7 +2144,6 @@ def test_scene_crossing_runtime_uses_one_for_one_masked_source_departure(
     _record_runtime_support(
         runtime, 1_500.0, inside_people=1, outside_people=0
     )
-    # Destination still requires an ordinary count arrival.
     _record_runtime_support(
         runtime, 2_000.0, inside_people=1, outside_people=1
     )
@@ -2210,8 +2184,6 @@ def test_scene_crossing_runtime_does_not_use_isolated_lifecycle_loss_as_support(
             ),
         )
     )
-    # No net count change and no opposing local birth: this is ordinary churn,
-    # not the one-for-one replacement pattern allowed by the fallback.
     _record_runtime_support(
         runtime, 1_500.0, inside_people=1, outside_people=0
     )
@@ -2254,9 +2226,6 @@ def test_scene_crossing_runtime_does_not_reuse_same_direction_support(tmp_path: 
     )
     runtime._accept_or_defer(lane_index=0, decoded=first, now_ms=1_700.0)
 
-    # Fresh outside occupancy followed by a departure creates a new source
-    # edge, but the consumed inside arrival from the first crossing cannot be
-    # reused as this event's destination edge.
     _record_runtime_support(
         runtime, 1_900.0, inside_people=1, outside_people=1
     )
@@ -2268,7 +2237,6 @@ def test_scene_crossing_runtime_does_not_reuse_same_direction_support(tmp_path: 
     assert len(snapshot["events"]) == 1
     assert snapshot["pending_boundary_evidence"] == 1
 
-    # A fresh inside arrival can settle the second event.
     _record_runtime_support(
         runtime, 2_250.0, inside_people=0, outside_people=0
     )
@@ -2289,8 +2257,6 @@ def test_scene_crossing_runtime_preserves_anonymous_support_multiplicity(
         run_id="support-multiplicity",
     )
 
-    # Two anonymous people leave inside and arrive outside. Both reusable event
-    # lanes need independent support credits.
     _record_runtime_support(
         runtime, 900.0, inside_people=2, outside_people=0
     )
@@ -2342,7 +2308,6 @@ def test_scene_crossing_runtime_does_not_reverse_exit_from_persistent_outside_oc
         confidence=0.8,
     )
 
-    # One anonymous person leaves inside and arrives outside.
     _record_runtime_support(
         runtime, 900.0, inside_people=1, outside_people=0
     )
@@ -2357,10 +2322,6 @@ def test_scene_crossing_runtime_does_not_reverse_exit_from_persistent_outside_oc
     )
     assert len(runtime.snapshot()["events"]) == 1
 
-    # An unrelated inside actor appears later while the exited person remains
-    # visible outside. Presence-based settlement used to interpret those two
-    # occupancies as a reverse entry. Count-edge support has no outside
-    # departure, so the reverse event must remain unconfirmed.
     _record_runtime_support(
         runtime, 2_000.0, inside_people=1, outside_people=1
     )
@@ -2497,8 +2458,6 @@ def test_scene_crossing_supervision_ignores_unobservable_physical_event() -> Non
     camera_meta = torch.zeros(
         (len(timestamps), len(CAMERA_ROLES), CAMERA_META_DIM), dtype=torch.float32
     )
-    # The first event has sparse live-person evidence on both cameras. The
-    # second has inside-only evidence and must not become a positive target.
     camera_meta[2, 1, 3] = 1.0 / MAX_PEOPLE  # entry source: outside
     camera_meta[20:26, 0, 3] = 1.0 / MAX_PEOPLE  # fresh entry destination
     camera_meta[50:70, 0, 3] = 1.0 / MAX_PEOPLE
@@ -2603,8 +2562,6 @@ def test_scene_crossing_positive_weights_respect_supervised_labels(
     expected = ((supervised_total - supervised_positives) / supervised_positives).sqrt()
     assert torch.equal(weights, expected.clamp(1.0, 18.0).float())
 
-    # Changing an ignored positive to a negative must affect neither balancing
-    # nor gradients. Whole directions and individual missing ticks both occur.
     ignored_labels_changed = torch.where(supervision == 0.0, 1.0 - labels, labels)
     changed_example = replace(example, event_labels=ignored_labels_changed)
     assert torch.equal(weights, _event_positive_weights((changed_example,)))
@@ -3067,7 +3024,6 @@ def test_calibration_replays_live_settlement_and_cache_preserves_endpoints(tmp_p
     target = crossing.timestamp_ms + DECISION_DELAY_MS
     index = next(i for i, timestamp in enumerate(example.timestamps_ms.tolist()) if timestamp >= target)
     logits[index, DIRECTIONS.index("exit"), 0] = 10.0
-    # A second strong proposal has no unused handoff and must be rejected.
     logits[min(index + 20, len(logits) - 1), DIRECTIONS.index("exit"), 0] = 10.0
     by_timestamp = dict(zip(example.timestamps_ms.tolist(), logits.unbind(), strict=True))
     runtime = SceneCrossingRuntime(checkpoint_path=_checkpoint(tmp_path / "parity.pt"), run_id=world.world_id)
@@ -3153,8 +3109,6 @@ def test_prepared_calibration_keeps_counterflow_and_capacity_after_queue_wrap() 
         observable_event_keys=frozenset())
     logits = torch.full_like(example.event_labels, -10.0)
     logits[638, DIRECTIONS.index("exit"), :] = 10.0
-    # No new count edges corroborate these opposites; the live counterflow
-    # fallback must retain them after earlier support has been consumed.
     logits[700, :, 0] = 10.0
     frames = _calibration_frames(example)
     arguments = dict(thresholds=((0.5, 0.5), (0.5, 0.5)), peak_prominence=0.25, frames=frames)
@@ -3167,8 +3121,6 @@ def test_prepared_calibration_keeps_counterflow_and_capacity_after_queue_wrap() 
 
 def test_pack_people_prioritizes_doorway_proximity_when_crowded() -> None:
     stream = SceneCrossingFeatureStream()
-    # Inside camera ("A"): doorway is on the left (cx -> 0).
-    # 9 seated far-right tracks with high confidence + 1 low-confidence doorway track at left.
     inside_tracks = [
         PersonTrack(track_id=i, bbox=(600 + i * 50, 300, 680 + i * 50, 500), confidence=0.95)
         for i in range(1, 10)
@@ -3183,10 +3135,8 @@ def test_pack_people_prioritizes_doorway_proximity_when_crowded() -> None:
     )
     assert count_in == MAX_PEOPLE
     assert int(mask_in.sum()) == MAX_PEOPLE
-    # Slot 0 must be the doorway track (cx ~ 50/1280 = 0.039), not dropped by -confidence.
     assert float(people_in[0, 0]) < 0.10
 
-    # Outside camera ("B"): doorway is on the right (cx -> 1).
     outside_tracks = [
         PersonTrack(track_id=i, bbox=(40 + i * 50, 300, 120 + i * 50, 500), confidence=0.95)
         for i in range(1, 10)
@@ -3201,5 +3151,4 @@ def test_pack_people_prioritizes_doorway_proximity_when_crowded() -> None:
     )
     assert count_out == MAX_PEOPLE
     assert int(mask_out.sum()) == MAX_PEOPLE
-    # Slot 0 must be the right-edge doorway track (cx ~ 1225/1280 = 0.957).
     assert float(people_out[0, 0]) > 0.90

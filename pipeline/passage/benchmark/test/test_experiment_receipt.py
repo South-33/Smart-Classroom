@@ -222,7 +222,6 @@ def test_derive_merges_standard_and_explicit_legacy_parents(completed):
                           "legacy-freeze.json", "legacy-result.json",
                           "legacy-receipt.json", "legacy-input.json"}
     assert all(sha256_file(root / name) == digest for name, digest in files.items())
-    # A missing historical revision is not a standardized sealed receipt.
     with pytest.raises(KeyError, match="revision"):
         receipt.derive(root, legacy, draft, root / "strict.json")
     parent = json.loads(legacy.read_bytes())
@@ -244,8 +243,6 @@ def test_derive_rejects_duplicate_and_conflicting_parents(completed, monkeypatch
     write(draft, {})
     with pytest.raises(ValueError, match="duplicate parent"):
         receipt.derive(root, [decision, decision], draft, output)
-    # Model two parent checks succeeding at different moments while a shared
-    # dependency changes. Never silently choose either expected digest.
     other = root / "other.json"
     monkeypatch.setattr(receipt, "_parent_files",
                         lambda root, path, **kw: {"source.json": "a" * 64 if path == decision else "b" * 64})

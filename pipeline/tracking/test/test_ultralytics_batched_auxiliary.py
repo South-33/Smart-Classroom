@@ -104,8 +104,6 @@ def test_person_nms_keeps_stable_greedy_chain_semantics() -> None:
         rows, confidence=.18, person_confidence=.05, person_iou=.5,
     )
 
-    # Stable score order keeps the first row. It suppresses the middle row,
-    # but the third row survives because suppression is greedy, not transitive.
     np.testing.assert_array_equal(people, rows[[0, 2]])
 
 

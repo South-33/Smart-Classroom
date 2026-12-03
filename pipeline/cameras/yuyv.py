@@ -35,10 +35,7 @@ def materialize_region_bgr(
     x1, y1, x2, y2 = (int(value) for value in bbox)
     if not (0 <= x1 < x2 <= frame.shape[1] and 0 <= y1 < y2 <= frame.shape[0]):
         raise ValueError("YUYV region bbox must be inside the source frame")
-    # Chroma is shared by each horizontal YUYV pixel pair. Include complete
-    # pairs at the rectangle edges, convert only that rectangle, then trim back
-    # to the requested source pixels. This is byte-identical to slicing a full
-    # cv2.COLOR_YUV2BGR_YUY2 conversion.
+    # YUYV shares chroma across horizontal pairs; align crop bounds to even columns.
     left = x1 & ~1
     right = min(frame.shape[1], (x2 + 1) & ~1)
     packed = np.ascontiguousarray(frame[y1:y2, left:right])
@@ -62,9 +59,6 @@ def sample_region_bgr(
     rows = np.arange(y1, y2, stride_y, dtype=np.intp)
     columns = np.arange(x1, x2, stride_x, dtype=np.intp)
 
-    # YUYV shares U/V across each horizontal pixel pair. Include complete pairs
-    # around the sparse columns, convert only the requested rows, then select
-    # the exact columns the existing BGR path samples.
     left = x1 & ~1
     right = min(frame.shape[1], ((x2 + 1) // 2) * 2)
     packed_rows = np.ascontiguousarray(frame[rows, left:right])
@@ -84,10 +78,7 @@ def prepare_qualified_detector_frame(frame: np.ndarray, max_side: int) -> np.nda
     native = prepare_detector_frame_native(frame, max_side)
     if native is not None:
         return native
-    # OpenCV INTER_LINEAR maps an exact 3:1 resize destination coordinate to
-    # source (3*x+1, 3*y+1). Convert only those source rows, then select the
-    # matching converted columns. Physical Camera B evidence is byte-exact with
-    # full YUYV->BGR followed by prepare_detector_frame().
+    # Exact 3:1 INTER_LINEAR lands on (3*x+1, 3*y+1); convert only those source rows.
     rows = np.ascontiguousarray(frame[1::3])
     converted_rows = cv2.cvtColor(rows, cv2.COLOR_YUV2BGR_YUY2)
     content = converted_rows[:, 1::3]

@@ -74,9 +74,6 @@ class JetsonPerformanceProfile:
             if isinstance(state.get("original"), dict):
                 state["original"].setdefault("gpu_max", self._read(GPU_MAX))
             owners = self._live_owners(state)
-            # A state file with no live owners is a recoverable profile left by
-            # a process that exited without running its cleanup hook. Reapply
-            # the saved profile transactionally before claiming it again.
             if not owners:
                 state["owners"] = []
                 state["boost_owners"] = []
@@ -422,9 +419,6 @@ class JetsonPerformanceProfile:
                     "CPU policy topology changed during performance-profile activation"
                 )
             cpu_target = self._cpu_activation_target(paths)
-        # Derive the balanced/boosted control points from the active BSP's
-        # frequency table. Super and normal Orin Nano flashes expose different
-        # legal clocks, so production must not hard-code a flash-specific step.
         floor = (
             self._activity_gpu_floor(gpu_max)
             if boosted

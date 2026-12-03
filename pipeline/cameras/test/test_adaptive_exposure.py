@@ -246,8 +246,6 @@ def test_bright_empty_scene_reduces_exposure() -> None:
 
 def test_inside_room_brightens_even_when_windows_are_clipped() -> None:
     frame = np.full((200, 300, 3), 255, dtype=np.uint8)
-    # About one third of the metered room is dark enough to put p25 below the
-    # target while most of the rest is a fully blown window.
     frame[20:80, 30:270] = 55
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
@@ -365,8 +363,6 @@ def test_outside_production_profile_freezes_exposure_while_person_is_present() -
 
     assert telemetry["adaptive_exposure_source"] == "subject_hold"
     assert telemetry["adaptive_exposure_decision"] == "outside_subject_hold"
-    # Camera B does not meter at all while a person is present. The current
-    # empty-scene baseline stays frozen regardless of silhouette/glow/background.
     assert writes == []
 
 
@@ -794,8 +790,6 @@ def test_inside_camera_spends_extended_shutter_before_gain() -> None:
 
     controller.observe(dark, [], now=1.0)
     _wait_for_write(writes)
-    # Shutter climbs straight past the old motion-safe target to the extended
-    # bound before any gain is spent.
     assert writes == [(0, "exposure_time_absolute", 150)]
 
     controller.set_current_control("exposure_time_absolute", 150)
@@ -808,7 +802,6 @@ def test_inside_camera_spends_extended_shutter_before_gain() -> None:
     _wait_for_write(writes, 3)
     controller.close()
 
-    # Only after gain is exhausted may the shutter enter the emergency range.
     assert writes[2][1] == "exposure_time_absolute"
     assert 150 < writes[2][2] <= 200
 
@@ -849,8 +842,6 @@ def test_inside_bounded_controller_moves_shutter_without_one_shot_gain_jump() ->
     _wait_for_write(writes)
     controller.close()
 
-    # A severe dark reading can move only one bounded shutter step. It must
-    # not turn one noisy observation into a simultaneous shutter+gain jump.
     assert writes == [(0, "exposure_time_absolute", 125)]
     assert telemetry["adaptive_exposure_requested_exposure"] == 0
 
@@ -891,8 +882,6 @@ def test_inside_bounded_controller_honors_reversal_hold() -> None:
     assert isinstance(first_shutter, int)
     assert first_shutter == 125
 
-    # A single opposite observation inside the direction hold must not send a
-    # visible reverse correction. The next fresh observation can reconsider.
     controller.observe(np.full((120, 160, 3), 220, dtype=np.uint8), [], now=2.0)
     time.sleep(0.02)
     controller.close()
@@ -990,8 +979,6 @@ def test_inside_subject_ignores_blown_window_but_face_clipping_still_wins() -> N
     assert writes == [(0, "gain", new_gain)]
     assert new_gain > 40
 
-    # After adopting the brighter gain, a genuinely blown current face must
-    # still force a real darkening correction.
     controller.set_current_control("gain", new_gain)
     writes.clear()
     blown_face = np.full((200, 300, 3), 255, dtype=np.uint8)
@@ -1875,8 +1862,6 @@ def test_shutter_correction_uses_the_configured_response_filter() -> None:
     _wait_for_write(writes)
     controller.close()
 
-    # The raw correction is capped at 1.22 (20 -> 25 after ceiling). Applying
-    # the configured 0.4 response filter makes the physical step 20 -> 22.
     assert writes == [(0, "exposure_time_absolute", 22)]
 
 
@@ -1906,8 +1891,6 @@ def test_scene_darkening_can_be_slower_than_brightening() -> None:
     _wait_for_write(writes)
     controller.close()
 
-    # Raw target ratio is 0.5. With 0.08 darkening damping the gain only
-    # moves 100 -> 96, rather than applying the 0.25 brighten damping (88).
     assert writes == [(0, "gain", 96)]
 
 
@@ -2202,7 +2185,6 @@ def test_inside_controller_uses_only_the_new_postwrite_frame() -> None:
     controller.observe(dark, [], now=1.0)
     _wait_for_write(writes)
 
-    # Once the write is settled, the next frame is the whole feedback signal.
     telemetry = controller.observe(bright, [], now=2.0)
     _wait_for_write(writes, count=2)
     controller.close()
@@ -2289,8 +2271,6 @@ def test_inside_dark_person_never_owns_room_exposure() -> None:
         setter=lambda *args: writes.append(args),
     )
     frame = np.full((200, 300, 3), 150, dtype=np.uint8)
-    # This body covers well over 40% of the fixed room ROI. Without masking,
-    # the room p40 falls to the clothing value and falsely requests brightening.
     frame[20:195, 70:220] = 20
     snapshot = SimpleNamespace(
         bbox=(70, 20, 220, 195),
@@ -2500,9 +2480,6 @@ def test_inside_safe_close_face_headroom_matches_exact_metering(monkeypatch) -> 
     ]
 
     for _ in range(8):
-        # Every channel is strictly below 180, the configured 190 highlight
-        # limit minus its 10-luma deadband. The exact Gaussian p90 therefore
-        # cannot reach the hold/darken threshold.
         frame = rng.integers(35, 180, (200, 300, 3), dtype=np.uint8)
         profile = _inside_profile()
         profile.uvc_controls["exposure_time_absolute"] = 70
@@ -2619,9 +2596,6 @@ def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok(
 
     monkeypatch.setattr(metering, "_region_samples_stats", count_region_samples)
     frame = np.full((200, 300, 3), 115, dtype=np.uint8)
-    # Most of the close face is already around the desired level, but a
-    # doorway-lit patch is visibly hot. The p90 highlight brake should make a
-    # small darkening move without requiring literal clipping.
     frame[20:100, 100:200] = 95
     frame[35:60, 115:145] = 230
     snapshot = SimpleNamespace(
@@ -2669,9 +2643,6 @@ def test_inside_close_face_can_reverse_recent_room_brighten_before_full_settle()
     _wait_for_write(writes)
     assert first["adaptive_exposure_decision"] == "brighten_shutter"
 
-    # Only 50 ms later, pose/face geometry becomes available and shows a hot
-    # close face. This is allowed to reverse the brighten instead of waiting
-    # the normal 450 ms room-control settle window.
     clock_now[0] = 1.05
     hot_face = np.full((200, 300, 3), 50, dtype=np.uint8)
     hot_face[20:100, 100:200] = 220
@@ -2752,7 +2723,6 @@ def test_recording_telemetry_uses_active_controls(
 ) -> None:
     from pipeline.cameras.adaptive_exposure import ExposureTelemetry
 
-    # A manual ceiling must not masquerade as an automatic shutter readback.
     state = ExposureTelemetry(
         exposure=123, shutter_exposure=45, firmware_low_light_active=low_light,
         firmware_exposure=firmware_gain, firmware_shutter_exposure=firmware_shutter,

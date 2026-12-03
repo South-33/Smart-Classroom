@@ -52,7 +52,6 @@ def test_crossing_scores_use_source_clock_and_exclude_clipped_truth(tmp_path, mo
         "cameras": {"A": {"role": "inside_cam"}, "B": {"role": "outside_cam"}},
         "videos": {"A": "camera_a.mp4", "B": "camera_b.mp4"},
     }))
-    # A source gap makes encoded time differ from capture time.
     rows = [{"video_index": i, "cameras": {"A": {"source_offset_ms": ms},
                                              "B": {"source_offset_ms": ms - 5}}}
             for i, ms in enumerate((0, 100, 200, 800, 900, 1000))]

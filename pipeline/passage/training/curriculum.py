@@ -46,11 +46,6 @@ WorldLike = World | CrowdedWorld
 
 
 _ISOLATED_FRAGMENTATION_DETECTOR: dict[str, float | int] = {
-    # These matched probes already inject detector blackouts to force
-    # production TrackTrack retirement/reacquisition. Stacking the generic
-    # random detector-stress envelope on top can erase the entire intended
-    # post-retirement source fragment, changing the mechanism under test from
-    # "retire then respawn before handoff" to "camera never observed handoff".
     "base_dropout_probability": 0.0,
     "visibility_dropout_weight": 0.0,
     "scale_dropout_weight": 0.0,
@@ -139,8 +134,6 @@ DEFAULT_COUNTS = CurriculumCounts()
 
 
 def _family_split(split: str, family: str) -> str:
-    # Family is part of the deterministic namespace so identical local indexes
-    # in different generators can never share a seed/world id by accident.
     return f"{split}-{family}"
 
 
@@ -298,16 +291,6 @@ def build_curriculum(
                     "inside_extreme_edge_churn_negative",
                     "sparse_exit_extreme_edge_churn",
                 }:
-                    # A second real failure mode happens before retirement:
-                    # TrackTrack can mark a track lost for roughly a second and
-                    # then reacquire the same local ID. Mix three sub-timeout
-                    # gaps with one retirement gap so the benchmark requires
-                    # both same-ID reacquisition and local-ID fragmentation.
-                    # Put recoverable gaps around the wanderer's lateral
-                    # turning points. That keeps displacement small enough for
-                    # TrackTrack to reacquire the same local ID after roughly
-                    # 0.55-0.85 s, while the middle gap still exceeds the
-                    # retirement timeout and forces a later ID respawn.
                     gap_specs = (
                         (0.107, 0.036, 0.044),
                         (0.355, 0.115, 0.125),
@@ -324,8 +307,6 @@ def build_curriculum(
                         for base, min_width, max_width in gap_specs
                     )
                 else:
-                    # Repeated blackouts exceed the 45-frame / 1.5 s production
-                    # TrackTrack timeout even at the minimum 15 s actor duration.
                     blackout_windows = tuple(
                         (
                             "inside",
@@ -336,15 +317,7 @@ def build_curriculum(
                         for base in (0.078, 0.288, 0.578, 0.788)
                     )
                 observation_options = {
-                    # This family owns a tracker churn/reacquisition mechanism, not
-                    # a camera-pose stress test. Camera randomization can move the
-                    # churn actor far enough that every recoverable blackout causes
-                    # a new ID, erasing the requested same-ID reacquisition. Broad
-                    # camera variation is covered by the other curriculum families.
                     "camera": {"randomize_geometry": 0.0},
-                    # A random low-confidence regime can likewise remove every
-                    # detection before TrackTrack, so no retirement or reacquisition
-                    # is tested.
                     "detector": dict(_ISOLATED_FRAGMENTATION_DETECTOR, confidence_scale=1.0),
                     "visibility": {
                         "forced_actor_blackout_progress": (
@@ -368,14 +341,7 @@ def build_curriculum(
                     )
                 actor = world.actors[0]
                 rng = random.Random(int(world.seed) ^ 0xA17E5)
-                # Anchor the corruption to the physical handoff, not a fixed
-                # world-progress fraction. Session4's first exit has a long
-                # enough disappearance to retire the old TrackTrack ID, followed
-                # by roughly half a second of source-side evidence from the
-                # respawned fragment before the transfer. A fixed 0.50..0.70
-                # blackout accidentally started at the positive crossing and
-                # extended after it, so some "positive" worlds could never
-                # exercise the intended pre-crossing fragmentation contract.
+                # Anchor blackout corruption to physical handoff, not fixed world-progress fraction.
                 duration_ms = float(actor.end_ms - actor.start_ms)
                 if world.pattern == "fragmented_exit_handoff":
                     truth = truth_for_crowded_world(world)
@@ -385,19 +351,7 @@ def build_curriculum(
                         )
                     anchor_ms = float(truth[0].timestamp_ms)
                 else:
-                    # ``inside_retreat`` reaches its closest doorway point at
-                    # progress 0.5. Use the same pseudo-handoff anchor so the
-                    # positive and negative differ by crossing, not corruption
-                    # timing.
                     anchor_ms = float(actor.start_ms) + 0.5 * duration_ms
-                # Production TrackTrack can keep a predicted track alive for part
-                # of a detector blackout.  A ~1.5 s post-blackout observation
-                # window is therefore needed for the *realized* tracker state
-                # to match Session4: old ID retired, ~1.8 s ID-to-ID gap, then
-                # a fresh source ID established before the transfer.  Shorter
-                # 0.55..0.70 s windows made half the synthetic positives spawn
-                # the new ID only after the physical crossing, so the family
-                # did not actually test the mechanism its name claimed.
                 visible_fragment_ms = rng.uniform(1450.0, 1550.0)
                 retirement_blackout_ms = rng.uniform(1750.0, 1900.0)
                 blackout_end_ms = anchor_ms - visible_fragment_ms
@@ -430,10 +384,6 @@ def build_curriculum(
                         *blackouts,
                     )
                 observation_options = {
-                    # This matched pair is a causal tracker-retirement probe.
-                    # Broad camera mount/optics variation is covered elsewhere
-                    # in the curriculum and can make the forced respawn itself
-                    # disappear from one camera, defeating this invariant.
                     "camera": {"randomize_geometry": 0.0},
                     "detector": dict(_ISOLATED_FRAGMENTATION_DETECTOR),
                     "visibility": {
@@ -454,12 +404,6 @@ def build_curriculum(
             base_seed=base_seed + 89,
         )
         for world in dense_worlds:
-            # Dense controls previously stayed much cleaner than dense
-            # crossings at the tracker boundary. That let a model treat local
-            # ID fragmentation as crossing evidence. Exercise the production
-            # tracker with deterministic merge/split bursts on both positive
-            # and no-crossing worlds. Keep some worlds artifact-free so the
-            # family does not teach the opposite shortcut either.
             rng = random.Random(int(world.seed) ^ 0xD35E5A17)
             clean_control = rng.random() < 0.20
             artifact_options = {

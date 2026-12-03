@@ -132,8 +132,6 @@ def test_native_reports_original_competition_after_iterative_assignment(warmup, 
         assert states[2].association_reciprocal is False
         assert states[2].association_margin < 0
         assert states[2].association_cost >= 0
-        # The native assignment stays intact; existing face-epoch protection
-        # can now see that the later match originally preferred another track.
         track = PersonTrack(2, (120, 100, 220, 350), .9,
                             association_stage=states[2].association_stage,
                             association_margin=states[2].association_margin,
@@ -175,9 +173,6 @@ def test_native_core_bounds_retired_track_storage() -> None:
             native.update(_boxes([[x, 20, x + 20, 80, 0.90, 0]]), img=None)
             native.update(_boxes([]), img=None)
             native.update(_boxes([]), img=None)
-        # Pinned TrackTrack removes a newly expired lost track from the lost
-        # pool on the following update. Advance that exact cleanup step before
-        # checking the durable retained state.
         native.update(_boxes([]), img=None)
         assert native.removed_count == 1000
         assert native.storage_count <= 1000

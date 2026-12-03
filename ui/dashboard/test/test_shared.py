@@ -109,7 +109,6 @@ def test_shared_viewer_cannot_reach_any_operator_route(tmp_path) -> None:
                 assert status == (404 if method in {"GET", "HEAD"} else 405), (method, path, status)
         status, _, _ = _request(port, "GET", "/api/v1/stream/TERMINAL", token=token)
         assert status == 404
-        # A bearer header cannot turn the shared listener into an operator.
         status, _, _ = _request(
             port, "GET", "/api/v1/status", extra_headers={"Authorization": f"Bearer {token}"},
         )
@@ -225,7 +224,6 @@ def test_four_digit_pin_unlocks_read_only_viewer_without_public_credentials(tmp_
         assert status == 404
         status, _, _ = _request(port, "POST", "/api/v1/service", token=viewer_session)
         assert status == 405
-        # Replacing the PIN invalidates all cookies without needing an account store.
         server.shared_access.set_pin("6767")
         status, _, _ = _request(port, "GET", "/api/v1/ping", token=viewer_session)
         assert status == 401

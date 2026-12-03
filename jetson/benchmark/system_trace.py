@@ -30,8 +30,6 @@ def _hardware_samples(path: Path, stop: threading.Event) -> None:
     oc_paths = {f"oc{index}_count": tuple(Path("/sys/class/hwmon").glob(f"hwmon*/oc{index}_event_cnt")) for index in (1, 2, 3)}
     slow_at = 0.0
     with ExitStack() as resources, path.open("w", encoding="utf-8") as output:
-        # Sysfs counters are seekable. Open stable sources once rather than
-        # opening/closing every counter at each observation.
         inputs = {}
         for source in (gpu_path, *controls.values(), *(p for paths in oc_paths.values() for p in paths)):
             try:
@@ -69,8 +67,7 @@ def _hardware_samples(path: Path, stop: threading.Event) -> None:
 
 
 def _buffer_size(value: str) -> str:
-    # tracefs can display "7 (expanded: 1408)" before first use. Only the
-    # current numeric size can be written back; the annotation is read-only.
+    # tracefs may show '7 (expanded: 1408)' before first use; only the leading integer is writable.
     size = value.split()[0] if value.split() else ""
     if not size.isdigit():
         raise RuntimeError("Trace buffers have unequal or unknown sizes; restore them before capturing")
@@ -108,8 +105,7 @@ data_sources { config { name: "linux.sys_stats" sys_stats_config {
 
 GPU_CONFIG = CPU_CONFIG.replace(
     "buffers { size_kb: 65536 fill_policy: RING_BUFFER }",
-    # Perfetto V1 file streaming can lose multithreaded TrackEvent packets
-    # without exhausting its buffer. V2 is qualified with the installed tool.
+    # Perfetto V2 avoids V1 multithreaded TrackEvent packet loss.
     "buffers { size_kb: 262144 fill_policy: RING_BUFFER experimental_mode: TRACE_BUFFER_V2 }",
 ).replace("file_write_period_ms: 1000", "file_write_period_ms: 250") + '''
 flush_period_ms: 1000
@@ -202,8 +198,6 @@ def _cupti_health(application_log: Path) -> dict:
     dropped = sum(item["dropped_records"] for item in summaries)
     query_errors = sum(item["query_errors"] for item in summaries)
     errors = []
-    # A producer can discard invalid records without CUPTI reporting a buffer
-    # overflow. Preserve its explicit diagnostics alongside the loss counters.
     diagnostics = sorted(set(line.strip() for line in text.splitlines()
                              if "==INJECTION==" in line and
                              re.search(r"WARNING:|ERROR:|Failed to (enable|register)", line)))
@@ -393,8 +387,6 @@ def capture(
             result["python_profile"] = python_guard.enter_context(sample(root, pid, python_tool))
         save(metadata, result)
         if command:
-            # Observe the pilot before launch and after the command restores it.
-            # These buffers are not benchmark warmup or measured workload time.
             stop.wait(buffer_seconds)
             launched, diagnostic_user = (
                 _privileged_gpu_command(command, producer, graph_envelopes=not gpu_nodes, job_links=job_links) if gpu else (command, None)
@@ -424,8 +416,6 @@ def capture(
             # Perfetto documents TERM as a graceful flush for --background-wait.
             stopped = subprocess.run(["sudo", "-n", "kill", "-TERM", str(capture_pid)],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-            # A native config may stop the collector before the command exits.
-            # An already-exited collector still needs settings/ownership cleanup.
             if stopped.returncode and Path(f"/proc/{capture_pid}").exists():
                 raise RuntimeError(f"Could not stop Perfetto: {stopped.stderr.strip()}")
             for _ in range(300):
@@ -442,9 +432,7 @@ def capture(
             subprocess.run(["sudo", "-n", "tee", str(trace_dir / name)], input=buffer_size if name == "buffer_size_kb" else previous[name], text=True,
                            check=True, stdout=subprocess.DEVNULL)
         if gpu:
-            # The Tegra CUPTI child must be privileged, so its nested benchmark
-            # output can be root-owned. Return the entire newly-created trace
-            # directory to the caller without following any symlink targets.
+            # Privileged CUPTI child creates root-owned files; chown trace dir back to caller.
             subprocess.run(
                 ["sudo", "-n", "chown", "-R", "-h", f"{os.getuid()}:{os.getgid()}", str(root)],
                 check=True,
@@ -460,11 +448,7 @@ def capture(
                             f"--since=@{result['start_wall_ns']/1e9:.6f}", f"--until=@{result['end_wall_ns']/1e9:.6f}"],
                            check=True, stdout=log, stderr=subprocess.STDOUT)
     with (root / "export.log").open("w", encoding="utf-8") as log:
-        # Native scheduling/counters stay in SQLite; typed ftrace fields remain
-        # in the original trace instead of being duplicated into another index.
         export_options = [] if "io" in details else ["--no-ftrace-raw"]
-        # CUPTI delivers completed activity in batches. Import the original
-        # timestamps even when they arrive outside the streaming sort window.
         if gpu:
             export_options.append("--full-sort")
         subprocess.run([processor, *export_options, "export", "sqlite", "-o", str(root / "system.sqlite"), str(root / "system.pftrace")],
@@ -483,8 +467,6 @@ def capture(
                 result["detail_health"]["syscall_intervals"] = db.execute("select count(*) from slice where name glob 'sys_*'").fetchone()[0]
             if "stacks" in details:
                 result["detail_health"]["target_stack_samples"] = db.execute("select count(*) from perf_sample s join thread t using(utid) join process p using(upid) where p.pid=? and s.callsite_id is not null", (pid,)).fetchone()[0]
-        # Native configs can be accepted even when a requested source produces
-        # no data. Do not describe that as complete diagnostic coverage.
         missing = [name for name, count in result["detail_health"].items() if count == 0]
         if missing:
             save(metadata, result)
@@ -507,8 +489,6 @@ def capture(
         raise RuntimeError("CUPTI reported missing/lost activity records; preserve this run")
     result["complete"] = True
     save(metadata, result)
-    # Rank costs and build views after collection on the laptop. Running that
-    # analysis here needlessly competes with the restored production services.
     return {"purpose": "system_trace", "complete": True, "closed": True,
             "gpu_mode": result["gpu_mode"], "trace_bounds_ns": result["trace_bounds_ns"],
             "capture_health": {key: result.get(key) for key in
@@ -566,8 +546,6 @@ def query(database: Path, sql: str, limit: int = 20) -> dict:
         with Path(processor).open("rb") as executable:
             first_line = executable.readline(128)
         launcher = [sys.executable, processor] if first_line.startswith(b"#!") and b"python" in first_line else [processor]
-        # The official launcher can download on its first invocation. Keep its
-        # bootstrap output out of CSV, and identify the parser used offline.
         version = subprocess.check_output([*launcher, "--version"], text=True, stderr=subprocess.PIPE).strip()
         version = "\n".join(line for line in version.splitlines() if not line.startswith("Downloading "))
         bounded = f"{modules}select * from ({statement}) limit {limit + 1}"
@@ -700,8 +678,6 @@ def _event_window(db, begin, end, gpu, pid=None, limit=30000, *, active_only=Fal
 
     state_prefix, state_filter, state_params = "", "", []
     if active_only:
-        # Omit dormant sleepers from the text view, not from the raw capture.
-        # A caller sleeping throughout a CUDA API remains relevant.
         state_prefix = """with active(utid) as (
             select utid from sched where dur>=0 and ts<? and ts+dur>?"""
         state_params = [end, begin]
@@ -789,7 +765,6 @@ def _text_events(db, begin, end, gpu, pid, limit):
             names[value] = len(names)
         return names[value]
 
-    # Names once, original durations, integer ns: less noise without rounding events away.
     for kind in ("cpu", "states", "syscalls", "cuda_api", "gpu"):
         for row in window[kind]:
             detail = row["cpu"] if kind == "cpu" else row["state"] if kind == "states" else name(row["name"])
@@ -896,7 +871,6 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
         def rows(sql, args=()):
             return [dict(row) for row in db.execute(sql, args)]
         params = (end, begin, end, begin, pid, pid)
-        # Native Perfetto process epochs (upid) keep PID reuse distinct.
         result["cpu_processes"] = rows("""
             select p.upid,p.pid,p.name,round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as running_ms
             from sched s join thread t using(utid) left join process p using(upid)
@@ -918,7 +892,6 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
                   and (? is not null or s.state in ('R','R+'))
             group by p.upid,t.utid,s.state,w.utid order by interval_ms desc limit ?
         """, (*params, pid, limit))
-        # Track dimensions are exported directly; avoid processor-specific SQL functions.
         result["memory_counters"] = rows("""
             select t.name,p.pid,p.upid,'bytes' as unit,count(*) as samples,min(c.value) as min_value,max(c.value) as max_value
             from counter c join track t on t.id=c.track_id

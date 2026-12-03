@@ -203,7 +203,6 @@ function recordingFrameCacheKey(
   showPose: boolean,
   showLabels: boolean,
 ): string {
-  // Saved samples have source timestamps; nominal writer FPS is not a seek index.
   const frameIndex = Math.max(0, Math.round(localSeconds * 1000));
   return `${sessionId}:${frameIndex}:${includeA ? 1 : 0}${includeB ? 1 : 0}:${showBoxes ? 1 : 0}${showPose ? 1 : 0}${showLabels ? 1 : 0}`;
 }
@@ -420,9 +419,7 @@ export function RecordingsPage({
       }
       const incoming = next.recordings ?? [];
       const previous = cached?.recordings ?? [];
-      // Older pages are valid only for the inventory revision that loaded them.
-      // Retention can delete footage while the viewer is open; never resurrect
-      // those sessions from an older cache after the server revision changes.
+    // Drop older cached pages when server inventory revision changes.
       const merged = cached?.revision === next.revision && previous.length > incoming.length
         ? {
             ...next,
@@ -463,8 +460,6 @@ export function RecordingsPage({
       const merged: RecordingsPayload = {
         ...(current ?? {}),
         ...older,
-        // The older-page revision includes its cursor. Keep the first-page
-        // revision so regular refresh can use its unchanged response.
         revision: current?.revision,
         recordings: [
           ...currentItems,
@@ -499,7 +494,6 @@ export function RecordingsPage({
   }, [active, catalogActive, date, loadCatalog, openRequest, payload?.date, playing]);
 
   useEffect(() => {
-    // A date switch must never leave yesterday's image under today's caption.
     frameRequest.current += 1;
     setFrameA(null);
     setFrameB(null);
@@ -623,8 +617,6 @@ export function RecordingsPage({
       && (!preferredSessionId || segment.item.session_id === preferredSessionId)
     ));
     if (!containsRequestedTime) {
-      // Catalog pages are navigation data, not the complete footage index.
-      // Resolve the requested time before treating an unloaded file as a gap.
       setFrameLoading(true);
       try {
         const located = await apiGet<{ available: boolean; session_id?: string }>(
@@ -766,8 +758,6 @@ export function RecordingsPage({
     seekingRef.current = true;
     setSeeking(true);
     setSelectedEventId(event.id);
-    // Make the newest click win immediately. A short coalesce window avoids
-    // doing saved-video work for every row a user passes through quickly.
     frameRequest.current += 1;
     if (eventJumpTimer.current !== null) window.clearTimeout(eventJumpTimer.current);
     eventJumpTimer.current = window.setTimeout(() => {
@@ -792,9 +782,6 @@ export function RecordingsPage({
     if (overlayState.current === next) return;
     overlayState.current = next;
     if (!active || live || playing || seeking || !segmentsRef.current.length || !positionRef.current) return;
-    // Overlay controls are part of the current view, not playback state. When
-    // paused, redraw the same frame immediately instead of making the user hit
-    // Play just to see a box/pose/label toggle take effect.
     frameRequest.current += 1;
     void showAt(positionRef.current, "nearest");
   }, [active, live, playing, seeking, showAt, showBoxes, showLabels, showPose]);
@@ -828,8 +815,6 @@ export function RecordingsPage({
     dayNavigationPending.current = false;
     seekingRef.current = false;
     setSeeking(false);
-    // There is nothing to play on this day (or its catalog failed), so this is
-    // a real playback stop rather than a navigation side effect.
     if (playing) setPlaying(false);
   }, [catalogError, catalogLoading, date, payload?.date, playing, segments.length]);
 
@@ -883,8 +868,6 @@ export function RecordingsPage({
     }
     positionRef.current = targetMs;
     setPositionMs(targetMs);
-    // Attendance links are proof of exact retained coverage. Timeline/DVR
-    // scrubbing may resolve to the nearest retained frame instead.
     void showAt(targetMs, exactRequest ? "exact" : "nearest", true, preferredSessionId).finally(() => {
       if (handledOpenRequest.current !== openRequest.id) return;
       seekingRef.current = false;
@@ -961,9 +944,7 @@ export function RecordingsPage({
       const sourceFps = Math.max(1, shown.segment.item.target_fps ?? 1);
       const reviewFps = Math.min(REVIEW_FPS_CAP, sourceFps);
       const frameIntervalMs = 1000 / reviewFps;
-      // Keep at most one request in flight. If decode/network is slow, the next
-      // desired media time still comes from the monotonic presentation clock,
-      // so playback skips obsolete frames instead of drifting below its speed.
+      // Keep at most one decode request in flight; skip obsolete frames against the monotonic clock.
       const remainingMs = Math.max(0, frameIntervalMs - (performance.now() - tickStarted));
       timer = window.setTimeout(() => void tick(), remainingMs);
     };

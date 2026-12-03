@@ -141,9 +141,6 @@ def _open_gstreamer(camera_index: int, camera_cfg: Any) -> tuple[cv2.VideoCaptur
             pipeline = gstreamer_mjpeg_pipeline(camera_index, width, height, fps)
             previous_log_level = cv2.getLogLevel() if hasattr(cv2, "getLogLevel") else None
             try:
-                # OpenCV emits a native warning because live appsinks are not
-                # seekable. Position is irrelevant for camera capture, and all
-                # actionable open/probe failures are handled below.
                 if hasattr(cv2, "setLogLevel"):
                     cv2.setLogLevel(getattr(cv2, "LOG_LEVEL_ERROR", 2))
                 capture = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
@@ -182,11 +179,7 @@ def open_linux_camera(
     profile = camera_cfg.active_profile()
     apply_v4l2_controls(camera_index, camera_cfg)
     if native_yuyv:
-        # Keep the existing four-read startup budget, but split it across two
-        # capture opens. A transient UVC/USB protocol failure can wedge one
-        # stream instance; repeatedly reading that same handle cannot recover
-        # it, while a bounded reopen can. This is startup-only and never adds
-        # work to the live capture loop.
+        # Split 4-read startup budget across two opens to recover from wedged UVC/USB init.
         for open_attempt in range(1, _NATIVE_YUYV_OPEN_ATTEMPTS + 1):
             capture = cv2.VideoCapture(camera_index, cv2.CAP_V4L2)
             if capture.isOpened():

@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 from typing import Iterable
 
+from pipeline.runtime.tensorrt_manifest import file_sha256
+
 
 PROVENANCE_SCHEMA_VERSION = 1
 SOURCE_SUFFIXES = frozenset({".py", ".cpp", ".cu", ".yaml", ".yml"})
@@ -25,14 +27,10 @@ class ArtifactSpec:
 def _sha256(path: Path) -> str | None:
     if not path.is_file():
         return None
-    digest = hashlib.sha256()
     try:
-        with path.open("rb") as handle:
-            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                digest.update(chunk)
+        return file_sha256(path)
     except OSError:
         return None
-    return digest.hexdigest()
 
 
 def _file_size(path: Path) -> int | None:

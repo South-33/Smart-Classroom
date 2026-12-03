@@ -35,9 +35,7 @@ DEFAULT_TARGET_EYE_NOSE = (
 _DEFAULT_TARGET_POINTS = np.asarray(DEFAULT_TARGET_EYE_NOSE, dtype=np.float32)
 _DEFAULT_TARGET_POINTS.setflags(write=False)
 
-# AdaFace uses the ArcFace 112x112 landmark convention.  The source landmarks
-# are intentionally kept to eyes+nose for the pose experiment; the two mouth
-# points are predicted only after the transform has been fitted.
+# ArcFace 112x112 targets: fit on eyes+nose, then infer mouth points.
 ADAFACE_LANDMARKS = np.asarray(
     [
         [38.2946, 51.6963],
@@ -86,13 +84,7 @@ class PoseFaceCalibration:
     max_nose_offset_ratio: float | None = None
     max_calibration_disagreement_ratio: float | None = None
     target_eye_nose: tuple[tuple[float, float], ...] = DEFAULT_TARGET_EYE_NOSE
-    # Optional diagnostic model fitted from pose points to the five-point alignment
-    # landmarks.  It is deliberately not populated by the production config.
-    # The tuple form keeps this calibration immutable and JSON-friendly.
     landmark_coefficients: tuple[tuple[float, ...], ...] | None = None
-    # Optional camera/stream-specific diagnostic models.  A production caller
-    # must bind the selected stream explicitly; the global model remains the
-    # safe fallback for experiments that do not have a camera profile.
     stream_landmark_coefficients: tuple[
         tuple[int, tuple[tuple[float, ...], ...]], ...
     ] = ()
@@ -226,8 +218,7 @@ def _normalize_eye_nose(points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | N
     coordinates = points[:3, :2].copy()
     if not np.isfinite(coordinates).all() or not np.isfinite(confidence).all():
         return None
-    # Mirrored input or an occasional left/right pose swap should not make the
-    # alignment reflect the face.  The face model consumes image-left first.
+    # Enforce image-left eye first so mirrored/swapped keypoints never reflect the crop.
     if coordinates[0, 0] > coordinates[1, 0]:
         coordinates[[0, 1]] = coordinates[[1, 0]]
         confidence[[0, 1]] = confidence[[1, 0]]
@@ -237,8 +228,6 @@ def _normalize_eye_nose(points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | N
 def _ordered_pose_eye_nose(keypoints: object) -> tuple[np.ndarray, np.ndarray] | None:
     """Return COCO pose eye/nose coordinates and confidences in image order."""
     try:
-        # Camera tracks keep their 17 pose joints as Python tuples. Do not
-        # materialize all 17 joints only to select three face landmarks.
         if isinstance(keypoints, (tuple, list)) and len(keypoints) > POSE_RIGHT_EYE:
             points = np.asarray(
                 (keypoints[POSE_LEFT_EYE], keypoints[POSE_RIGHT_EYE], keypoints[POSE_NOSE]),
@@ -312,8 +301,6 @@ def _solve_three_point_landmarks(
         points = np.asarray(source_landmarks, dtype=np.float32)
     except (TypeError, ValueError):
         return None
-    # Alignment expects [left eye, right eye, nose, left mouth, right mouth].
-    # Callers of this helper therefore use the first three points directly.
     ordered = _normalize_eye_nose(points)
     if ordered is None:
         return None
@@ -389,10 +376,7 @@ def pose_face_geometry(
 ) -> tuple[PoseFaceGeometry | None, str | None]:
     """Validate pose landmarks and solve face geometry without touching pixels."""
     calibration = calibration or PoseFaceCalibration()
-    # Most synthetic crowd tracks have no usable eyes or nose. Their tuple
-    # confidences can fail the existing gate without allocating a NumPy array
-    # or solving geometry. Near-threshold and malformed data still take the
-    # original float32 path so acceptance and rejection remain unchanged.
+    # Fast-reject clearly low-confidence tuple tracks before NumPy allocation.
     points = track.pose_keypoints
     if isinstance(points, (tuple, list)) and len(points) > POSE_RIGHT_EYE:
         try:
@@ -527,12 +511,7 @@ def _native_pose_face_geometries(
                     bbox=tuple(int(value) for value in boxes[index]),
                     confidence=exact_confidence,
                     score=exact_confidence * eye_span,
-                    # Keep views into the native batch until queue admission.
-                    # Each view retains its parent NumPy allocation, and these
-                    # geometry arrays are read-only downstream.  The transform
-                    # is copied only when an accepted opportunity needs its
-                    # source-space translation.  Avoid three small allocations
-                    # for every valid geometry that queue policy may discard.
+                    # Keep read-only views into the batch buffer until admission; copy only when queued.
                     source_landmarks=ordered[index],
                     landmarks=predicted[index],
                     transform=transforms[index],
@@ -553,10 +532,7 @@ def pose_face_geometries(
     calibration = calibration or PoseFaceCalibration()
     if not tracks:
         return []
-    # The native bridge has fixed array/ctypes overhead. Current Jetson timing
-    # shows B1 is slower and B2 can have rare long outliers; B4+ is consistently
-    # faster in mean, p50 and p95 while remaining exact. Keep tiny scenes on the
-    # simple scalar path instead of paying native dispatch overhead.
+    # Native ctypes bridge pays off at B4+; keep smaller scenes on the scalar path.
     if len(tracks) < NATIVE_POSE_GEOMETRY_MIN_TRACKS:
         return [
             pose_face_geometry(track, frame_shape, face_config, calibration)
@@ -579,9 +555,7 @@ def copy_pose_face_opportunity(
     x1, y1, x2, y2 = geometry.bbox
     from pipeline.cameras.yuyv import is_yuyv_frame, materialize_region_bgr
 
-    # The diagnostic face box encloses landmarks, not the full aligned canvas.
-    # Copy the inverse-warp footprint too, including interpolation neighbors.
-    # Otherwise deferred alignment invents black borders inside the face input.
+    # Include the inverse-warp footprint (+1px interp margin) so deferred alignment avoids black borders.
     inverse = cv2.invertAffineTransform(geometry.transform)
     corners = cv2.transform(
         np.array([[[0.0, 0.0], [111.0, 0.0], [111.0, 111.0], [0.0, 111.0]]]),
@@ -607,9 +581,7 @@ def copy_pose_face_opportunity(
         bbox=geometry.bbox,
         frame_shape=(int(frame.shape[0]), int(frame.shape[1]), 3),
         confidence=geometry.confidence,
-        # Native dense geometry keeps batch-backed views until admission.
-        # Once a candidate is accepted, own only its tiny landmark payload so
-        # a queued opportunity does not retain the whole batch allocation.
+        # Detach from the batch buffer once admitted so queued crops do not retain the whole batch.
         landmarks=np.asarray(geometry.landmarks, dtype=np.float32).copy(),
         transform=transform,
         crop=crop,
@@ -706,8 +678,6 @@ class PoseEnrollmentDetector:
         self.input_size = pose_runner.input_size
         self.face_config = face_config
         self.person_confidence = person_confidence
-        # Enrollment deliberately captures profiles; the live frontal-only
-        # gate and camera-fitted coefficients do not apply to a phone capture.
         self.calibration = replace(
             calibration,
             max_nose_offset_ratio=None,
@@ -730,16 +700,12 @@ class PoseEnrollmentDetector:
 
         results = []
         for frame, canvas, output in zip(frames, prepared, outputs, strict=True):
-            # A guided image belongs to one student. Never choose arbitrarily
-            # between multiple people and enroll the wrong identity.
             candidates = np.flatnonzero(output.confidences >= self.person_confidence)
             if len(candidates) > 1:
                 results.append((None, "Multiple people detected in enrollment image"))
                 continue
             if len(candidates) == 0:
-                # Tightly framed phone selfies often omit the shoulders
-                # required by the body-pose detector. Independently verify
-                # exactly one FACE instead; never infer a face from metadata.
+                # Selfies often omit shoulders needed by body-pose; verify a single face directly.
                 from pipeline.recognition.enrollment_face_detector import detect_single_phone_face
 
                 results.append(detect_single_phone_face(frame, self.face_config))
@@ -752,17 +718,11 @@ class PoseEnrollmentDetector:
                 track_id=0,
                 bbox=tuple(int(round(value)) for value in bbox),
                 confidence=float(output.confidences[candidate]),
-                # Enrollment face geometry reads only COCO nose/eyes (0..2).
-                # Do not materialize the other 14 body joints as Python tuples.
                 pose_keypoints=tuple(
                     tuple(float(value) for value in point)
                     for point in points[:3]
                 ),
             )
-            # Three observed points plus inferred mouth points are enough for
-            # the production crop, not independent head-angle truth. The
-            # browser's validated capture metadata owns the pose label, so do
-            # not compute a head-pose estimate that this path immediately drops.
             detection, rejection = pose_face_detection(
                 frame,
                 track,
@@ -875,8 +835,6 @@ class PoseKeypointFaceEmbedder:
         return copy_pose_face_opportunity(frame, geometry)
 
     def materialize_opportunity(self, opportunity: PoseFaceOpportunity) -> _FaceDetection:
-        # Live recognition never consumes FaceObservation.pose. Enrollment has
-        # its own detector/path, so do not solve head pose only to discard it.
         return materialize_pose_face(
             opportunity, self.face_config, estimate_pose=False
         )

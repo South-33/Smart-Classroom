@@ -289,9 +289,13 @@ def test_passage_job_reports_live_descendant_work(tmp_path):
     checkout = _review_checkout(tmp_path, "")
     lock = checkout / ".codex" / "passage-heavy-job.lock"
     lock.parent.mkdir(parents=True)
-    # A waiting Python parent with a live grandchild, as in the actual guard.
-    code = ("import subprocess,sys; "
-            "p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(20)']); "
+    stop = tmp_path / "stop"
+    grandchild = (
+        f"import pathlib,time; stop=pathlib.Path({str(stop)!r}); end=time.monotonic()+20; "
+        "exec('while not stop.exists() and time.monotonic()<end: time.sleep(0.05)')"
+    )
+    code = (f"import subprocess,sys; "
+            f"p=subprocess.Popen([sys.executable,'-c',{grandchild!r}]); "
             "print(p.pid,flush=True); p.wait()")
     with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) as owner:
         try:
@@ -311,9 +315,8 @@ def test_passage_job_reports_live_descendant_work(tmp_path):
             assert tree["live_cpu_seconds"] >= job["cpu_seconds"]
             assert tree["elapsed_seconds"] >= 0
         finally:
-            # The fixture child is bounded and exits on its own. Do not kill
-            # a reused PID or use recursive shell process termination.
-            owner.wait(timeout=25)
+            stop.write_text("1", encoding="utf-8")
+            owner.wait(timeout=10)
 
 
 def test_passage_job_maps_resumable_subaction_to_frozen_experiment(tmp_path):
@@ -814,7 +817,6 @@ function Invoke-LocalPassageVideoCache {{
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == ready
 
-    # Listing review media does not need the internal normalization sidecar.
     (Path(ready["session_dir"]) / "source-clock.json").unlink()
     result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
         f"& ./dev.ps1 jetson passage-review inspect --session {ready['session_id']}"],

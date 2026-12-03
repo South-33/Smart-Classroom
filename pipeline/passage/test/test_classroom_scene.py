@@ -40,7 +40,6 @@ def test_reference_glb_and_passage_bounds_agree_without_a_mesh_dependency():
         assert "matrix" not in node and "translation" not in node and "rotation" not in node
         primitive = gltf["meshes"][node["mesh"]]["primitives"][0]
         position = gltf["accessors"][primitive["attributes"]["POSITION"]]
-        # Exported glTF Y-up and Passage Z-up must describe the same solid.
         lo, hi = position["min"], position["max"]
         bounds = ((lo[0], -hi[2], lo[1]), (hi[0], -lo[2], hi[1]))
         for actual, expected in zip(bounds, objects[node["name"]]["bounds_m"]):

@@ -106,8 +106,6 @@ def test_scoring_a_later_clip_maps_its_clock_and_excludes_unseen_truth(tmp_path:
                                   {"first_sample_index": 60, "last_sample_index": 259}],
     }}))
     prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
-    # Neighborhoods are stitched into one video. Review only the later one
-    # through a refinement so unseen truth stays outside its source coverage.
     clip = refine_review_video(directory / "package.json", start_seconds=40,
                                end_seconds=440, inspection_fps=4)
     truth = tmp_path / "truth.json"

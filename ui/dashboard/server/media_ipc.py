@@ -265,8 +265,6 @@ class EncodedVideoStreamWriter:
             raise ValueError("encoded video init segment size is invalid")
         self._generation = self._generation_bytes(generation_key)
         self._init_segment = init
-        # Do not let a reader serve the previous encoder generation while the
-        # first fragment of the new generation is still being produced.
         self.path.unlink(missing_ok=True)
 
     def publish(self, item: EncodedVideoFragment) -> None:
@@ -451,11 +449,7 @@ def write_media_status(ipc_dir: Path, payload: dict[str, Any]) -> None:
     try:
         temporary.replace(target)
     except PermissionError:
-        # Windows can briefly deny replacement while another thread has the
-        # status file open for reading.  Status is advisory and readers already
-        # tolerate a transient partial/invalid document, so fall back to an
-        # in-place write instead of losing the update.  Linux keeps the atomic
-        # replace path used in production.
+        # Windows can briefly deny atomic replace while another thread reads status; advisory status tolerates skips.
         target.write_text(serialized, encoding="utf-8")
         temporary.unlink(missing_ok=True)
 

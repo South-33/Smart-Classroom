@@ -96,7 +96,6 @@ def test_normal_naming_provenance_finds_duplicate_fragments_and_leaves_partial_r
     report = _compare(path, registry)
     assert report['operator_source_confirmations']['confirmed_captures'] == 1
     assert not any(p['fully_confirmed_single_person'] for p in report['profiles'])
-    # An exact guided-source hash does not mean a passive face was reviewed.
     _confirmed_sources(path, registry, {1: "Alice", 2: "Alice"}, bucket="center")
     assert _compare(path, registry)['operator_source_confirmations']['confirmed_captures'] == 0
 
@@ -150,8 +149,6 @@ def test_naming_receipts_score_pre_naming_snapshot_and_follow_canonical_rename(t
     report = _compare(frozen, registry, confirmations_path=path)
     assert report["profiles"][0]["operator_confirmed_labels"] == ["Renamed"]
     assert report["operator_source_confirmations"]["confirmed_captures"] == 6
-    # Copied display names are not permanent person IDs. Without the canonical
-    # session binding, an old receipt cannot label a new identity with that name.
     saved.stores[BACKEND].records[0].samples = []
     saved.save(registry)
     proof = _compare(frozen, registry, confirmations_path=path)["operator_source_confirmations"]

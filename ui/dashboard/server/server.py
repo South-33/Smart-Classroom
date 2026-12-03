@@ -210,8 +210,6 @@ class RemoteServer:
             recorder_status_path=self.recorder_status_path,
             attendance_path=self.attendance_path,
         )
-        # Both authorized profiles use a bounded one-second resource snapshot.
-        # Shared access receives only the whitelisted health projection.
         self.resources = HostResourceSampler()
         self.display_power = DisplayPower() if self.profile == "operator" else None
         self.attendance_calendar = AttendanceCalendar(self.recordings, self.attendance_path)
@@ -234,8 +232,6 @@ class RemoteServer:
         self.app.add_middleware(BaseHTTPMiddleware, dispatch=self._security_headers)
 
     async def _security_headers(self, request: Request, call_next: Any) -> Response:
-        # The sole public-side write exchanges a viewing credential for a
-        # Secure cookie. No engine or recording mutation is exposed.
         unlock = request.method == "POST" and request.url.path == "/api/v1/share/unlock"
         if self.profile == "shared" and request.method not in {"GET", "HEAD"} and not unlock:
             response: Response = JSONResponse(
@@ -791,9 +787,6 @@ class RemoteServer:
                 candidate_review_payload,
                 self.face_candidate_db_path,
             )
-            # A capture can land while the cached report is being copied.
-            # Retry once so the revision normally describes the returned
-            # analysis instead of forcing one extra poll to see that capture.
             after_revision = _candidate_review_revision(self.face_candidate_db_path)
             if after_revision != revision:
                 report = await run_in_threadpool(
@@ -987,8 +980,6 @@ class RemoteServer:
     async def _preview_stream(self, request: Request) -> Response:
         if error := self._auth_error(request):
             return error
-        # A shared link can be revoked while its long-lived streaming GET is
-        # open. Initial authorization alone must not leave that viewer live.
         def shared_access_revoked() -> bool:
             return (
                 self.profile == "shared"
@@ -1001,9 +992,7 @@ class RemoteServer:
         if self.profile == "shared":
             if slot_id == "TERMINAL":
                 return self._json({"error": "unknown preview slot"}, status_code=404)
-            # Mark shared demand before checking diagnostics. Operator control
-            # rejects enabling diagnostics while this lease is active, so raw
-            # tracker/debug IDs cannot race into the shared stream.
+            # Mark shared demand before checking diagnostics so operator cannot enable debug IDs mid-stream.
             self.previews.request(slot_id)
             status = await run_in_threadpool(
                 read_status,
@@ -1069,11 +1058,6 @@ class RemoteServer:
                 if item.generation_key != generation:
                     return
                 source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)
-                # The stream protocol is byte-oriented; clients use
-                # read_exact() and do not observe ASGI chunk boundaries.
-                # Sending the fixed header and JPEG as one body chunk avoids a
-                # second ASGI scheduling/send event for every viewer frame
-                # while preserving the wire bytes exactly.
                 yield STREAM_HEADER.pack(
                     STREAM_MAGIC,
                     STREAM_VERSION,

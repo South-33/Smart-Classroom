@@ -40,13 +40,6 @@ CATALOG_CACHE_SIZE = 4
 ATTENDANCE_CACHE_SIZE = 14
 DAY_SNAPSHOT_CACHE_SIZE = 14
 TIMING_CACHE_SIZE = 8
-# A selected playback only needs a handful of sessions, but the same manifest
-# cache also lets current-day catalog refreshes reuse finalized metadata when a
-# live session changes the day revision.  The appliance can retain a few
-# thousand sessions in one busy day; keeping those parsed dictionaries avoids
-# reopening/re-decoding every historical manifest on each recorder rotation.
-# Day snapshots already retain these manifest objects, so this primarily adds
-# bounded lookup entries rather than another copy of the metadata payload.
 SESSION_CACHE_SIZE = 4096
 CATALOG_SEMANTICS_VERSION = 4
 
@@ -868,10 +861,6 @@ class RecordingLibrary:
         requested_metadata = requested_metadata if isinstance(requested_metadata, Mapping) else {}
         group_id = str(requested_metadata.get("event_group_id") or "").strip()
 
-        # One logical doorway event may span multiple event/context recordings.
-        # Resolve the passage from the whole group and mirror the operator
-        # override to every manifest in that group so later catalog/attendance
-        # reconstruction cannot resurrect a conflicting automatic copy.
         manifests: list[tuple[Path, dict[str, Any]]] = [
             (requested_session_dir, requested_manifest),
         ]
@@ -1082,11 +1071,6 @@ class RecordingLibrary:
                 return cached[1]
         day_start, day_end = self.day_bounds(normalized_day)
         if not snapshot.root_available:
-            # A missing/unmounted recording root is different from a valid
-            # recording store that simply has no footage for this day.  The
-            # dashboard can still use the authoritative attendance journal, but
-            # must not interpret an unavailable sparse fallback as an empty
-            # observation set.
             return {
                 "available": False,
                 "date": normalized_day,
@@ -1357,8 +1341,6 @@ class RecordingLibrary:
         if all(link is not None or not math.isfinite(epoch) for link, epoch in zip(links, epochs, strict=True)):
             return links
 
-        # Gaps, legacy names, and unusual overlapping imports keep the strict
-        # historical fallback. Normal appliance sessions take the small path.
         snapshot = self._day_snapshot(normalized_day)
         return resolve(coverage_windows(snapshot.manifests))
 
@@ -1624,10 +1606,7 @@ class RecordingLibrary:
 
             frame = self._decode_target(state, target_index)
             if frame is None:
-                # OpenCV occasionally leaves a saved-video decoder in a bad
-                # state after a seek or interrupted read. Reopen this one slot
-                # and retry once instead of turning a transient decoder hiccup
-                # into a frozen recording viewer.
+                # Reopen decoder once on seek/read failure to recover from stale OpenCV decoder state.
                 state = self._open_capture(slot, video_path, key)
                 fps = state.fps
                 frame_count = state.frame_count
@@ -1673,9 +1652,6 @@ class RecordingLibrary:
 
             if timing_selection is not None:
                 duration = self._coverage_duration(manifest)
-                # A crash can leave a valid timing row whose encoded frame was
-                # never committed. Never extend review past the last frame the
-                # decoder can actually open.
                 if frame_count > 0 and timing_rows:
                     visible_rows = [
                         row
@@ -1756,9 +1732,6 @@ class RecordingLibrary:
 
         index = int(sample_index)
         if not self._ensure_sample_offset(index):
-            # Saved metadata is frame-specific. If a crash or truncated JSONL
-            # leaves the video/timing index ahead of samples.jsonl, never reuse
-            # the last good row and paint stale identities onto a later frame.
             return [], self._manifest_source_size(manifest, slot)
         payload_key = (key, index)
         if self._sample_payload_key == payload_key and self._sample_payload is not None:
@@ -2053,9 +2026,7 @@ class RecordingLibrary:
         if state.last_frame_index == target_index and state.last_frame is not None:
             return state.last_frame.copy()
 
-        # Normal playback asks for nearby increasing frames. Read forward
-        # instead of issuing a codec seek for every UI tick. Large jumps and
-        # backwards seeks still use CAP_PROP_POS_FRAMES.
+        # Read forward for nearby frames instead of issuing a codec seek every UI tick.
         forward_limit = max(4, int(max(1.0, state.fps) * 2.0))
         if target_index < state.next_frame_index or target_index - state.next_frame_index > forward_limit:
             state.capture.set(cv2.CAP_PROP_POS_FRAMES, float(target_index))
@@ -2199,10 +2170,6 @@ class RecordingLibrary:
                     event_monotonic_ms = _optional_number(last_event.get("timestamp_ms"))
                     captured_monotonic_ns = _sample_capture_ns(sample)
                     if event_monotonic_ms is not None and captured_monotonic_ns is not None:
-                        # Passage timestamps and source capture timestamps share
-                        # the Jetson monotonic clock. This recovers the actual
-                        # crossing time even when an already-finished passage
-                        # is present in sample 0 of a later/pre-roll segment.
                         return sample_wall + (
                             event_monotonic_ms - (captured_monotonic_ns / 1_000_000.0)
                         ) / 1000.0
@@ -2243,9 +2210,6 @@ class RecordingLibrary:
             {str(reason) for reason in (metadata.get("trigger_reasons") or [])}
             & {"passage_confirmed", "passage_expired"}
         )
-        # Version 3 added source-clock checks that discard the recent-event
-        # ring's stale history. Those summary rows are already footage-backed;
-        # current recordings do not need the retired group trigger flags.
         source_timed_summary = (_optional_number(review.get("version")) or 0) >= 3
         if not source_timed_summary and not linked_event_ids and not passage_triggered:
             return []
@@ -2292,10 +2256,6 @@ class RecordingLibrary:
                 footage_backed.add(event_id)
                 passages[event_id] = event
                 continue
-            # Finalized metadata may gain a name/status after the sample was
-            # written. Use only those semantic fields. Camera geometry and
-            # timing stay sample-derived because they describe what this video
-            # actually contains.
             existing = passages.get(event_id)
             merged = dict(existing or event)
             for key in (

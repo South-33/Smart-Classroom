@@ -96,7 +96,6 @@ def match_pose_to_tracks(
         original_shape,
     )
 
-    # Compute overlaps once, then keep the same scalar score and greedy order.
     pose_boxes = restored_boxes
     tracks = np.asarray(list(track_boxes.values()), dtype=np.float64)
     intersection_size = np.maximum(0.0, np.minimum(tracks[:, None, 2:], pose_boxes[None, :, 2:])
@@ -123,9 +122,6 @@ def match_pose_to_tracks(
     eligible_track_indices, eligible_candidate_indices = np.nonzero(
         ~(overlaps < float(min_iou))
     )
-    # Keep the exact tuple ordering used by the scalar implementation. Python's
-    # reverse tuple sort defines the greedy tie-break order for score, IoU,
-    # track ID, then candidate index.
     pairs = [
         (
             float(scores[track_index, candidate_index]),
@@ -189,8 +185,6 @@ class YoloPoseFrameRunner:
         self.last_finished_at = 0.0
         self.enrollment_prepare_seconds = .001
 
-        # Warm the exact detector geometry once; B3/B4 add enrollment images,
-        # never more camera frames or a different spatial shape.
         warm = np.full((height, width, 3), 114, dtype=np.uint8)
         self.model.predict(
             warm,
@@ -207,9 +201,6 @@ class YoloPoseFrameRunner:
             shared_inputs=shared_graph_inputs,
             max_batch_size=DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
         )
-        # Enrollment needs measured costs before its first request. Measure the
-        # supported fallback too; otherwise a runner without CUDA graphs can
-        # never admit its first pose request in a quiet scene.
         inputs = (
             {shape[0]: model_input for shape, model_input in self._cuda_graphs.input_buffers().items()}
             if self._cuda_graphs is not None
@@ -291,9 +282,7 @@ class YoloPoseFrameRunner:
             )
             if destination_input is None:
                 return None
-        # In-place camera reordering may overwrite a later source (e.g. B,A).
-        # Snapshot only that aliased case; normal ordered camera batches keep
-        # their zero-copy path, and disjoint destination buffers need no copy.
+        # Snapshot only aliased in-place reorders (e.g. B,A); keep ordered batches zero-copy.
         aliased_reorder = (
             destination_input is shared_input
             and any(source < destination for destination, source in enumerate(camera_indices))
@@ -366,9 +355,7 @@ class YoloPoseFrameRunner:
             or prediction.shape[-1] < 7
         ):
             return None
-        # CUDA-graph forwards already synchronize their private stream before
-        # returning. Keep the explicit device barrier only for the generic
-        # fallback so inference timing still means completed GPU work.
+        # CUDA graphs sync their private stream internally; only generic fallback needs an explicit barrier.
         if not graph_completed:
             torch.cuda.synchronize(prediction.device)
         return prediction

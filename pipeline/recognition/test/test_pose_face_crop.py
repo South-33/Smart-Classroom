@@ -209,8 +209,6 @@ def test_split_pose_harvest_preserves_crop_transform_and_score() -> None:
     np.testing.assert_array_equal(opportunity.crop, frame[y1:y2, x1:x2])
     expected_aligned = cv2.warpAffine(frame, geometry.transform, (112, 112))
     actual_aligned = materialize_pose_face(opportunity, FaceConfig(), estimate_pose=False).aligned
-    # Translating OpenCV's source origin can change interpolation rounding by
-    # one level. It must not remove source pixels or create a black canvas.
     np.testing.assert_allclose(actual_aligned, expected_aligned, atol=1)
     direct, rejection = pose_face_detection(frame, track, FaceConfig(), estimate_pose=False)
     assert rejection is None and direct is not None

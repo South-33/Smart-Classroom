@@ -83,16 +83,16 @@ class TerminalView(QWidget):
             label.setText(message)
 
     def set_status(self, status: dict[str, Any] | None) -> None:
-        signature = attendance_signature(status)
-        if signature == self._attendance_signature:
-            return
-        frame = attendance_canvas(
-            self.display_width,
-            self.attendance_height,
-            status,
-        )
-        self.attendance_label.setPixmap(_pixmap(frame))
-        self._attendance_signature = signature
+        _update_attendance_strip(self, status)
+
+
+def _update_attendance_strip(view: Any, status: dict[str, Any] | None) -> None:
+    signature = attendance_signature(status)
+    if signature == view._attendance_signature:
+        return
+    frame = attendance_canvas(view.display_width, view.attendance_height, status)
+    view.attendance_label.setPixmap(_pixmap(frame))
+    view._attendance_signature = signature
 
 
 class _CameraOpenGLSurface(QOpenGLWidget):
@@ -219,16 +219,7 @@ class OpenGLTerminalView(QWidget):
             label.raise_()
 
     def set_status(self, status: dict[str, Any] | None) -> None:
-        signature = attendance_signature(status)
-        if signature == self._attendance_signature:
-            return
-        frame = attendance_canvas(
-            self.display_width,
-            self.attendance_height,
-            status,
-        )
-        self.attendance_label.setPixmap(_pixmap(frame))
-        self._attendance_signature = signature
+        _update_attendance_strip(self, status)
 
 
 __all__ = ["OpenGLTerminalView", "TerminalView"]

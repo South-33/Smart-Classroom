@@ -305,7 +305,6 @@ def test_zoom_and_repeated_refinement_keep_source_clock_and_context(tmp_path: Pa
     package = prepare_review_video(session, directory)
     first = refine_review_video(directory, media=package["video"]["path"],
                                 start_seconds=4, end_seconds=12, inspection_fps=8)
-    # Four player seconds in an 8-density replay cover half a source second.
     zoom = refine_review_video(directory, media=Path(first["path"]).relative_to(directory).as_posix(),
                                start_seconds=4, end_seconds=8, inspection_fps=4, crop=(0, 0, .5, 1))
     assert zoom["overview_start_seconds"] == pytest.approx(6)
@@ -515,7 +514,6 @@ def _write_clock_session(session: Path) -> None:
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=15, frames=30)
     _write_video(session / "camera_b.mp4", fps=15, frames=30, offset=40)
-    # Deliberately differs from encoded FPS: only recorder timing owns wall time.
     _write_timing(session / "timing.jsonl", fps=15, frames=30)
     anchor = int(datetime.fromisoformat("2026-09-23T02:00:00+00:00").timestamp()) * 1_000_000_000
     (session / "manifest.json").write_text(json.dumps({
@@ -648,7 +646,6 @@ def test_identity_segments_survive_id_reuse_and_durable_promotion(tmp_path: Path
     ]
     assert [(track["ref"], track["start_frame"], track["end_frame"])
             for track in second["details"]["track_fragments"]] == [("T2", 17, 23)]
-    # Ownership can extend beyond a crossing without widening the event itself.
     assert (first["start_seconds"], first["end_seconds"]) == pytest.approx((14 / 15, 19 / 15))
     assert (second["start_seconds"], second["end_seconds"]) == pytest.approx((20 / 15, 23 / 15))
     state = init_review_state(session, review_root=tmp_path / "durable")
@@ -763,8 +760,6 @@ def test_detailed_crossing_can_end_at_last_source_frame(tmp_path: Path) -> None:
     }))
     directory = tmp_path / "package"
     package = prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
-    # Session-level media is inherited; 79 frames at 15 FPS slowed 4x have a
-    # repeating-decimal end time that must still accept the final source frame.
     payload = {"media": package["video"]["path"], "decisions": [{
         "truth": "entry", "start_frame": 60, "end_frame": 78,
         "details": {"scenario": "crossing at recording edge"},
@@ -844,8 +839,6 @@ def test_image_page_preserves_omitted_gap_and_zoom_context(tmp_path: Path) -> No
     image = cv2.imread(page["images"][0]["image"])
     assert image.shape[1] == package["video"]["width"]
     assert image.shape[0] > package["video"]["height"]
-    # The first edited image depicts original frame 20, not edited frame 0.
-    # Its blue background lets us check the pixels and mapping independently.
     band = package["video"]["height"] - 54
     assert float(image[band + 45, 5, 0]) == pytest.approx(20 * 7, abs=15)
     refined = refine_review_video(directory, media=page["media"], start_seconds=4, end_seconds=8, inspection_fps=8)

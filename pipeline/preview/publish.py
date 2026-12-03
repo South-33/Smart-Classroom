@@ -148,8 +148,6 @@ def _place_preview_badge(
         base_top = min(max(0, int(anchor_y) + 2), max(0, frame_height - badge_height))
         base_bottom = base_top + badge_height
 
-    # Do not build a staircase. Search only a few nearby positions and accept
-    # some overlap when that keeps the badge spatially attached to the person.
     shift_x = min(24, max(8, badge_width // 4))
     lift_y = min(8, max(3, badge_height // 3))
     offsets = (
@@ -220,8 +218,7 @@ def annotate_preview(
     prepared_badges: list[
         tuple[str, tuple[int, int, int, int], tuple[int, int, int], int, int, int, tuple[str, ...]]
     ] = []
-    # Draw geometry first. Badges are laid out and rendered in a second pass so
-    # another person's box cannot paint over a previously rendered label.
+    # Draw boxes first so badges render on top.
     for snapshot in items:
         keypoints = snapshot.pose_keypoints
         if show_pose and keypoints is not None:
@@ -247,8 +244,6 @@ def annotate_preview(
             box_color = (255, 255, 255) if show_diagnostics else color
             draw_person_box(rendered, (x1, y1, x2, y2), box_color)
 
-        # Normal previews only label identities. Diagnostics labels every ID
-        # and keeps the detector, recognition and association evidence separate.
         label_text = _preview_label(snapshot) if show_labels else None
         details: tuple[str, ...] = ()
         if show_diagnostics:
@@ -305,8 +300,6 @@ def annotate_preview(
         )
 
     occupied: list[tuple[int, int, int, int]] = []
-    # Stable spatial order keeps the small overlap adjustments deterministic
-    # frame to frame without sending labels into distant collision-free lanes.
     prepared_badges.sort(key=lambda item: (item[1][1], item[1][0], item[1][2]))
     for label_text, bbox, color, text_w, text_h, vertical_padding, details in prepared_badges:
         x1, y1, _x2, _y2 = bbox
@@ -327,8 +320,6 @@ def annotate_preview(
         if connector is not None:
             cv2.line(rendered, connector[0], connector[1], color, 1, cv2.LINE_AA)
 
-        # Compact dark badge: the name is the high-salience element, while the
-        # box/border stay thin so they do not obscure people in dense scenes.
         cv2.rectangle(
             rendered,
             (badge_x1, badge_y1),
@@ -384,9 +375,6 @@ class PreviewPublisher:
         self._diagnostic_history: dict[str, deque[tuple[float, str]]] = {}
         self.timing_callback = timing_callback
         self._overlay_lock = threading.Lock()
-        # Operator preview defaults to identity/track information without the
-        # dense skeleton overlay. Pose inference still runs normally and the
-        # overlay can be enabled interactively when debugging geometry.
         self._overlay_options = {"boxes": True, "pose": False, "labels": True, "diagnostics": False}
         self.writers = {
             slot_id: PreviewStreamWriter(
@@ -515,10 +503,7 @@ class PreviewPublisher:
                 and 0 < gap <= 15
                 and stable_motion
             ):
-                # The publisher is latest-only, so it can legitimately skip
-                # source frames. Compound beta across that gap to keep roughly
-                # the same temporal response instead of making a delayed
-                # preview rectangle crawl toward a much newer observation.
+                # Compound beta across skipped frames to keep temporal smoothing rate-independent.
                 effective_beta = 1.0 - (1.0 - beta) ** gap
                 current = tuple(
                     (1.0 - effective_beta) * old + effective_beta * new
@@ -529,9 +514,6 @@ class PreviewPublisher:
             self._box_states[key] = _PreviewBoxState(current, int(frame_index))
             result[track_id] = tuple(int(round(value)) for value in current)
 
-        # A retired ID should not leave presentation state around forever. A
-        # short gap is allowed because the preview itself is latest-only and may
-        # legitimately skip frames under load.
         stale = [
             key
             for key, state in self._box_states.items()
@@ -547,11 +529,7 @@ class PreviewPublisher:
                 item.release()
                 return
 
-        # Borrowed camera-ring pixels must be copied before releasing their
-        # lease. Prepared detector frames, however, are already separately
-        # allocated per capture and have finished model use before submission;
-        # those can transfer directly to the preview worker without another
-        # hot-path memory copy.
+        # Copy borrowed ring pixels before releasing lease; prepared detector frames transfer directly.
         if not item.copy_frame and item.lease is not None:
             raise ValueError("non-copying preview items cannot hold a frame lease")
         try:
@@ -638,9 +616,6 @@ class PreviewPublisher:
                         item.slot_id,
                         item.frame_index,
                         item.snapshots,
-                        # Pose overlay is a geometry/debug view. Keep its box
-                        # aligned to the exact tracker output instead of hiding
-                        # motion behind presentation smoothing.
                         smooth=not (overlays["pose"] or overlays["diagnostics"]),
                     )
                     scale = annotation_scale * resize_scale

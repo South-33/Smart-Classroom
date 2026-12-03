@@ -60,11 +60,6 @@ CLIENT_RESOURCE_PROPERTIES = (
     "TimeoutStopSec",
 )
 
-# Capacity runs count every unit of work but record only part of the
-# high-frequency stage timeline. Detector/pose/PAD/face-ID stay fully traced
-# because their per-phase execution is part of workload coverage. This keeps
-# one benchmark method useful for diagnosis without making trace serialization
-# the capacity limit it is meant to measure.
 TRACE_SAMPLE_EVERY = 8
 FULL_TRACE_STAGES = frozenset({"detector", "pose", "face_id", "pad", "model_batch"})
 
@@ -98,8 +93,7 @@ class _SyntheticEnrollmentFrames:
             size=(lanes, self._HEIGHT, self._WIDTH, self._CHANNELS),
             dtype=np.uint8,
         )
-        # Duplicate rows once so every rolling full-height window is a
-        # C-contiguous view; no per-request pixel copy or RNG fill is needed.
+        # Duplicate rows once so rolling full-height windows stay C-contiguous without per-frame copies.
         self._rows = np.concatenate((base, base), axis=1)
         self._lanes = int(lanes)
         self._batch_index = 0
@@ -428,15 +422,12 @@ def recover(root: Path) -> None:
     clients = state.get("client_units", [])
     if any(not re.fullmatch(r"smartcampus-benchmark-(recorder|remote)-[0-9a-f]{12}\.service", unit) for unit in clients):
         raise ValueError("Recovery state contains an unknown benchmark client")
-    # Camera workers and systemd-run wrappers inherit this dedicated group.
-    # A group cannot be reused while its orphan workers still occupy it.
     try:
         os.killpg(pid, signal.SIGTERM)
         time.sleep(2)
         os.killpg(pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
-    # Transient services belong to systemd and survive the controller's group.
     for unit in reversed(clients):
         subprocess.run(_user_manager_command("systemctl", "stop", unit), check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -476,18 +467,9 @@ class PilotServices:
             "runtime_masked_units":[]}
         self.save()
         try:
-            # These remain real service processes and consume the benchmark IPC.
-            # Terminal Wants=engine can start the pilot even when terminal is
-            # already active. Start clients first, then pause all pilot writers.
             subprocess.run(_user_manager_command("systemctl", "start", *PASSIVE_UNITS), check=True)
             subprocess.run(_user_manager_command("systemctl", "stop", *PAUSED_UNITS), check=True)
-            # Recovery timers, terminal dependencies, or another service action
-            # must not reactivate a production IPC/camera owner while the
-            # benchmark owns the physical cameras. Runtime masks disappear on
-            # reboot and are explicitly removed by normal or interrupted-run
-            # recovery before the original service state is restored.
-            # Save recovery intent before systemctl, which can mask only some
-            # units before failing or being interrupted.
+            # Mask production units/timers while benchmark owns the physical cameras.
             self.state["runtime_masked_units"] = list(PAUSED_UNITS)
             self.save()
             subprocess.run(
@@ -515,8 +497,7 @@ class PilotServices:
             if unmask == 0:
                 self.state["runtime_masked_units"] = []
                 self.save()
-        # Start first: client Wants dependencies can activate an unwanted
-        # engine. Stop previously inactive units after all starts have settled.
+        # Start units before stopping previously inactive ones so client Wants= cannot reactivate engine.
         for action, units in (("start",self.active),("stop",[unit for unit in UNITS if unit not in self.active])):
             if units:
                 results.append(subprocess.run(
@@ -582,8 +563,6 @@ class Trace:
             "sample_every_calls": TRACE_SAMPLE_EVERY,
             "fully_traced_stages": sorted(FULL_TRACE_STAGES),
             "counts": "complete even when stage intervals are sampled",
-            # Keep the historical detector key so old comparison tooling and
-            # saved runs stay readable. New runs state the complete scope too.
             "detector_gpu_events_requested": gpu_timing_requested,
             "gpu_timing_stages": ["detector", "pose"] if gpu_timing_requested else [],
             "python_gc": "generation_2_collections" if self._gc_callback is not None else "not_observed",
@@ -608,17 +587,14 @@ class Trace:
                         "function": frame.f_code.co_name,
                     })
                     frame = frame.f_back
-                # Keep code locations only: retaining frames would itself
-                # retain runtime objects and change collection behavior.
+                # Keep code locations only; retaining frames would alter GC behavior.
                 started = first, scene.phase()["name"], trigger_stack
             elif action == "stop" and started is not None:
                 first, phase, trigger_stack = started
                 started = None
                 last = stage_marker()
                 pid, tid = os.getpid(), threading.get_native_id()
-                # GC can interrupt a thread while it holds our queue/count
-                # mutex. Retain these rare events locally; close writes them
-                # after the regular writer exits, with their original clocks.
+                # Buffer GC events locally; GC can fire while a thread holds the trace queue lock.
                 self._gc_events.append({
                     "stage": "python_gc", "phase": phase,
                     "start": first, "end": last, "count": 1,
@@ -698,21 +674,10 @@ class Scene:
         shape = original.shape
         with self.lock:
             if shape not in self.textures:
-                # Each camera shape has its own seed; thread order does not
-                # change the input. Cameras with equal shape share the texture.
                 rng = np.random.default_rng([self.definition["seed"], *shape])
                 texture = rng.integers(55, 190, size=shape, dtype=np.uint8)
-                # Duplicate rows, not columns. A full-width row window remains
-                # C-contiguous and therefore preserves the real camera-buffer
-                # layout contract without copying a full frame every tick.
                 self.textures[shape] = np.concatenate((texture, texture), axis=0)
-        # Physical acquisition/decode/copy ran before this transform. Moving
-        # texture prevents the darkness gate and static-video compression shortcut.
         elapsed = captured_at - (self.started or captured_at)
-        # A window into the repeated texture has exactly the rolled pixels,
-        # without copying a full native frame on every camera tick. Keeping
-        # the full row width means the returned view is C-contiguous, matching
-        # production BGR and native-YUYV camera frames.
         offset = shape[0] - int(elapsed * 30) % shape[0]
         frame = self.textures[shape][offset:offset + shape[0], :]
         add = getattr(self.trace, "add", None)
@@ -971,8 +936,6 @@ def wrap(
                 if host_intervals:
                     event["detector_host_intervals"] = host_intervals
         if event is not None and stage == "face_crop":
-            # A face-acquisition call is only an attempt. Count usable source
-            # geometry separately from PAD and face-ID model items that ran.
             if isinstance(output, list):
                 event["usable_crop"] = sum(
                     int(
@@ -1036,9 +999,6 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         return dispatch_context
 
     def model_context(*_args, **_kwargs):
-        # The model-batch owner publishes its immutable snapshot once. Pose's
-        # worker reads the same snapshot while its parent waits for completion.
-        # Keep the actual model item count; mixed pose can include enrollment.
         return {key: value for key, value in dispatch_context.items() if key != "count"}
 
     def pose_context(_frames=None, *, model_input=None):
@@ -1127,16 +1087,11 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         if job_trace_enabled:
             face_jobs[slot_id] = install_face_jobs(stream.recognition, trace, scene,
                                                          run_id=engine.run_id, slot=slot_id)
-        # ``face_crop`` is the historical acquisition-attempt trace name. The
-        # live pose path now separates geometry from pixel materialization, so
-        # trace the geometry decision that owns eligibility and queue admission.
         face_geometry = stream.recognition_face_embedder
         if callable(getattr(face_geometry, "geometry_for_tracks", None)):
             wrap(trace, scene, face_geometry, "geometry_for_tracks", "face_crop")
         else:
             wrap(trace, scene, face_geometry, "geometry_for_track", "face_crop")
-        # Synthetic lighting must not drive real shutter/gain changes. Keep
-        # production metering and decisions; simulate only device readback.
         capture = stream.capture
         original_read = capture.read_control
         values = {}
@@ -1198,8 +1153,6 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         )
     def model_job_context(lane):
         def context(items, *_args, **_kwargs):
-            # Identity joins are made by exact submitted object identity, not by
-            # track ID or CUDA time overlap. Enrollment items have null owners.
             return {"job_ids": [next((links[lane][id(item)] for links in face_jobs.values()
                                       if id(item) in links[lane]), None) for item in items],
                     "enrollment_gpu_job_id": getattr(scene, "active_enrollment_gpu_job_id", None),
@@ -1210,8 +1163,6 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
     wrap(trace, scene, engine.face_embedder, "embed_detections_batch", "face_id",
          context=model_job_context("identity") if job_trace_enabled else None)
     if engine.anti_spoof is not None:
-        # Run real PAD compute; control only its semantic result so PAD rejection
-        # cannot silently remove face-ID load from a synthetic stress phase.
         wrap(trace, scene, engine.anti_spoof, "predict_batch", "pad",
              lambda output, *_: [AntiSpoofResult(.5,.5,1) for _ in output],
              context=model_job_context("pad") if job_trace_enabled else None)
@@ -1744,8 +1695,6 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     previous_processes = _process_cpu_snapshot()
     previous_at = time.monotonic()
     next_sample = previous_at
-    # Model and viewer events carry their own precise clocks. Do not spend
-    # every 100-ms device reading parsing and serializing the full live status.
     slow_at = previous_at - 1.0
     clocks, thermal, power, process_cpu = {}, {}, {}, []
     previous_sampler_cost = None
@@ -1941,7 +1890,6 @@ def client_queries(engine, scene: Scene, trace: Trace, port: int, stop: threadin
         while not stop.is_set():
             now = time.monotonic()
             if engine.attendance is not None:
-                # Run the real journal, using synthetic identity observations.
                 for index in range(scene.phase()["faces"]):
                     accepted = engine.attendance.record_presence(label=f"benchmark-{index}", camera_role="inside",
                         track_id=index, timestamp_ms=now*1000, confidence=.9)
@@ -2017,9 +1965,6 @@ def run(
             raise ValueError("The benchmark requires 30-FPS capture on both cameras")
     root.mkdir(parents=True,exist_ok=False)
     settings = service_settings()
-    # Attribute remote-preview CPU without changing the production service.
-    # The benchmark already polls remote status once per second; timing only
-    # adds two cheap thread CPU reads around existing camera/LCD work.
     settings["media"]["environment"]["SMARTCAMPUS_BENCHMARK_REMOTE_CPU_TIMING"] = "1"
     if recorder_io_timing:
         settings["recorder"]["environment"]["SMARTCAMPUS_BENCHMARK_RECORDER_IO_TIMING"] = "1"
@@ -2040,8 +1985,6 @@ def run(
     policy = AutomaticRecordingPolicy.from_config(config)
     free_bytes = shutil.disk_usage(root).free
     duration = definition["warmup_seconds"] + len(definition["phases"]) * definition["phase_seconds"]
-    # Complete 230-second runs used about 0.5 GiB including traces. Allow twice
-    # that footprint, scaled with duration, above the recorder's cleanup trigger.
     estimated_bytes = int(1024**3 * max(1.0, duration / 230.0))
     required_free = policy.recording_reserve_bytes + policy.recording_working_bytes // 2 + estimated_bytes
     (root/"recording-preflight.json").write_text(json.dumps({
@@ -2066,8 +2009,6 @@ def run(
     (root/"scenario.json").write_text(json.dumps(definition,indent=2))
     trace = Trace(root)
     scene = Scene(definition,trace)
-    # Capture imports its preparation callable when the thread starts.
-    # Wrap the owner before initialization, rather than an engine alias.
     from pipeline.detection import prepare
     wrap(trace,scene,prepare,"prepare_detector_frame","input_prepare")
     from pipeline.cameras import yuyv
@@ -2093,9 +2034,6 @@ def run(
         nonlocal client_exit_codes
         if client_exit_codes is not None:
             return client_exit_codes
-        # Keep engine IPC alive until both appliance clients have completed
-        # their normal shutdown. The helper preserves the real systemd stop
-        # policy as a fallback instead of racing it against recorder draining.
         client_exit_codes = stop_appliance_clients(children, client_units)
         return client_exit_codes
 
@@ -2105,8 +2043,7 @@ def run(
             install_scene(self,scene,trace)
             (root/"initial-batch-costs.json").write_text(json.dumps({"pose_seconds":self.tracker.pose.batch_seconds,
                 "embedding_seconds":self.face_embedder.batch_seconds,"nominal_fps":self.scheduler.nominal_fps},indent=2))
-            # Start readers after production clears its previous IPC files.
-            # A reader started earlier could hold the old shared-memory file.
+            # Start readers after engine clears prior IPC so they cannot hold stale shared memory.
             for kind in ("recorder", "media", "remote"):
                 unit = f"smartcampus-benchmark-{kind}-{self.run_id[:12]}.service"
                 services.register_client(unit)
@@ -2126,13 +2063,10 @@ def run(
                     )
                 client_units.append(unit)
                 children.append(child)
-            # Poll only after the HTTP service has been launched. The monitor
-            # likewise waits for its unit before starting stream viewers.
             watcher = threading.Thread(target=client_queries,args=(self,scene,trace,port,stop,errors),daemon=True)
             watchers.append(watcher); watcher.start()
 
         def _shutdown(self):
-            # End benchmark consumers before production tears down their IPC.
             stop.set()
             for watcher in watchers:
                 if watcher is not threading.current_thread():
@@ -2144,12 +2078,8 @@ def run(
                     watcher.join(timeout=5)
 
     def capture(*args, **kwargs):
-        # Preserve production capture options such as the qualified native-YUYV
-        # outside-camera path. The benchmark replaces only the frame transform;
-        # it must not silently narrow the real CaptureWorker constructor.
         return CaptureWorker(*args, frame_transform=scene.frame, **kwargs)
 
-    # No real identity registry, cloud enrollment or classroom actuator is used.
     for key in ("CONVEX_URL","VITE_CONVEX_URL","MODEL_WORKER_TOKEN"):
         os.environ.pop(key,None)
     engine = BenchmarkEngine(config_path=config,registry_path=root/"registry.json",attendance_path=root/"attendance.sqlite",
@@ -2190,7 +2120,6 @@ def run(
         "scenario_sha256":hashlib.sha256(json.dumps(definition,sort_keys=True).encode()).hexdigest()}
     if not any(phase.get("lcd_viewers", 0) for phase in definition["phases"]):
         result["omitted"].insert(3, "on-demand physical screen streaming")
-    # Hash actual source bytes and selected artifacts once, before timing.
     repo = Path(__file__).resolve().parents[2]
     result["provenance"] = build_runtime_provenance(source_root=repo/"pipeline", repo_root=repo,
         artifacts=[ArtifactSpec(name,path) for name,path in (

@@ -42,8 +42,6 @@ def sample_quality(
         size = min(face_bbox[2] - face_bbox[0], face_bbox[3] - face_bbox[1])
     eye_span = value("inter_eye_distance_px")
     if metrics.get("source_face_landmarks") is not None:
-        # Historical metrics used reconstructed alignment landmarks. Retained
-        # observations, when present, own the native-detail gate instead.
         try:
             points = np.asarray(metrics["source_face_landmarks"], dtype=np.float64)
             eye_span = (float(np.linalg.norm(points[1] - points[0]))
@@ -178,8 +176,6 @@ def _vectors(rows: Sequence[Mapping[str, Any]]) -> np.ndarray | None:
 
 
 def _overlap(first: set[str], second: set[str], windows: Mapping[str, tuple[str, str, float, float]]) -> bool:
-    # Separate visits leave gaps. Compare their actual capture intervals,
-    # never a continuous first-to-last envelope across the whole group.
     for member in first:
         run, slot, start, end = windows[member]
         for other_member in second:
@@ -255,7 +251,6 @@ def build_candidate_profiles(
             continue
         matrix = _vectors([rows[position] for position in positions])
         if matrix is not None:
-            # Compute the bounded dot products once in native NumPy code.
             comparisons[namespace] = matrix @ matrix.T
             local_position.update({position: index for index, position in enumerate(positions)})
     components = [set(group) for group in topology["profiles"]]
@@ -312,21 +307,14 @@ def build_candidate_profiles(
                         "similarity": float(scores[index]),
                     } for index in ranked],
                 })
-        # Every source must independently favor the same root. A minimum over
-        # the whole query can hide one source's rival behind another's low score.
         best = matching_root(source_scores)
         if best is None:
             if decisions is None:
                 return None
-            # If each source clears some root's floor, disagreement or a
-            # close rival prevents a common winner. These are policy reasons,
-            # not proof that the sources depict the same or different people.
             reason = "similarity_floor" if np.any(source_scores.max(axis=1) < PROFILE_MATCH_THRESHOLD) else "competing_roots"
             return finish(reason)
         group = seeds[best]
         others = group.members - component
-        # Physical exclusions can veto a join, never hide a close competitor
-        # and promote a less certain alternative after an incorrect admission.
         if any(frozenset((first, second)) in cannot_link for first in component for second in others):
             return finish("explicit_separation")
         if _overlap(component, others, windows):
@@ -355,10 +343,6 @@ def build_candidate_profiles(
                 if float(matrix[np.ix_(indices, indices)].min()) >= PROFILE_MATCH_THRESHOLD:
                     eligible_seeds.setdefault(namespace, []).append(group)
 
-    # A later independent root can make an earlier provisional join ambiguous.
-    # Check every admission against the final original roots before publishing.
-    # Decide all removals before mutation; detached encounters do not seed more
-    # decisions or move to another identity during this pass.
     rejected = [(group, component, positions) for group in groups for component, positions in group.admissions
                 if matching_group(component, positions, group.namespace, original=group) is not group]
     for group, component, positions in rejected:

@@ -48,13 +48,11 @@ def test_checkpoint_roundtrip_and_scene_crossing_dispatch(tmp_path: Path) -> Non
 
 def test_censored_birth_and_end_of_clip_emit_no_fake_events() -> None:
     model = TrackPairCrossingModel(hidden_dim=16, embed_dim=16, pair_hidden_dim=32)
-    # Force high logit so any formed candidate pair would fire
     with torch.no_grad():
         model.pair_head[-1].bias.fill_(10.0)
     rt = TrackPairRuntime(model=model, entry_threshold=0.5, exit_threshold=0.5, run_id="censor")
     for step in range(20):
         ts = step * 100.0
-        # Seated person present on inside from frame 0 through final frame
         rt.observe_stream(
             slot_id="A",
             camera_role="inside",
@@ -84,14 +82,12 @@ def test_bipartite_one_to_one_handles_close_group_without_duplicates() -> None:
         model.pair_head[-1].weight.zero_()
         model.pair_head[-1].bias.fill_(5.0)
     rt = TrackPairRuntime(model=model, entry_threshold=0.5, exit_threshold=0.5, run_id="group")
-    # Frame 0 empty so subsequent births are not censored
     for role, slot in (("outside", "B"), ("inside", "A")):
         rt.observe_stream(
             slot_id=slot, camera_role=role, timestamp_ms=0.0, frame_index=0,
             frame_size=(1920, 1080), person_tracks=(), tracker_lifecycle={},
         )
     rt.advance(0.0)
-    # Three people enter 300 ms apart
     for step in range(1, 50):
         ts = step * 100.0
         out_tracks = []
@@ -278,7 +274,6 @@ def test_trailing_limb_fragment_suppressed_and_birth_cleaned() -> None:
     model = TrackPairCrossingModel(hidden_dim=16, embed_dim=16, pair_hidden_dim=32).eval()
     rt = TrackPairRuntime(model=model, entry_threshold=0.5, exit_threshold=0.5, run_id="frag")
     frame_size = (960, 540)
-    # Primary track 10 walks on inside camera and ends at t=400ms
     for ts in (0.0, 100.0, 200.0, 300.0, 400.0):
         rt.observe_stream(
             slot_id="A",
@@ -289,8 +284,6 @@ def test_trailing_limb_fragment_suppressed_and_birth_cleaned() -> None:
             person_tracks=(PersonTrack(track_id=10, bbox=(100.0, 100.0, 220.0, 420.0), confidence=0.9),),
             tracker_lifecycle={},
         )
-    # Track 10 disappears; at t=700ms (300ms gap) end_confirm fires (END_CONFIRM_MS=250ms)
-    # and short trailing-limb fragment track 11 appears inside track 10's last bbox
     for ts in (700.0, 800.0, 900.0):
         rt.observe_stream(
             slot_id="A",
@@ -301,7 +294,6 @@ def test_trailing_limb_fragment_suppressed_and_birth_cleaned() -> None:
             person_tracks=(PersonTrack(track_id=11, bbox=(120.0, 180.0, 200.0, 380.0), confidence=0.8),),
             tracker_lifecycle={},
         )
-    # Fragment 11 ends at t=900ms (duration 200ms <= 500ms); observe empty frame at t=1300ms
     rt.observe_stream(
         slot_id="A",
         camera_role="inside",
@@ -432,20 +424,17 @@ def test_dual_passage_overflow_gates_second_corroborated_pair() -> None:
         rt.scene_solo_wait_ms = 2_600.0
         return rt
 
-    # Single primary peak without overflow: only strongest corroborated TP emits.
     rt_single = _make_stub_runtime(overflow_prob=0.10)
     rt_single._harvest_and_settle(4_000.0, force_flush=True)
     assert len(rt_single._events) == 1
     assert rt_single._events[0]["timestamp_ms"] == 2_100.0
     assert rt_single._events[0]["probability"] == 0.84
 
-    # Overflow peak present: both corroborated TP crossings emit.
     rt_double = _make_stub_runtime(overflow_prob=0.70)
     rt_double._harvest_and_settle(4_000.0, force_flush=True)
     assert len(rt_double._events) == 2
     assert sorted(ev["timestamp_ms"] for ev in rt_double._events) == [1_900.0, 2_100.0]
 
-    # Symmetric DF-peak + SC-score joint agreement emits when both >= 0.45 and sum >= 1.25.
     rt_joint = _make_stub_runtime(overflow_prob=0.10)
     rt_joint._pending_tp = []
     rt_joint._sc_scores = deque([(2_000.0, 0.62, 0.10, 0.0, 0.0)], maxlen=300)
@@ -479,11 +468,9 @@ def test_far_zone_tiny_endpoint_guard() -> None:
             last_packed_obs_count=2,
         )
 
-    # Inside doorway is on the left; far-right tiny box is rejected, doorway & tall far-right pass.
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("inside", cx=0.65, h=0.14)) is True
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("inside", cx=0.20, h=0.14)) is False
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("inside", cx=0.65, h=0.45)) is False
-    # Outside doorway is on the right; far-left tiny box is rejected, doorway & tall far-left pass.
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("outside", cx=0.30, h=0.15)) is True
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("outside", cx=0.85, h=0.15)) is False
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("outside", cx=0.30, h=0.45)) is False

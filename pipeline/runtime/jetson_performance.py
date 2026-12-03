@@ -324,10 +324,6 @@ class JetsonPerformanceLease:
                     if completed is not None and completed.returncode == 0:
                         self._overcurrent_baseline = self._read_overcurrent_count()
                         self._boosted = False
-                        # For an initially boosted production profile this is
-                        # the first and only fallback step. Higher turbo/range
-                        # profiles reach this branch after first falling to the
-                        # boosted step.
                         self._oc3_fallback_active = True
                         self._oc3_balanced_fallback_active = True
                         logger.warning(
@@ -341,10 +337,6 @@ class JetsonPerformanceLease:
                         else (completed.stderr.strip() or completed.stdout.strip())
                     )
                     logger.error("Jetson balanced-profile OC3 fallback failed: %s", fallback_detail)
-                # Safety handling belongs to this lease only. A deploy/model-build
-                # lease can overlap the production engine briefly; clearing every
-                # helper owner here would invalidate the other live process's
-                # fallback/recovery state.
                 completed = self._run("restore")
                 if completed is not None and completed.returncode == 0:
                     self.acquired = False

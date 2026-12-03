@@ -125,9 +125,6 @@ class LatestFrameScheduler:
         """
         required = max(0.0, float(minimum_seconds))
         with self._condition:
-            # If even one fresh camera frame is already waiting, the peer can
-            # complete the pair at any moment. Do not start non-preemptible
-            # ancillary GPU work in that window.
             if self._ready():
                 return False
             if self._last_dispatch_at is None:
@@ -146,10 +143,6 @@ class LatestFrameScheduler:
             if state == "healthy":
                 self._ever_healthy.add(slot_id)
             elif state == "down":
-                # A leased packet can be waiting for a pair while the other
-                # camera is starting. Once this slot is explicitly down, that
-                # packet is no longer dispatchable; release it so the camera
-                # reader is not pinned forever behind an obsolete frame.
                 pending = self._latest.get(slot_id)
                 if (
                     pending is not None

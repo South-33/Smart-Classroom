@@ -66,7 +66,6 @@ def test_durability_sync_runs_off_the_recording_drain_thread(tmp_path, monkeypat
     with path.open("w") as handle:
         worker.request((handle.fileno(),), ())
         assert entered.wait(timeout=5)
-        # The request returned even though the actual fsync is still blocked.
         assert not worker._pending.done()
         release.set()
         worker.finish()
@@ -185,8 +184,6 @@ def test_queue_pressure_reads_peak_before_submit_counter_catches_up(tmp_path):
     work_queue = _PeakQueue(maxsize=8)
     work_queue.put_nowait("pair")
     recorder._queue = work_queue
-    # Simulate another thread observing the recorder immediately after enqueue
-    # but before submit() has updated its separate high-watermark counter.
     assert recorder._queue_high_watermark == 0
     assert recorder.queue_pressure == {
         "capacity": 8, "high_watermark": 1, "full_events": 0,
@@ -196,7 +193,6 @@ def test_queue_pressure_reads_peak_before_submit_counter_catches_up(tmp_path):
 def test_eight_pair_queue_keeps_independent_frame_snapshots(tmp_path):
     from pipeline.recording.ipc import RecordingFrame
 
-    # The real recording IPC reader uses bytes-backed, read-only arrays.
     snapshots = []
     for index in range(8):
         owned = bytes([index + 1]) * (24 * 32 * 3)
@@ -737,7 +733,6 @@ def test_recorder_recovers_when_sequence_resets(tmp_path, monkeypatch):
     session_dir = recorder.start()
     assert recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
     assert recorder.submit(_preview("A", 4, 2_000), _preview("B", 4, 2_300))
-    # Engine restart mid-recording causes sequence reset (e.g. 4 -> 2)
     assert recorder.submit(_preview("A", 2, 3_000), _preview("B", 2, 3_100))
     assert recorder.submit(_preview("A", 4, 4_000), _preview("B", 4, 4_100))
     recorder.stop()
@@ -789,8 +784,6 @@ def test_doorway_windows_use_source_time_for_proximity_and_frame_indices_for_vid
     for index in range(250):
         at = index * .3 if index <= 100 else 30 + (index - 100) * .5 if index <= 200 else 80 + (index - 200) * 3
         summary.observe(index, {}, at_seconds=at)
-    # Saved media is compressed relative to source time. Opposite cameras within
-    # Two source seconds share a window; the later unrelated activity does not.
     summary.observe(100, {"A": person}, at_seconds=30.0)
     summary.observe(104, {"B": person}, at_seconds=32.0)
     summary.observe(200, {"A": person}, at_seconds=80.0)

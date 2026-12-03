@@ -210,10 +210,6 @@ class CameraVideoEncoder:
                     self._last_sequence is not None
                     and item.sequence <= self._last_sequence
                 ):
-                    # The raw preview publisher was recreated (normally an
-                    # engine restart) and its sequence counter started over.
-                    # PreviewStreamReader already suppresses the identical old
-                    # publication, so a <= sequence here is a new generation.
                     self._last_sequence = None
                     self._last_published_ns = None
                 return item
@@ -344,10 +340,6 @@ class CameraVideoEncoder:
                 )
                 if process.stdin is None:
                     raise RuntimeError("H.264 encoder stdin is unavailable")
-                # Preserve one shared BGR preview for overlays and the LCD;
-                # only the H.264 owner needs planar 4:2:0. Supplying it here
-                # avoids FFmpeg's internal color conversion and halves
-                # raw bytes crossing the encoder pipe.
                 encoded_input = cv2.cvtColor(frame.frame, cv2.COLOR_BGR2YUV_I420)
                 process.stdin.write(memoryview(encoded_input).cast("B"))
                 if work_cpu_started is not None:

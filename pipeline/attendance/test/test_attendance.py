@@ -329,9 +329,6 @@ def test_attendance_rebases_current_run_after_wall_clock_correction(tmp_path, mo
     assert store.flush() == 1
     assert read_attendance_events(path=path)["events"][0]["occurred_at"] == 100_000.0
 
-    # Simulate NTP correcting the Jetson clock by 30 minutes while the engine
-    # keeps running. The next flush rebases already-saved rows from monotonic
-    # capture time, so old and new attendance stay on the same wall clock.
     wall[0] += 1_800.0
     assert store.flush() == 0
     assert read_attendance_events(path=path)["events"][0]["occurred_at"] == 101_800.0

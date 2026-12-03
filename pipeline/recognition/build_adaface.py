@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,20 +21,13 @@ from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, load_production_conf
 from pipeline.runtime.tensorrt_manifest import (
     TENSORRT_DEVICE_MANIFEST_SCHEMA,
     build_device_fingerprint,
+    file_sha256 as _sha256,
 )
 
 _SELECTED = load_production_config(PRODUCTION_CONFIG_PATH).app.model
 DEFAULT_MODEL = Path(_SELECTED.adaface_model_path)
 DEFAULT_ENGINE = Path(_SELECTED.adaface_engine_path)
 MAX_BATCH = 4
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _model(checkpoint: Path):

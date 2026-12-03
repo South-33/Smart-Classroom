@@ -384,8 +384,6 @@ def test_grouped_contact_sheets_keep_review_groups_intact(tmp_path) -> None:
         per_sheet=6,
     )
 
-    # A flat 6-per-page renderer would make two pages and split the second
-    # nomination. Group-aware pagination keeps all three nominations intact.
     assert count == 3
     assert (tmp_path / "overview" / "visits-03.jpg").is_file()
 

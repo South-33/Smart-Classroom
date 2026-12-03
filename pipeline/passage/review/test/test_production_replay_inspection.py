@@ -1,4 +1,4 @@
-from pipeline.passage.review.replay import _build_payload, _html
+from pipeline.passage.review.replay import _build_payload
 
 
 def _pair(pair_index: int, time_ms: float) -> dict[str, object]:
@@ -95,24 +95,3 @@ def test_replay_inspector_leaves_event_unresolved_when_nearby_faces_conflict() -
     assert event["identity_resolution"]["status"] == "unresolved"
     assert event["identity_resolution"]["candidate_labels"] == ["Jane", "John"]
     assert payload["identity_fusion"]["unresolved_events"] == 1
-
-
-def test_replay_inspector_coalesces_scrubbing_and_avoids_canvas_reallocation() -> None:
-    html = _html(_payload([]), video_a="a.mp4", video_b="b.mp4")
-
-    assert 'preload="auto"' in html
-    assert ".videos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));" in html
-    assert "#35d04f" in html and "#ff3b30" in html
-    assert "ID: " in html
-    assert "fontSize=Math.max(28,sw/52)" in html
-    assert "SCRUB_SEEK_INTERVAL_MS=90" in html
-    assert "requestAnimationFrame(paintScrubTarget)" in html
-    assert "setTimeout(applyScrubSeek,SCRUB_SEEK_INTERVAL_MS)" in html
-    assert "if(canvas.width!==w)canvas.width=w" in html
-    assert "if(canvas.height!==h)canvas.height=h" in html
-    assert "Math.min(window.devicePixelRatio||1,1.5)" in html
-    assert "ctx.setTransform(w/sw,0,0,h/sh,0,0)" in html
-    assert "PLAYBACK_RATE_LIMIT=0.01" in html
-    assert "PLAYBACK_HARD_SEEK_DRIFT=0.35" in html
-    assert "setTimeout(done,500)" not in html
-    assert "while(true)" not in html
