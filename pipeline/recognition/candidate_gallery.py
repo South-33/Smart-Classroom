@@ -542,6 +542,8 @@ class CandidateFaceStore:
         self._deleted_encounters: set[str] = set()
         self._protected_encounters: set[str] = set()
         self._lifecycle_protected_encounters: set[str] = set()
+        self._lifecycle_reclaimable_provisionals: set[str] = set()
+        self._non_evictable_encounters: set[str] = set()
         self._lifecycle_last_refresh_at = 0.0
         self._lifecycle_source_signature: tuple[
             tuple[int, int] | None,
@@ -734,6 +736,17 @@ class CandidateFaceStore:
                     if encounter_id is not None
                 }
                 protected.update(self._lifecycle_protected_encounters)
+                non_evictable = set(protected) - (
+                    self._lifecycle_reclaimable_provisionals - {
+                        encounter_id
+                        for action in actions
+                        for encounter_id in (
+                            action.encounter_id,
+                            action.other_encounter_id,
+                        )
+                        if encounter_id is not None
+                    }
+                )
                 persisted = len(rows)
             signature = self._database_signature()
             if before == signature or attempt == 1:
@@ -762,6 +775,7 @@ class CandidateFaceStore:
             self._last_by_encounter = last_by_encounter
             self._deleted_encounters = deleted
             self._protected_encounters = protected
+            self._non_evictable_encounters = non_evictable
             self._persisted = persisted
             self._storage_signature = signature
 
@@ -834,7 +848,18 @@ class CandidateFaceStore:
         _atomic_private_json_write(self.lifecycle_state_path, payload)
         with self._lock:
             self._lifecycle_protected_encounters = set(protected)
+            self._lifecycle_reclaimable_provisionals = {
+                str(state["encounter_ids"][0])
+                for state in lifecycle.get("half_profile_states") or []
+                if str(state.get("state")) == "provisional"
+                and len(state.get("encounter_ids") or []) == 1
+            }
+            review_only = self._protected_encounters - self._lifecycle_protected_encounters
             self._protected_encounters.update(protected)
+            self._non_evictable_encounters = (
+                set(self._protected_encounters)
+                - (self._lifecycle_reclaimable_provisionals - review_only)
+            )
             self._lifecycle_source_signature = revision
             self._lifecycle_last_refresh_at = now
             self._lifecycle_status = {
@@ -871,7 +896,7 @@ class CandidateFaceStore:
                 return None
             if (
                 self._persisted + len(self._pending) >= self.max_captures
-                and len(self._protected_encounters) == len(self._encounter_counts)
+                and len(self._non_evictable_encounters) >= len(self._encounter_counts)
             ):
                 return None
         return self.min_interval_ms / 1000.0
@@ -1119,8 +1144,8 @@ class CandidateFaceStore:
             if (
                 self._persisted + len(self._pending) >= self.max_captures
                 and replacement is None
-                and len(self._protected_encounters)
-                == len(self._encounter_counts)
+                and len(self._non_evictable_encounters)
+                >= len(self._encounter_counts)
             ):
                 self._skipped_capacity += 1
                 return CaptureDecision("capacity", quality)
@@ -1309,6 +1334,9 @@ class CandidateFaceStore:
                     if encounter_id is not None
                 }
                 excess = int(database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]) - self.max_captures
+                review_protected = set(protected)
+                derived_lifecycle: dict[str, Any] | None = None
+                rows: list[sqlite3.Row] = []
                 if excess > 0:
                     # Removing only a group's root would let its admitted
                     # members become new references on the next rebuild.
@@ -1317,26 +1345,27 @@ class CandidateFaceStore:
                     target = excess + max(1, self.max_captures // 10)
                     topology = replay_review_topology(_existing_encounter_ids(database), actions)
                     rows = _capture_rows(database)
+                    lifecycle_protected: set[str] | None = None
                     # Persisted anonymous identities own their source roots.
                     # At the retention boundary derive the current lifecycle
                     # from the just-inserted transaction so a fresh provisional
                     # root cannot be evicted before the normal sidecar refresh.
                     if self.registry_path.is_file():
                         try:
-                            _lifecycle, lifecycle_protected = _derive_lifecycle_state(
+                            derived_lifecycle, lifecycle_protected = _derive_lifecycle_state(
                                 rows,
                                 self.registry_path,
                             )
                         except Exception:
-                            lifecycle_protected = set()
+                            derived_lifecycle = None
+                            lifecycle_protected = None
+                    if lifecycle_protected is not None:
                         protected.update(lifecycle_protected)
-                    # Automatic half identities are not published yet, but
-                    # bounded retention must not destroy evidence that could
-                    # define their creation/reference/lock state. The helper
-                    # deliberately protects a superset without reviewer truth
-                    # or full-identity routing; review evidence remains an
-                    # independent protection source above.
-                    protected.update(retention_evidence_encounters(rows))
+                    else:
+                        # Without the enrollment registry we cannot derive exact
+                        # full+half routing, so fall back to the conservative
+                        # registry-free superset to protect possible roots/locks.
+                        protected.update(retention_evidence_encounters(rows))
                     profiles = build_candidate_profiles(rows, topology)
                     removed = 0
                     for profile in sorted(profiles, key=lambda item: (item["last_seen_at"], item["profile_id"])):
@@ -1352,6 +1381,37 @@ class CandidateFaceStore:
                 remaining_excess = int(
                     database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]
                 ) - self.max_captures
+                if remaining_excess > 0 and derived_lifecycle is not None:
+                    # If unprotected eviction could not restore the cap, retire
+                    # the oldest unreviewed single-encounter provisional profiles
+                    # before dropping incoming captures. Locked, mature,
+                    # multi-encounter and human-reviewed evidence stay protected.
+                    batch_encounters = {item.encounter_id for item in batch}
+                    last_seen_by_encounter: dict[str, float] = {}
+                    for row in rows:
+                        eid = str(row["encounter_id"])
+                        seen = float(row["created_at"])
+                        if seen > last_seen_by_encounter.get(eid, float("-inf")):
+                            last_seen_by_encounter[eid] = seen
+                    stale_provisionals = [
+                        (
+                            last_seen_by_encounter.get(str(state["encounter_ids"][0]), 0.0),
+                            str(state["encounter_ids"][0]),
+                        )
+                        for state in derived_lifecycle.get("half_profile_states") or []
+                        if str(state.get("state")) == "provisional"
+                        and len(state.get("encounter_ids") or []) == 1
+                        and str(state["encounter_ids"][0]) not in review_protected
+                        and str(state["encounter_ids"][0]) not in batch_encounters
+                    ]
+                    for _seen, encounter_id in sorted(stale_provisionals):
+                        if remaining_excess <= 0:
+                            break
+                        deleted = database.execute(
+                            "DELETE FROM captures WHERE encounter_id=?",
+                            (encounter_id,),
+                        ).rowcount
+                        remaining_excess -= max(0, int(deleted))
                 if remaining_excess > 0:
                     # Existing reviewed/profile evidence remains preferred.
                     # If every old row is protected, drop newest rows from this
@@ -1382,6 +1442,7 @@ class CandidateFaceStore:
                 "pending": len(self._pending),
                 "persisted": self._persisted,
                 "encounters": len(self._encounter_counts),
+                "protected_encounters": len(self._protected_encounters),
                 "captured": self._captured,
                 "skipped_pad": self._skipped_pad,
                 "skipped_quality": self._skipped_quality,
@@ -1813,12 +1874,36 @@ def apply_candidate_review_action(
         )
         if confirmed_encounter_ids is not None:
             if (
-                normalized != "link"
+                normalized not in {"link", "delete"}
                 or not isinstance(confirmed_encounter_ids, list)
                 or any(not isinstance(value, str) or not value.strip() for value in confirmed_encounter_ids)
             ):
-                raise ValueError("confirmed encounters require a same-person review")
+                raise ValueError("confirmed encounters require a same-person link or delete action")
             members = set(confirmed_encounter_ids)
+            if normalized == "delete":
+                if not members or first not in members or not members.issubset(encounter_ids):
+                    raise ValueError("confirmed profile encounters are no longer available")
+                ordered = sorted(members)
+                placeholders = ",".join("?" for _ in ordered)
+                database.execute(
+                    f"DELETE FROM captures WHERE encounter_id IN ({placeholders})",
+                    ordered,
+                )
+                deleted_at = time.time()
+                database.executemany(
+                    "INSERT OR REPLACE INTO deleted_encounters "
+                    "(encounter_id,deleted_at) VALUES (?,?)",
+                    [(member, deleted_at) for member in ordered],
+                )
+                _delete_review_state(database, ordered)
+                _prune_deleted_encounters(database)
+                database.commit()
+                return {
+                    "ok": True,
+                    "action": normalized,
+                    "encounter_id": first,
+                    "confirmed_encounter_ids": ordered,
+                }
             if first == second or first not in members or second not in members or not members.issubset(encounter_ids):
                 raise ValueError("confirmed profile encounters are no longer available")
             additions = []

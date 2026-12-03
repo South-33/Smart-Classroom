@@ -1831,3 +1831,157 @@ def test_same_person_review_rejects_a_conflicting_member_without_partial_links(t
     report = candidate_review_payload(path)
     assert report["review_store"]["review_actions"] == 1
     assert report["review_store"]["linked_profiles"] == 0
+
+
+def test_retention_uses_exact_lifecycle_protection_when_registry_is_available(tmp_path) -> None:
+    registry_path = tmp_path / "enrollment_registry.json"
+    _write_registry(registry_path, [[1.0, 0.0, 0.0]])
+    path = tmp_path / "candidate_faces.sqlite3"
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.0,
+        max_captures=6,
+        max_captures_per_encounter=3,
+        registry_path=registry_path,
+    )
+    # Track 1 matches full-enrolled Alice with 3 strong crops. The registry-free
+    # superset would protect it as a possible mature root, but exact full+half
+    # routing recognizes it as match_full so retention can reclaim it.
+    for index in (1, 2, 3):
+        assert _record(
+            store,
+            track_id=1,
+            frame_index=index,
+            timestamp_ms=index * 1000,
+            vector=[1.0, 0.0, 0.0],
+            face_value=50 + index,
+        )
+    # Track 2 is a genuine novel provisional half profile (2 strong crops).
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=2,
+            frame_index=10 + index,
+            timestamp_ms=10000 + index * 1000,
+            vector=[0.0, 1.0, 0.0],
+            face_value=70 + index,
+        )
+    store.flush(force_lifecycle=True)
+    assert store.status()["protected_encounters"] == 1
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("UPDATE captures SET created_at=timestamp_ms/1000")
+        db.commit()
+
+    # Track 3 pushes over max_captures=6; Alice's redundant match_full encounter
+    # should be evicted while Track 2's provisional root and Track 3 survive.
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=3,
+            frame_index=20 + index,
+            timestamp_ms=20000 + index * 1000,
+            vector=[0.0, 0.0, 1.0],
+            face_value=90 + index,
+        )
+    store.flush(force_lifecycle=True)
+    report = candidate_review_payload(path, registry_path=registry_path)
+    remaining_tracks = {row["track_id"] for row in report["encounters"]}
+    assert remaining_tracks == {2, 3}
+    assert report["review_store"]["captures"] == 4
+    assert report["lifecycle"]["half_profiles"] == 2
+    store.close()
+
+
+def test_retention_retires_oldest_unreviewed_provisional_before_dropping_new_captures(tmp_path) -> None:
+    registry_path = tmp_path / "enrollment_registry.json"
+    _write_registry(registry_path, [])
+    path = tmp_path / "candidate_faces.sqlite3"
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.0,
+        max_captures=6,
+        max_captures_per_encounter=2,
+        registry_path=registry_path,
+    )
+    # Three distinct 2-crop provisional half profiles fill the entire cap (6/6).
+    basis = np.eye(4, dtype=np.float32)
+    for track in (1, 2, 3):
+        for index in (1, 2):
+            assert _record(
+                store,
+                track_id=track,
+                frame_index=track * 10 + index,
+                timestamp_ms=track * 10000 + index * 1000,
+                vector=basis[track - 1].tolist(),
+                face_value=50 + track * 10 + index,
+            )
+    store.flush(force_lifecycle=True)
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("UPDATE captures SET created_at=timestamp_ms/1000")
+        db.commit()
+
+    # Mark track 1 with a review action so it stays protected; track 2 becomes
+    # the oldest unreviewed single-encounter provisional profile.
+    enc_by_track = {
+        row["track_id"]: row["encounter_id"]
+        for row in candidate_review_payload(path, registry_path=registry_path)["encounters"]
+    }
+    apply_candidate_review_action(path, "cannot_link", enc_by_track[1], enc_by_track[3])
+
+    # Track 4 arrives at full cap; track 2 should be retired to make room while
+    # reviewed track 1, newer track 3, and incoming track 4 survive.
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=4,
+            frame_index=40 + index,
+            timestamp_ms=40000 + index * 1000,
+            vector=basis[3].tolist(),
+            face_value=110 + index,
+        )
+    store.flush(force_lifecycle=True)
+    report = candidate_review_payload(path, registry_path=registry_path)
+    remaining_tracks = {row["track_id"] for row in report["encounters"]}
+    assert remaining_tracks == {1, 3, 4}
+    assert report["review_store"]["captures"] == 6
+    store.close()
+
+
+def test_delete_action_removes_all_confirmed_profile_encounters_atomically(tmp_path) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track in (1, 2, 3):
+        assert _record(
+            store,
+            track_id=track,
+            frame_index=track * 10,
+            timestamp_ms=track * 10000,
+            vector=[1, 0] if track <= 2 else [0, 1],
+            face_value=50 + track * 10,
+        )
+    store.flush()
+    enc_by_track = {
+        row["track_id"]: row["encounter_id"]
+        for row in candidate_review_payload(path)["encounters"]
+    }
+    with pytest.raises(ValueError, match="no longer available"):
+        apply_candidate_review_action(
+            path,
+            "delete",
+            enc_by_track[1],
+            confirmed_encounter_ids=[enc_by_track[1], "missing-encounter"],
+        )
+    assert len(candidate_review_payload(path)["encounters"]) == 3
+
+    result = apply_candidate_review_action(
+        path,
+        "delete",
+        enc_by_track[1],
+        confirmed_encounter_ids=[enc_by_track[1], enc_by_track[2]],
+    )
+    assert result["confirmed_encounter_ids"] == sorted([enc_by_track[1], enc_by_track[2]])
+    after = candidate_review_payload(path)
+    assert {row["encounter_id"] for row in after["encounters"]} == {enc_by_track[3]}
+    assert after["review_store"]["deleted_encounters"] == 2
