@@ -119,6 +119,18 @@ The session file stores only the hosted-guest latch, never identity or track
 history, so a remote-bridge restart does not revoke guests while the room is
 still occupied.
 
+## Local BLE IR transport
+
+`classroom/tuya/ble.py` is the narrow local transport for IR 5. It has been
+hardware-verified on the Jetson for authenticated DP201 string writes and status reads over BLE.
+It also owns bounded IR learn mode (DP201 `study` / DP202 capture / `study_exit`) so physical
+calibration does not need a second Tuya protocol implementation.
+The room controller does not use it for AC commands yet: enable that path only
+after a real Smart Life `send_ir` payload for this Panasonic profile has been
+captured and verified. Runtime BLE credentials stay in the private Jetson env as
+`TUYA_IR_BLE_ADDRESS`, `TUYA_IR_BLE_UUID`, and `TUYA_IR_BLE_LOCAL_KEY`; never
+commit their values.
+
 ## Tuya protocol details
 
 Use the dedicated AC endpoint; the generic device-command endpoint exposes
