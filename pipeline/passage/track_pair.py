@@ -24,6 +24,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 import torch
 from torch import nn
+import torch.nn.functional as F
 
 from pipeline.passage.event_history import EVENT_HISTORY_LIMIT
 from pipeline.runtime.types import PersonTrack
@@ -506,7 +507,170 @@ class _Endpoint:
     consumed: bool = False
     last_packed_obs_count: int = 0
     last_refresh_ms: float = -1e9
-    cached_embeds: list[torch.Tensor] | None = None
+    cached_embeds: torch.Tensor | list[torch.Tensor] | None = None
+
+
+def _batched_layer_norm(
+    x: torch.Tensor,
+    weight: torch.Tensor,
+    bias: torch.Tensor,
+    eps: float = 1e-5,
+) -> torch.Tensor:
+    mean = x.mean(dim=-1, keepdim=True)
+    var = (x - mean).square().mean(dim=-1, keepdim=True)
+    return (x - mean) * torch.rsqrt(var + eps) * weight + bias
+
+
+class _BatchedTrackletEncoderKernel(nn.Module):
+    """Fused batched-ensemble + bidirectional GRU encoder for TrackPairRuntime.
+
+    Stacks all M ensemble members and both GRU directions (2*M streams) into
+    contiguous bmm operations so CPU/Jetson inference avoids 480 tiny sequential
+    BLAS calls per uncached endpoint batch while remaining numerically equivalent.
+    """
+
+    def __init__(self, members: Sequence[TrackPairCrossingModel]) -> None:
+        super().__init__()
+        self.num_members = len(members)
+        self.in_w = nn.Parameter(
+            torch.stack([m.encoder.input_proj[0].weight.detach().T for m in members], dim=0).contiguous(),
+            requires_grad=False,
+        )
+        self.in_b = nn.Parameter(
+            torch.stack([m.encoder.input_proj[0].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(),
+            requires_grad=False,
+        )
+        self.in_ln_w = nn.Parameter(
+            torch.stack([m.encoder.input_proj[1].weight.detach() for m in members], dim=0).unsqueeze(1).contiguous(),
+            requires_grad=False,
+        )
+        self.in_ln_b = nn.Parameter(
+            torch.stack([m.encoder.input_proj[1].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(),
+            requires_grad=False,
+        )
+        for layer_idx in (0, 1):
+            wih_f = [getattr(m.encoder.gru, f"weight_ih_l{layer_idx}").detach().T for m in members]
+            wih_r = [getattr(m.encoder.gru, f"weight_ih_l{layer_idx}_reverse").detach().T for m in members]
+            whh_f = [getattr(m.encoder.gru, f"weight_hh_l{layer_idx}").detach().T for m in members]
+            whh_r = [getattr(m.encoder.gru, f"weight_hh_l{layer_idx}_reverse").detach().T for m in members]
+            bih_f = [getattr(m.encoder.gru, f"bias_ih_l{layer_idx}").detach() for m in members]
+            bih_r = [getattr(m.encoder.gru, f"bias_ih_l{layer_idx}_reverse").detach() for m in members]
+            bhh_f = [getattr(m.encoder.gru, f"bias_hh_l{layer_idx}").detach() for m in members]
+            bhh_r = [getattr(m.encoder.gru, f"bias_hh_l{layer_idx}_reverse").detach() for m in members]
+            setattr(self, f"wih_{layer_idx}", nn.Parameter(torch.stack(wih_f + wih_r, dim=0).contiguous(), requires_grad=False))
+            setattr(self, f"whh_{layer_idx}", nn.Parameter(torch.stack(whh_f + whh_r, dim=0).contiguous(), requires_grad=False))
+            setattr(self, f"bih_{layer_idx}", nn.Parameter(torch.stack(bih_f + bih_r, dim=0).unsqueeze(1).contiguous(), requires_grad=False))
+            setattr(self, f"bhh_{layer_idx}", nn.Parameter(torch.stack(bhh_f + bhh_r, dim=0).unsqueeze(1).contiguous(), requires_grad=False))
+        self.attn_w = nn.Parameter(
+            torch.stack([m.encoder.attn.weight.detach().T for m in members], dim=0).contiguous(),
+            requires_grad=False,
+        )
+        self.attn_b = nn.Parameter(
+            torch.stack([m.encoder.attn.bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(),
+            requires_grad=False,
+        )
+        self.out_w = nn.Parameter(
+            torch.stack([m.encoder.out_proj[0].weight.detach().T for m in members], dim=0).contiguous(),
+            requires_grad=False,
+        )
+        self.out_b = nn.Parameter(
+            torch.stack([m.encoder.out_proj[0].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(),
+            requires_grad=False,
+        )
+        self.out_ln_w = nn.Parameter(
+            torch.stack([m.encoder.out_proj[1].weight.detach() for m in members], dim=0).unsqueeze(1).contiguous(),
+            requires_grad=False,
+        )
+        self.out_ln_b = nn.Parameter(
+            torch.stack([m.encoder.out_proj[1].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(),
+            requires_grad=False,
+        )
+
+    def _run_bidir(
+        self,
+        x: torch.Tensor,
+        wih: torch.Tensor,
+        whh: torch.Tensor,
+        bih: torch.Tensor,
+        bhh: torch.Tensor,
+    ) -> torch.Tensor:
+        m_cnt, bsz, seq_len, dim = x.shape
+        h_dim = whh.shape[1]
+        x_both = torch.cat((x, torch.flip(x, dims=(2,))), dim=0)
+        gi = (torch.bmm(x_both.reshape(2 * m_cnt, bsz * seq_len, dim), wih) + bih).reshape(
+            2 * m_cnt, bsz, seq_len, 3 * h_dim
+        )
+        gi = gi.permute(2, 0, 1, 3).contiguous()
+        h = torch.zeros((2 * m_cnt, bsz, h_dim), dtype=x.dtype, device=x.device)
+        outs: list[torch.Tensor] = []
+        for t in range(seq_len):
+            gh = torch.bmm(h, whh) + bhh
+            gi_t = gi[t]
+            i_r, i_z, i_n = gi_t.chunk(3, dim=-1)
+            h_r, h_z, h_n = gh.chunk(3, dim=-1)
+            r = torch.sigmoid(i_r + h_r)
+            z = torch.sigmoid(i_z + h_z)
+            n = torch.tanh(i_n + r * h_n)
+            h = (1.0 - z) * n + z * h
+            outs.append(h)
+        out = torch.stack(outs, dim=2)
+        return torch.cat((out[:m_cnt], torch.flip(out[m_cnt:], dims=(2,))), dim=-1)
+
+    def forward(
+        self,
+        steps: torch.Tensor,
+        mask: torch.Tensor,
+        summary: torch.Tensor,
+    ) -> torch.Tensor:
+        bsz, seq_len, _ = steps.shape
+        x = steps.reshape(1, bsz * seq_len, -1).expand(self.num_members, -1, -1)
+        x = F.silu(_batched_layer_norm(torch.bmm(x, self.in_w) + self.in_b, self.in_ln_w, self.in_ln_b))
+        x = x.reshape(self.num_members, bsz, seq_len, -1) * mask.unsqueeze(0).unsqueeze(-1).to(x.dtype)
+        x1 = self._run_bidir(x, self.wih_0, self.whh_0, self.bih_0, self.bhh_0)
+        seq_out = self._run_bidir(x1, self.wih_1, self.whh_1, self.bih_1, self.bhh_1)
+        scores = (torch.bmm(seq_out.reshape(self.num_members, bsz * seq_len, -1), self.attn_w) + self.attn_b).reshape(
+            self.num_members, bsz, seq_len
+        )
+        scores = scores.masked_fill(~mask.unsqueeze(0), -1e4)
+        weights = torch.softmax(scores, dim=-1)
+        weights = torch.where(mask.any(dim=-1, keepdim=True).unsqueeze(0), weights, torch.zeros_like(weights))
+        pooled = (weights.unsqueeze(-1) * seq_out).sum(dim=2)
+        cat = torch.cat((pooled, summary.unsqueeze(0).expand(self.num_members, -1, -1)), dim=-1)
+        return F.silu(_batched_layer_norm(torch.bmm(cat, self.out_w) + self.out_b, self.out_ln_w, self.out_ln_b))
+
+
+class _BatchedPairScoreKernel(nn.Module):
+    """Fused batched-ensemble pair MLP head returning ensemble-averaged pair probabilities."""
+
+    def __init__(self, members: Sequence[TrackPairCrossingModel]) -> None:
+        super().__init__()
+        self.num_members = len(members)
+        self.w0 = nn.Parameter(torch.stack([m.pair_head[0].weight.detach().T for m in members], dim=0).contiguous(), requires_grad=False)
+        self.b0 = nn.Parameter(torch.stack([m.pair_head[0].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(), requires_grad=False)
+        self.ln0_w = nn.Parameter(torch.stack([m.pair_head[1].weight.detach() for m in members], dim=0).unsqueeze(1).contiguous(), requires_grad=False)
+        self.ln0_b = nn.Parameter(torch.stack([m.pair_head[1].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(), requires_grad=False)
+        self.w1 = nn.Parameter(torch.stack([m.pair_head[4].weight.detach().T for m in members], dim=0).contiguous(), requires_grad=False)
+        self.b1 = nn.Parameter(torch.stack([m.pair_head[4].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(), requires_grad=False)
+        self.ln1_w = nn.Parameter(torch.stack([m.pair_head[5].weight.detach() for m in members], dim=0).unsqueeze(1).contiguous(), requires_grad=False)
+        self.ln1_b = nn.Parameter(torch.stack([m.pair_head[5].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(), requires_grad=False)
+        self.w2 = nn.Parameter(torch.stack([m.pair_head[7].weight.detach().T for m in members], dim=0).contiguous(), requires_grad=False)
+        self.b2 = nn.Parameter(torch.stack([m.pair_head[7].bias.detach() for m in members], dim=0).unsqueeze(1).contiguous(), requires_grad=False)
+
+    def forward(
+        self,
+        src_emb: torch.Tensor,
+        dst_emb: torch.Tensor,
+        pair_extra: torch.Tensor,
+    ) -> torch.Tensor:
+        extra = pair_extra.unsqueeze(0).expand(self.num_members, -1, -1)
+        feat = torch.cat((src_emb, dst_emb, src_emb * dst_emb, src_emb - dst_emb, extra), dim=-1)
+        h = F.silu(_batched_layer_norm(torch.bmm(feat, self.w0) + self.b0, self.ln0_w, self.ln0_b))
+        h = F.silu(_batched_layer_norm(torch.bmm(h, self.w1) + self.b1, self.ln1_w, self.ln1_b))
+        logits = (torch.bmm(h, self.w2) + self.b2).squeeze(-1)  # [M, P]
+        return torch.sigmoid(logits.mean(dim=0))
+
+
+_TP_JIT_CACHE: dict[tuple[Any, str], tuple[Any, Any]] = {}
 
 
 class TrackPairRuntime:
@@ -524,6 +688,7 @@ class TrackPairRuntime:
         run_id: str = "track-pair",
         candidate_id: str | None = None,
         device: torch.device | str = "cpu",
+        cache_key: str | None = None,
     ) -> None:
         self.device = torch.device(device)
         if checkpoint_path is not None:
@@ -564,6 +729,47 @@ class TrackPairRuntime:
             if isinstance(self.model, TrackPairEnsembleModel)
             else [self.model]
         )
+        self._enc_kernel: Any = None
+        self._score_kernel: Any = None
+        first_m = self._members[0]
+        if not first_m.rich_encoder and not first_m.factorized:
+            resolved_key = cache_key if cache_key is not None else (
+                self.model_sha256 if self.model_sha256 != "in-memory" else None
+            )
+            jit_key = (resolved_key if resolved_key is not None else id(first_m), str(self.device))
+            cached_pair = _TP_JIT_CACHE.get(jit_key)
+            if cached_pair is not None:
+                self._enc_kernel, self._score_kernel = cached_pair
+            else:
+                with torch.inference_mode():
+                    s_ex = torch.zeros((1, MAX_TRACKLET_STEPS, STEP_DIM), dtype=torch.float32, device=self.device)
+                    m_ex = torch.ones((1, MAX_TRACKLET_STEPS), dtype=torch.bool, device=self.device)
+                    sum_ex = torch.zeros((1, SUMMARY_DIM), dtype=torch.float32, device=self.device)
+                    enc_k = torch.jit.optimize_for_inference(
+                        torch.jit.freeze(
+                            torch.jit.trace(
+                                _BatchedTrackletEncoderKernel(self._members).to(self.device).eval(),
+                                (s_ex, m_ex, sum_ex),
+                                check_trace=False,
+                            )
+                        )
+                    )
+                    enc_k(s_ex, m_ex, sum_ex)
+                    emb_ex = torch.zeros((len(self._members), 1, first_m.embed_dim), dtype=torch.float32, device=self.device)
+                    pe_ex = torch.zeros((1, PAIR_EXTRA_DIM), dtype=torch.float32, device=self.device)
+                    sc_k = torch.jit.optimize_for_inference(
+                        torch.jit.freeze(
+                            torch.jit.trace(
+                                _BatchedPairScoreKernel(self._members).to(self.device).eval(),
+                                (emb_ex, emb_ex, pe_ex),
+                                check_trace=False,
+                            )
+                        )
+                    )
+                    sc_k(emb_ex, emb_ex, pe_ex)
+                self._enc_kernel, self._score_kernel = enc_k, sc_k
+                if resolved_key is not None:
+                    _TP_JIT_CACHE[jit_key] = (enc_k, sc_k)
         self.thresholds = (
             (self.entry_threshold, self.exit_threshold),
             (self.entry_threshold, self.exit_threshold),
@@ -851,9 +1057,14 @@ class TrackPairRuntime:
             u_steps = torch.from_numpy(np.stack([ep.steps for ep in uncached])).to(self.device)
             u_mask = torch.from_numpy(np.stack([ep.mask for ep in uncached])).to(self.device)
             u_sum = torch.from_numpy(np.stack([ep.summary for ep in uncached])).to(self.device)
-            member_embeds = [m.encode(u_steps, u_mask, u_sum) for m in self._members]
-            for idx, ep in enumerate(uncached):
-                ep.cached_embeds = [me[idx] for me in member_embeds]
+            if self._enc_kernel is not None:
+                batched_embeds = self._enc_kernel(u_steps, u_mask, u_sum)  # [M, U, E]
+                for idx, ep in enumerate(uncached):
+                    ep.cached_embeds = batched_embeds[:, idx, :]
+            else:
+                member_embeds = [m.encode(u_steps, u_mask, u_sum) for m in self._members]
+                for idx, ep in enumerate(uncached):
+                    ep.cached_embeds = [me[idx] for me in member_embeds]
 
         pair_extra = torch.from_numpy(
             np.stack(
@@ -868,15 +1079,20 @@ class TrackPairRuntime:
                 ]
             )
         ).to(self.device)
-        logits_sum: torch.Tensor | None = None
-        for mi, m in enumerate(self._members):
-            src_emb = torch.stack([p[0].cached_embeds[mi] for p in to_score])  # type: ignore[index]
-            dst_emb = torch.stack([p[1].cached_embeds[mi] for p in to_score])  # type: ignore[index]
-            p_logits, _, _ = m.score_embeddings(src_emb, dst_emb, pair_extra)
-            logits_sum = p_logits if logits_sum is None else (logits_sum + p_logits)
-        assert logits_sum is not None
-        pair_logits = logits_sum * (1.0 / float(len(self._members)))
-        probs = torch.sigmoid(pair_logits).detach().cpu().tolist()
+        if self._score_kernel is not None:
+            src_emb = torch.stack([p[0].cached_embeds for p in to_score], dim=1)  # type: ignore[arg-type]
+            dst_emb = torch.stack([p[1].cached_embeds for p in to_score], dim=1)  # type: ignore[arg-type]
+            probs = self._score_kernel(src_emb, dst_emb, pair_extra).detach().cpu().tolist()
+        else:
+            logits_sum: torch.Tensor | None = None
+            for mi, m in enumerate(self._members):
+                src_emb = torch.stack([p[0].cached_embeds[mi] for p in to_score])  # type: ignore[index]
+                dst_emb = torch.stack([p[1].cached_embeds[mi] for p in to_score])  # type: ignore[index]
+                p_logits, _, _ = m.score_embeddings(src_emb, dst_emb, pair_extra)
+                logits_sum = p_logits if logits_sum is None else (logits_sum + p_logits)
+            assert logits_sum is not None
+            pair_logits = logits_sum * (1.0 / float(len(self._members)))
+            probs = torch.sigmoid(pair_logits).detach().cpu().tolist()
         self.inference_seconds += time.perf_counter() - started
         self.inference_count += 1
 

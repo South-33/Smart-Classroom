@@ -407,6 +407,7 @@ class _BatchedDoorwayFlowStepper:
                         )
                     )
                 )
+                self._tcn_kernel(h_ex, t_ex, t_ex, t_ex, t_ex)
             if cache_key is not None:
                 _DF_JIT_CACHE[jit_key] = self._tcn_kernel
         self._idle_ticks = 0

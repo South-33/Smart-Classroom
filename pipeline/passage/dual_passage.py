@@ -69,6 +69,7 @@ def _build_track_pair_from_payload(
     exit_threshold: float,
     run_id: str,
     device: torch.device | str = "cpu",
+    cache_key: str | None = None,
 ) -> TrackPairRuntime:
     arch = dict(payload["architecture"])
     ens_size = int(arch.get("ensemble_size", 1))
@@ -108,6 +109,7 @@ def _build_track_pair_from_payload(
         exit_threshold=exit_threshold,
         run_id=f"{run_id}:tp",
         device=device,
+        cache_key=cache_key,
     )
     if "pair_min_gap_ms" in arch:
         rt.pair_min_gap_ms = float(arch["pair_min_gap_ms"])
@@ -226,6 +228,7 @@ class DualPassageRuntime:
             exit_threshold=min(self.weak_pair_th, self.pair_corroborated_th["exit"]),
             run_id=self.run_id,
             device=device,
+            cache_key=self.model_sha256,
         )
         self.scene = _build_scene_runtime_from_payload(
             payload["scene_payload"],

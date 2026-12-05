@@ -474,3 +474,49 @@ def test_far_zone_tiny_endpoint_guard() -> None:
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("outside", cx=0.30, h=0.15)) is True
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("outside", cx=0.85, h=0.15)) is False
     assert TrackPairRuntime._is_far_zone_tiny_endpoint(_make_ep("outside", cx=0.30, h=0.45)) is False
+
+
+def test_batched_track_pair_kernels_parity() -> None:
+    """Batched-ensemble JIT TrackPair encoder and pair scorer match eager members."""
+    from pipeline.passage.track_pair import (
+        MAX_TRACKLET_STEPS,
+        PAIR_EXTRA_DIM,
+        STEP_DIM,
+        SUMMARY_DIM,
+        TrackPairCrossingModel,
+        TrackPairEnsembleModel,
+        _BatchedPairScoreKernel,
+        _BatchedTrackletEncoderKernel,
+    )
+
+    torch.manual_seed(42)
+    members = [
+        TrackPairCrossingModel(hidden_dim=32, embed_dim=32, pair_hidden_dim=64, dropout=0.0).eval()
+        for _ in range(3)
+    ]
+    ens = TrackPairEnsembleModel(members).eval()
+    enc_k = _BatchedTrackletEncoderKernel(members).eval()
+    sc_k = _BatchedPairScoreKernel(members).eval()
+
+    with torch.inference_mode():
+        for bsz in (1, 3, 5):
+            steps = torch.randn(bsz, MAX_TRACKLET_STEPS, STEP_DIM)
+            mask = torch.zeros(bsz, MAX_TRACKLET_STEPS, dtype=torch.bool)
+            for i in range(bsz):
+                mask[i, : max(2, (i * 5 + 3) % MAX_TRACKLET_STEPS)] = True
+            summary = torch.randn(bsz, SUMMARY_DIM)
+            ref_emb = torch.stack([m.encode(steps, mask, summary) for m in members], dim=0)
+            got_emb = enc_k(steps, mask, summary)
+            assert (ref_emb - got_emb).abs().max().item() < 1e-5
+
+            pe = torch.randn(bsz, PAIR_EXTRA_DIM)
+            ref_logits = torch.stack(
+                [m.score_embeddings(ref_emb[mi], ref_emb[mi].flip(0), pe)[0] for mi, m in enumerate(members)],
+                dim=0,
+            ).mean(dim=0)
+            ref_probs = torch.sigmoid(ref_logits)
+            got_probs = sc_k(got_emb, got_emb.flip(1), pe)
+            assert (ref_probs - got_probs).abs().max().item() < 1e-5
+            # Ensure TrackPairEnsembleModel forward also agrees
+            ens_logits, _, _ = ens(steps, mask, summary, steps.flip(0), mask.flip(0), summary.flip(0), pe)
+            assert (torch.sigmoid(ens_logits) - got_probs).abs().max().item() < 1e-5
