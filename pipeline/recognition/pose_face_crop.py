@@ -249,23 +249,90 @@ def ambiguous_pose_face_tracks(tracks: list[PersonTrack]) -> set[int]:
     from predicting the same head. This is source association, not face ID.
     Include locked tracks too: a new track must not borrow their face.
     """
-    candidates = []
-    for track in tracks:
-        ordered = _ordered_pose_eye_nose(track.pose_keypoints)
-        if ordered is None:
-            continue
-        points, confidence = ordered
-        span = float(np.linalg.norm(points[1] - points[0]))
-        if confidence.min() >= 0.45 and span >= MIN_POSE_EYE_SPAN_PX:
-            candidates.append((track.track_id, points, span))
-    if len(candidates) < 2:
+    if len(tracks) < 2:
         return set()
-    points = np.stack([item[1] for item in candidates])
-    spans = np.asarray([item[2] for item in candidates])
-    distance = np.linalg.norm(points[:, None] - points[None, :], axis=-1).max(axis=-1)
-    conflicts = distance <= np.minimum(spans[:, None], spans[None, :]) * 0.25
-    np.fill_diagonal(conflicts, False)
-    return {item[0] for item, conflict in zip(candidates, conflicts.any(axis=1), strict=True) if conflict}
+    min_span_sq = MIN_POSE_EYE_SPAN_PX * MIN_POSE_EYE_SPAN_PX
+    isfinite = math.isfinite
+    hypot = math.hypot
+    candidates: list[tuple[int, float, float, float, float, float, float, float]] = []
+    for track in tracks:
+        keypoints = track.pose_keypoints
+        if keypoints is None:
+            continue
+        if isinstance(keypoints, (tuple, list)) and len(keypoints) > POSE_RIGHT_EYE:
+            p0 = keypoints[POSE_LEFT_EYE]
+            p1 = keypoints[POSE_RIGHT_EYE]
+            p2 = keypoints[POSE_NOSE]
+            try:
+                l0, l1, l2 = len(p0), len(p1), len(p2)
+                if l0 < 2 or l1 < 2 or l2 < 2:
+                    continue
+                c0 = float(p0[2]) if l0 >= 3 else 1.0
+                c1 = float(p1[2]) if l1 >= 3 else 1.0
+                c2 = float(p2[2]) if l2 >= 3 else 1.0
+                if (
+                    c0 < 0.45
+                    or c1 < 0.45
+                    or c2 < 0.45
+                    or not (isfinite(c0) and isfinite(c1) and isfinite(c2))
+                ):
+                    continue
+                x0, y0 = float(p0[0]), float(p0[1])
+                x1, y1 = float(p1[0]), float(p1[1])
+                nx, ny = float(p2[0]), float(p2[1])
+            except (TypeError, ValueError):
+                continue
+            if not (
+                isfinite(x0) and isfinite(y0)
+                and isfinite(x1) and isfinite(y1)
+                and isfinite(nx) and isfinite(ny)
+            ):
+                continue
+            if x0 > x1:
+                x0, y0, x1, y1 = x1, y1, x0, y0
+        else:
+            ordered = _ordered_pose_eye_nose(keypoints)
+            if ordered is None:
+                continue
+            points, confidence = ordered
+            if float(confidence.min()) < 0.45:
+                continue
+            x0, y0 = float(points[0, 0]), float(points[0, 1])
+            x1, y1 = float(points[1, 0]), float(points[1, 1])
+            nx, ny = float(points[2, 0]), float(points[2, 1])
+        dx = x1 - x0
+        dy = y1 - y0
+        if dx * dx + dy * dy < min_span_sq:
+            continue
+        candidates.append((track.track_id, x0, y0, x1, y1, nx, ny, hypot(dx, dy) * 0.25))
+    n = len(candidates)
+    if n < 2:
+        return set()
+    conflicts: set[int] = set()
+    for i in range(n - 1):
+        tid_i, x0_i, y0_i, x1_i, y1_i, nx_i, ny_i, th_i = candidates[i]
+        for j in range(i + 1, n):
+            tid_j, x0_j, y0_j, x1_j, y1_j, nx_j, ny_j, th_j = candidates[j]
+            th = th_i if th_i < th_j else th_j
+            dnx = nx_i - nx_j
+            if dnx > th or dnx < -th:
+                continue
+            dny = ny_i - ny_j
+            if dny > th or dny < -th:
+                continue
+            th_sq = th * th
+            if dnx * dnx + dny * dny > th_sq:
+                continue
+            dx0 = x0_i - x0_j
+            dy0 = y0_i - y0_j
+            if dx0 * dx0 + dy0 * dy0 > th_sq:
+                continue
+            dx1 = x1_i - x1_j
+            dy1 = y1_i - y1_j
+            if dx1 * dx1 + dy1 * dy1 <= th_sq:
+                conflicts.add(tid_i)
+                conflicts.add(tid_j)
+    return conflicts
 
 
 def _solve_ordered_three_point_landmarks(
