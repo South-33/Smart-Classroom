@@ -23,6 +23,10 @@ from pipeline.passage.training.worlds import (
 
 CAMERA_GEOMETRY_PROFILE = "installed_orientation_v3"
 SURFACE_INTERIOR_SUBDIVISIONS = 2
+_INTERIOR_FRACTIONS = (
+    np.arange(1, SURFACE_INTERIOR_SUBDIVISIONS + 1, dtype=np.float64)
+    / (SURFACE_INTERIOR_SUBDIVISIONS + 1)
+)[None, :, None]
 OUTSIDE_EFFECTIVE_YAW_DEG = -5.0
 OUTSIDE_EFFECTIVE_PITCH_DEG = 5.0
 INSIDE_EFFECTIVE_YAW_DEG = 30.0
@@ -217,16 +221,28 @@ def project_visible_body(
     only from samples actually visible in-frame.
     """
 
-    raw = tuple(tuple(float(value) for value in point[:3]) for point in points)
-    if not raw:
-        return None
-    source = np.asarray(raw, dtype=np.float64)
+    if isinstance(points, np.ndarray):
+        if points.size == 0:
+            return None
+        source = np.asarray(points[:, :3], dtype=np.float64)
+    elif isinstance(points, (list, tuple)):
+        if not points:
+            return None
+        source = np.asarray(points, dtype=np.float64)[:, :3]
+    else:
+        raw = tuple(tuple(float(value) for value in point[:3]) for point in points)
+        if not raw:
+            return None
+        source = np.asarray(raw, dtype=np.float64)
     # Preserve the scalar centroid and multiply/add order so generation caches
     # keep exactly the same boxes, tracking, features and physical supervision.
-    centroid = np.asarray([sum(p[axis] for p in raw) / len(raw) for axis in range(3)])
-    fractions = np.arange(1, SURFACE_INTERIOR_SUBDIVISIONS + 1, dtype=np.float64)
-    fractions /= SURFACE_INTERIOR_SUBDIVISIONS + 1
-    interior = source[:, None, :] + (centroid - source)[:, None, :] * fractions[None, :, None]
+    n_points = len(source)
+    cols = source.T.tolist()
+    centroid = np.asarray(
+        (sum(cols[0]) / n_points, sum(cols[1]) / n_points, sum(cols[2]) / n_points),
+        dtype=np.float64,
+    )
+    interior = source[:, None, :] + (centroid - source)[:, None, :] * _INTERIOR_FRACTIONS
     dense = np.concatenate((source, interior.reshape(-1, 3)), axis=0)
 
     visible = np.ones(len(dense), dtype=bool)
