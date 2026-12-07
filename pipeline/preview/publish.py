@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 import threading
 import time
@@ -118,13 +119,15 @@ def resize_preview(
     return dst, scale
 
 
-def _rect_overlap_area(
-    first: tuple[int, int, int, int],
-    second: tuple[int, int, int, int],
-) -> int:
-    width = max(0, min(first[2], second[2]) - max(first[0], second[0]))
-    height = max(0, min(first[3], second[3]) - max(first[1], second[1]))
-    return width * height
+@lru_cache(maxsize=256)
+def _measure_text_size(text: str, font_scale: float, thickness: int) -> tuple[int, int]:
+    (text_w, text_h), _baseline = cv2.getTextSize(
+        text,
+        cv2.FONT_HERSHEY_SIMPLEX,
+        font_scale,
+        thickness,
+    )
+    return int(text_w), int(text_h)
 
 
 def _place_preview_badge(
@@ -141,35 +144,57 @@ def _place_preview_badge(
     badge_width = min(max(1, int(width)), max(1, int(frame_width)))
     badge_height = min(max(1, int(height)), max(1, int(frame_height)))
     max_x = max(0, frame_width - badge_width)
+    max_y = max(0, frame_height - badge_height)
     base_x = min(max(0, int(anchor_x)), max_x)
     base_bottom = min(max(badge_height, int(anchor_y)), frame_height)
     base_top = base_bottom - badge_height
     if base_top < 0:
-        base_top = min(max(0, int(anchor_y) + 2), max(0, frame_height - badge_height))
-        base_bottom = base_top + badge_height
+        base_top = min(max(0, int(anchor_y) + 2), max_y)
+    if not occupied:
+        return (base_x, base_top, base_x + badge_width, base_top + badge_height)
 
     shift_x = min(24, max(8, badge_width // 4))
     lift_y = min(8, max(3, badge_height // 3))
-    offsets = (
+    best_rect = (base_x, base_top, base_x + badge_width, base_top + badge_height)
+    best_overlap = 1 << 60
+    best_movement = 1 << 60
+    for dx, dy in (
         (0, 0),
         (-shift_x, 0),
         (shift_x, 0),
         (0, -lift_y),
         (-shift_x, -lift_y),
         (shift_x, -lift_y),
-    )
-    candidates: list[tuple[int, int, int, int]] = []
-    for dx, dy in offsets:
-        x1 = min(max(0, base_x + dx), max_x)
-        y1 = min(max(0, base_top + dy), max(0, frame_height - badge_height))
-        candidates.append((x1, y1, x1 + badge_width, y1 + badge_height))
-
-    def score(candidate: tuple[int, int, int, int]) -> tuple[int, int]:
-        overlap = sum(_rect_overlap_area(candidate, other) for other in occupied)
-        movement = abs(candidate[0] - base_x) + 2 * abs(candidate[1] - base_top)
-        return overlap, movement
-
-    return min(candidates, key=score)
+    ):
+        x1 = base_x + dx
+        if x1 < 0:
+            x1 = 0
+        elif x1 > max_x:
+            x1 = max_x
+        y1 = base_top + dy
+        if y1 < 0:
+            y1 = 0
+        elif y1 > max_y:
+            y1 = max_y
+        x2 = x1 + badge_width
+        y2 = y1 + badge_height
+        movement = abs(x1 - base_x) + 2 * abs(y1 - base_top)
+        overlap = 0
+        for ox1, oy1, ox2, oy2 in occupied:
+            if x1 < ox2 and ox1 < x2 and y1 < oy2 and oy1 < y2:
+                w = (x2 if x2 < ox2 else ox2) - (x1 if x1 > ox1 else ox1)
+                h = (y2 if y2 < oy2 else oy2) - (y1 if y1 > oy1 else oy1)
+                overlap += w * h
+                if overlap > best_overlap or (overlap == best_overlap and movement >= best_movement):
+                    break
+        else:
+            if overlap < best_overlap or (overlap == best_overlap and movement < best_movement):
+                best_overlap = overlap
+                best_movement = movement
+                best_rect = (x1, y1, x2, y2)
+                if overlap == 0 and movement == 0:
+                    return best_rect
+    return best_rect
 
 def _preview_color(snapshot: RecognitionSnapshot) -> tuple[int, int, int]:
     """Return the shared person-box color for one live snapshot."""
@@ -287,14 +312,9 @@ def annotate_preview(
             continue
         font_scale = 0.62
         text_thickness = 2
-        (text_w, text_h), _baseline = cv2.getTextSize(
-            label_text,
-            cv2.FONT_HERSHEY_SIMPLEX,
-            font_scale,
-            text_thickness,
-        )
+        text_w, text_h = _measure_text_size(label_text, font_scale, text_thickness)
         if details:
-            text_w = max(text_w, *(cv2.getTextSize(line, cv2.FONT_HERSHEY_SIMPLEX, .42, 1)[0][0] for line in details))
+            text_w = max(text_w, *(_measure_text_size(line, .42, 1)[0] for line in details))
         prepared_badges.append(
             (label_text, (x1, y1, x2, y2), color, text_w, text_h, 6, details)
         )
