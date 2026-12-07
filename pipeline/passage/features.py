@@ -21,26 +21,31 @@ def scene_people_features(tracks: Sequence[PersonTrack], frame_size: tuple[int, 
     the final float32 cast. Partial/missing poses keep explicit zero landmarks.
     """
     count = len(tracks)
-    output = np.zeros((count, PERSON_DIM), dtype=np.float64)
     if not count:
-        return output.astype(np.float32)
+        return np.zeros((0, PERSON_DIM), dtype=np.float32)
+    output = np.zeros((count, PERSON_DIM), dtype=np.float64)
     boxes = np.asarray([track.bbox for track in tracks], dtype=np.float64)
     x1, y1, x2, y2 = boxes.T
-    width, height = max(1.0, float(frame_size[0])), max(1.0, float(frame_size[1]))
+    width = float(frame_size[0]) if frame_size[0] > 1.0 else 1.0
+    height = float(frame_size[1]) if frame_size[1] > 1.0 else 1.0
     bw, bh = np.maximum(1.0, x2 - x1), np.maximum(1.0, y2 - y1)
     nw, nh = bw / width, bh / height
-    output[:, :7] = np.column_stack((
-        (x1 + x2) * .5 / width,
-        (y1 + y2) * .5 / height,
-        nw, nh,
-        nw * nh, (bw / bh) / 2,
-        [t.confidence for t in tracks],
-    ))
-    pose = np.zeros((count, 17, 3), dtype=np.float64)
+    output[:, 0] = (x1 + x2) * (0.5 / width)
+    output[:, 1] = (y1 + y2) * (0.5 / height)
+    output[:, 2] = nw
+    output[:, 3] = nh
+    output[:, 4] = nw * nh
+    output[:, 5] = (bw / bh) * 0.5
+    output[:, 6] = [t.confidence for t in tracks]
+    has_any_pose = False
+    pose = None
     for row, track in enumerate(tracks):
         points = track.pose_keypoints
         if points is None:
             continue
+        if pose is None:
+            pose = np.zeros((count, 17, 3), dtype=np.float64)
+            has_any_pose = True
         try:
             candidate = np.asarray(points[:17], dtype=np.float64)
             if candidate.ndim == 2 and candidate.shape[1] >= 3:
@@ -51,12 +56,11 @@ def scene_people_features(tracks: Sequence[PersonTrack], frame_size: tuple[int, 
         for joint, point in enumerate(points[:17]):
             if point is not None and len(point) >= 3:
                 pose[row, joint] = point[:3]
-    confidence = pose[:, :, 2].copy()
-    pose[:, :, 0] = (pose[:, :, 0] - x1[:, None]) / bw[:, None]
-    pose[:, :, 1] = (pose[:, :, 1] - y1[:, None]) / bh[:, None]
-    pose[:, :, 2] = confidence
-    pose[confidence <= 0] = 0
-    output[:, 7:58] = pose.reshape(count, 51)
+    if has_any_pose and pose is not None:
+        pose[:, :, 0] = (pose[:, :, 0] - x1[:, None]) / bw[:, None]
+        pose[:, :, 1] = (pose[:, :, 1] - y1[:, None]) / bh[:, None]
+        pose[pose[:, :, 2] <= 0] = 0
+        output[:, 7:58] = pose.reshape(count, 51)
     for row, track in enumerate(tracks):
         stage = str(track.association_stage or "")
         cost, margin, reciprocal = track.association_cost, track.association_margin, track.association_reciprocal

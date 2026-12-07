@@ -867,16 +867,18 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
         alphas: list[float] = []
         valids: list[float] = []
         t0 = ts_list[0]
+        t_last = ts_list[-1]
+        last_slot = (start_slot + n - 1) % cap
         for block in self.temporal:
+            step_ms = block.dilation * self.base_period_ms
             for mult in (2.0, 1.0):
-                target = now_ms - mult * block.dilation * self.base_period_ms
+                target = now_ms - mult * step_ms
                 if target < t0 - 1e-6:
                     lo_slots.append(0)
                     hi_slots.append(0)
                     alphas.append(0.0)
                     valids.append(0.0)
-                elif target >= ts_list[-1]:
-                    last_slot = (start_slot + n - 1) % cap
+                elif target >= t_last:
                     lo_slots.append(last_slot)
                     hi_slots.append(last_slot)
                     alphas.append(1.0)
@@ -891,17 +893,25 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
                     if hi == lo or t_hi <= t_lo + 1e-6:
                         a = 1.0
                     else:
-                        a = max(0.0, min(1.0, (target - t_lo) / (t_hi - t_lo)))
+                        a = (target - t_lo) / (t_hi - t_lo)
+                        if a < 0.0:
+                            a = 0.0
+                        elif a > 1.0:
+                            a = 1.0
                     lo_slots.append((start_slot + lo) % cap)
                     hi_slots.append((start_slot + hi) % cap)
                     alphas.append(a)
                     valids.append(1.0)
         device = ring.device
+        cache_key = (depth, device)
+        layer_idx = getattr(self, "_tap_layer_idx_cache", None)
+        if layer_idx is None or layer_idx.shape[0] != depth or layer_idx.device != device:
+            layer_idx = torch.arange(depth, dtype=torch.long, device=device).unsqueeze(1)
+            self._tap_layer_idx_cache = layer_idx
         lo_t = torch.tensor(lo_slots, dtype=torch.long, device=device).view(depth, 2)
         hi_t = torch.tensor(hi_slots, dtype=torch.long, device=device).view(depth, 2)
         a_t = torch.tensor(alphas, dtype=ring.dtype, device=device).view(1, depth, 2, 1)
         v_t = torch.tensor(valids, dtype=ring.dtype, device=device).view(1, depth, 2, 1)
-        layer_idx = torch.arange(depth, dtype=torch.long, device=device).unsqueeze(1)
         x_lo = ring[:, layer_idx, lo_t, :]
         x_hi = ring[:, layer_idx, hi_t, :]
         return ((1.0 - a_t) * x_lo + a_t * x_hi) * v_t
@@ -1754,67 +1764,55 @@ class SceneCrossingFeatureStream:
         previous = history[-1] if history else None
         cx, cy, width, height = self._box_state(track, frame_size)
         now_ms = float(timestamp_ms)
-        dt_ms = 0.0 if previous is None else max(0.0, now_ms - previous.timestamp_ms)
+        dt_ms = 0.0 if previous is None else (now_ms - previous.timestamp_ms if now_ms > previous.timestamp_ms else 0.0)
         usable = previous is not None and 1e-6 < dt_ms <= MOTION_MAX_GAP_MS
-        safe_width, safe_height = max(width, 1e-6), max(height, 1e-6)
-
-        def rates(reference: _TrackMotionState, elapsed_ms: float) -> tuple[float, ...]:
-            dt_s = elapsed_ms / 1_000.0
-            return (
-                max(-2.0, min(2.0, (cx - reference.cx) / dt_s / 0.5)),
-                max(-2.0, min(2.0, (cy - reference.cy) / dt_s / 0.5)),
-                max(-2.0, min(2.0,
-                    math.log(safe_width / max(reference.width, 1e-6)) / dt_s / 2.0,
-                )),
-                max(-2.0, min(2.0,
-                    math.log(safe_height / max(reference.height, 1e-6)) / dt_s / 2.0,
-                )),
-            )
-
-        if usable and previous is not None:
-            dx, dy, dlog_width, dlog_height = rates(previous, dt_ms)
-            confidence_delta = max(
-                -1.0,
-                min(1.0, float(track.confidence) - previous.confidence),
-            )
-        else:
-            dx = dy = dlog_width = dlog_height = confidence_delta = 0.0
-        features = [
-            float(usable),
-            min(2.0, dt_ms / 250.0) if previous is not None else 0.0,
-            dx,
-            dy,
-            dlog_width,
-            dlog_height,
-            confidence_delta,
-        ]
+        safe_width = width if width > 1e-6 else 1e-6
+        safe_height = height if height > 1e-6 else 1e-6
+        features = [0.0] * MOTION_DIM
+        if previous is not None:
+            dt_norm = dt_ms * 0.004
+            features[1] = 2.0 if dt_norm > 2.0 else dt_norm
+            if usable:
+                features[0] = 1.0
+                inv_dt_s = 1_000.0 / dt_ms
+                v = (cx - previous.cx) * inv_dt_s * 2.0
+                features[2] = -2.0 if v < -2.0 else (2.0 if v > 2.0 else v)
+                v = (cy - previous.cy) * inv_dt_s * 2.0
+                features[3] = -2.0 if v < -2.0 else (2.0 if v > 2.0 else v)
+                rw = previous.width if previous.width > 1e-6 else 1e-6
+                v = math.log(safe_width / rw) * inv_dt_s * 0.5
+                features[4] = -2.0 if v < -2.0 else (2.0 if v > 2.0 else v)
+                rh = previous.height if previous.height > 1e-6 else 1e-6
+                v = math.log(safe_height / rh) * inv_dt_s * 0.5
+                features[5] = -2.0 if v < -2.0 else (2.0 if v > 2.0 else v)
+                cd = float(track.confidence) - previous.confidence
+                features[6] = -1.0 if cd < -1.0 else (1.0 if cd > 1.0 else cd)
         if history:
+            base_idx = 7
             for horizon_ms in MOTION_HORIZONS_MS:
                 cutoff_ms = now_ms - horizon_ms + 1e-9
                 reference_index = (
                     bisect_right(history, cutoff_ms, key=_MOTION_TIMESTAMP) - 1
                 )
-                reference = history[reference_index] if reference_index >= 0 else None
-                horizon_dt_ms = (
-                    0.0 if reference is None else max(0.0, now_ms - reference.timestamp_ms)
-                )
-                horizon_usable = (
-                    reference is not None
-                    and horizon_ms - 1e-9 <= horizon_dt_ms <= MOTION_MAX_GAP_MS
-                )
-                if horizon_usable and reference is not None:
-                    horizon_rates = rates(reference, horizon_dt_ms)
-                    features.extend(
-                        [
-                            1.0,
-                            min(2.0, horizon_dt_ms / horizon_ms),
-                            *horizon_rates,
-                        ]
-                    )
-                else:
-                    features.extend([0.0] * 6)
-        else:
-            features.extend([0.0] * (6 * len(MOTION_HORIZONS_MS)))
+                if reference_index >= 0:
+                    reference = history[reference_index]
+                    horizon_dt_ms = now_ms - reference.timestamp_ms
+                    if horizon_ms - 1e-9 <= horizon_dt_ms <= MOTION_MAX_GAP_MS:
+                        features[base_idx] = 1.0
+                        hr = horizon_dt_ms / horizon_ms
+                        features[base_idx + 1] = 2.0 if hr > 2.0 else hr
+                        inv_dt_s = 1_000.0 / horizon_dt_ms
+                        v = (cx - reference.cx) * inv_dt_s * 2.0
+                        features[base_idx + 2] = -2.0 if v < -2.0 else (2.0 if v > 2.0 else v)
+                        v = (cy - reference.cy) * inv_dt_s * 2.0
+                        features[base_idx + 3] = -2.0 if v < -2.0 else (2.0 if v > 2.0 else v)
+                        rw = reference.width if reference.width > 1e-6 else 1e-6
+                        v = math.log(safe_width / rw) * inv_dt_s * 0.5
+                        features[base_idx + 4] = -2.0 if v < -2.0 else (2.0 if v > 2.0 else v)
+                        rh = reference.height if reference.height > 1e-6 else 1e-6
+                        v = math.log(safe_height / rh) * inv_dt_s * 0.5
+                        features[base_idx + 5] = -2.0 if v < -2.0 else (2.0 if v > 2.0 else v)
+                base_idx += 6
         state = _TrackMotionState(
             timestamp_ms=now_ms,
             cx=cx,
@@ -2024,16 +2022,24 @@ class SceneCrossingFeatureStream:
         frame_size: tuple[int, int],
         tracker_lifecycle: Mapping[str, Any] | None,
     ) -> tuple[torch.Tensor, torch.Tensor, int]:
-        lifecycle = tracker_lifecycle if isinstance(tracker_lifecycle, Mapping) else {}
+        if type(tracker_lifecycle) is dict:
+            lifecycle = tracker_lifecycle
+        elif isinstance(tracker_lifecycle, Mapping):
+            lifecycle = tracker_lifecycle
+        else:
+            lifecycle = {}
         active_ids: set[int] = set()
         lost_ids: set[int] = set()
-        for name, target in (
-            ("active_track_ids", active_ids),
-            ("lost_track_ids", lost_ids),
-        ):
-            values = lifecycle.get(name)
-            if isinstance(values, Sequence) and not isinstance(values, (str, bytes)):
-                target.update(int(value) for value in values)
+        if lifecycle:
+            for name, target in (
+                ("active_track_ids", active_ids),
+                ("lost_track_ids", lost_ids),
+            ):
+                values = lifecycle.get(name)
+                if type(values) in (list, tuple) or (
+                    isinstance(values, Sequence) and not isinstance(values, (str, bytes))
+                ):
+                    target.update(int(value) for value in values)
         known_ids = active_ids | lost_ids
         slot = str(slot_id)
         if self.retain_retired_tracklets:
@@ -2043,56 +2049,60 @@ class SceneCrossingFeatureStream:
             for track_id in lost_ids:
                 self._track_seen_lost.add((slot, int(track_id)))
 
-        if len(person_tracks) > MAX_PEOPLE:
-            # Inside doorway is cx->0, outside is cx->1; prioritize the 8 closest when crowded.
-            is_inside = str(slot_id) == "A"
-            ranked = sorted(
-                person_tracks,
-                key=lambda track: (
-                    (track.bbox[0] + track.bbox[2]) * (0.5 if is_inside else -0.5),
-                    -float(track.confidence),
-                ),
-            )[:MAX_PEOPLE]
-        else:
-            ranked = sorted(
-                person_tracks,
-                key=lambda track: (
-                    -float(track.confidence),
-                    -float(
-                        max(0, track.bbox[2] - track.bbox[0])
-                        * max(0, track.bbox[3] - track.bbox[1])
-                    ),
-                ),
-            )
         people = np.zeros((MAX_PEOPLE, PERSON_DIM), dtype=np.float32)
         people_mask = np.zeros(MAX_PEOPLE, dtype=np.bool_)
-        token_by_track: dict[int, np.ndarray] = {}
-        motion_rows: list[list[float]] = []
-        for track in person_tracks:
-            motion, state = self._motion_features(
-                slot_id=slot_id,
-                timestamp_ms=timestamp_ms,
-                track=track,
-                frame_size=frame_size,
-            )
-            key = (str(slot_id), int(track.track_id))
-            history = self._track_motion.get(key)
-            if history is None:
-                history = deque(maxlen=MOTION_HISTORY_MAX_STATES)
-                self._track_motion[key] = history
-            history.append(state)
-            motion_rows.append(motion)
-        base = scene_people_features(person_tracks, frame_size)
-        motion = np.asarray(motion_rows, dtype=np.float32).reshape(len(person_tracks), MOTION_DIM)
-        tokens = np.concatenate((base, motion), axis=1)
-        for track, token in zip(person_tracks, tokens, strict=True):
-            token_by_track[int(track.track_id)] = token
-            self._track_last_token[(str(slot_id), int(track.track_id))] = token
-        active_people = len(ranked)
-        if active_people:
-            people[:active_people] = np.stack([
-                token_by_track[int(track.track_id)] for track in ranked
-            ])
+        if not person_tracks:
+            ranked: list[PersonTrack] = []
+            active_people = 0
+        else:
+            if len(person_tracks) > MAX_PEOPLE:
+                # Inside doorway is cx->0, outside is cx->1; prioritize the 8 closest when crowded.
+                is_inside = slot == "A"
+                ranked = sorted(
+                    person_tracks,
+                    key=lambda track: (
+                        (track.bbox[0] + track.bbox[2]) * (0.5 if is_inside else -0.5),
+                        -float(track.confidence),
+                    ),
+                )[:MAX_PEOPLE]
+            else:
+                ranked = sorted(
+                    person_tracks,
+                    key=lambda track: (
+                        -float(track.confidence),
+                        -float(
+                            max(0, track.bbox[2] - track.bbox[0])
+                            * max(0, track.bbox[3] - track.bbox[1])
+                        ),
+                    ),
+                )
+            token_by_track: dict[int, np.ndarray] = {}
+            motion_rows: list[list[float]] = []
+            for track in person_tracks:
+                motion, state = self._motion_features(
+                    slot_id=slot,
+                    timestamp_ms=timestamp_ms,
+                    track=track,
+                    frame_size=frame_size,
+                )
+                key = (slot, int(track.track_id))
+                history = self._track_motion.get(key)
+                if history is None:
+                    history = deque(maxlen=MOTION_HISTORY_MAX_STATES)
+                    self._track_motion[key] = history
+                history.append(state)
+                motion_rows.append(motion)
+            tokens = np.empty((len(person_tracks), PERSON_DIM), dtype=np.float32)
+            tokens[:, :BASE_PERSON_DIM] = scene_people_features(person_tracks, frame_size)
+            tokens[:, BASE_PERSON_DIM:] = motion_rows
+            for idx, track in enumerate(person_tracks):
+                tid = int(track.track_id)
+                tok = tokens[idx]
+                token_by_track[tid] = tok
+                self._track_last_token[(slot, tid)] = tok
+            active_people = len(ranked)
+            for idx, track in enumerate(ranked):
+                people[idx] = token_by_track[int(track.track_id)]
             people_mask[:active_people] = True
 
         if not self.retain_retired_tracklets:
