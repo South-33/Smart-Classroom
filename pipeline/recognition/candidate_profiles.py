@@ -7,6 +7,7 @@ suggestion never changes enrollment, attendance, or the explicit review graph.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
@@ -95,20 +96,32 @@ def sample_quality(
     }
 
 
+def _eye_nose_metrics(landmarks: np.ndarray | None) -> tuple[str, float] | None:
+    if landmarks is None:
+        return None
+    points = landmarks if isinstance(landmarks, np.ndarray) else np.asarray(landmarks, dtype=np.float32)
+    if points.ndim != 2 or points.shape[0] < 3 or points.shape[1] != 2:
+        return None
+    x0, y0 = float(points[0, 0]), float(points[0, 1])
+    x1, y1 = float(points[1, 0]), float(points[1, 1])
+    x2, y2 = float(points[2, 0]), float(points[2, 1])
+    isfinite = math.isfinite
+    if not (isfinite(x0) and isfinite(y0) and isfinite(x1) and isfinite(y1) and isfinite(x2) and isfinite(y2)):
+        return None
+    dx = x1 - x0
+    dy = y1 - y0
+    span_sq = dx * dx + dy * dy
+    if span_sq <= 0.0:
+        return None
+    offset = ((x2 - 0.5 * (x0 + x1)) * dx + (y2 - 0.5 * (y0 + y1)) * dy) / span_sq
+    view = "left" if offset < -0.15 else "right" if offset > 0.15 else "center"
+    return view, span_sq
+
+
 def capture_view(landmarks: np.ndarray | None) -> str:
     """Describe observed nose/eye asymmetry, without claiming a 3D head angle."""
-    if landmarks is None:
-        return "unknown"
-    points = np.asarray(landmarks, dtype=np.float32)
-    if points.ndim != 2 or points.shape[0] < 3 or points.shape[1] != 2 or not np.isfinite(points[:3]).all():
-        return "unknown"
-    eye_delta = points[1] - points[0]
-    span = float(np.linalg.norm(eye_delta))
-    if span <= 0:
-        return "unknown"
-    midpoint = (points[0] + points[1]) * 0.5
-    offset = float(np.dot(points[2] - midpoint, eye_delta) / (span * span))
-    return "left" if offset < -0.15 else "right" if offset > 0.15 else "center"
+    metrics = _eye_nose_metrics(landmarks)
+    return "unknown" if metrics is None else metrics[0]
 
 
 def capture_rank(source: Any, bbox: Sequence[int], score: float) -> tuple[bool, float]:
@@ -117,13 +130,18 @@ def capture_rank(source: Any, bbox: Sequence[int], score: float) -> tuple[bool, 
     This is queue preference, not quality admission. Pixel quality, PAD and
     identity checks still apply after materialization.
     """
-    points = getattr(source, "source_landmarks", None)
-    frontal = capture_view(points) == "center"
     confidence = float(getattr(source, "confidence", 0.0))
-    useful = (frontal and np.isfinite(confidence) and confidence >= MIN_CAPTURE_LANDMARK_CONFIDENCE
-              and min(bbox[2] - bbox[0], bbox[3] - bbox[1]) >= MIN_CAPTURE_FACE_SIDE_PX
-              and float(np.linalg.norm(np.asarray(points)[1] - np.asarray(points)[0])) >= MIN_CAPTURE_EYE_SPAN_PX)
-    return bool(useful), score
+    if (
+        not math.isfinite(confidence)
+        or confidence < MIN_CAPTURE_LANDMARK_CONFIDENCE
+        or (bbox[2] - bbox[0]) < MIN_CAPTURE_FACE_SIDE_PX
+        or (bbox[3] - bbox[1]) < MIN_CAPTURE_FACE_SIDE_PX
+    ):
+        return False, score
+    metrics = _eye_nose_metrics(getattr(source, "source_landmarks", None))
+    if metrics is None or metrics[0] != "center":
+        return False, score
+    return metrics[1] >= MIN_CAPTURE_EYE_SPAN_PX * MIN_CAPTURE_EYE_SPAN_PX, score
 
 
 def capture_quality(row: Mapping[str, Any]) -> dict[str, Any]:
