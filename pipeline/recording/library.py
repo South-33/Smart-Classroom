@@ -4,6 +4,7 @@ from bisect import bisect_right
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import lru_cache
 import hashlib
 import json
 import math
@@ -228,7 +229,10 @@ class RecordingLibrary:
                     compact = self._day_summary_sessions.get(name)
                     if compact is None or compact[0] != signature:
                         try:
-                            manifest = load_manifest(manifest_path.parent)
+                            _session_dir, manifest = self._cached_manifest(
+                                manifest_path,
+                                signature=signature,
+                            )
                         except (OSError, ValueError, TypeError):
                             continue
                         compact = (signature, self._manifest_day_segments(manifest))
@@ -250,6 +254,7 @@ class RecordingLibrary:
             return [dict(item) for item in summaries]
 
     @staticmethod
+    @lru_cache(maxsize=256)
     def day_bounds(day: str) -> tuple[float, float]:
         start = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=SITE_TIME_ZONE)
         end = start + timedelta(days=1)
