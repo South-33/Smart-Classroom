@@ -520,3 +520,35 @@ def test_batched_track_pair_kernels_parity() -> None:
             # Ensure TrackPairEnsembleModel forward also agrees
             ens_logits, _, _ = ens(steps, mask, summary, steps.flip(0), mask.flip(0), summary.flip(0), pe)
             assert (torch.sigmoid(ens_logits) - got_probs).abs().max().item() < 1e-5
+
+
+def test_linear_sum_assignment_exact_rectangular_and_sparse() -> None:
+    from itertools import permutations
+    import numpy as np
+    from pipeline.passage.track_pair import _linear_sum_assignment
+
+    assert _linear_sum_assignment(np.empty((0, 3))) == ([], [])
+    assert _linear_sum_assignment(np.empty((3, 0))) == ([], [])
+
+    rng = np.random.default_rng(20261208)
+    for n_rows, n_cols in ((1, 1), (1, 5), (5, 1), (3, 3), (3, 5), (5, 3), (4, 6), (6, 4)):
+        for _ in range(15):
+            cost = rng.uniform(-1.0, 0.2, size=(n_rows, n_cols))
+            cost[rng.random((n_rows, n_cols)) < 0.35] = 1e6
+            rows, cols = _linear_sum_assignment(cost)
+            k = min(n_rows, n_cols)
+            assert len(rows) == k and len(cols) == k
+            assert len(set(rows)) == k and len(set(cols)) == k
+            got = float(cost[rows, cols].sum())
+            # Brute-force optimal cost check
+            if n_rows <= n_cols:
+                best = min(
+                    sum(float(cost[r, c]) for r, c in enumerate(perm))
+                    for perm in permutations(range(n_cols), n_rows)
+                )
+            else:
+                best = min(
+                    sum(float(cost[r, c]) for c, r in enumerate(perm))
+                    for perm in permutations(range(n_rows), n_cols)
+                )
+            assert abs(got - best) <= 1e-9

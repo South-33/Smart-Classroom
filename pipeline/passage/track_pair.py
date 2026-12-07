@@ -21,7 +21,6 @@ import time
 from typing import Any, Mapping, Sequence
 
 import numpy as np
-from scipy.optimize import linear_sum_assignment
 import torch
 from torch import nn
 import torch.nn.functional as F
@@ -57,6 +56,71 @@ TRAILING_FRAGMENT_MIN_IOS = 0.50
 FAR_ZONE_INSIDE_MIN_CX = 0.50
 FAR_ZONE_OUTSIDE_MAX_CX = 0.50
 FAR_ZONE_MAX_HEIGHT = 0.22
+
+
+def _linear_sum_assignment(cost_matrix: np.ndarray) -> tuple[list[int], list[int]]:
+    """Exact minimum-cost rectangular linear sum assignment (Jonker-Volgenant / Hungarian)."""
+    cost = np.asarray(cost_matrix, dtype=np.float64)
+    n_rows, n_cols = cost.shape
+    if n_rows == 0 or n_cols == 0:
+        return [], []
+    transposed = n_rows > n_cols
+    if transposed:
+        cost = cost.T
+        n_rows, n_cols = n_cols, n_rows
+    if n_rows == 1:
+        best_col = int(np.argmin(cost[0]))
+        return ([best_col], [0]) if transposed else ([0], [best_col])
+    rows = cost.tolist()
+    u = [0.0] * (n_rows + 1)
+    v = [0.0] * (n_cols + 1)
+    p = [0] * (n_cols + 1)
+    way = [0] * (n_cols + 1)
+    inf = float("inf")
+    for i in range(1, n_rows + 1):
+        p[0] = i
+        j0 = 0
+        minv = [inf] * (n_cols + 1)
+        used = [False] * (n_cols + 1)
+        while True:
+            used[j0] = True
+            i0 = p[j0]
+            delta = inf
+            j1 = 0
+            row_i0 = rows[i0 - 1]
+            u_i0 = u[i0]
+            for j in range(1, n_cols + 1):
+                if not used[j]:
+                    cur = row_i0[j - 1] - u_i0 - v[j]
+                    if cur < minv[j]:
+                        minv[j] = cur
+                        way[j] = j0
+                    if minv[j] < delta:
+                        delta = minv[j]
+                        j1 = j
+            for j in range(n_cols + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while True:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+            if j0 == 0:
+                break
+    col_for_row = [0] * n_rows
+    for j in range(1, n_cols + 1):
+        if p[j] != 0:
+            col_for_row[p[j] - 1] = j - 1
+    if transposed:
+        pairs = sorted((c, r) for r, c in enumerate(col_for_row))
+        return [r for r, _ in pairs], [c for _, c in pairs]
+    return list(range(n_rows)), col_for_row
 
 
 def _bbox_ios(inner: TrackObs, outer: TrackObs) -> float:
@@ -1162,7 +1226,7 @@ class TrackPairRuntime:
                 gap_s = abs(self._dst_endpoints[d_id].anchor_ms - self._src_endpoints[s_id].anchor_ms) / 1_000.0
                 cost[r, c] = -float(prob) + 0.04 * gap_s
                 prob_map[(r, c)] = float(prob)
-            row_ind, col_ind = linear_sum_assignment(cost)
+            row_ind, col_ind = _linear_sum_assignment(cost)
             matched: list[tuple[float, str, str, float]] = []
             for r, c in zip(row_ind, col_ind, strict=True):
                 if (r, c) not in prob_map:
