@@ -1893,7 +1893,12 @@ class SceneCrossingFeatureStream:
     def _lifecycle_ids(
         tracker_lifecycle: Mapping[str, Any] | None,
     ) -> tuple[set[int], set[int]]:
-        lifecycle = tracker_lifecycle if isinstance(tracker_lifecycle, Mapping) else {}
+        if type(tracker_lifecycle) is dict:
+            lifecycle = tracker_lifecycle
+        elif isinstance(tracker_lifecycle, Mapping):
+            lifecycle = tracker_lifecycle
+        else:
+            return set(), set()
         active_ids: set[int] = set()
         lost_ids: set[int] = set()
         for name, target in (
@@ -1901,7 +1906,9 @@ class SceneCrossingFeatureStream:
             ("lost_track_ids", lost_ids),
         ):
             values = lifecycle.get(name)
-            if isinstance(values, Sequence) and not isinstance(values, (str, bytes)):
+            if type(values) in (list, tuple) or (
+                isinstance(values, Sequence) and not isinstance(values, (str, bytes))
+            ):
                 target.update(int(value) for value in values)
         return active_ids, lost_ids
 
@@ -1912,11 +1919,16 @@ class SceneCrossingFeatureStream:
         camera_role: str,
         timestamp_ms: float,
         tracker_lifecycle: Mapping[str, Any] | None,
+        lifecycle_ids: tuple[set[int], set[int]] | None = None,
     ) -> tuple[_EndpointLifecycleEdge, ...]:
         if not self.capture_endpoint_lifecycle:
             return ()
         slot = str(slot_id)
-        active_ids, lost_ids = self._lifecycle_ids(tracker_lifecycle)
+        active_ids, lost_ids = (
+            self._lifecycle_ids(tracker_lifecycle)
+            if lifecycle_ids is None
+            else lifecycle_ids
+        )
         if slot not in self._endpoint_initialized_slots:
             self._endpoint_initialized_slots.add(slot)
             self._endpoint_seen_active[slot] = set(active_ids)
@@ -2021,25 +2033,13 @@ class SceneCrossingFeatureStream:
         person_tracks: Sequence[PersonTrack],
         frame_size: tuple[int, int],
         tracker_lifecycle: Mapping[str, Any] | None,
+        lifecycle_ids: tuple[set[int], set[int]] | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor, int]:
-        if type(tracker_lifecycle) is dict:
-            lifecycle = tracker_lifecycle
-        elif isinstance(tracker_lifecycle, Mapping):
-            lifecycle = tracker_lifecycle
-        else:
-            lifecycle = {}
-        active_ids: set[int] = set()
-        lost_ids: set[int] = set()
-        if lifecycle:
-            for name, target in (
-                ("active_track_ids", active_ids),
-                ("lost_track_ids", lost_ids),
-            ):
-                values = lifecycle.get(name)
-                if type(values) in (list, tuple) or (
-                    isinstance(values, Sequence) and not isinstance(values, (str, bytes))
-                ):
-                    target.update(int(value) for value in values)
+        active_ids, lost_ids = (
+            self._lifecycle_ids(tracker_lifecycle)
+            if lifecycle_ids is None
+            else lifecycle_ids
+        )
         known_ids = active_ids | lost_ids
         slot = str(slot_id)
         if self.retain_retired_tracklets:
@@ -2260,12 +2260,14 @@ class SceneCrossingFeatureStream:
         existing = self._latest.get(camera_role)
         if existing is not None and existing.slot_id != slot_id:
             raise ValueError(f"scene crossing role {camera_role!r} changed slots")
+        lifecycle_ids = self._lifecycle_ids(tracker_lifecycle)
         people, people_mask, active_people = self._pack_people(
             slot_id=slot_id,
             timestamp_ms=timestamp_ms,
             person_tracks=person_tracks,
             frame_size=frame_size,
             tracker_lifecycle=tracker_lifecycle,
+            lifecycle_ids=lifecycle_ids,
         )
         last_emitted = None if existing is None else existing.last_emitted_source_ms
         self._latest[camera_role] = _LatestCamera(
@@ -2282,6 +2284,7 @@ class SceneCrossingFeatureStream:
             camera_role=camera_role,
             timestamp_ms=timestamp_ms,
             tracker_lifecycle=tracker_lifecycle,
+            lifecycle_ids=lifecycle_ids,
         )
         self._pending_endpoint_lifecycle.extend(lifecycle_edges)
         return lifecycle_edges
