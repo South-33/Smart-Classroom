@@ -198,6 +198,7 @@ class RecordingReviewSummary:
         self._known_labels: set[str] = set()
         self._known_presence: dict[tuple[str, str], dict[str, Any]] = {}
         self._passage_events: dict[str, dict[str, Any]] = {}
+        self._stale_event_ids: set[str] = set()
         self._first_person_sample: int | None = None
         self._last_person_sample: int | None = None
         self._peak_people_total = 0
@@ -211,23 +212,28 @@ class RecordingReviewSummary:
         captured_at_ns: int | float | None = None,
         at_seconds: float | None = None,
     ) -> None:
-        self._sample_times[int(sample_index)] = max(0.0, float(at_seconds)) if at_seconds is not None else sample_index / max(self.fps, 1)
-        payload = tracks if isinstance(tracks, Mapping) else {}
+        idx = int(sample_index)
+        sample_sec = max(0.0, float(at_seconds)) if at_seconds is not None else idx / max(self.fps, 1)
+        self._sample_times[idx] = sample_sec
+        current_at_seconds = round(sample_sec, 3)
+        payload = tracks if (type(tracks) is dict or isinstance(tracks, Mapping)) else {}
         total_people = 0
         for slot in ("A", "B"):
             slot_payload = payload.get(slot)
-            slot_payload = slot_payload if isinstance(slot_payload, Mapping) else {}
+            slot_payload = slot_payload if (type(slot_payload) is dict or isinstance(slot_payload, Mapping)) else {}
             raw_tracks = slot_payload.get("tracks")
-            raw_tracks = raw_tracks if isinstance(raw_tracks, list) else []
-            people = [track for track in raw_tracks if isinstance(track, Mapping)]
+            if type(raw_tracks) is list:
+                people = [track for track in raw_tracks if type(track) is dict or isinstance(track, Mapping)]
+            else:
+                people = []
             count = len(people)
             total_people += count
             self._camera_peak_people[slot] = max(self._camera_peak_people[slot], count)
             if count:
                 self._camera_person_samples[slot] += 1
                 if self._camera_first_person_sample[slot] is None:
-                    self._camera_first_person_sample[slot] = int(sample_index)
-                self._camera_last_person_sample[slot] = int(sample_index)
+                    self._camera_first_person_sample[slot] = idx
+                self._camera_last_person_sample[slot] = idx
             frame_size = slot_payload.get("frame_size")
             frame_height = None
             if isinstance(frame_size, (list, tuple)) and len(frame_size) == 2:
@@ -250,16 +256,16 @@ class RecordingReviewSummary:
                     track_id = -1
                 if bottom_ratio is not None and bottom_ratio >= PASSAGE_BOTTOM_CONTACT_RATIO:
                     intervals = self._track_bottom_intervals[slot].setdefault(track_id, [])
-                    if intervals and self._seconds(sample_index) - self._seconds(intervals[-1][1]) <= 1.0:
-                        intervals[-1][1] = int(sample_index)
+                    if intervals and current_at_seconds - self._seconds(intervals[-1][1]) <= 1.0:
+                        intervals[-1][1] = idx
                     else:
-                        intervals.append([int(sample_index), int(sample_index)])
+                        intervals.append([idx, idx])
                     bbox = track.get("bbox")
                     if frame_height and isinstance(bbox, (list, tuple)) and len(bbox) == 4:
                         position = tuple(float(value) / frame_height for value in bbox)
                         previous = self._contact_positions[slot].get(track_id)
                         if previous is None or max(abs(a - b) for a, b in zip(previous, position)) >= 0.05:
-                            self._contact_motion[slot].add(int(sample_index))
+                            self._contact_motion[slot].add(idx)
                             self._contact_positions[slot][track_id] = position
                 if track_id >= 0:
                     self._camera_track_ids[slot].add(track_id)
@@ -286,108 +292,124 @@ class RecordingReviewSummary:
                         self._known_presence[key] = {
                             "identity_label": accepted_label,
                             "camera": slot,
-                            "first_sample_index": int(sample_index),
-                            "last_sample_index": int(sample_index),
+                            "first_sample_index": idx,
+                            "last_sample_index": idx,
                             "first_confidence": confidence,
                             "last_confidence": confidence,
                             "samples": 1,
                         }
                     else:
-                        presence["last_sample_index"] = int(sample_index)
+                        presence["last_sample_index"] = idx
                         presence["last_confidence"] = confidence
                         presence["samples"] = int(presence.get("samples") or 0) + 1
             if sample_bottom_contact:
                 intervals = self._camera_bottom_intervals[slot]
-                if (intervals and sample_index - intervals[-1][1] <= max(1, int(self.fps))
-                        and self._seconds(sample_index) - self._seconds(intervals[-1][1]) <= 1.0):
-                    intervals[-1][1] = int(sample_index)
+                if (intervals and idx - intervals[-1][1] <= max(1, int(self.fps))
+                        and current_at_seconds - self._seconds(intervals[-1][1]) <= 1.0):
+                    intervals[-1][1] = idx
                 else:
-                    intervals.append([int(sample_index), int(sample_index)])
+                    intervals.append([idx, idx])
                 self._camera_bottom_contact_samples[slot] += 1
                 if self._camera_first_bottom_contact_sample[slot] is None:
-                    self._camera_first_bottom_contact_sample[slot] = int(sample_index)
-                self._camera_last_bottom_contact_sample[slot] = int(sample_index)
+                    self._camera_first_bottom_contact_sample[slot] = idx
+                self._camera_last_bottom_contact_sample[slot] = idx
         if total_people:
             self._peak_people_total = max(self._peak_people_total, total_people)
             if self._first_person_sample is None:
-                self._first_person_sample = int(sample_index)
-            self._last_person_sample = int(sample_index)
+                self._first_person_sample = idx
+            self._last_person_sample = idx
 
         passage = payload.get("passage")
-        passage = passage if isinstance(passage, Mapping) else {}
+        passage = passage if (type(passage) is dict or isinstance(passage, Mapping)) else {}
         raw_events = passage.get("events")
-        events = (
-            [event for event in raw_events if isinstance(event, Mapping)]
-            if isinstance(raw_events, list)
-            else []
-        )
+        if type(raw_events) is list:
+            events = [event for event in raw_events if type(event) is dict or isinstance(event, Mapping)]
+        else:
+            events = []
         if not events:
             last_event = passage.get("last_event")
-            if isinstance(last_event, Mapping):
+            if type(last_event) is dict or isinstance(last_event, Mapping):
                 events = [last_event]
+        sample_timestamp_ms: float | None = None
+        if events and captured_at_ns is not None:
+            sample_timestamp_ns = _safe_float(captured_at_ns)
+            if sample_timestamp_ns is not None:
+                sample_timestamp_ms = sample_timestamp_ns / 1_000_000.0
         for event in events:
-            event_id = str(event.get("event_id") or "").strip()
-            if event_id:
-                source = event.get("source")
-                source = source if isinstance(source, Mapping) else {}
-                arrival = event.get("arrival")
-                arrival = arrival if isinstance(arrival, Mapping) else {}
-                previous = self._passage_events.get(event_id)
-                if previous is None:
-                    at_seconds = self._seconds(sample_index)
-                    event_timestamp_ms = _safe_float(event.get("timestamp_ms"))
-                    sample_timestamp_ns = _safe_float(captured_at_ns)
-                    if event_timestamp_ms is not None and sample_timestamp_ns is not None:
-                        at_seconds += (
-                            event_timestamp_ms - (sample_timestamp_ns / 1_000_000.0)
-                        ) / 1000.0
-                    # Ignore stale entries from the recent-event ring so they do not pollute later recordings.
-                    current_at_seconds = self._seconds(sample_index)
-                    if at_seconds < -0.5 or at_seconds > current_at_seconds + 0.5:
+            raw_event_id = event.get("event_id")
+            if not raw_event_id:
+                continue
+            event_id = raw_event_id.strip() if type(raw_event_id) is str else str(raw_event_id).strip()
+            if not event_id or event_id in self._stale_event_ids:
+                continue
+            previous = self._passage_events.get(event_id)
+            if previous is None:
+                event_at_seconds = current_at_seconds
+                event_timestamp_ms = _safe_float(event.get("timestamp_ms"))
+                if event_timestamp_ms is not None and sample_timestamp_ms is not None:
+                    event_at_seconds += (event_timestamp_ms - sample_timestamp_ms) / 1000.0
+                # Ignore stale entries from the recent-event ring so they do not pollute later recordings.
+                if event_at_seconds < -0.5:
+                    self._stale_event_ids.add(event_id)
+                    continue
+                if event_at_seconds > current_at_seconds + 0.5:
+                    continue
+                first_sample_index = idx
+                first_at_seconds = round(event_at_seconds, 3)
+            else:
+                raw_label = event.get("identity_label")
+                norm_label = None if raw_label in (None, "") else str(raw_label)
+                if (
+                    previous["identity_label"] == norm_label
+                    and previous["status"] == str(event.get("status") or "")
+                ):
+                    raw_src = event.get("identity_source")
+                    if previous["identity_source"] == (None if raw_src in (None, "") else str(raw_src)):
                         continue
-                    first_sample_index = int(sample_index)
-                    first_at_seconds = round(at_seconds, 3)
-                else:
-                    first_sample_index = int(previous.get("sample_index") or 0)
-                    first_at_seconds = _safe_float(previous.get("at_seconds"))
-                    if first_at_seconds is None:
-                        first_at_seconds = self._seconds(first_sample_index)
-                self._passage_events[event_id] = {
-                    "event_id": event_id,
-                    "direction": str(event.get("direction") or ""),
-                    "status": str(event.get("status") or ""),
-                    "identity_label": (
-                        None
-                        if event.get("identity_label") in (None, "")
-                        else str(event.get("identity_label"))
-                    ),
-                    "identity_source": (
-                        None
-                        if event.get("identity_source") in (None, "")
-                        else str(event.get("identity_source"))
-                    ),
-                    "identity_confidence": _safe_float(event.get("identity_confidence")),
-                    "confidence": _safe_float(event.get("confidence")),
-                    "reason": str(event.get("reason") or ""),
-                    "source_camera": str(source.get("slot_id") or "").upper() or None,
-                    "source_role": str(source.get("camera_role") or "") or None,
-                    "source_track_id": (
-                        None if source.get("track_id") is None else int(source.get("track_id"))
-                    ),
-                    "source_evidence_timestamp_ms": _safe_float(
-                        source.get("evidence_timestamp_ms")
-                    ),
-                    "arrival_camera": str(arrival.get("slot_id") or "").upper() or None,
-                    "arrival_role": str(arrival.get("camera_role") or "") or None,
-                    "arrival_track_id": (
-                        None if arrival.get("track_id") is None else int(arrival.get("track_id"))
-                    ),
-                    "arrival_evidence_timestamp_ms": _safe_float(
-                        arrival.get("evidence_timestamp_ms")
-                    ),
-                    "sample_index": first_sample_index,
-                    "at_seconds": first_at_seconds,
-                }
+                first_sample_index = int(previous.get("sample_index") or 0)
+                first_at_seconds = _safe_float(previous.get("at_seconds"))
+                if first_at_seconds is None:
+                    first_at_seconds = self._seconds(first_sample_index)
+            source = event.get("source")
+            source = source if (type(source) is dict or isinstance(source, Mapping)) else {}
+            arrival = event.get("arrival")
+            arrival = arrival if (type(arrival) is dict or isinstance(arrival, Mapping)) else {}
+            self._passage_events[event_id] = {
+                "event_id": event_id,
+                "direction": str(event.get("direction") or ""),
+                "status": str(event.get("status") or ""),
+                "identity_label": (
+                    None
+                    if event.get("identity_label") in (None, "")
+                    else str(event.get("identity_label"))
+                ),
+                "identity_source": (
+                    None
+                    if event.get("identity_source") in (None, "")
+                    else str(event.get("identity_source"))
+                ),
+                "identity_confidence": _safe_float(event.get("identity_confidence")),
+                "confidence": _safe_float(event.get("confidence")),
+                "reason": str(event.get("reason") or ""),
+                "source_camera": str(source.get("slot_id") or "").upper() or None,
+                "source_role": str(source.get("camera_role") or "") or None,
+                "source_track_id": (
+                    None if source.get("track_id") is None else int(source.get("track_id"))
+                ),
+                "source_evidence_timestamp_ms": _safe_float(
+                    source.get("evidence_timestamp_ms")
+                ),
+                "arrival_camera": str(arrival.get("slot_id") or "").upper() or None,
+                "arrival_role": str(arrival.get("camera_role") or "") or None,
+                "arrival_track_id": (
+                    None if arrival.get("track_id") is None else int(arrival.get("track_id"))
+                ),
+                "arrival_evidence_timestamp_ms": _safe_float(
+                    arrival.get("evidence_timestamp_ms")
+                ),
+                "sample_index": first_sample_index,
+                "at_seconds": first_at_seconds,
+            }
 
     def payload(self) -> dict[str, Any]:
         cameras: dict[str, Any] = {}
