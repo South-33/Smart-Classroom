@@ -5,16 +5,13 @@ Cast integer addresses to avoid the cyclic pointer ownership of data_as.
 from __future__ import annotations
 
 import ctypes
-import hashlib
 import logging
-import os
 from pathlib import Path
-import platform
-import shutil
-import subprocess
 import sys
 
 import numpy as np
+
+from pipeline.runtime.native_build import build_native_library
 
 
 logger = logging.getLogger(__name__)
@@ -30,66 +27,16 @@ _QUALIFIED_OUTPUT_SHAPE = (384, 640, 3)
 _QUALIFIED_RECORDING_OUTPUT_SHAPE = (540, 960, 3)
 
 
-def _source_key() -> str:
-    digest = hashlib.sha256()
-    digest.update(_SOURCE.read_bytes())
-    digest.update(f"abi={_ABI_VERSION}\n".encode())
-    digest.update(sys.platform.encode())
-    digest.update(platform.machine().encode())
-    return digest.hexdigest()[:20]
-
-
-def _library_path() -> Path:
-    return _OUTPUT_DIR / f"yuyv-native-{_source_key()}.so"
-
-
-def _compiler() -> str:
-    configured = os.environ.get("CXX", "").strip()
-    candidates = [configured] if configured else []
-    candidates.append("g++")
-    for candidate in candidates:
-        if path := shutil.which(candidate):
-            return path
-    raise RuntimeError("Native YUYV preparation requires g++ or CXX")
-
-
 def build_native_yuyv() -> Path:
-    if not sys.platform.startswith("linux"):
-        raise RuntimeError("Native YUYV preparation is qualified only on Linux")
-    output = _library_path()
-    if output.is_file():
-        return output
-    _OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    temporary = output.with_name(output.name + f".tmp-{os.getpid()}")
-    command = [
-        _compiler(),
-        "-O3",
-        "-std=c++17",
-        "-DNDEBUG",
-        "-fPIC",
-        "-fopenmp",
-        "-shared",
-        str(_SOURCE),
-        "-o",
-        str(temporary),
-    ]
-    try:
-        completed = subprocess.run(
-            command,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if completed.returncode != 0:
-            detail = (completed.stderr or completed.stdout).strip()
-            raise RuntimeError(
-                "Native YUYV build failed"
-                + (f": {detail}" if detail else f" (exit {completed.returncode})")
-            )
-        temporary.replace(output)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return output
+    return build_native_library(
+        source=_SOURCE,
+        output_dir=_OUTPUT_DIR,
+        prefix="yuyv-native",
+        abi_version=_ABI_VERSION,
+        label="Native YUYV preparation",
+        linux_only=True,
+        extra_compile_flags=("-fopenmp",),
+    )
 
 
 def _load_library() -> ctypes.CDLL:

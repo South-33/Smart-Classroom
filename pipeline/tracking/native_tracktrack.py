@@ -6,17 +6,13 @@ from __future__ import annotations
 
 import ctypes
 from dataclasses import dataclass
-import hashlib
 from math import isfinite
-import os
 from pathlib import Path
-import platform
-import shutil
-import subprocess
-import sys
 from typing import Any
 
 import numpy as np
+
+from pipeline.runtime.native_build import build_native_library
 
 
 _ABI_VERSION = 2
@@ -52,70 +48,16 @@ class NativeTrackState:
     association_reciprocal: bool | None = None
 
 
-def _source_key() -> str:
-    digest = hashlib.sha256()
-    digest.update(_SOURCE.read_bytes())
-    digest.update(f"abi={_ABI_VERSION}\n".encode())
-    digest.update(platform.system().encode())
-    digest.update(platform.machine().encode())
-    return digest.hexdigest()[:20]
-
-
-def _library_path() -> Path:
-    extension = ".dll" if sys.platform == "win32" else ".so"
-    return _OUTPUT_DIR / f"tracktrack-native-{_source_key()}{extension}"
-
-
-def _compiler() -> str:
-    configured = os.environ.get("CXX", "").strip()
-    candidates = [configured] if configured else []
-    candidates.append("g++")
-    for candidate in candidates:
-        path = shutil.which(candidate)
-        if path:
-            return path
-    raise RuntimeError(
-        "Native TrackTrack requires a C++17 compiler. Install g++ or set CXX."
-    )
-
-
 def build_native_tracktrack() -> Path:
     """Build the hash-addressed native TrackTrack library if needed."""
-    output = _library_path()
-    if output.is_file():
-        return output
-    _OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    temporary = output.with_name(output.name + f".tmp-{os.getpid()}")
-    compiler = _compiler()
-    command = [
-        compiler,
-        "-O3",
-        "-std=c++17",
-        "-ffp-contract=off",
-        "-DNDEBUG",
-    ]
-    if sys.platform == "win32":
-        command.extend(["-shared", "-static"])
-    else:
-        command.extend(["-fPIC", "-shared"])
-    command.extend(["-o", str(temporary), str(_SOURCE)])
-    try:
-        completed = subprocess.run(
-            command,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if completed.returncode != 0:
-            detail = (completed.stderr or completed.stdout).strip()
-            raise RuntimeError(
-                "Native TrackTrack build failed"
-                + (f": {detail}" if detail else f" (exit {completed.returncode})")
-            )
-        temporary.replace(output)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return output
+    return build_native_library(
+        source=_SOURCE,
+        output_dir=_OUTPUT_DIR,
+        prefix="tracktrack-native",
+        abi_version=_ABI_VERSION,
+        label="Native TrackTrack",
+        extra_compile_flags=("-ffp-contract=off",),
+    )
 
 
 def _load_library() -> tuple[ctypes.CDLL, Path]:
