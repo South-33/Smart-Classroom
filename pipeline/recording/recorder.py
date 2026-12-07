@@ -788,6 +788,7 @@ class AutomaticRecorder:
         self._retention_thread: threading.Thread | None = None
         self._last_source_pair_at = 0.0
         self.engine_run_id: str | None = None
+        self._emitted_passage_events: dict[str, tuple[Any, ...]] = {}
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
@@ -1733,6 +1734,7 @@ class AutomaticRecorder:
             )
         self.session_started_at = now
         self._next_write_at = 0.0
+        self._emitted_passage_events.clear()
         print(f"automatic recorder mode={retention_class} session={self.current_session.name}", flush=True)
 
     def _close_session(self) -> Path | None:
@@ -1746,6 +1748,7 @@ class AutomaticRecorder:
             self.recorder = None
             self.current_session = None
             self._session_validation_audit = False
+            self._emitted_passage_events.clear()
             if recorder.error:
                 self._last_error = recorder.error
             if completed is not None:
@@ -1909,7 +1912,7 @@ class AutomaticRecorder:
                 "tracks": [
                     self._recording_track(track)
                     for track in raw_tracks
-                    if isinstance(track, Mapping)
+                    if type(track) is dict or isinstance(track, Mapping)
                 ],
                 "recording_available": (
                     bool(metadata.get("recording_available", True))
@@ -1926,22 +1929,36 @@ class AutomaticRecorder:
                 ),
             }
         passage = status.get("passage")
-        if isinstance(passage, Mapping):
+        if type(passage) is dict or isinstance(passage, Mapping):
             raw_events = passage.get("events")
-            events = (
-                [
-                    self._recording_passage_event(event)
-                    for event in raw_events
-                    if isinstance(event, Mapping)
-                ]
-                if isinstance(raw_events, list)
-                else []
-            )
-            if events:
-                payload["passage"] = {"events": events}
-            else:
+            if type(raw_events) is list and raw_events:
+                events = []
+                emitted = self._emitted_passage_events
+                for event in raw_events:
+                    if type(event) is not dict and not isinstance(event, Mapping):
+                        continue
+                    raw_id = event.get("event_id")
+                    event_id = raw_id.strip() if type(raw_id) is str else (str(raw_id).strip() if raw_id else "")
+                    if event_id:
+                        signature = (
+                            event.get("status"),
+                            event.get("direction"),
+                            event.get("identity_label"),
+                            event.get("identity_source"),
+                            event.get("identity_confidence"),
+                            event.get("confidence"),
+                            event.get("reason"),
+                            event.get("revision"),
+                        )
+                        if emitted.get(event_id) == signature:
+                            continue
+                        emitted[event_id] = signature
+                    events.append(self._recording_passage_event(event))
+                if events:
+                    payload["passage"] = {"events": events}
+            elif not raw_events:
                 last_event = passage.get("last_event")
-                if isinstance(last_event, Mapping):
+                if type(last_event) is dict or isinstance(last_event, Mapping):
                     payload["passage"] = {
                         "last_event": self._recording_passage_event(last_event),
                     }
@@ -1966,7 +1983,7 @@ class AutomaticRecorder:
         }
         for side in ("source", "arrival"):
             value = event.get(side)
-            if not isinstance(value, Mapping):
+            if type(value) is not dict and not isinstance(value, Mapping):
                 continue
             compact = {
                 key: value[key]
