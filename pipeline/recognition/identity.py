@@ -181,12 +181,33 @@ class EnrollmentSnapshot:
         similarities = self.template_matrix @ query
         best_by_identity = np.full(len(self.identities), -np.inf, dtype=np.float32)
         np.maximum.at(best_by_identity, self.template_identity_indices, similarities)
-        label_scores = {
-            label: float(score)
-            for (label, _candidates), score in zip(self.identities, best_by_identity, strict=True)
-            if np.isfinite(score)
-        }
-        return _ranked_match(label_scores, threshold)
+        best_index = int(np.argmax(best_by_identity))
+        best_score_raw = best_by_identity[best_index]
+        if not np.isfinite(best_score_raw):
+            return _empty_match("no_enrollment")
+        best_label = self.identities[best_index][0]
+        best_score = float(best_score_raw)
+        second_label: str | None = None
+        second_score: float | None = None
+        if len(self.identities) > 1:
+            best_by_identity[best_index] = -np.inf
+            second_index = int(np.argmax(best_by_identity))
+            second_score_raw = best_by_identity[second_index]
+            if np.isfinite(second_score_raw):
+                second_label = self.identities[second_index][0]
+                second_score = float(second_score_raw)
+        margin = None if second_score is None else best_score - second_score
+        accepted = best_score >= threshold
+        return MatchResult(
+            best_label=best_label,
+            best_score=best_score,
+            second_label=second_label,
+            second_score=second_score,
+            score_margin=margin,
+            accepted_label=best_label if accepted else None,
+            is_known=accepted,
+            status="accepted" if accepted else "below_threshold",
+        )
 
 
 class EnrollmentStore:
@@ -201,6 +222,7 @@ class EnrollmentStore:
         self.model_manifest = None if model_manifest is None else dict(model_manifest)
         self._lock = threading.RLock()
         self._revision = 0
+        self._cached_snapshot: EnrollmentSnapshot | None = None
 
     @property
     def revision(self) -> int:
@@ -222,6 +244,8 @@ class EnrollmentStore:
 
     def snapshot(self) -> EnrollmentSnapshot:
         with self._lock:
+            if self._cached_snapshot is not None:
+                return self._cached_snapshot
             identities: list[tuple[str, tuple[np.ndarray, ...]]] = []
             template_rows: list[np.ndarray] = []
             template_identity_indices: list[int] = []
@@ -257,16 +281,19 @@ class EnrollmentStore:
             template_matrix.setflags(write=False)
             identity_indices = np.asarray(template_identity_indices, dtype=np.intp)
             identity_indices.setflags(write=False)
-            return EnrollmentSnapshot(
+            snap = EnrollmentSnapshot(
                 revision=self._revision,
                 embedding_backend=self.embedding_backend,
                 identities=tuple(identities),
                 template_matrix=template_matrix,
                 template_identity_indices=identity_indices,
             )
+            self._cached_snapshot = snap
+            return snap
 
     def _mark_changed_locked(self) -> None:
         self._revision += 1
+        self._cached_snapshot = None
 
     @classmethod
     def load(cls, path: str | Path | None) -> "EnrollmentStore":
@@ -549,26 +576,6 @@ def _empty_match(status: str) -> MatchResult:
         accepted_label=None,
         is_known=False,
         status=status,
-    )
-
-
-def _ranked_match(label_scores: dict[str, float], threshold: float) -> MatchResult:
-    ranked = sorted(label_scores.items(), key=lambda item: item[1], reverse=True)
-    if not ranked:
-        return _empty_match("no_enrollment")
-    best_label, best_score = ranked[0]
-    second_label, second_score = (ranked[1] if len(ranked) > 1 else (None, None))
-    margin = None if second_score is None else best_score - second_score
-    accepted = best_score >= threshold
-    return MatchResult(
-        best_label=best_label,
-        best_score=best_score,
-        second_label=second_label,
-        second_score=second_score,
-        score_margin=margin,
-        accepted_label=best_label if accepted else None,
-        is_known=accepted,
-        status="accepted" if accepted else "below_threshold",
     )
 
 
