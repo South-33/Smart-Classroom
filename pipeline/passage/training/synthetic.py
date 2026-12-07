@@ -25,6 +25,7 @@ import numpy as np
 from ultralytics.engine.results import Boxes
 from ultralytics.trackers.track_tracker import TRACKTRACK, TTSTrack
 from pipeline.pose.yolo_pose_frame import PoseFrameDetections, match_pose_to_tracks
+from pipeline.tracking.native_tracktrack import NativeTrackTrack
 
 from pipeline.passage.training.worlds import (
     Actor,
@@ -1171,10 +1172,13 @@ def runtime_track_replay(
 
     fps = float(detection_stream["fps"])
     frame_period_ms = 1000.0 / fps
-    # Reset Ultralytics' process-global track ID counter per isolated replay.
-    TTSTrack.reset_id()
+    use_native_tracker = bool(getattr(tracker_args, "native_core", False))
+    if not use_native_tracker:
+        # Reset Ultralytics' process-global track ID counter per isolated replay.
+        TTSTrack.reset_id()
+    tracker_cls = NativeTrackTrack if use_native_tracker else TRACKTRACK
     trackers = {
-        role: TRACKTRACK(args=tracker_args)
+        role: tracker_cls(args=tracker_args)
         for role in cameras
     }
     pose_observer = (
@@ -1457,6 +1461,10 @@ def runtime_track_replay(
     camera_samples.sort(
         key=lambda sample: (sample.timestamp_ms, sample.slot_id, sample.frame_index)
     )
+    for tracker in trackers.values():
+        close = getattr(tracker, "close", None)
+        if callable(close):
+            close()
     return RuntimeTape(
         tuple(observations),
         tuple(boundaries),
