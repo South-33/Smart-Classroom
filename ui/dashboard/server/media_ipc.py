@@ -405,12 +405,20 @@ def media_demand_active(
 ) -> bool:
     now_ns = time.time_ns()
     max_age_ns = int(max(0.1, float(max_age_seconds)) * 1_000_000_000)
-    for path in Path(ipc_dir).glob(f"{DEMAND_PREFIX}{kind}-*.signal"):
-        try:
-            if now_ns - path.stat().st_mtime_ns <= max_age_ns:
-                return True
-        except OSError:
-            continue
+    prefix = f"{DEMAND_PREFIX}{kind}-"
+    try:
+        with os.scandir(ipc_dir) as entries:
+            for entry in entries:
+                name = entry.name
+                if not (name.startswith(prefix) and name.endswith(".signal")):
+                    continue
+                try:
+                    if now_ns - entry.stat().st_mtime_ns <= max_age_ns:
+                        return True
+                except OSError:
+                    continue
+    except OSError:
+        return False
     return False
 
 

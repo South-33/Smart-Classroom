@@ -11,6 +11,7 @@ import time
 from uuid import uuid4
 
 import cv2
+import numpy as np
 
 from pipeline.preview.ipc import PreviewStreamReader
 from pipeline.runtime.runtime_metrics import MetricSet, RollingRate
@@ -308,12 +309,20 @@ class CameraVideoEncoder:
         output_thread.start()
         interval = 1.0 / self.fps
         next_feed = time.monotonic()
+        demand_checked_at = next_feed
+        demand_active = True
+        yuv_buffer = np.empty((height * 3 // 2, width), dtype=np.uint8)
         pending = first
         try:
-            while not self.stop_event.is_set() and media_demand_active(self.ipc_dir, self._demand_kind):
+            while not self.stop_event.is_set() and demand_active:
                 now = time.monotonic()
+                if now - demand_checked_at >= 0.25:
+                    demand_active = media_demand_active(self.ipc_dir, self._demand_kind)
+                    demand_checked_at = now
+                    if not demand_active:
+                        break
                 if now < next_feed:
-                    self.stop_event.wait(min(0.002, next_feed - now))
+                    self.stop_event.wait(min(0.025, next_feed - now))
                     continue
                 frame = pending
                 pending = None
@@ -323,7 +332,7 @@ class CameraVideoEncoder:
                         after_published_at_ns=self._last_published_ns,
                     )
                 if frame is None:
-                    self.stop_event.wait(0.001)
+                    self.stop_event.wait(0.004)
                     continue
                 if self._last_sequence is not None and frame.sequence <= self._last_sequence:
                     break
@@ -340,7 +349,7 @@ class CameraVideoEncoder:
                 )
                 if process.stdin is None:
                     raise RuntimeError("H.264 encoder stdin is unavailable")
-                encoded_input = cv2.cvtColor(frame.frame, cv2.COLOR_BGR2YUV_I420)
+                encoded_input = cv2.cvtColor(frame.frame, cv2.COLOR_BGR2YUV_I420, dst=yuv_buffer)
                 process.stdin.write(memoryview(encoded_input).cast("B"))
                 if work_cpu_started is not None:
                     self.metrics.add(
