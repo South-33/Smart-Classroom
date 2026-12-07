@@ -122,33 +122,48 @@ def match_pose_to_tracks(
     eligible_track_indices, eligible_candidate_indices = np.nonzero(
         ~(overlaps < float(min_iou))
     )
-    pairs = [
-        (
-            float(scores[track_index, candidate_index]),
-            float(overlaps[track_index, candidate_index]),
-            int(track_ids[track_index]),
-            int(candidate_index),
+    n_eligible = len(eligible_track_indices)
+    if n_eligible == 0:
+        return {}
+    if n_eligible == 1:
+        track_id = int(track_ids[int(eligible_track_indices[0])])
+        candidate_index = int(eligible_candidate_indices[0])
+        points = restored_points[candidate_index]
+        return {track_id: tuple(map(tuple, points[:, :3].tolist()))}
+
+    eligible_scores = scores[eligible_track_indices, eligible_candidate_indices]
+    eligible_overlaps = overlaps[eligible_track_indices, eligible_candidate_indices]
+    if n_eligible <= 24:
+        pairs = sorted(
+            zip(
+                eligible_scores.tolist(),
+                eligible_overlaps.tolist(),
+                (int(track_ids[i]) for i in eligible_track_indices.tolist()),
+                eligible_candidate_indices.tolist(),
+            ),
+            reverse=True,
         )
-        for track_index, candidate_index in zip(
-            eligible_track_indices,
-            eligible_candidate_indices,
-            strict=True,
+        ordered = ((track_id, candidate_index) for _score, _overlap, track_id, candidate_index in pairs)
+    else:
+        eligible_track_ids = np.asarray(track_ids, dtype=np.int64)[eligible_track_indices]
+        order = np.lexsort(
+            (-eligible_candidate_indices, -eligible_track_ids, -eligible_overlaps, -eligible_scores)
         )
-    ]
+        ordered = zip(eligible_track_ids[order].tolist(), eligible_candidate_indices[order].tolist())
 
     matched_tracks: set[int] = set()
     matched_candidates: set[int] = set()
     output: dict[int, PoseKeypoints] = {}
-    for _score, _overlap, track_id, candidate_index in sorted(
-        pairs,
-        reverse=True,
-    ):
+    max_matches = min(len(track_ids), len(pose_boxes))
+    for track_id, candidate_index in ordered:
         if track_id in matched_tracks or candidate_index in matched_candidates:
             continue
         points = restored_points[candidate_index]
         output[track_id] = tuple(map(tuple, points[:, :3].tolist()))
         matched_tracks.add(track_id)
         matched_candidates.add(candidate_index)
+        if len(output) == max_matches:
+            break
     return output
 
 
