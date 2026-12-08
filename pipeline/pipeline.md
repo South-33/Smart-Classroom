@@ -190,7 +190,7 @@ A face identity has one local owner. An enrollment revision clears stale match e
 
 ### Candidate review and promotion
 
-[plan.md](../plan.md) owns the four person states, product contract, and current frozen-v4 status. Web enrollment stays outside this loop; human review labels are evaluation truth only and never route live identities.
+[current-plan.md](recognition/current-plan.md) owns the four person states, product contract, and current frozen-v4 status. Web enrollment stays outside this loop; human review labels are evaluation truth only and never route live identities.
 
 - **Capture & quality gate**: `CandidateFaceStore.record_candidate` packs exact aligned face pixels, native embeddings, source/run/track epochs, landmarks, and quality metrics for both live inference and replay. `recognition/candidate_profiles.py:sample_quality` enforces capture floors on the inner face region (rows `44:96`, cols `32:80`): both left and right halves must pass sharpness and lighting bounds. Admission, grouping, review readiness, and naming share this eligibility gate; `health.face_gallery.quality_rejections` counts defect reasons without storing rejected pixels.
 - **Frozen-v4 lifecycle**: `recognition/staged_half_candidate_v4.json` is the active shadow/lifecycle contract (`v3`/`v2` remain available via `--candidate` for provenance). Mature profiles may use the lower return threshold once for confirmation; locked profiles return to the strict threshold, with a two-strong-crop consensus rescue (`>= 0.60` best, `>= 0.54` each, `0.06` rival margin, clear full-identity gray zone). A registry change invalidates and rebuilds anonymous state so newly named full identities supersede their old half profile. Half IDs never enter attendance or live track display.

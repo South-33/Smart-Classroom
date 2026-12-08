@@ -42,7 +42,7 @@ the standard GPU workload; see the [writer measurements](receipts/face-capture-q
 It restored normal capture near 30 FPS, but the 40-write/s overload still missed
 the recording target. Controlled injections do not qualify natural collection
 or identity accuracy. The deployed runtime already records ordinary candidate
-traffic and supports source-exact half-profile naming. `plan.md` owns the current
+traffic and supports source-exact half-profile naming. [current-plan.md](../pipeline/recognition/current-plan.md) owns the current
 lifecycle acceptance state and open evidence requirements; keep this runbook
 focused on operations instead of duplicating changing acceptance milestones.
 [Pipeline](../pipeline/pipeline.md#candidate-review-and-promotion) owns the private

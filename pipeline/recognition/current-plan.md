@@ -162,6 +162,6 @@ Full chronological trial logs remain in Git history; reusable measurements are p
   Population-level identity accuracy and the later held-out-return acceptance
   remain open until new native evidence exists.
 
-[Pipeline](pipeline/pipeline.md#candidate-review-and-promotion) owns implementation
+[Pipeline](../pipeline.md#candidate-review-and-promotion) owns implementation
 and the review tools. Historical private evidence stays under its existing
 recognition output owner; Git owns retired code and old decision prose.
