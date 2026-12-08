@@ -31,6 +31,14 @@ def _output_root(requested: Path | None, default_name: str) -> Path:
     return BENCHMARK_OUTPUT_DIR / requested
 
 
+def _resolve_run(requested: Path) -> Path:
+    """Resolve either an explicit run path or a bare run name under BENCHMARK_OUTPUT_DIR."""
+    if requested.exists() or requested.is_absolute() or requested.parent != Path("."):
+        return requested
+    candidate = BENCHMARK_OUTPUT_DIR / requested
+    return candidate if candidate.exists() else requested
+
+
 def show_summary(summary: dict) -> None:
     """Print the decision view; full machine-readable evidence stays in the run."""
     def number(value) -> str:
@@ -226,6 +234,10 @@ def main() -> int:
     )
     run.add_argument("--phase-seconds", type=float, help="Use a short run to check the benchmark; use the saved scenario for comparisons")
     run.add_argument("--warmup-seconds", type=float)
+    run.add_argument(
+        "--phases",
+        help="Optional comma-separated subset of scenario phases for fast targeted screens (e.g. busy,overload)",
+    )
     run.add_argument("--sample-ms", type=float, help="Device resource polling period (minimum 10 ms; default from scenario). Stage events retain their own timestamps.")
     run.add_argument(
         "--gpu-profile",
@@ -375,33 +387,43 @@ def main() -> int:
         print(json.dumps(inventory(args.root, args.limit), indent=2))
     elif args.action == "brief":
         from .report import brief_run
-        saved = args.run / "brief.json"
+        run_dir = _resolve_run(args.run)
+        saved = run_dir / "brief.json"
         if saved.is_file():
             print(saved.read_text(encoding="utf-8"))
         else:
-            source = args.run / "summary.json"
+            source = run_dir / "summary.json"
             if not source.is_file():
                 parser.error("No brief.json or summary.json found in this run")
             print(json.dumps(brief_run(json.loads(source.read_text(encoding="utf-8"))), indent=2))
     elif args.action == "report":
-        saved = args.run / "summary.json"
+        run_dir = _resolve_run(args.run)
+        saved = run_dir / "summary.json"
         if saved.exists() and json.loads(saved.read_text()).get("purpose") == "video":
             print(saved.read_text())
             return 0
         from .report import report_run
-        show_brief(report_run(args.run, detail=args.detail))
+        show_brief(report_run(run_dir, detail=args.detail))
     elif args.action == "compare":
         from .report import compare_runs
-        print(json.dumps(compare_runs(args.reference,args.candidate), indent=2))
+        print(json.dumps(compare_runs(_resolve_run(args.reference), _resolve_run(args.candidate)), indent=2))
     elif args.action == "recover":
         from .run import recover, device_lock
         with device_lock():
-            recover(args.run.resolve())
+            recover(_resolve_run(args.run).resolve())
     else:
         from .run import run
         from .report import report_run
         from .collect import OUTPUT, discard_synthetic_bulk
         definition = json.loads(args.scenario.read_text())
+        if args.phases:
+            requested_phases = [item.strip() for item in args.phases.split(",") if item.strip()]
+            available = {phase.get("name") for phase in definition.get("phases", [])}
+            unknown = [name for name in requested_phases if name not in available]
+            if unknown:
+                parser.error(f"Unknown phase(s): {', '.join(unknown)}. Available: {', '.join(sorted(n for n in available if n))}")
+            wanted = set(requested_phases)
+            definition["phases"] = [phase for phase in definition["phases"] if phase.get("name") in wanted]
         if args.phase_seconds is not None:
             definition["phase_seconds"] = args.phase_seconds
         if args.warmup_seconds is not None:
