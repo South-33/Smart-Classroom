@@ -90,49 +90,65 @@ def match_pose_to_tracks(
             dtype=np.float64,
         ).reshape(-1, 4)
     )
-    restored_points = detector_to_original_points(
-        detections.keypoints,
-        detector_shape,
-        original_shape,
-    )
-
     pose_boxes = restored_boxes
     tracks = np.asarray(list(track_boxes.values()), dtype=np.float64)
-    intersection_size = np.maximum(0.0, np.minimum(tracks[:, None, 2:], pose_boxes[None, :, 2:])
-                                   - np.maximum(tracks[:, None, :2], pose_boxes[None, :, :2]))
-    intersection = intersection_size[:, :, 0] * intersection_size[:, :, 1]
-    track_size = np.maximum(0.0, tracks[:, 2:] - tracks[:, :2])
-    pose_size = np.maximum(0.0, pose_boxes[:, 2:] - pose_boxes[:, :2])
-    union = (track_size[:, 0] * track_size[:, 1])[:, None] + (pose_size[:, 0] * pose_size[:, 1])[None, :] - intersection
-    overlaps = np.divide(intersection, union, out=np.zeros_like(intersection), where=union > 0.0)
-
+    tx1, ty1, tx2, ty2 = tracks[:, 0:1], tracks[:, 1:2], tracks[:, 2:3], tracks[:, 3:4]
+    px1, py1, px2, py2 = pose_boxes[:, 0], pose_boxes[:, 1], pose_boxes[:, 2], pose_boxes[:, 3]
+    iw = np.maximum(0.0, np.minimum(tx2, px2) - np.maximum(tx1, px1))
+    ih = np.maximum(0.0, np.minimum(ty2, py2) - np.maximum(ty1, py1))
+    intersection = iw * ih
+    union = (
+        np.maximum(0.0, tx2 - tx1) * np.maximum(0.0, ty2 - ty1)
+        + np.maximum(0.0, px2 - px1) * np.maximum(0.0, py2 - py1)
+        - intersection
+    )
+    min_iou_f = float(min_iou)
+    if min_iou_f > 0.0:
+        eligible_track_indices, eligible_candidate_indices = np.nonzero(
+            (union > 0.0) & (intersection >= min_iou_f * union)
+        )
+    else:
+        overlaps_all = np.divide(intersection, union, out=np.zeros_like(intersection), where=union > 0.0)
+        eligible_track_indices, eligible_candidate_indices = np.nonzero(~(overlaps_all < min_iou_f))
     track_ids = list(track_boxes)
-    track_centers = (tracks[:, :2] + tracks[:, 2:]) * 0.5
-    track_extent = np.maximum(1.0, tracks[:, 2:] - tracks[:, :2])
-    pose_centers = (pose_boxes[:, :2] + pose_boxes[:, 2:]) * 0.5
-    normalized_delta = (
-        pose_centers[None, :, :] - track_centers[:, None, :]
-    ) / track_extent[:, None, :]
-    center_distance = np.sqrt(np.sum(normalized_delta * normalized_delta, axis=2))
-    scores = (
-        overlaps * 4.0
-        - center_distance
-        + np.asarray(detections.confidences, dtype=np.float64)[None, :] * 0.05
-    )
-    eligible_track_indices, eligible_candidate_indices = np.nonzero(
-        ~(overlaps < float(min_iou))
-    )
     n_eligible = len(eligible_track_indices)
     if n_eligible == 0:
         return {}
     if n_eligible == 1:
         track_id = int(track_ids[int(eligible_track_indices[0])])
         candidate_index = int(eligible_candidate_indices[0])
-        points = restored_points[candidate_index]
+        points = detector_to_original_points(
+            detections.keypoints[candidate_index : candidate_index + 1],
+            detector_shape,
+            original_shape,
+        )[0]
         return {track_id: tuple(map(tuple, points[:, :3].tolist()))}
 
-    eligible_scores = scores[eligible_track_indices, eligible_candidate_indices]
-    eligible_overlaps = overlaps[eligible_track_indices, eligible_candidate_indices]
+    eligible_union = union[eligible_track_indices, eligible_candidate_indices]
+    eligible_overlaps = np.divide(
+        intersection[eligible_track_indices, eligible_candidate_indices],
+        eligible_union,
+        out=np.zeros(n_eligible, dtype=np.float64),
+        where=eligible_union > 0.0,
+    )
+    t_sel = tracks[eligible_track_indices]
+    p_sel = pose_boxes[eligible_candidate_indices]
+    dx = (
+        ((p_sel[:, 0] + p_sel[:, 2]) - (t_sel[:, 0] + t_sel[:, 2]))
+        * 0.5
+        / np.maximum(1.0, t_sel[:, 2] - t_sel[:, 0])
+    )
+    dy = (
+        ((p_sel[:, 1] + p_sel[:, 3]) - (t_sel[:, 1] + t_sel[:, 3]))
+        * 0.5
+        / np.maximum(1.0, t_sel[:, 3] - t_sel[:, 1])
+    )
+    center_distance = np.sqrt(dx * dx + dy * dy)
+    eligible_scores = (
+        eligible_overlaps * 4.0
+        - center_distance
+        + np.asarray(detections.confidences, dtype=np.float64)[eligible_candidate_indices] * 0.05
+    )
     if n_eligible <= 24:
         pairs = sorted(
             zip(
@@ -153,17 +169,27 @@ def match_pose_to_tracks(
 
     matched_tracks: set[int] = set()
     matched_candidates: set[int] = set()
-    output: dict[int, PoseKeypoints] = {}
+    selected: list[tuple[int, int]] = []
     max_matches = min(len(track_ids), len(pose_boxes))
     for track_id, candidate_index in ordered:
         if track_id in matched_tracks or candidate_index in matched_candidates:
             continue
-        points = restored_points[candidate_index]
-        output[track_id] = tuple(map(tuple, points[:, :3].tolist()))
+        selected.append((track_id, candidate_index))
         matched_tracks.add(track_id)
         matched_candidates.add(candidate_index)
-        if len(output) == max_matches:
+        if len(selected) == max_matches:
             break
+    if not selected:
+        return {}
+    selected_indices = [candidate_index for _track_id, candidate_index in selected]
+    restored_selected = detector_to_original_points(
+        detections.keypoints[selected_indices],
+        detector_shape,
+        original_shape,
+    )
+    output: dict[int, PoseKeypoints] = {}
+    for pos, (track_id, _candidate_index) in enumerate(selected):
+        output[track_id] = tuple(map(tuple, restored_selected[pos, :, :3].tolist()))
     return output
 
 

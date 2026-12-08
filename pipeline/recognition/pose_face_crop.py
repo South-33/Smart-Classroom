@@ -270,23 +270,14 @@ def ambiguous_pose_face_tracks(tracks: list[PersonTrack]) -> set[int]:
                 c0 = float(p0[2]) if l0 >= 3 else 1.0
                 c1 = float(p1[2]) if l1 >= 3 else 1.0
                 c2 = float(p2[2]) if l2 >= 3 else 1.0
-                if (
-                    c0 < 0.45
-                    or c1 < 0.45
-                    or c2 < 0.45
-                    or not (isfinite(c0) and isfinite(c1) and isfinite(c2))
-                ):
+                if c0 < 0.45 or c1 < 0.45 or c2 < 0.45:
                     continue
                 x0, y0 = float(p0[0]), float(p0[1])
                 x1, y1 = float(p1[0]), float(p1[1])
                 nx, ny = float(p2[0]), float(p2[1])
             except (TypeError, ValueError):
                 continue
-            if not (
-                isfinite(x0) and isfinite(y0)
-                and isfinite(x1) and isfinite(y1)
-                and isfinite(nx) and isfinite(ny)
-            ):
+            if not isfinite(x0 + y0 + x1 + y1 + nx + ny + c0 + c1 + c2):
                 continue
             if x0 > x1:
                 x0, y0, x1, y1 = x1, y1, x0, y0
@@ -308,14 +299,17 @@ def ambiguous_pose_face_tracks(tracks: list[PersonTrack]) -> set[int]:
     n = len(candidates)
     if n < 2:
         return set()
+    candidates.sort(key=lambda item: item[5])
     conflicts: set[int] = set()
     for i in range(n - 1):
         tid_i, x0_i, y0_i, x1_i, y1_i, nx_i, ny_i, th_i = candidates[i]
         for j in range(i + 1, n):
             tid_j, x0_j, y0_j, x1_j, y1_j, nx_j, ny_j, th_j = candidates[j]
+            dnx = nx_j - nx_i
+            if dnx > th_i:
+                break
             th = th_i if th_i < th_j else th_j
-            dnx = nx_i - nx_j
-            if dnx > th or dnx < -th:
+            if dnx > th:
                 continue
             dny = ny_i - ny_j
             if dny > th or dny < -th:
@@ -538,10 +532,11 @@ def _native_pose_face_geometries(
         keypoints = track.pose_keypoints
         if not isinstance(keypoints, (tuple, list)) or len(keypoints) <= POSE_RIGHT_EYE:
             return None
-        if not all(isinstance(value, (int, np.integer)) for value in track.bbox):
+        bbox = track.bbox
+        if len(bbox) != 4 or type(bbox[0]) is float or type(bbox[1]) is float or type(bbox[2]) is float or type(bbox[3]) is float:
             return None
         point_rows.append((keypoints[POSE_LEFT_EYE], keypoints[POSE_RIGHT_EYE], keypoints[POSE_NOSE]))
-        box_rows.append(tuple(int(value) for value in track.bbox))
+        box_rows.append(bbox)
 
     try:
         selected = np.asarray(point_rows, dtype=np.float32)
@@ -563,21 +558,22 @@ def _native_pose_face_geometries(
     )
     if solved is None:
         return None
-    ordered, transforms, predicted, boxes, confidence, _score, status = solved
+    ordered, transforms, predicted, boxes, confidence, score, status = solved
     results: list[tuple[PoseFaceGeometry | None, str | None]] = []
-    for index, code in enumerate(status):
-        if int(code):
-            results.append((None, _NATIVE_GEOMETRY_REJECTIONS[int(code)]))
+    boxes_list = boxes.tolist()
+    confidence_list = confidence.tolist()
+    score_list = score.tolist()
+    for index, code in enumerate(status.tolist()):
+        if code:
+            results.append((None, _NATIVE_GEOMETRY_REJECTIONS[code]))
             continue
-        eye_delta = ordered[index, 0] - ordered[index, 1]
-        eye_span = float(np.sqrt(np.dot(eye_delta, eye_delta)))
-        exact_confidence = float(confidence[index])
+        bx1, by1, bx2, by2 = boxes_list[index]
         results.append(
             (
                 PoseFaceGeometry(
-                    bbox=tuple(int(value) for value in boxes[index]),
-                    confidence=exact_confidence,
-                    score=exact_confidence * eye_span,
+                    bbox=(bx1, by1, bx2, by2),
+                    confidence=confidence_list[index],
+                    score=score_list[index],
                     # Keep read-only views into the batch buffer until admission; copy only when queued.
                     source_landmarks=ordered[index],
                     landmarks=predicted[index],

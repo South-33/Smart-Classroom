@@ -905,11 +905,22 @@ class TrackPairRuntime:
         if prev_cam_ms is None or ts > prev_cam_ms:
             self._last_camera_ms[role] = ts
 
+        fw = float(frame_size[0])
+        inv_w = 1.0 / (fw if fw > 1.0 else 1.0)
+        fh = float(frame_size[1])
+        inv_h = 1.0 / (fh if fh > 1.0 else 1.0)
         active_ids: set[int] = set()
         for track in person_tracks:
             tid = int(track.track_id)
             active_ids.add(tid)
-            cx, cy, w, h, y_bottom = normalize_bbox(track.bbox, frame_size)
+            x1, y1, x2, y2 = track.bbox
+            bw = x2 - x1
+            bh = y2 - y1
+            cx = (x1 + x2) * (0.5 * inv_w)
+            cy = (y1 + y2) * (0.5 * inv_h)
+            w = (bw if bw > 1.0 else 1.0) * inv_w
+            h = (bh if bh > 1.0 else 1.0) * inv_h
+            y_bottom = y2 * inv_h
             obs = TrackObs(timestamp_ms=ts, cx=cx, cy=cy, w=w, h=h, y_bottom=y_bottom)
             key = (role, tid)
             live = self._tracks.get(key)

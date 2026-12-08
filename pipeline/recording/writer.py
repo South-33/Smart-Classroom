@@ -170,12 +170,25 @@ class _DurabilitySyncWorker:
 
     @staticmethod
     def _sync(fds: tuple[int, ...], paths: tuple[Path, ...]) -> None:
+        fadvise = getattr(os, "posix_fadvise", None)
+        dontneed = getattr(os, "POSIX_FADV_DONTNEED", None)
         for fd in fds:
             os.fsync(fd)
+            if fadvise is not None and dontneed is not None:
+                try:
+                    fadvise(fd, 0, 0, dontneed)
+                except OSError:
+                    pass
         for path in paths:
             if path.is_file():
                 with path.open("r+b") as media:
-                    os.fsync(media.fileno())
+                    media_fd = media.fileno()
+                    os.fsync(media_fd)
+                    if fadvise is not None and dontneed is not None:
+                        try:
+                            fadvise(media_fd, 0, 0, dontneed)
+                        except OSError:
+                            pass
 
     def _await_pending(self) -> None:
         pending = self._pending

@@ -1359,30 +1359,34 @@ class RecognitionPipeline:
         prepared: PreparedRecognition,
         track: PersonTrack,
     ) -> RecognitionSnapshot:
-        state = self._state_for(track)
+        track_id = track.track_id
+        state = self.states.get(track_id)
+        if state is None:
+            state = self._state_for(track)
         face_age = prepared.frame_index - state.last_face_frame_index
-        if track.track_id in self._approved_faces:
+        if track_id in self._approved_faces:
             face_work_status = "waiting_id"
-        elif track.track_id in self._pending_faces:
+        elif track_id in self._pending_faces:
             face_work_status = "waiting_pad" if self.anti_spoof_policy.enabled else "waiting_id"
         else:
             face_work_status = "confirmed" if state.locked_label is not None else "needs_crop"
-        metering_face = (
-            state.last_face_bbox
-            if face_age == 0
-            else _project_face(
-                state.last_face_bbox,
+        last_face_bbox = state.last_face_bbox
+        if last_face_bbox is None or face_age == 0:
+            metering_face = last_face_bbox
+        else:
+            metering_face = _project_face(
+                last_face_bbox,
                 state.last_face_track_bbox,
                 track.bbox,
             )
-        )
+        quality_metrics = state.last_face_quality_metrics
         return RecognitionSnapshot(
-            track_id=track.track_id,
+            track_id=track_id,
             frame_index=prepared.frame_index,
             timestamp_ms=prepared.timestamp_ms,
             bbox=track.bbox,
             confidence=track.confidence,
-            label=prepared.labels[track.track_id],
+            label=prepared.labels[track_id],
             is_known=state.locked_label is not None,
             decision_status=state.decision_status,
             decision_label=state.decision_label,
@@ -1394,12 +1398,12 @@ class RecognitionPipeline:
             second_candidate_score=state.last_second_score,
             candidate_margin=state.last_match_margin,
             match_frame_index=state.last_match_frame_index,
-            face_bbox=state.last_face_bbox,
+            face_bbox=last_face_bbox,
             metering_face_bbox=metering_face,
             face_confidence=state.last_face_confidence,
             face_blur_score=state.last_face_blur,
             face_brightness_score=state.last_face_brightness,
-            face_quality_metrics=dict(state.last_face_quality_metrics),
+            face_quality_metrics=dict(quality_metrics) if quality_metrics else {},
             face_capture=state.face_capture,
             face_rejection_reason=state.last_face_rejection,
             face_work_status=face_work_status,
@@ -1419,7 +1423,7 @@ class RecognitionPipeline:
             association_margin=track.association_margin,
             association_reciprocal=track.association_reciprocal,
             association_ambiguous=track_association_is_ambiguous(track, minimum_margin=0.0),
-            current_pose_face_bbox=prepared.current_pose_face_bboxes.get(track.track_id),
+            current_pose_face_bbox=prepared.current_pose_face_bboxes.get(track_id),
         )
 
     def close(self) -> None:

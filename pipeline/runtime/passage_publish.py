@@ -196,6 +196,13 @@ def _process_passage_main(
     cannot inherit CUDA/runtime state from the engine.
     """
     try:
+        try:
+            import torch
+
+            torch.set_num_threads(1)
+            torch.set_num_interop_threads(1)
+        except Exception:
+            pass
         runtime = runtime_factory(*runtime_args, **runtime_kwargs)
         connection.send(("ready", runtime.snapshot()))
         while True:

@@ -102,7 +102,7 @@ class TensorRTAdaFaceRunner:
         self._bound_shape: tuple[int, ...] | None = None
         self._buffers: dict[
             tuple[int, ...],
-            tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+            tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor],
         ] = {}
         self.runtime_name = f"tensorrt-fp16/{trt.__version__}"
 
@@ -119,19 +119,23 @@ class TensorRTAdaFaceRunner:
                 torch.empty(shape, device="cuda", dtype=torch.float32),
                 torch.empty((batch_size, 512), device="cuda", dtype=torch.float32),
                 torch.empty((batch_size, 1), device="cuda", dtype=torch.float32),
+                torch.empty(shape, dtype=rgb_cpu_batch.dtype, pin_memory=True),
+                torch.empty((batch_size, 512), dtype=torch.float32, pin_memory=True),
+                torch.empty((batch_size, 1), dtype=torch.float32, pin_memory=True),
             )
             self._buffers[shape] = buffers
-        model_input, embeddings, norms = buffers
+        model_input, embeddings, norms, host_in, host_embeddings, host_norms = buffers
+        host_in.copy_(rgb_cpu_batch)
         with torch.cuda.stream(self._stream):
-            model_input.copy_(rgb_cpu_batch)
+            model_input.copy_(host_in, non_blocking=True)
             _normalize_adaface_input_(model_input)
             self._bind_batch(shape, model_input, embeddings, norms)
             if not self._context.execute_async_v3(self._stream.cuda_stream):
                 raise RuntimeError("AdaFace TensorRT execution failed")
-            # Blocking CPU copies finish this stream and own fresh output storage.
-            cpu_embeddings = embeddings.cpu()
-            cpu_norms = norms.cpu()
-        return cpu_embeddings, cpu_norms
+            host_embeddings.copy_(embeddings, non_blocking=True)
+            host_norms.copy_(norms, non_blocking=True)
+        self._stream.synchronize()
+        return host_embeddings.clone(), host_norms.clone()
 
     def _bind_batch(
         self, shape: tuple[int, ...], model_input: torch.Tensor,
@@ -149,6 +153,7 @@ class TensorRTAdaFaceRunner:
         self._bound_shape = shape
 
     def close(self) -> None:
+        self._stream.synchronize()
         self._buffers.clear()
         self._context = None
         self._engine = None

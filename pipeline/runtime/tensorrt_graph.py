@@ -26,7 +26,12 @@ def copy_to_reusable_cpu(
         or tuple(buffer.shape) != tuple(tensor.shape)
         or buffer.dtype != tensor.dtype
     ):
-        buffer = torch.empty(tuple(tensor.shape), dtype=tensor.dtype, device="cpu")
+        buffer = torch.empty(
+            tuple(tensor.shape),
+            dtype=tensor.dtype,
+            device="cpu",
+            pin_memory=bool(tensor.is_cuda),
+        )
     buffer.copy_(tensor, non_blocking=False)
     return buffer, buffer.numpy()
 

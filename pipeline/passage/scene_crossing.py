@@ -1729,6 +1729,7 @@ class SceneCrossingFeatureStream:
         ] = {}
         self._track_motion_ts: dict[tuple[str, int], deque[float]] = {}
         self._track_last_token: dict[tuple[str, int], np.ndarray] = {}
+        self._track_last_raw: dict[tuple[str, int], tuple[PersonTrack, tuple[int, int], float]] = {}
         self._track_seen_lost: set[tuple[str, int]] = set()
         self._endpoint_initialized_slots: set[str] = set()
         self._endpoint_seen_active: dict[str, set[int]] = {}
@@ -1848,6 +1849,74 @@ class SceneCrossingFeatureStream:
             ),
         )
         return features, state
+
+    def _append_motion_state_only(
+        self,
+        *,
+        slot_id: str,
+        timestamp_ms: float,
+        track: PersonTrack,
+        frame_size: tuple[int, int],
+    ) -> None:
+        cx, cy, width, height = self._box_state(track, frame_size)
+        now_ms = float(timestamp_ms)
+        state = _TrackMotionState(
+            timestamp_ms=now_ms,
+            cx=cx,
+            cy=cy,
+            width=width,
+            height=height,
+            confidence=float(track.confidence),
+            association_cost=(
+                None if track.association_cost is None else float(track.association_cost)
+            ),
+            association_margin=(
+                None if track.association_margin is None else float(track.association_margin)
+            ),
+        )
+        key = (slot_id, int(track.track_id))
+        history = self._track_motion.get(key)
+        if history is None:
+            history = deque(maxlen=MOTION_HISTORY_MAX_STATES)
+            self._track_motion[key] = history
+            ts_history = deque(maxlen=MOTION_HISTORY_MAX_STATES)
+            self._track_motion_ts[key] = ts_history
+        else:
+            ts_history = self._track_motion_ts[key]
+        history.append(state)
+        ts_history.append(now_ms)
+        self._track_last_raw[key] = (track, frame_size, now_ms)
+        self._track_last_token.pop(key, None)
+
+    def _resolve_last_token(self, key: tuple[str, int]) -> np.ndarray | None:
+        cached = self._track_last_token.get(key)
+        if cached is not None:
+            return cached
+        raw = self._track_last_raw.pop(key, None)
+        if raw is None:
+            return None
+        track, frame_size, ts_ms = raw
+        history = self._track_motion.get(key)
+        ts_history = self._track_motion_ts.get(key)
+        popped_state = history.pop() if history else None
+        popped_ts = ts_history.pop() if ts_history else None
+        try:
+            motion, _state = self._motion_features(
+                slot_id=key[0],
+                timestamp_ms=ts_ms,
+                track=track,
+                frame_size=frame_size,
+            )
+        finally:
+            if popped_state is not None and history is not None:
+                history.append(popped_state)
+            if popped_ts is not None and ts_history is not None:
+                ts_history.append(popped_ts)
+        tok = np.empty(PERSON_DIM, dtype=np.float32)
+        tok[:BASE_PERSON_DIM] = scene_people_features((track,), frame_size)[0]
+        tok[BASE_PERSON_DIM:] = motion
+        self._track_last_token[key] = tok
+        return tok
 
     def endpoint_snapshot(
         self,
@@ -2092,9 +2161,23 @@ class SceneCrossingFeatureStream:
                         ),
                     ),
                 )
-            token_by_track: dict[int, np.ndarray] = {}
+            active_people = len(ranked)
+            ranked_ids = (
+                {int(track.track_id) for track in ranked}
+                if len(person_tracks) > active_people
+                else None
+            )
+            if ranked_ids is not None:
+                for track in person_tracks:
+                    if int(track.track_id) not in ranked_ids:
+                        self._append_motion_state_only(
+                            slot_id=slot,
+                            timestamp_ms=timestamp_ms,
+                            track=track,
+                            frame_size=frame_size,
+                        )
             motion_rows: list[list[float]] = []
-            for track in person_tracks:
+            for track in ranked:
                 motion, state = self._motion_features(
                     slot_id=slot,
                     timestamp_ms=timestamp_ms,
@@ -2113,17 +2196,12 @@ class SceneCrossingFeatureStream:
                 history.append(state)
                 ts_history.append(state.timestamp_ms)
                 motion_rows.append(motion)
-            tokens = np.empty((len(person_tracks), PERSON_DIM), dtype=np.float32)
-            tokens[:, :BASE_PERSON_DIM] = scene_people_features(person_tracks, frame_size)
-            tokens[:, BASE_PERSON_DIM:] = motion_rows
-            for idx, track in enumerate(person_tracks):
-                tid = int(track.track_id)
-                tok = tokens[idx]
-                token_by_track[tid] = tok
-                self._track_last_token[(slot, tid)] = tok
-            active_people = len(ranked)
+            people[:active_people, :BASE_PERSON_DIM] = scene_people_features(ranked, frame_size)
+            people[:active_people, BASE_PERSON_DIM:] = motion_rows
             for idx, track in enumerate(ranked):
-                people[idx] = token_by_track[int(track.track_id)]
+                key = (slot, int(track.track_id))
+                self._track_last_token[key] = people[idx].copy()
+                self._track_last_raw.pop(key, None)
             people_mask[:active_people] = True
 
         if not self.retain_retired_tracklets:
@@ -2132,7 +2210,7 @@ class SceneCrossingFeatureStream:
                 for track_id in lost_ids:
                     key = (str(slot_id), int(track_id))
                     history = self._track_motion.get(key)
-                    if not history or key not in self._track_last_token:
+                    if not history or (key not in self._track_last_token and key not in self._track_last_raw):
                         continue
                     missing_age_ms = max(
                         0.0, float(timestamp_ms) - history[-1].timestamp_ms
@@ -2143,7 +2221,10 @@ class SceneCrossingFeatureStream:
                 for missing_age_ms, key in lost_candidates[
                     : MAX_PEOPLE - len(ranked)
                 ]:
-                    token = self._track_last_token[key].copy()
+                    resolved = self._resolve_last_token(key)
+                    if resolved is None:
+                        continue
+                    token = resolved.copy()
                     token[BASE_PERSON_DIM] = -1.0
                     token[BASE_PERSON_DIM + 1] = min(
                         2.0, missing_age_ms / 250.0
@@ -2161,6 +2242,7 @@ class SceneCrossingFeatureStream:
                         self._track_motion.pop(key, None)
                         self._track_motion_ts.pop(key, None)
                         self._track_last_token.pop(key, None)
+                        self._track_last_raw.pop(key, None)
             else:
                 for key in slot_keys:
                     history = self._track_motion[key]
@@ -2172,6 +2254,7 @@ class SceneCrossingFeatureStream:
                         self._track_motion.pop(key, None)
                         self._track_motion_ts.pop(key, None)
                         self._track_last_token.pop(key, None)
+                        self._track_last_raw.pop(key, None)
             slot_keys = [
                 key for key in self._track_motion if key[0] == str(slot_id)
             ]
@@ -2184,6 +2267,7 @@ class SceneCrossingFeatureStream:
                     self._track_motion.pop(key, None)
                     self._track_motion_ts.pop(key, None)
                     self._track_last_token.pop(key, None)
+                    self._track_last_raw.pop(key, None)
             return torch.from_numpy(people), torch.from_numpy(people_mask), active_people
 
         lost_candidates: list[tuple[float, tuple[str, int]]] = []
@@ -2191,7 +2275,7 @@ class SceneCrossingFeatureStream:
             for track_id in lost_ids:
                 key = (str(slot_id), int(track_id))
                 history = self._track_motion.get(key)
-                if not history or key not in self._track_last_token:
+                if not history or (key not in self._track_last_token and key not in self._track_last_raw):
                     continue
                 missing_age_ms = max(0.0, float(timestamp_ms) - history[-1].timestamp_ms)
                 if missing_age_ms <= self.lost_tracklet_max_age_ms + 1e-9:
@@ -2204,7 +2288,7 @@ class SceneCrossingFeatureStream:
                 if key[0] != slot or key[1] in known_ids:
                     continue
                 history = self._track_motion.get(key)
-                if not history or key not in self._track_last_token:
+                if not history or (key not in self._track_last_token and key not in self._track_last_raw):
                     self._track_seen_lost.discard(key)
                     continue
                 missing_age_ms = max(0.0, float(timestamp_ms) - history[-1].timestamp_ms)
@@ -2218,7 +2302,10 @@ class SceneCrossingFeatureStream:
         available = MAX_PEOPLE - len(ranked)
         if available > 0:
             for missing_age_ms, key in lost_candidates[:available]:
-                token = self._track_last_token[key].copy()
+                resolved = self._resolve_last_token(key)
+                if resolved is None:
+                    continue
+                token = resolved.copy()
                 token[BASE_PERSON_DIM] = -1.0
                 token[BASE_PERSON_DIM + 1] = min(2.0, missing_age_ms / 250.0)
                 index = int(np.count_nonzero(people_mask))
@@ -2228,7 +2315,10 @@ class SceneCrossingFeatureStream:
             available = MAX_PEOPLE - int(np.count_nonzero(people_mask))
         if available > 0:
             for missing_age_ms, key in retired_candidates[:available]:
-                token = self._track_last_token[key].copy()
+                resolved = self._resolve_last_token(key)
+                if resolved is None:
+                    continue
+                token = resolved.copy()
                 # Motion usability: 0/1 live, -1 tracker-lost, -2 recently retired fragment.
                 token[BASE_PERSON_DIM] = -2.0
                 token[BASE_PERSON_DIM + 1] = min(2.0, missing_age_ms / 250.0)
@@ -2244,6 +2334,7 @@ class SceneCrossingFeatureStream:
                     self._track_motion.pop(key, None)
                     self._track_motion_ts.pop(key, None)
                     self._track_last_token.pop(key, None)
+                    self._track_last_raw.pop(key, None)
                     self._track_seen_lost.discard(key)
         else:
             for key in slot_keys:
@@ -2258,6 +2349,7 @@ class SceneCrossingFeatureStream:
                     self._track_motion.pop(key, None)
                     self._track_motion_ts.pop(key, None)
                     self._track_last_token.pop(key, None)
+                    self._track_last_raw.pop(key, None)
                     self._track_seen_lost.discard(key)
         slot_keys = [key for key in self._track_motion if key[0] == str(slot_id)]
         if len(slot_keys) > MAX_TRACK_STATES_PER_SLOT:
@@ -2269,6 +2361,7 @@ class SceneCrossingFeatureStream:
                 self._track_motion.pop(key, None)
                 self._track_motion_ts.pop(key, None)
                 self._track_last_token.pop(key, None)
+                self._track_last_raw.pop(key, None)
                 self._track_seen_lost.discard(key)
         return torch.from_numpy(people), torch.from_numpy(people_mask), active_people
 

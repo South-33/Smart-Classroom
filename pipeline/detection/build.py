@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import struct
 import sys
 import tempfile
 import warnings
@@ -29,6 +30,7 @@ from pipeline.runtime.config import (
     DEFAULT_YOLO_EXPORT_IMGSZ,
     DEFAULT_YOLO_TASK,
     DEFAULT_YOLO_ENGINE_BATCH,
+    DEFAULT_TOPDOWN_POSE_INPUT,
     DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
 )
 from pipeline.runtime.tensorrt_manifest import (
@@ -61,6 +63,11 @@ def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
         tensorrt_version = trt.__version__
     except ImportError:
         tensorrt_version = None
+    opt_height, opt_width = (
+        (int(DEFAULT_TOPDOWN_POSE_INPUT[1]), int(DEFAULT_TOPDOWN_POSE_INPUT[0]))
+        if bool(args.dynamic) and int(args.imgsz) == 640
+        else (int(args.imgsz), int(args.imgsz))
+    )
     return {
         "schema_version": TENSORRT_DEVICE_MANIFEST_SCHEMA,
         "task": str(args.task),
@@ -70,6 +77,8 @@ def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
         "dynamic": bool(args.dynamic),
         "nms": DEFAULT_DETECTOR_NMS,
         "precision": "fp16",
+        "input_precision": "fp16",
+        "opt_shape": [min(2, int(args.batch)), 3, opt_height, opt_width],
         "ultralytics_version": str(ultralytics.__version__),
         "tensorrt_version": tensorrt_version,
         "build_device": build_device_fingerprint(),
@@ -85,6 +94,62 @@ def _current(output_path: Path, expected: dict[str, Any]) -> bool:
     except (OSError, ValueError):
         return False
     return all(actual.get(key) == value for key, value in expected.items())
+
+
+def _build_tensorrt_from_onnx(
+    onnx_path: Path,
+    output_path: Path,
+    *,
+    metadata: dict[str, Any],
+    imgsz: int,
+    batch: int,
+    dynamic: bool,
+    workspace_gib: float,
+) -> Path:
+    """Build an FP16-input TensorRT engine tuned for the production camera shape."""
+    import tensorrt as trt
+
+    trt.init_libnvinfer_plugins(None, "")
+    logger = trt.Logger(trt.Logger.WARNING)
+    builder = trt.Builder(logger)
+    network = builder.create_network(
+        1 << int(trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH)
+    )
+    parser = trt.OnnxParser(network, logger)
+    if not parser.parse(onnx_path.read_bytes()):
+        errors = [str(parser.get_error(i)) for i in range(parser.num_errors)]
+        raise RuntimeError("YOLO ONNX parse failed: " + " | ".join(errors))
+    network.get_input(0).dtype = trt.float16
+    config = builder.create_builder_config()
+    config.set_memory_pool_limit(
+        trt.MemoryPoolType.WORKSPACE,
+        max(256, int(round(float(workspace_gib) * 1024))) * (1 << 20),
+    )
+    config.set_flag(trt.BuilderFlag.FP16)
+    if dynamic:
+        opt_h, opt_w = (
+            (int(DEFAULT_TOPDOWN_POSE_INPUT[1]), int(DEFAULT_TOPDOWN_POSE_INPUT[0]))
+            if int(imgsz) == 640
+            else (int(imgsz), int(imgsz))
+        )
+        profile = builder.create_optimization_profile()
+        input_name = network.get_input(0).name
+        profile.set_shape(
+            input_name,
+            (1, 3, min(opt_h, int(imgsz)), min(opt_w, int(imgsz))),
+            (min(2, int(batch)), 3, opt_h, opt_w),
+            (int(batch), 3, int(imgsz), int(imgsz)),
+        )
+        config.add_optimization_profile(profile)
+    serialized = builder.build_serialized_network(network, config)
+    if serialized is None:
+        raise RuntimeError(f"YOLO TensorRT build failed for {onnx_path}")
+    meta_bytes = json.dumps(metadata, separators=(",", ":")).encode("utf-8")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(
+        struct.pack("<I", len(meta_bytes)) + meta_bytes + bytes(serialized)
+    )
+    return output_path
 
 
 def _export_engine(args: argparse.Namespace) -> Path:
@@ -117,8 +182,14 @@ def _export_engine(args: argparse.Namespace) -> Path:
         temporary_model = Path(directory) / model_path.name
         shutil.copy2(model_path, temporary_model)
         model = YOLO(str(temporary_model), task=args.task)
+        try:
+            import tensorrt  # noqa: F401
+
+            has_trt = True
+        except ImportError:
+            has_trt = False
         export_kwargs: dict[str, Any] = {
-            "format": "engine",
+            "format": "onnx" if has_trt else "engine",
             "dynamic": bool(args.dynamic),
             "batch": int(args.batch),
             "imgsz": int(args.imgsz),
@@ -127,13 +198,44 @@ def _export_engine(args: argparse.Namespace) -> Path:
         }
         # Both YOLO26 tasks require explicit nms selection; omitting it breaks pose CUDA graphs.
         export_kwargs["nms"] = DEFAULT_DETECTOR_NMS
-        try:
-            exported = Path(model.export(**export_kwargs, quantize=16))
-        except (TypeError, SyntaxError, ValueError):
-            exported = Path(model.export(**export_kwargs, half=True))
-
-        if not exported.is_absolute():
-            exported = temporary_model.parent / exported
+        if has_trt:
+            export_kwargs.pop("workspace", None)
+            onnx_exported = Path(model.export(**export_kwargs))
+            if not onnx_exported.is_absolute():
+                onnx_exported = temporary_model.parent / onnx_exported
+            inner = getattr(model, "model", None)
+            raw_names = getattr(inner, "names", None) or getattr(model, "names", None) or {0: "person"}
+            names = (
+                {int(k): str(v) for k, v in raw_names.items()}
+                if isinstance(raw_names, dict)
+                else {idx: str(v) for idx, v in enumerate(raw_names)}
+            )
+            metadata: dict[str, Any] = {
+                "task": str(args.task),
+                "end2end": True,
+                "batch": int(args.batch),
+                "imgsz": [int(args.imgsz), int(args.imgsz)],
+                "names": names,
+            }
+            kpt_shape = getattr(inner, "kpt_shape", None)
+            if kpt_shape is not None:
+                metadata["kpt_shape"] = [int(v) for v in kpt_shape]
+            exported = _build_tensorrt_from_onnx(
+                onnx_exported,
+                temporary_model.with_suffix(".engine"),
+                metadata=metadata,
+                imgsz=int(args.imgsz),
+                batch=int(args.batch),
+                dynamic=bool(args.dynamic),
+                workspace_gib=float(args.workspace),
+            )
+        else:
+            try:
+                exported = Path(model.export(**export_kwargs, quantize=16))
+            except (TypeError, SyntaxError, ValueError):
+                exported = Path(model.export(**export_kwargs, half=True))
+            if not exported.is_absolute():
+                exported = temporary_model.parent / exported
         output_path.parent.mkdir(parents=True, exist_ok=True)
         if exported.resolve() != output_path.resolve():
             if output_path.exists():

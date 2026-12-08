@@ -37,26 +37,40 @@ def scene_people_features(tracks: Sequence[PersonTrack], frame_size: tuple[int, 
     output[:, 4] = nw * nh
     output[:, 5] = (bw / bh) * 0.5
     output[:, 6] = [t.confidence for t in tracks]
-    has_any_pose = False
-    pose = None
+    pose_rows: list[tuple[int, object]] = []
+    uniform_pose = True
     for row, track in enumerate(tracks):
         points = track.pose_keypoints
-        if points is None:
-            continue
-        if pose is None:
-            pose = np.zeros((count, 17, 3), dtype=np.float64)
-            has_any_pose = True
-        try:
-            candidate = np.asarray(points[:17], dtype=np.float64)
-            if candidate.ndim == 2 and candidate.shape[1] >= 3:
-                pose[row, :len(candidate)] = candidate[:, :3]
-                continue
-        except (TypeError, ValueError):
-            pass
-        for joint, point in enumerate(points[:17]):
-            if point is not None and len(point) >= 3:
-                pose[row, joint] = point[:3]
-    if has_any_pose and pose is not None:
+        if points is not None:
+            pose_rows.append((row, points))
+            if len(points) < 17:
+                uniform_pose = False
+    if pose_rows:
+        pose = np.zeros((count, 17, 3), dtype=np.float64)
+        filled = False
+        if uniform_pose:
+            try:
+                stacked = np.asarray([pts[:17] for _r, pts in pose_rows], dtype=np.float64)
+                if stacked.ndim == 3 and stacked.shape[1] == 17 and stacked.shape[2] >= 3:
+                    if len(pose_rows) == count:
+                        pose = stacked[:, :, :3]
+                    else:
+                        pose[[r for r, _pts in pose_rows]] = stacked[:, :, :3]
+                    filled = True
+            except (TypeError, ValueError):
+                pass
+        if not filled:
+            for row, points in pose_rows:
+                try:
+                    candidate = np.asarray(points[:17], dtype=np.float64)
+                    if candidate.ndim == 2 and candidate.shape[1] >= 3:
+                        pose[row, :len(candidate)] = candidate[:, :3]
+                        continue
+                except (TypeError, ValueError):
+                    pass
+                for joint, point in enumerate(points[:17]):
+                    if point is not None and len(point) >= 3:
+                        pose[row, joint] = point[:3]
         pose[:, :, 0] = (pose[:, :, 0] - x1[:, None]) / bw[:, None]
         pose[:, :, 1] = (pose[:, :, 1] - y1[:, None]) / bh[:, None]
         pose[pose[:, :, 2] <= 0] = 0
