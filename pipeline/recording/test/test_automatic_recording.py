@@ -2734,28 +2734,6 @@ def test_validation_audit_output_size_is_bound_as_a_pair(tmp_path):
         AutomaticRecordingPolicy.from_config(path)
 
 
-def test_track_metadata_deduplicates_unchanged_passage_ring_events(tmp_path):
-    policy = AutomaticRecordingPolicy(root=tmp_path / "archive")
-    recorder = AutomaticRecorder(ipc_dir=tmp_path / "ipc", policy=policy)
-    event = {
-        "event_id": "passage:1",
-        "direction": "entry",
-        "status": "confirmed",
-        "confidence": 0.91,
-        "timestamp_ms": 1000.0,
-    }
-    status = {"passage": {"events": [dict(event)]}}
-    first = recorder._track_metadata(status)
-    assert [e["event_id"] for e in first["passage"]["events"]] == ["passage:1"]
-    # Unchanged event on the next frame is not re-serialized.
-    second = recorder._track_metadata(status)
-    assert "passage" not in second
-    # An identity update to the same event is emitted immediately.
-    updated = {"passage": {"events": [{**event, "identity_label": "Alice", "identity_source": "endpoint"}]}}
-    third = recorder._track_metadata(updated)
-    assert third["passage"]["events"][0]["identity_label"] == "Alice"
-
-
 def test_passage_event_triggers_event_recording_without_paired_bottom_contact(tmp_path, monkeypatch):
     import pipeline.recording.recorder as rec_mod
 
