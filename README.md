@@ -1,6 +1,6 @@
 # Smart Classroom
 
-**Two cameras and a Jetson Orin Nano that track room occupancy and automate attendance, lights, and AC.**
+**2 cameras + a Jetson running vision models to track student attendance and control classroom lights/AC.**
 
 Smart Classroom watches a room doorway with one inside camera and one outside camera, running locally on a small Jetson computer. From that single video feed, it handles attendance, room power control, and live monitoring without keycards or manual switches.
 
