@@ -148,6 +148,8 @@ export interface AttendanceEvent extends UnknownRecord {
 export interface AttendanceDayPayload extends UnknownRecord {
   available: boolean;
   date: string;
+  revision?: string;
+  unchanged?: boolean;
   journal_available: boolean;
   journal_complete: boolean;
   recording_available: boolean;
@@ -173,6 +175,8 @@ export interface AttendanceDayPayload extends UnknownRecord {
 export interface AttendanceCalendarPayload {
   available: boolean;
   month: string;
+  revision?: string;
+  unchanged?: boolean;
   days: Array<{ date: string; labels: string[] }>;
   error?: string;
 }

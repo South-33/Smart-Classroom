@@ -101,6 +101,13 @@ class RecordingLibrary:
         self.recorder_status_path = recorder_status_path
         self.attendance_path = None if attendance_path is None else Path(attendance_path)
         self._decoder_lock = threading.Lock()
+        self._slot_locks: dict[str, threading.Lock] = {
+            "A": threading.Lock(),
+            "B": threading.Lock(),
+        }
+        self._samples_lock = threading.Lock()
+        self._frame_cache_lock = threading.Lock()
+        self._frame_cache: OrderedDict[tuple[Any, ...], RecordingFrame] = OrderedDict()
         self._captures: dict[str, _DecoderState] = {}
         self._metadata_generation = 0
         self._sample_stream: BinaryIO | None = None
@@ -119,10 +126,15 @@ class RecordingLibrary:
         self._attendance_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
         self._catalog_lock = threading.Lock()
         self._catalog_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
+        self._page_cache: OrderedDict[
+            tuple[str, str, int, str],
+            tuple[str, dict[str, Any]],
+        ] = OrderedDict()
         self._day_lock = threading.Lock()
         self._day_cache: OrderedDict[str, _DaySnapshot] = OrderedDict()
         self._day_summary_lock = threading.Lock()
         self._day_summary_cache: tuple[str, list[dict[str, Any]]] | None = None
+        self._day_summary_disk_loaded_root: Path | None = None
         self._day_summary_sessions: dict[
             str,
             tuple[
@@ -132,9 +144,12 @@ class RecordingLibrary:
         ] = {}
 
     def close(self) -> None:
-        with self._decoder_lock:
+        with self._slot_locks["A"], self._slot_locks["B"]:
             self._close_captures()
+        with self._samples_lock:
             self._close_samples()
+        with self._frame_cache_lock:
+            self._frame_cache.clear()
         with self._timing_lock:
             self._timing_cache.clear()
         with self._session_lock:
@@ -143,11 +158,62 @@ class RecordingLibrary:
             self._attendance_cache.clear()
         with self._catalog_lock:
             self._catalog_cache.clear()
+            self._page_cache.clear()
         with self._day_lock:
             self._day_cache.clear()
         with self._day_summary_lock:
             self._day_summary_cache = None
             self._day_summary_sessions.clear()
+            self._day_summary_disk_loaded_root = None
+
+    @staticmethod
+    def _day_summary_cache_file(root: Path) -> Path:
+        root_key = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:16]
+        return Path.home() / ".cache" / "smartcampus" / "recording-calendar" / f"{root_key}.json"
+
+    def _load_day_summary_disk_cache(self, root: Path) -> None:
+        if self._day_summary_disk_loaded_root == root:
+            return
+        self._day_summary_disk_loaded_root = root
+        try:
+            stored = json.loads(self._day_summary_cache_file(root).read_text(encoding="utf-8"))
+            if stored.get("version") != CATALOG_SEMANTICS_VERSION:
+                return
+            sessions = stored.get("sessions")
+            if not isinstance(sessions, dict):
+                return
+            for name, raw in sessions.items():
+                if not isinstance(raw, list) or len(raw) != 3:
+                    continue
+                sig = (int(raw[0]), int(raw[1]))
+                segs = tuple(
+                    (str(s[0]), float(s[1]), float(s[2]))
+                    for s in raw[2]
+                    if isinstance(s, list) and len(s) == 3
+                )
+                self._day_summary_sessions[str(name)] = (sig, segs)
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+
+    def _save_day_summary_disk_cache(self, root: Path) -> None:
+        try:
+            cache_file = self._day_summary_cache_file(root)
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            serialized = {
+                name: [sig[0], sig[1], [[d, s, e] for d, s, e in segs]]
+                for name, (sig, segs) in self._day_summary_sessions.items()
+            }
+            tmp = cache_file.with_suffix(".tmp")
+            tmp.write_text(
+                json.dumps(
+                    {"version": CATALOG_SEMANTICS_VERSION, "sessions": serialized},
+                    separators=(",", ":"),
+                ),
+                encoding="utf-8",
+            )
+            tmp.replace(cache_file)
+        except OSError:
+            pass
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -208,9 +274,11 @@ class RecordingLibrary:
                 return [dict(item) for item in cached[1][: max(1, int(limit))]]
             if not root.is_dir():
                 return []
+            self._load_day_summary_disk_cache(root)
             days: set[str] = set()
             segments: list[tuple[str, float, float]] = []
             seen: set[str] = set()
+            dirty = False
             try:
                 with os.scandir(root) as sessions:
                     names = [session.name for session in sessions]
@@ -237,14 +305,18 @@ class RecordingLibrary:
                             continue
                         compact = (signature, self._manifest_day_segments(manifest))
                         self._day_summary_sessions[name] = compact
+                        dirty = True
                     segments.extend(compact[1])
             except OSError:
                 return []
+            prev_count = len(self._day_summary_sessions)
             self._day_summary_sessions = {
                 name: compact
                 for name, compact in self._day_summary_sessions.items()
                 if name in seen
             }
+            if dirty or len(self._day_summary_sessions) != prev_count:
+                self._save_day_summary_disk_cache(root)
             summaries = self._summarize_day_segments(
                 segments,
                 days=days,
@@ -435,6 +507,7 @@ class RecordingLibrary:
             self._session_cache.clear()
         with self._catalog_lock:
             self._catalog_cache.clear()
+            self._page_cache.clear()
         with self._day_lock:
             self._day_cache.clear()
         with self._day_summary_lock:
@@ -442,6 +515,8 @@ class RecordingLibrary:
             self._day_summary_sessions.clear()
         with self._attendance_lock:
             self._attendance_cache.clear()
+        with self._frame_cache_lock:
+            self._frame_cache.clear()
 
     def _day_snapshot(self, day: str) -> _DaySnapshot:
         root = self.root()
@@ -652,6 +727,14 @@ class RecordingLibrary:
                 "unchanged": True,
                 "recorder": recorder,
             }
+        page_key = (normalized_day, cursor, page_size, focus)
+        with self._catalog_lock:
+            cached_page = self._page_cache.get(page_key)
+            if cached_page is not None and cached_page[0] == revision:
+                self._page_cache.move_to_end(page_key)
+                payload = dict(cached_page[1])
+                payload["recorder"] = recorder
+                return payload
         day_start, day_end = self.day_bounds(normalized_day)
         recordings: list[dict[str, Any]] = []
         has_more = False
@@ -719,7 +802,7 @@ class RecordingLibrary:
         self._enrich_event_groups(recordings)
         recordings.sort(key=lambda item: str(item.get("started_at") or ""), reverse=True)
 
-        return {
+        payload = {
             "available": root.is_dir(),
             "date": normalized_day,
             "revision": revision,
@@ -727,6 +810,12 @@ class RecordingLibrary:
             "next_before": next_before,
             "recorder": recorder,
         }
+        with self._catalog_lock:
+            self._page_cache[page_key] = (revision, dict(payload))
+            self._page_cache.move_to_end(page_key)
+            while len(self._page_cache) > CATALOG_CACHE_SIZE * 2:
+                self._page_cache.popitem(last=False)
+        return payload
 
     def unnamed_passages(self, day: str) -> dict[str, Any]:
         """Return confirmed Passage crossings that still have no identity."""
@@ -1587,8 +1676,27 @@ class RecordingLibrary:
         requested = max(0.0, float(at_seconds))
         timing_index = self._timing_index_for_session(session_dir, manifest)
         timing_rows = timing_index.rows
+        try:
+            vstat = video_path.stat()
+            video_sig = (int(vstat.st_mtime_ns), int(vstat.st_size))
+        except OSError:
+            video_sig = (0, 0)
+        frame_cache_key = (
+            session_id,
+            slot,
+            video_sig,
+            round(requested, 3),
+            bool(show_boxes),
+            bool(show_pose),
+            bool(show_labels),
+        )
+        with self._frame_cache_lock:
+            cached_frame = self._frame_cache.get(frame_cache_key)
+            if cached_frame is not None:
+                self._frame_cache.move_to_end(frame_cache_key)
+                return cached_frame
 
-        with self._decoder_lock:
+        with self._slot_locks[slot]:
             key = (str(video_path), slot)
             state = self._captures.get(slot)
             if state is None or state.key != key:
@@ -1631,12 +1739,13 @@ class RecordingLibrary:
 
             track_count = 0
             if show_boxes or show_pose or show_labels:
-                tracks, source_size = self._sample_tracks(
-                    session_dir,
-                    manifest,
-                    slot,
-                    sample_index,
-                )
+                with self._samples_lock:
+                    tracks, source_size = self._sample_tracks(
+                        session_dir,
+                        manifest,
+                        slot,
+                        sample_index,
+                    )
                 track_count = len(tracks)
                 if tracks:
                     self._annotate_tracks(
@@ -1658,14 +1767,17 @@ class RecordingLibrary:
             if timing_selection is not None:
                 duration = self._coverage_duration(manifest)
                 if frame_count > 0 and timing_rows:
-                    visible_rows = [
-                        row
-                        for row in timing_rows
-                        if int(_number(row.get("video_index"), -1.0)) < frame_count
-                    ]
-                    if visible_rows:
+                    last_visible = next(
+                        (
+                            row
+                            for row in reversed(timing_rows)
+                            if int(_number(row.get("video_index"), -1.0)) < frame_count
+                        ),
+                        None,
+                    )
+                    if last_visible is not None:
                         first_offset = _optional_number(timing_rows[0].get("pair_source_offset_ms"))
-                        last_offset = _optional_number(visible_rows[-1].get("pair_source_offset_ms"))
+                        last_offset = _optional_number(last_visible.get("pair_source_offset_ms"))
                         hold = 1.0 / max(0.001, _number(manifest.get("target_fps"), fps or 1.0))
                         if first_offset is not None and last_offset is not None:
                             decodable_duration = max(
@@ -1679,7 +1791,7 @@ class RecordingLibrary:
                 measured_duration = frame_count / fps if fps > 0.0 and frame_count > 0 else 0.0
                 duration = max(manifest_duration, measured_duration)
                 actual_at = target_index / fps if fps > 0.0 else requested
-            return RecordingFrame(
+            result = RecordingFrame(
                 jpeg=encoded.tobytes(),
                 at_seconds=max(0.0, actual_at),
                 duration_seconds=max(0.0, duration),
@@ -1709,6 +1821,12 @@ class RecordingLibrary:
                     else "approximate_legacy"
                 ),
             )
+            with self._frame_cache_lock:
+                self._frame_cache[frame_cache_key] = result
+                self._frame_cache.move_to_end(frame_cache_key)
+                while len(self._frame_cache) > 32:
+                    self._frame_cache.popitem(last=False)
+            return result
 
     def _sample_tracks(
         self,

@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+import gzip
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -84,6 +87,134 @@ DEFAULT_FACE_CANDIDATE_DB = Path("data/runtime/candidate_faces.sqlite3")
 RECORDING_PAGE_SIZE = 24
 SHARED_HISTORY_CONCURRENCY = 2
 SHARED_FRAME_QUEUE_LIMIT = 8
+GZIP_MINIMUM_BYTES = 512
+GZIP_ASSET_CACHE_SIZE = 32
+_COMPRESSIBLE_MIME_PREFIXES = (
+    "application/json",
+    "application/javascript",
+    "text/",
+    "image/svg+xml",
+)
+
+
+class _StreamingSafeGZipMiddleware:
+    """Pure-ASGI gzip compression for JSON and static assets without buffering streams.
+
+    Bypasses live video streams (/api/v1/stream/) and any response without a
+    known Content-Length so streaming routes are never buffered. Immutable
+    hashed /assets/* bundles are compressed once and reused from a bounded cache.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+        self._asset_cache: OrderedDict[tuple[str, int], bytes] = OrderedDict()
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        path = str(scope.get("path") or "")
+        if path.startswith("/api/v1/stream/"):
+            await self.app(scope, receive, send)
+            return
+        accept_encoding = ""
+        for name, value in scope.get("headers") or ():
+            if name.lower() == b"accept-encoding":
+                accept_encoding = value.decode("latin1").lower()
+                break
+        if "gzip" not in accept_encoding:
+            await self.app(scope, receive, send)
+            return
+
+        compress = False
+        start_message: dict[str, Any] | None = None
+        chunks: list[bytes] = []
+        is_immutable_asset = path.startswith("/assets/")
+        expected_length = 0
+
+        async def send_wrapper(message: dict[str, Any]) -> None:
+            nonlocal compress, start_message, expected_length
+            msg_type = message.get("type")
+            if msg_type == "http.response.start":
+                status = int(message.get("status") or 200)
+                headers = list(message.get("headers") or ())
+                content_type = ""
+                content_length = -1
+                has_encoding = False
+                for k, v in headers:
+                    kl = k.lower()
+                    if kl == b"content-type":
+                        content_type = v.decode("latin1").lower()
+                    elif kl == b"content-length":
+                        try:
+                            content_length = int(v.decode("latin1"))
+                        except ValueError:
+                            content_length = -1
+                    elif kl == b"content-encoding":
+                        has_encoding = True
+                if (
+                    status == 200
+                    and not has_encoding
+                    and content_length >= GZIP_MINIMUM_BYTES
+                    and any(content_type.startswith(p) for p in _COMPRESSIBLE_MIME_PREFIXES)
+                ):
+                    compress = True
+                    expected_length = content_length
+                    start_message = message
+                    return
+                await send(message)
+                return
+
+            if msg_type == "http.response.body" and compress:
+                body_chunk = message.get("body") or b""
+                if body_chunk:
+                    chunks.append(body_chunk)
+                if message.get("more_body", False):
+                    return
+                raw = b"".join(chunks) if len(chunks) > 1 else (chunks[0] if chunks else b"")
+                cache_key = (path, expected_length)
+                compressed: bytes | None = None
+                if is_immutable_asset:
+                    compressed = self._asset_cache.get(cache_key)
+                    if compressed is not None:
+                        self._asset_cache.move_to_end(cache_key)
+                if compressed is None:
+                    level = 6 if is_immutable_asset else 4
+                    compressed = gzip.compress(raw, compresslevel=level)
+                    if is_immutable_asset:
+                        self._asset_cache[cache_key] = compressed
+                        self._asset_cache.move_to_end(cache_key)
+                        while len(self._asset_cache) > GZIP_ASSET_CACHE_SIZE:
+                            self._asset_cache.popitem(last=False)
+                assert start_message is not None
+                new_headers: list[tuple[bytes, bytes]] = []
+                vary_seen = False
+                for k, v in start_message.get("headers") or ():
+                    kl = k.lower()
+                    if kl == b"content-length":
+                        continue
+                    if kl == b"vary":
+                        vary_seen = True
+                        val = v.decode("latin1")
+                        if "accept-encoding" not in val.lower():
+                            v = f"{val}, Accept-Encoding".encode("latin1")
+                    new_headers.append((k, v))
+                new_headers.append((b"content-encoding", b"gzip"))
+                new_headers.append((b"content-length", str(len(compressed)).encode("ascii")))
+                if not vary_seen:
+                    new_headers.append((b"vary", b"Accept-Encoding"))
+                await send({**start_message, "headers": new_headers})
+                await send({"type": "http.response.body", "body": compressed, "more_body": False})
+                return
+
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
+
+
+def _payload_revision(payload: dict[str, Any]) -> str:
+    encoded = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()[:16]
 
 
 def _path_revision(path: Path) -> str:
@@ -230,6 +361,7 @@ class RemoteServer:
         self.httpd = _ServerHandle(self, self._socket.getsockname()[1])
         self.app = Starlette(routes=self._routes())
         self.app.add_middleware(BaseHTTPMiddleware, dispatch=self._security_headers)
+        self.app.add_middleware(_StreamingSafeGZipMiddleware)
 
     async def _security_headers(self, request: Request, call_next: Any) -> Response:
         unlock = request.method == "POST" and request.url.path == "/api/v1/share/unlock"
@@ -330,45 +462,56 @@ class RemoteServer:
         ]
 
     async def _bootstrap(self, request: Request) -> Response:
+        authenticated = self._auth_error(request) is None
+        initial_status: dict[str, Any] | None = None
+        if authenticated:
+            try:
+                initial_status = await self._load_status_payload()
+            except LookupError:
+                initial_status = None
         if self.profile == "shared":
-            return self._json(
-                {
-                    "profile": "shared",
-                    "pages": ["health", "attendance", "recordings"],
-                    "capabilities": {
-                        "live": True,
-                        "live_overlays": False,
-                        "recording_overlays": True,
-                        "recording_identity_edit": False,
-                        "storage_details": False,
-                        "lcd": False,
-                        "service_control": False,
-                    },
-                }
-            )
-        return self._json(
-            {
-                "profile": "operator",
-                "pages": [
-                    "health",
-                    "cameras",
-                    "room",
-                    "attendance",
-                    "recordings",
-                    "enrollment",
-                    "profiles",
-                ],
+            payload: dict[str, Any] = {
+                "profile": "shared",
+                "authenticated": authenticated,
+                "pages": ["health", "attendance", "recordings"],
                 "capabilities": {
                     "live": True,
-                    "live_overlays": True,
+                    "live_overlays": False,
                     "recording_overlays": True,
-                    "recording_identity_edit": True,
-                    "storage_details": True,
-                    "lcd": True,
-                    "service_control": True,
+                    "recording_identity_edit": False,
+                    "storage_details": False,
+                    "lcd": False,
+                    "service_control": False,
                 },
             }
-        )
+            if initial_status is not None:
+                payload["initial_status"] = initial_status
+            return self._json(payload)
+        payload = {
+            "profile": "operator",
+            "authenticated": authenticated,
+            "pages": [
+                "health",
+                "cameras",
+                "room",
+                "attendance",
+                "recordings",
+                "enrollment",
+                "profiles",
+            ],
+            "capabilities": {
+                "live": True,
+                "live_overlays": True,
+                "recording_overlays": True,
+                "recording_identity_edit": True,
+                "storage_details": True,
+                "lcd": True,
+                "service_control": True,
+            },
+        }
+        if initial_status is not None:
+            payload["initial_status"] = initial_status
+        return self._json(payload)
 
     def _set_shared_cookie(self, response: Response, token: str) -> Response:
         response.set_cookie(
@@ -489,28 +632,39 @@ class RemoteServer:
             raise ValueError("request body must be an object")
         return payload
 
-    async def _status(self, request: Request) -> Response:
-        if error := self._auth_error(request):
-            return error
+    async def _load_status_payload(self) -> dict[str, Any]:
+        assert self.resources is not None
+        if self.profile == "shared":
+            async def load_shared_status() -> dict[str, Any]:
+                raw = await run_in_threadpool(
+                    read_status,
+                    ipc_dir=self.ipc_dir,
+                    max_age_seconds=3.0,
+                )
+                if raw is None:
+                    raise LookupError("engine status unavailable or stale")
+                resources = await run_in_threadpool(self.resources.snapshot)
+                transport = self.previews.metrics_snapshot()
+                recorder = await run_in_threadpool(
+                    read_recorder_status,
+                    path=self.recorder_status_path,
+                    max_age_seconds=5.0,
+                )
+                return shared_status(
+                    raw, resources=resources, transport=transport, recorder=recorder,
+                )
+            return await self._shared_cache.get(
+                "status",
+                ttl_seconds=0.5,
+                loader=load_shared_status,
+            )
         status = await run_in_threadpool(
             read_status,
             ipc_dir=self.ipc_dir,
             max_age_seconds=3.0,
         )
         if status is None:
-            return self._json({"error": "engine status unavailable or stale"}, status_code=503)
-        assert self.resources is not None
-        if self.profile == "shared":
-            resources = await run_in_threadpool(self.resources.snapshot)
-            transport = self.previews.metrics_snapshot()
-            recorder = await run_in_threadpool(
-                read_recorder_status,
-                path=self.recorder_status_path,
-                max_age_seconds=5.0,
-            )
-            return self._json(shared_status(
-                status, resources=resources, transport=transport, recorder=recorder,
-            ))
+            raise LookupError("engine status unavailable or stale")
         status = dict(status)
         status["host_resources"] = await run_in_threadpool(self.resources.snapshot)
         status["remote_transport"] = self.previews.metrics_snapshot()
@@ -521,7 +675,16 @@ class RemoteServer:
         )
         if recorder is not None:
             status["recorder"] = recorder
-        return self._json(status)
+        return status
+
+    async def _status(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        try:
+            payload = await self._load_status_payload()
+        except LookupError as exc:
+            return self._json({"error": str(exc)}, status_code=503)
+        return self._json(payload)
 
     async def _display(self, request: Request) -> Response:
         if error := self._auth_error(request):
@@ -579,20 +742,30 @@ class RemoteServer:
             request.query_params.get("month")
             or self.recordings.site_day(time.time())[:7]
         )
+        requested_revision = str(request.query_params.get("revision") or "").strip()
         try:
             if self.profile == "shared":
                 async def load() -> dict[str, Any]:
                     async with self._shared_history_slots:
-                        return await run_in_threadpool(self.attendance_calendar.month, month)
+                        result = await run_in_threadpool(self.attendance_calendar.month, month)
+                    return {**result, "revision": _payload_revision(result)}
                 payload = await self._shared_cache.get(
                     ("attendance-calendar", month),
                     ttl_seconds=30.0,
                     loader=load,
                 )
             else:
-                payload = await run_in_threadpool(self.attendance_calendar.month, month)
+                result = await run_in_threadpool(self.attendance_calendar.month, month)
+                payload = {**result, "revision": _payload_revision(result)}
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
+        if requested_revision and requested_revision == str(payload.get("revision") or ""):
+            return self._json({
+                "available": payload.get("available"),
+                "month": payload.get("month"),
+                "revision": payload.get("revision"),
+                "unchanged": True,
+            })
         return self._json(payload)
 
     async def _attendance(self, request: Request) -> Response:
@@ -602,6 +775,7 @@ class RemoteServer:
             request.query_params.get("date")
             or self.recordings.site_day(time.time())
         ).strip()
+        requested_revision = str(request.query_params.get("revision") or "").strip()
         try:
             if self.profile == "shared":
                 async def load() -> dict[str, Any]:
@@ -614,21 +788,30 @@ class RemoteServer:
                         recording_available = await run_in_threadpool(
                             lambda: self.recordings.root().is_dir()
                         )
-                    return shared_attendance({
+                    result = shared_attendance({
                         **raw,
                         "recording_available": recording_available,
                     })
+                    return {**result, "revision": _payload_revision(result)}
                 payload = await self._shared_cache.get(
                     ("attendance", day),
                     ttl_seconds=15.0,
                     loader=load,
                 )
             else:
-                payload = await read_attendance_day(
+                result = await read_attendance_day(
                     day, path=self.attendance_path, recordings=self.recordings,
                 )
+                payload = {**result, "revision": _payload_revision(result)}
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
+        if requested_revision and requested_revision == str(payload.get("revision") or ""):
+            return self._json({
+                "available": payload.get("available"),
+                "date": payload.get("date"),
+                "revision": payload.get("revision"),
+                "unchanged": True,
+            })
         return self._json(payload)
 
     async def _attendance_unnamed(self, request: Request) -> Response:
@@ -861,12 +1044,22 @@ class RemoteServer:
         if result is None:
             return self._json({"error": "candidate face not found"}, status_code=404)
         image, sha256 = result
+        etag = f'"{sha256}"'
+        if request.headers.get("if-none-match") == etag:
+            return Response(
+                status_code=304,
+                headers={
+                    "Cache-Control": "private, no-store",
+                    "ETag": etag,
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
         return Response(
             image,
             media_type="image/png",
             headers={
                 "Cache-Control": "private, no-store",
-                "ETag": f'"{sha256}"',
+                "ETag": etag,
                 "X-Content-Type-Options": "nosniff",
             },
         )

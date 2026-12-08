@@ -123,37 +123,6 @@ function attendanceError(error: unknown): { hidden: boolean; message: string } {
   return { hidden: false, message: `Attendance history could not be loaded: ${raw}` };
 }
 
-async function fetchDay(path: string): Promise<AttendanceDayPayload> {
-  try {
-    const payload = await apiGet<AttendanceDayPayload>(path);
-    if (payload.available === false) throw new Error(payload.error || "Attendance data is unavailable");
-    const expected = new URL(path, window.location.origin).searchParams.get("date");
-    if (expected && payload.date !== expected) {
-      throw new Error(`Attendance day mismatch: requested ${expected}, received ${payload.date || "unknown"}`);
-    }
-    return payload;
-  } catch (error) {
-    const state = attendanceError(error);
-    if (state.hidden) {
-      return {
-        available: false,
-        date: "",
-        journal_available: false,
-        journal_complete: false,
-        recording_available: false,
-        events: [],
-      };
-    }
-    throw new Error(state.message);
-  }
-}
-
-async function fetchCalendar(path: string): Promise<AttendanceCalendarPayload> {
-  const payload = await apiGet<AttendanceCalendarPayload>(path);
-  if (payload.available === false) throw new Error(payload.error || "Calendar is unavailable");
-  return payload;
-}
-
 function hourLabel(hour: number): string {
   if (hour === 0) return "12 AM";
   if (hour < 12) return `${hour} AM`;
@@ -195,7 +164,58 @@ export function AttendancePage({
   const treeRef = useRef<HTMLDivElement>(null);
   const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [linkPaths, setLinkPaths] = useState<[string | null, string | null]>([null, null]);
+  const dayCache = useRef(new Map<string, AttendanceDayPayload>());
+  const calendarCache = useRef(new Map<string, AttendanceCalendarPayload>());
   const unnamedCache = useRef(new Map<string, AttendanceUnnamedPayload>());
+  const fetchDay = useCallback(async (path: string): Promise<AttendanceDayPayload> => {
+    const cached = dayCache.current.get(path);
+    const query = cached?.revision
+      ? `${path}&revision=${encodeURIComponent(cached.revision)}`
+      : path;
+    try {
+      const payload = await apiGet<AttendanceDayPayload>(query);
+      if (payload.available === false) throw new Error(payload.error || "Attendance data is unavailable");
+      if (payload.unchanged && cached) {
+        const merged = { ...cached, ...payload, unchanged: false };
+        dayCache.current.set(path, merged);
+        return merged;
+      }
+      const expected = new URL(path, window.location.origin).searchParams.get("date");
+      if (expected && payload.date !== expected) {
+        throw new Error(`Attendance day mismatch: requested ${expected}, received ${payload.date || "unknown"}`);
+      }
+      dayCache.current.set(path, payload);
+      return payload;
+    } catch (error) {
+      const state = attendanceError(error);
+      if (state.hidden) {
+        return {
+          available: false,
+          date: "",
+          journal_available: false,
+          journal_complete: false,
+          recording_available: false,
+          events: [],
+        };
+      }
+      throw new Error(state.message);
+    }
+  }, []);
+  const fetchCalendar = useCallback(async (path: string): Promise<AttendanceCalendarPayload> => {
+    const cached = calendarCache.current.get(path);
+    const query = cached?.revision
+      ? `${path}&revision=${encodeURIComponent(cached.revision)}`
+      : path;
+    const payload = await apiGet<AttendanceCalendarPayload>(query);
+    if (payload.available === false) throw new Error(payload.error || "Calendar is unavailable");
+    if (payload.unchanged && cached) {
+      const merged = { ...cached, ...payload, unchanged: false };
+      calendarCache.current.set(path, merged);
+      return merged;
+    }
+    calendarCache.current.set(path, payload);
+    return payload;
+  }, []);
   const fetchUnnamed = useCallback(async (path: string) => {
     const cached = unnamedCache.current.get(path);
     const query = cached?.revision

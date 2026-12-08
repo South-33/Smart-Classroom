@@ -58,6 +58,93 @@ def _ffmpeg_executable() -> str:
     return "ffmpeg"
 
 
+def _compact_sample_tracks(
+    tracks: Any,
+    *,
+    sample_at_seconds: float,
+    captured_at_ns: int,
+    emitted_passages: dict[str, dict[str, Any]],
+    stale_passages: set[str] | None = None,
+) -> Any:
+    """Strip redundant passage ring history and null track fields before writing samples.jsonl.
+
+    The engine's status passage ring retains historical events across sessions.
+    Repeating the full ring on every frame bloated samples.jsonl by >50% and
+    added unnecessary JSON serialization and random-seek work. Each session
+    writes only in-session passage events when they first appear or change.
+    """
+    if not isinstance(tracks, Mapping):
+        return tracks
+    compact: dict[str, Any] = {}
+    for key, value in tracks.items():
+        if key in ("A", "B") and isinstance(value, Mapping):
+            raw_tracks = value.get("tracks")
+            if isinstance(raw_tracks, list):
+                slot_copy = dict(value)
+                slot_copy["tracks"] = [
+                    {tk: tv for tk, tv in item.items() if tv is not None}
+                    if isinstance(item, Mapping)
+                    else item
+                    for item in raw_tracks
+                ]
+                compact[key] = slot_copy
+            else:
+                compact[key] = value
+        elif key == "passage" and isinstance(value, Mapping):
+            raw_events = value.get("events")
+            events = (
+                [ev for ev in raw_events if isinstance(ev, Mapping)]
+                if isinstance(raw_events, list)
+                else []
+            )
+            from_last_event = False
+            if not events:
+                last_event = value.get("last_event")
+                if isinstance(last_event, Mapping):
+                    events = [last_event]
+                    from_last_event = True
+            fresh_events: list[dict[str, Any]] = []
+            for event in events:
+                event_id = str(event.get("event_id") or "").strip()
+                if not event_id:
+                    fresh_events.append(dict(event))
+                    continue
+                if stale_passages is not None and event_id in stale_passages:
+                    continue
+                previous = emitted_passages.get(event_id)
+                if previous is None:
+                    raw_ts = event.get("timestamp_ms")
+                    event_timestamp_ms: float | None = None
+                    if not isinstance(raw_ts, bool) and raw_ts is not None:
+                        try:
+                            val = float(raw_ts)
+                            if math.isfinite(val):
+                                event_timestamp_ms = val
+                        except (TypeError, ValueError):
+                            pass
+                    if event_timestamp_ms is not None:
+                        at_seconds = sample_at_seconds + (
+                            event_timestamp_ms - (captured_at_ns / 1_000_000.0)
+                        ) / 1000.0
+                        if at_seconds < -0.5 or at_seconds > sample_at_seconds + 0.5:
+                            if stale_passages is not None and at_seconds < -0.5:
+                                stale_passages.add(event_id)
+                            continue
+                event_dict = dict(event)
+                if previous == event_dict:
+                    continue
+                emitted_passages[event_id] = event_dict
+                fresh_events.append(event_dict)
+            if fresh_events:
+                if from_last_event and len(fresh_events) == 1:
+                    compact["passage"] = {"last_event": fresh_events[0]}
+                else:
+                    compact["passage"] = {"events": fresh_events}
+        else:
+            compact[key] = value
+    return compact
+
+
 class _PeakQueue(queue.Queue):
     """Capture peak queued work under Queue's enqueue mutex."""
 
@@ -999,6 +1086,8 @@ class DualPreviewRecorder:
         timing_origin_ms: float | None = None
         last_flush = time.monotonic()
         durability = _DurabilitySyncWorker()
+        emitted_passages: dict[str, dict[str, Any]] = {}
+        stale_passages: set[str] = set()
         try:
             with (
                 (self._session_dir / SAMPLES_JSONL).open("w", encoding="utf-8") as samples,
@@ -1046,9 +1135,16 @@ class DualPreviewRecorder:
                     if timing_origin_ms is None:
                         timing_origin_ms = source_offset_ms
                     sample_at_seconds = max(0.0, (source_offset_ms - timing_origin_ms) / 1000.0)
+                    saved_tracks = _compact_sample_tracks(
+                        tracks,
+                        sample_at_seconds=sample_at_seconds,
+                        captured_at_ns=captured_at_ns,
+                        emitted_passages=emitted_passages,
+                        stale_passages=stale_passages,
+                    )
                     self._review_summary.observe(
                         sample_index,
-                        tracks,
+                        saved_tracks,
                         captured_at_ns=captured_at_ns,
                         at_seconds=sample_at_seconds,
                     )
@@ -1065,7 +1161,7 @@ class DualPreviewRecorder:
                                     camera_a.captured_at_ns - camera_b.captured_at_ns
                                 )
                                 / 1_000_000.0,
-                                "tracks": tracks,
+                                "tracks": saved_tracks,
                             },
                             separators=(",", ":"),
                         )

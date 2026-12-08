@@ -7,6 +7,8 @@ export interface LaunchConfig {
 
 export interface DashboardBootstrap {
   profile: "operator" | "shared";
+  authenticated?: boolean;
+  initial_status?: JsonObject | null;
   pages: string[];
   capabilities: {
     live: boolean;
@@ -84,6 +86,12 @@ const MAX_VIDEO_PACKET_BYTES = 4 * 1024 * 1024;
 
 let token = window.sessionStorage.getItem(TOKEN_KEY) ?? "";
 const pendingGets = new Map<string, Promise<unknown>>();
+const prefetchedGets = new Map<string, { expiresAt: number; promise: Promise<unknown> }>();
+const PREFETCH_TTL_MS = 4_000;
+const MAX_PREFETCH_ENTRIES = 12;
+const faceImageCache = new Map<string, string>();
+const pendingFaceImages = new Map<string, Promise<string>>();
+const MAX_FACE_IMAGE_CACHE = 128;
 
 export async function getLaunchConfig(): Promise<LaunchConfig> {
   return { remoteUrl: window.location.origin, token };
@@ -115,6 +123,9 @@ export async function setConnection(remoteUrl: string, nextToken: string): Promi
   const candidate = nextToken.trim();
   token = candidate;
   pendingGets.clear();
+  prefetchedGets.clear();
+  faceImageCache.clear();
+  pendingFaceImages.clear();
   try {
     await request("/api/v1/ping");
     if (candidate) window.sessionStorage.setItem(TOKEN_KEY, candidate);
@@ -123,6 +134,9 @@ export async function setConnection(remoteUrl: string, nextToken: string): Promi
   } catch (error) {
     token = previousToken;
     pendingGets.clear();
+    prefetchedGets.clear();
+    faceImageCache.clear();
+    pendingFaceImages.clear();
     throw error;
   }
 }
@@ -166,6 +180,13 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
 }
 
 export async function apiGet<T = JsonObject>(path: string): Promise<T> {
+  const prefetched = prefetchedGets.get(path);
+  if (prefetched) {
+    prefetchedGets.delete(path);
+    if (prefetched.expiresAt > Date.now()) {
+      return prefetched.promise as Promise<T>;
+    }
+  }
   let current = pendingGets.get(path);
   if (!current) {
     current = request(path, { signal: AbortSignal.timeout(10_000) })
@@ -179,19 +200,56 @@ export async function apiGet<T = JsonObject>(path: string): Promise<T> {
   return current as Promise<T>;
 }
 
+/** Warm a GET endpoint ahead of a component mount or tab click (consumed once by apiGet). */
+export function prefetchGet(path: string): void {
+  const existing = prefetchedGets.get(path);
+  if (existing && existing.expiresAt > Date.now()) return;
+  const promise = apiGet(path);
+  void promise.catch(() => {
+    if (prefetchedGets.get(path)?.promise === promise) prefetchedGets.delete(path);
+  });
+  prefetchedGets.set(path, { expiresAt: Date.now() + PREFETCH_TTL_MS, promise });
+  while (prefetchedGets.size > MAX_PREFETCH_ENTRIES) {
+    const oldest = prefetchedGets.keys().next().value;
+    if (oldest !== undefined) prefetchedGets.delete(oldest);
+  }
+}
+
 export async function getFaceGalleryCaptureImage(captureId: string): Promise<string> {
   const key = captureId.trim();
   if (!key) throw new Error("capture id is required");
-  const response = await request(
-    `/api/v1/face-gallery/capture/${encodeURIComponent(key)}/image`,
-  );
-  const blob = await response.blob();
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read candidate face image"));
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.readAsDataURL(blob);
-  });
+  const cached = faceImageCache.get(key);
+  if (cached) {
+    faceImageCache.delete(key);
+    faceImageCache.set(key, cached);
+    return cached;
+  }
+  let pending = pendingFaceImages.get(key);
+  if (!pending) {
+    pending = request(`/api/v1/face-gallery/capture/${encodeURIComponent(key)}/image`)
+      .then((response) => response.blob())
+      .then((blob) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read candidate face image"));
+        reader.onload = () => resolve(String(reader.result ?? ""));
+        reader.readAsDataURL(blob);
+      }))
+      .then((dataUrl) => {
+        faceImageCache.delete(key);
+        faceImageCache.set(key, dataUrl);
+        while (faceImageCache.size > MAX_FACE_IMAGE_CACHE) {
+          const oldest = faceImageCache.keys().next().value;
+          if (oldest !== undefined) faceImageCache.delete(oldest);
+        }
+        return dataUrl;
+      });
+    pendingFaceImages.set(key, pending);
+    const owned = pending;
+    void pending.finally(() => {
+      if (pendingFaceImages.get(key) === owned) pendingFaceImages.delete(key);
+    }).catch(() => undefined);
+  }
+  return pending;
 }
 
 async function apiPost<T = JsonObject>(path: string, payload: unknown): Promise<T> {

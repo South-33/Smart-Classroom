@@ -849,3 +849,54 @@ def test_interrupted_append_keeps_both_cameras_and_metadata_on_one_decodable_pre
         assert decoded == manifest["paired_samples"]
     for name in ("samples.jsonl", "timing.jsonl"):
         assert len((tmp_path / name).read_text().splitlines()) == manifest["paired_samples"]
+
+
+def test_compact_sample_tracks_dedups_passage_ring_and_omits_null_track_fields() -> None:
+    from pipeline.recording.writer import _compact_sample_tracks
+
+    emitted: dict[str, dict] = {}
+    stale_event = {
+        "event_id": "passage:stale:0",
+        "direction": "entry",
+        "status": "confirmed",
+        "timestamp_ms": 1_000.0,
+    }
+    live_event = {
+        "event_id": "passage:live:1",
+        "direction": "entry",
+        "status": "provisional",
+        "timestamp_ms": 100_000.0,
+    }
+    base_tracks = {
+        "A": {
+            "tracks": [{"track_id": 1, "label": "Alice", "candidate_label": None}],
+        },
+        "B": {"tracks": []},
+        "passage": {"events": [stale_event, live_event]},
+    }
+
+    first = _compact_sample_tracks(
+        base_tracks,
+        sample_at_seconds=0.0,
+        captured_at_ns=100_000_000_000,
+        emitted_passages=emitted,
+    )
+    assert first["A"]["tracks"] == [{"track_id": 1, "label": "Alice"}]
+    assert [ev["event_id"] for ev in first["passage"]["events"]] == ["passage:live:1"]
+
+    second = _compact_sample_tracks(
+        base_tracks,
+        sample_at_seconds=0.1,
+        captured_at_ns=100_100_000_000,
+        emitted_passages=emitted,
+    )
+    assert "passage" not in second
+
+    updated_event = {**live_event, "status": "confirmed", "identity_label": "Alice"}
+    third = _compact_sample_tracks(
+        {**base_tracks, "passage": {"events": [stale_event, updated_event]}},
+        sample_at_seconds=0.2,
+        captured_at_ns=100_200_000_000,
+        emitted_passages=emitted,
+    )
+    assert third["passage"]["events"] == [updated_event]

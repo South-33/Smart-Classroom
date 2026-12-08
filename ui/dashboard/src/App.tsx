@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   apiGet,
   getLaunchConfig,
+  prefetchGet,
   sendControl,
   serviceAction,
   setConnection,
@@ -9,22 +10,62 @@ import {
   type DashboardBootstrap,
 } from "./api";
 import { CameraPreview } from "./components/CameraPreview";
-import { DisplayControls } from "./components/DisplayControls";
 import { Switch } from "./components/Controls";
 import { ViewerGate } from "./components/ViewerGate";
 import { record, text } from "./lib/data";
 import { recordingDeepLink } from "./lib/recordingLink";
 import { startSerialPoll } from "./lib/serialPoll";
-import { AttendancePage } from "./pages/Attendance";
-import { CamerasPage } from "./pages/Cameras";
-import { CandidateProfilesPage } from "./pages/CandidateProfiles";
-import { EnrollmentPage } from "./pages/Enrollment";
+import { siteDayKey } from "./lib/siteTime";
 import { HealthPage } from "./pages/Health";
-import { RecordingsPage } from "./pages/Recordings";
-import { RoomPage } from "./pages/Room";
 import type { RecordingOpenRequest, SmartCampusStatus } from "./types";
 
+const loadAttendance = () => import("./pages/Attendance").then((m) => ({ default: m.AttendancePage }));
+const loadCameras = () => import("./pages/Cameras").then((m) => ({ default: m.CamerasPage }));
+const loadCandidateProfiles = () => import("./pages/CandidateProfiles").then((m) => ({ default: m.CandidateProfilesPage }));
+const loadEnrollment = () => import("./pages/Enrollment").then((m) => ({ default: m.EnrollmentPage }));
+const loadRecordings = () => import("./pages/Recordings").then((m) => ({ default: m.RecordingsPage }));
+const loadRoom = () => import("./pages/Room").then((m) => ({ default: m.RoomPage }));
+const loadDisplayControls = () => import("./components/DisplayControls").then((m) => ({ default: m.DisplayControls }));
+
+const AttendancePage = lazy(loadAttendance);
+const CamerasPage = lazy(loadCameras);
+const CandidateProfilesPage = lazy(loadCandidateProfiles);
+const EnrollmentPage = lazy(loadEnrollment);
+const RecordingsPage = lazy(loadRecordings);
+const RoomPage = lazy(loadRoom);
+const DisplayControls = lazy(loadDisplayControls);
+
 type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrollment" | "profiles";
+
+const pageLoaders: Partial<Record<Page, () => Promise<unknown>>> = {
+  attendance: loadAttendance,
+  cameras: loadCameras,
+  profiles: loadCandidateProfiles,
+  enrollment: loadEnrollment,
+  recordings: loadRecordings,
+  room: loadRoom,
+};
+
+function preloadPage(target: Page) {
+  const loader = pageLoaders[target];
+  if (loader) void loader().catch(() => undefined);
+}
+
+function prefetchTabData(target: Page) {
+  const today = siteDayKey(Date.now() / 1000);
+  if (target === "attendance") {
+    prefetchGet(`/api/v1/attendance?date=${encodeURIComponent(today)}`);
+    prefetchGet(`/api/v1/attendance/calendar?month=${today.slice(0, 7)}`);
+  } else if (target === "recordings") {
+    prefetchGet("/api/v1/recordings/calendar");
+    prefetchGet(`/api/v1/recordings?date=${encodeURIComponent(today)}&include_days=false&view=review`);
+  } else if (target === "room") {
+    prefetchGet("/api/v1/room");
+  } else if (target === "profiles") {
+    prefetchGet("/api/v1/face-gallery/review");
+  }
+}
+
 type RecordingOverlayName = "boxes" | "pose" | "labels";
 type OverlayName = RecordingOverlayName | "diagnostics";
 
@@ -46,6 +87,7 @@ interface ConnectionForm {
 export default function App() {
   const initialRecordingLink = recordingDeepLink(window.location.search);
   const [page, setPage] = useState<Page>(() => initialRecordingLink ? "recordings" : "health");
+  const [visitedPages, setVisitedPages] = useState<ReadonlySet<Page>>(() => new Set([initialRecordingLink ? "recordings" : "health"]));
   const [bootstrap, setBootstrap] = useState<DashboardBootstrap | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => (
     window.localStorage.getItem("smartcampus.theme") === "dark" ? "dark" : "light"
@@ -96,6 +138,10 @@ export default function App() {
   const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    setVisitedPages((current) => (current.has(page) ? current : new Set(current).add(page)));
+  }, [page]);
+
+  useEffect(() => {
     const update = () => setVisible(document.visibilityState !== "hidden");
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
@@ -138,10 +184,15 @@ export default function App() {
     active.scrollTop = 0;
 
     main.classList.remove("is-entering");
-    void main.offsetHeight;
-    main.classList.add("is-entering");
-    const timer = window.setTimeout(() => main.classList.remove("is-entering"), 1300);
-    return () => window.clearTimeout(timer);
+    let timer = 0;
+    const frame = window.requestAnimationFrame(() => {
+      main.classList.add("is-entering");
+      timer = window.setTimeout(() => main.classList.remove("is-entering"), 1300);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [page, connectionReady]);
 
   useEffect(() => {
@@ -178,6 +229,26 @@ export default function App() {
         setBootstrap(profile);
         const firstPage = profile.pages.find((value): value is Page => nav.some((item) => item.page === value));
         if (firstPage && !profile.pages.includes(page)) setPage(firstPage);
+        if (profile.authenticated === true) {
+          if (profile.initial_status) {
+            setStatus(profile.initial_status as SmartCampusStatus);
+            setStatusError(null);
+          }
+          if (profile.pages.includes("recordings")) {
+            preloadPage("recordings");
+            prefetchTabData("recordings");
+          }
+          connectionGeneration.current += 1;
+          setConnectionForm({ remoteUrl: launch.remoteUrl, token: launch.token });
+          setConnectionRevision((value) => value + 1);
+          setConnectionReady(true);
+          return;
+        }
+        if (profile.authenticated === false) {
+          setConnectionForm(launch);
+          setConnectionOpen(profile.profile !== "shared");
+          return;
+        }
         const normalized = await setConnection(launch.remoteUrl, launch.token);
         if (cancelled) return;
         connectionGeneration.current += 1;
@@ -193,6 +264,23 @@ export default function App() {
     void initialize();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!connectionReady || !bootstrap) return;
+    const pagesToWarm = bootstrap.pages.filter(
+      (value): value is Page => value in pageLoaders,
+    );
+    const warm = () => {
+      pagesToWarm.forEach(preloadPage);
+      if (bootstrap.capabilities?.lcd !== false) void loadDisplayControls().catch(() => undefined);
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 400);
+    return () => window.clearTimeout(timer);
+  }, [bootstrap, connectionReady]);
 
   useEffect(() => {
     if (!connectionReady || !visible) return;
@@ -487,6 +575,14 @@ export default function App() {
                   aria-selected={selected}
                   tabIndex={selected ? 0 : -1}
                   data-issue={item.page === "health" && issueCount > 0 ? "" : undefined}
+                  onPointerEnter={() => {
+                    preloadPage(item.page);
+                    if (connectionReady && !visitedPages.has(item.page)) prefetchTabData(item.page);
+                  }}
+                  onFocus={() => {
+                    preloadPage(item.page);
+                    if (connectionReady && !visitedPages.has(item.page)) prefetchTabData(item.page);
+                  }}
                   onClick={() => setPage(item.page)}
                   onKeyDown={(event) => {
                     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -551,14 +647,14 @@ export default function App() {
               {page === "health" && <HealthPage status={status} loading={status == null && statusError == null} />}
             </div>}
             {connectionReady && (
-              <>
-                {pageAllowed("attendance") && <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
+              <Suspense fallback={null}>
+                {pageAllowed("attendance") && visitedPages.has("attendance") && <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
                   <AttendancePage key={`attendance-${connectionRevision}`} status={status} active={visible && page === "attendance"} onOpenRecording={openAttendanceFootage} />
                 </div>}
-                {pageAllowed("room") && <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
+                {pageAllowed("room") && visitedPages.has("room") && <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
                   <RoomPage key={`room-${connectionRevision}`} active={visible && page === "room"} />
                 </div>}
-                {pageAllowed("cameras") && <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
+                {pageAllowed("cameras") && visitedPages.has("cameras") && <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
                   <CamerasPage key={`cameras-${connectionRevision}`} status={status} active={visible && page === "cameras"} />
                 </div>}
                 {pageAllowed("recordings") && <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
@@ -583,13 +679,13 @@ export default function App() {
                     showStorageDetails={capability?.storage_details !== false}
                   />
                 </div>}
-                {pageAllowed("enrollment") && <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
+                {pageAllowed("enrollment") && visitedPages.has("enrollment") && <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
                   <EnrollmentPage key={`enrollment-${connectionRevision}`} status={status} />
                 </div>}
-                {pageAllowed("profiles") && <div className={`page-pane ${page === "profiles" ? "active" : ""}`} aria-hidden={page !== "profiles"}>
+                {pageAllowed("profiles") && visitedPages.has("profiles") && <div className={`page-pane ${page === "profiles" ? "active" : ""}`} aria-hidden={page !== "profiles"}>
                   <CandidateProfilesPage key={`profiles-${connectionRevision}`} active={visible && page === "profiles"} status={status} />
                 </div>}
-              </>
+              </Suspense>
             )}
           </main>
         </section>
@@ -609,11 +705,13 @@ export default function App() {
 
       {lcdOpen && (
         <dialog ref={lcdDialog} className="lcd-modal" aria-label="Jetson screen" onClose={() => setLcdOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) setLcdOpen(false); }}>
-          <DisplayControls
-            key={connectionRevision}
-            active={lcdOpen && visible && connectionReady}
-            onClose={() => setLcdOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <DisplayControls
+              key={connectionRevision}
+              active={lcdOpen && visible && connectionReady}
+              onClose={() => setLcdOpen(false)}
+            />
+          </Suspense>
           <div className="lcd-modal-body">
             <CameraPreview slot="TERMINAL" active={lcdOpen && visible} role="Jetson screen" showCaption={false} resetKey={connectionRevision} />
           </div>

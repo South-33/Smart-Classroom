@@ -477,10 +477,11 @@ export function RecordingsPage({
     }
   }, [date, payload]);
 
+  const needsCatalogWhilePlaying = playing && payload?.date !== date;
+
   useEffect(() => {
     const pendingOpenRequest = Boolean(openRequest && handledOpenRequest.current !== openRequest.id);
-    const needsCurrentCatalog = payload?.date !== date;
-    if (!active || (playing && !pendingOpenRequest && !needsCurrentCatalog) || (!catalogActive && !pendingOpenRequest)) return;
+    if (!active || (playing && !pendingOpenRequest && !needsCatalogWhilePlaying) || (!catalogActive && !pendingOpenRequest)) return;
     let initial = true;
     let failed = false;
     const stop = startSerialPoll(async () => {
@@ -491,7 +492,7 @@ export function RecordingsPage({
       stop();
       catalogRequest.current += 1;
     };
-  }, [active, catalogActive, date, loadCatalog, openRequest, payload?.date, playing]);
+  }, [active, catalogActive, date, loadCatalog, needsCatalogWhilePlaying, openRequest, playing]);
 
   useEffect(() => {
     frameRequest.current += 1;

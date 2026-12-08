@@ -2095,7 +2095,7 @@ class AutomaticRecorder:
         return {
             key: track[key]
             for key in RECORDING_TRACK_FIELDS
-            if key in track
+            if key in track and track[key] is not None
         }
 
     @staticmethod

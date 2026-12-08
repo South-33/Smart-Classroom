@@ -642,3 +642,76 @@ def test_shared_identical_frames_coalesce_and_distinct_burst_sheds(tmp_path, mon
     finally:
         server.shutdown()
         thread.join(timeout=3)
+
+
+def test_shared_bootstrap_authenticated_gzip_and_attendance_revision(tmp_path) -> None:
+    import gzip
+    import urllib.request
+
+    dist = tmp_path / "dist"
+    assets = dist / "assets"
+    assets.mkdir(parents=True)
+    js_payload = ("export const x = " + json.dumps("a" * 2000) + ";\n").encode("utf-8")
+    (assets / "index-test.js").write_bytes(js_payload)
+    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+
+    share_path = tmp_path / "share.json"
+    token = SharedAccess(share_path).issue()
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path,
+        dashboard_dir=dist,
+        recordings_root=tmp_path / "recordings",
+        attendance_path=tmp_path / "attendance.sqlite3",
+        profile="shared",
+        shared_access_path=share_path,
+    )
+    (tmp_path / "recordings").mkdir()
+    write_status({"state": "running", "updated_at": time.time()}, ipc_dir=tmp_path)
+    thread = _start(server)
+    try:
+        st, _hdrs, body = _request(server.httpd.server_port, "GET", "/api/v1/bootstrap")
+        assert st == 200
+        anon = json.loads(body)
+        assert anon["authenticated"] is False
+        assert "initial_status" not in anon
+
+        st, _hdrs, body = _request(server.httpd.server_port, "GET", "/api/v1/bootstrap", token=token)
+        assert st == 200
+        authed = json.loads(body)
+        assert authed["authenticated"] is True
+        assert authed["initial_status"]["state"] == "running"
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{server.httpd.server_port}/assets/index-test.js",
+            headers={"Accept-Encoding": "gzip"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            assert resp.status == 200
+            assert resp.headers.get("Content-Encoding") == "gzip"
+            assert gzip.decompress(resp.read()) == js_payload
+
+        st, _hdrs, body = _request(
+            server.httpd.server_port,
+            "GET",
+            "/api/v1/attendance?date=2026-10-27",
+            token=token,
+        )
+        assert st == 200
+        first = json.loads(body)
+        assert first.get("revision")
+
+        st, _hdrs, body = _request(
+            server.httpd.server_port,
+            "GET",
+            f"/api/v1/attendance?date=2026-10-27&revision={first['revision']}",
+            token=token,
+        )
+        assert st == 200
+        second = json.loads(body)
+        assert second["unchanged"] is True
+        assert second["revision"] == first["revision"]
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
