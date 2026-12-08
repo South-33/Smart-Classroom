@@ -18,6 +18,7 @@ enrollment vectors stay unchanged. The success message distinguishes confirming
 sightings from creating an enrollment. Pipeline owns publication and receipts.
 
 One React/Vite app runs in a browser engine. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
+API responses use streaming-safe gzip compression, bootstrap includes `initial_status`, attendance/calendar polls short-circuit on unchanged revisions, candidate face images support ETag `304`, and `RecordingLibrary` keeps a persistent disk-backed calendar cache plus per-slot decoder locks and an LRU frame cache. The Room page includes a manual door override (`manual_unlocked`) alongside automatic recognition/policy unlock.
 
 The installed `smartcampus` command opens that same URL in a thin Tauri window on the operator laptop. The shell owns only the native window and same-origin navigation boundary; dashboard state, camera streaming, APIs and assets remain owned by the Jetson-served web app.
 

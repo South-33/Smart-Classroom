@@ -1,4 +1,4 @@
-# Enrollment website
+# Enrollment
 
 ## Student flow
 

@@ -31,6 +31,7 @@ is down.
 | Front lights | F3 Pro `switch_1` | Wired front light circuit |
 | Back lights | F3 Pro `switch_2` | Wired back light circuit |
 | AC | IR scene command through `IR 5` | Power; 16-30 C; cool/heat/auto/fan/dry; auto/low/medium/high fan |
+| Door | Local door-access controller (`classroom/door.py`) | Automatic recognition/policy unlock plus operator manual override (`manual_unlocked`) |
 
 F3 Pro `switch_3` and `switch_4` are intentionally blocked because no working
 room loads were verified on them. The Human Presence Sensor is not an

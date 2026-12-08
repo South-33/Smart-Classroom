@@ -1,4 +1,4 @@
-# Physical terminal
+# Terminal
 
 `ui/terminal/` owns the Jetson's local PySide6/Qt screen (`app.py`, `view.py`,
 `layout.py`) and the screen-power policy (`power.py`). Its own tests are under

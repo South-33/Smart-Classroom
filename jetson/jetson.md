@@ -1,4 +1,4 @@
-# Jetson operations
+# Jetson
 
 This is the operational runbook for the SmartCampus Jetson. Keep it short. Architecture belongs in [`../pipeline/pipeline.md`](../pipeline/pipeline.md), camera behavior in [`../pipeline/cameras/cameras.md`](../pipeline/cameras/cameras.md), and Passage work in [`../pipeline/passage/passage.md`](../pipeline/passage/passage.md).
 
@@ -637,7 +637,7 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ### Compute benchmark
 
-The [October 18 LCD qualification](receipts/lcd-activity-harness-20261018.json) keeps a screen-off standard baseline (29.68/27.68 busy/overload FPS per camera) and two full LCD-viewer runs (29.30/26.03 FPS, 176/176 enrollment images, 1,379 pairs, zero recorder drops). **30 FPS is a goal, not a deployment gate.**
+The current December 8 Jetson baseline (`cand-passage-fast-20261208`, direct TensorRT YOLO without Ultralytics, optimized Passage feature packing, gzipped sidecars) reached `29.60 / 28.21` busy/overload FPS per camera (`100/100` enrollment images, `0` recording drops, `0` OC3 events), with `smartcampus-engine.service` at `~1,287 MiB` cgroup memory, `~4.0 GiB` available RAM, `~79 GiB` free NVMe, and ~10s source sync (`19.6 MB` across ~1,080 files). For fast targeted A/B screens, pass `--phases busy,overload` to `dev.ps1 jetson benchmark run` (~40s vs ~2.5m for all 7 phases); `brief`, `report`, `compare`, and `recover` accept bare run names under `jetson/benchmark/output/`. The [October 18 LCD qualification](receipts/lcd-activity-harness-20261018.json) remains the full LCD-viewer reference (29.30/26.03 FPS). **30 FPS is a goal, not a deployment gate.**
 
 Selected production choices (receipts own run-by-run numbers and rejected trials; `pipeline/runtime/config.json` owns active values):
 

@@ -1,43 +1,50 @@
-# SmartCampus
+# Smart Classroom
 
-**One live camera AI tracker that automates an entire classroom.**
+**Two cameras and a Jetson Orin Nano that track room occupancy and automate attendance, lights, and AC.**
 
-At its core, SmartCampus is simple: two cameras and one small Jetson computer watch a classroom doorway and track who walks in and out. Once a room can reliably see and understand occupancy in real time, it unlocks everything else: automatic attendance, automatic lights and air conditioning, access control, and a live web dashboard.
+Smart Classroom watches a room doorway with one inside camera and one outside camera, running locally on a small Jetson computer. From that single video feed, it handles attendance, room power control, and live monitoring without keycards or manual switches.
 
 | Setup | Where It Runs | Status |
 | --- | --- | --- |
-| 2 cameras (inside + outside) | 100% local on a Jetson Orin Nano | University-funded prototype (NUM) |
+| 2 cameras (inside + outside) | Locally on a Jetson Orin Nano | Active prototype tested in a real room |
 
 ```mermaid
 flowchart LR
     A["2 Room Cameras
 (Inside + Outside)"] --> B["Jetson Orin Nano
-Live AI Tracker"]
+Video Tracking & Vision"]
     B --> C["Attendance
-(Face Recognition + Anti-Spoof)"]
+(Face Recognition + Liveness)"]
     B --> D["Room Power
-(Auto Lights & AC)"]
+(Lights & AC Control)"]
     B --> E["Web Dashboard
 (Live Feed & Controls)"]
     B --> F["Doorway Count
 (Entry / Exit Model)"]
 ```
 
-## What It Unlocks
+## What It Does
 
-- **Hands-free attendance:** Recognizes enrolled students and staff from the live feed, with an anti-spoofing check so a phone photo cannot fake a face.
-- **Automatic lights & AC:** Turns classroom lights and air conditioning on or off from a web dashboard or automatically based on who is in the room.
-- **Self-serve face enrollment:** Students register their face in a guided browser app instead of someone setting up each account by hand.
-- **Anonymous entry & exit tracking:** A custom model in active training that detects when people enter or leave using only body movement (no face required).
-- **Live web dashboard & classroom screen:** Shows live status, attendance, and room controls with separate operator and viewer permissions.
+- **Attendance:** Recognizes enrolled people from the live cameras, with a liveness check so a photo on a phone cannot fake a face.
+- **Lights & AC control:** Turns front/back lights and the air conditioner on or off from the web dashboard or automatically based on room access rules.
+- **Browser face enrollment:** People register their face through a guided web page instead of manual setup on the room computer.
+- **Doorway entry & exit:** A custom model in training that detects when people enter or leave using body movement alone, without needing face recognition.
+- **Web dashboard & room screen:** Live view, attendance records, and room controls in the browser (with separate operator and viewer permissions), plus a local status screen in the room.
+
+## What Went Into Building It
+
+- **Hardware research & setup:** Researched, sourced, and wired the full room setup (dual 1080p cameras, Jetson Orin Nano, smart light relays, and IR air conditioner control).
+- **Model benchmarking & optimization:** Tested and benchmarked different detection, tracking, pose, anti-spoofing, and face recognition combinations directly on the Jetson, built custom frame-level benchmarks to find bottlenecks, and moved slow Python steps into native code.
+- **Data capture, synthetic data & custom training:** Recorded real room footage, built browser review and labeling tools, generated synthetic training scenes, and trained a custom doorway entry/exit model.
+- **Full-stack software:** Built the multi-user web dashboard, guided browser face-enrollment app, local room screen UI, and automated deployment/health-check tooling.
 
 ## Current Status
 
-Tested on real classroom cameras and presented in early working form to university leadership at the National University of Management (NUM). Live tracking, face recognition, browser enrollment, web dashboard, and real lights/AC control are working on the Jetson; custom doorway entry/exit accuracy and automatic profile grouping are still in progress.
+Tested on real cameras in a live room. Tracking, face recognition, browser enrollment, web dashboard, and lights/AC control work on the Jetson; doorway entry/exit accuracy and automatic profile grouping are still in progress.
 
 ## Built With
 
-- **Edge AI:** NVIDIA Jetson Orin Nano Super, TensorRT / CUDA, YOLO26n, TrackTrack, MiniFASNetV2, AdaFace
+- **Edge & Vision:** NVIDIA Jetson Orin Nano Super, TensorRT / CUDA, YOLO26n, TrackTrack, MiniFASNetV2, AdaFace
 - **Web & App:** React, TypeScript, Vite, Convex, Python (Starlette / Uvicorn), Qt
 
 <details>
@@ -50,11 +57,11 @@ pnpm install
 .\dev.ps1 test
 ```
 
-- [Pipeline & inference](pipeline/pipeline.md)
-- [Doorway entry/exit (Passage)](pipeline/passage/passage.md)
-- [Cameras & exposure](pipeline/cameras/cameras.md)
-- [Classroom lights & AC](classroom/classroom.md)
-- [Jetson deployment & operations](jetson/jetson.md)
-- [Web dashboard](ui/dashboard/dashboard.md) | [Classroom terminal](ui/terminal/terminal.md) | [Enrollment app](ui/enrollment/enrollment.md)
+- [Pipeline](pipeline/pipeline.md)
+- [Passage](pipeline/passage/passage.md)
+- [Cameras](pipeline/cameras/cameras.md)
+- [Classroom](classroom/classroom.md)
+- [Jetson](jetson/jetson.md)
+- [Dashboard](ui/dashboard/dashboard.md) | [Terminal](ui/terminal/terminal.md) | [Enrollment](ui/enrollment/enrollment.md)
 
 </details>
