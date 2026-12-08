@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import json
+import logging
+import os
 from pathlib import Path
 import threading
 import time
@@ -14,6 +16,8 @@ from pipeline.recognition.identity import IDENTITY_ROLES
 
 FRONTMOST_MARGIN = 1.10
 POSE_CONFIDENCE = 0.45
+DEFAULT_DOOR_GPIO_PIN = 7
+logger = logging.getLogger(__name__)
 
 
 class DoorActuator(Protocol):
@@ -32,6 +36,64 @@ class LogicalDoorActuator:
 
     def set_unlocked(self, unlocked: bool) -> None:
         self.unlocked = bool(unlocked)
+
+    def close(self) -> None:
+        return None
+
+
+class JetsonGpioDoorActuator:
+    """Drive a relay-controlled door lock through a Jetson 40-pin BOARD GPIO."""
+
+    configured = True
+
+    def __init__(
+        self,
+        *,
+        pin: int = DEFAULT_DOOR_GPIO_PIN,
+        active_high: bool = True,
+        gpio_module: Any | None = None,
+    ) -> None:
+        if gpio_module is None:
+            import Jetson.GPIO as gpio_module  # type: ignore[import-not-found]
+        self._gpio = gpio_module
+        self.pin = int(pin)
+        self.active_high = bool(active_high)
+        self._closed = False
+        self._gpio.setwarnings(False)
+        self._gpio.setmode(self._gpio.BOARD)
+        self._gpio.setup(self.pin, self._gpio.OUT, initial=self._level(False))
+
+    def _level(self, unlocked: bool) -> int:
+        return self._gpio.HIGH if bool(unlocked) == self.active_high else self._gpio.LOW
+
+    def set_unlocked(self, unlocked: bool) -> None:
+        if self._closed:
+            raise RuntimeError("door GPIO actuator is closed")
+        self._gpio.output(self.pin, self._level(unlocked))
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._gpio.output(self.pin, self._level(False))
+        finally:
+            self._gpio.cleanup(self.pin)
+
+
+def default_door_actuator() -> DoorActuator:
+    raw_pin = os.environ.get("SMARTCAMPUS_DOOR_GPIO_PIN", str(DEFAULT_DOOR_GPIO_PIN)).strip().lower()
+    if raw_pin in {"", "0", "none", "off", "false"}:
+        return LogicalDoorActuator()
+    if not Path("/dev/gpiochip0").exists():
+        return LogicalDoorActuator()
+    active_high_raw = os.environ.get("SMARTCAMPUS_DOOR_ACTIVE_HIGH", "1").strip().lower()
+    active_high = active_high_raw not in {"0", "false", "no", "low"}
+    try:
+        return JetsonGpioDoorActuator(pin=int(raw_pin), active_high=active_high)
+    except Exception as exc:
+        logger.warning("Door GPIO unavailable on pin %s; falling back to logical actuator: %s", raw_pin, exc)
+        return LogicalDoorActuator()
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +133,12 @@ class DoorAccess:
         self._stop.set()
         if self._thread.ident is not None:
             self._thread.join(timeout=self.poll_seconds + 1.0)
+        closer = getattr(self.actuator, "close", None)
+        if callable(closer):
+            try:
+                closer()
+            except Exception as exc:
+                logger.warning("Failed to close door actuator: %s", exc)
 
     def snapshot(self, *, now: float | None = None) -> dict[str, Any]:
         current_time = time.monotonic() if now is None else float(now)
@@ -101,15 +169,39 @@ class DoorAccess:
             if not policy.enabled:
                 self._last_qualified_at = None
                 self._set_unlocked_locked(False, "disabled")
+            elif not policy.allowed_roles:
+                self._last_qualified_at = None
+                self._set_unlocked_locked(True, "open for everyone")
         return self.snapshot()
+
+    def set_manual_state(self, unlocked: bool | None, *, now: float | None = None) -> dict[str, Any]:
+        current_time = time.monotonic() if now is None else float(now)
+        with self._lock:
+            if unlocked is None:
+                if not self.policy.enabled:
+                    self._last_qualified_at = None
+                    self._set_unlocked_locked(False, "disabled")
+            elif bool(unlocked):
+                if self.policy.enabled and self.policy.allowed_roles:
+                    self._last_qualified_at = current_time
+                else:
+                    self._last_qualified_at = None
+                self._set_unlocked_locked(True, "manual unlock")
+            else:
+                self._last_qualified_at = None
+                self._set_unlocked_locked(False, "manual lock")
+        return self.snapshot(now=current_time)
 
     def tick(self, *, now: float | None = None) -> None:
         current_time = time.monotonic() if now is None else float(now)
         status = self.status_reader()
         with self._lock:
             if not self.policy.enabled:
+                return
+
+            if not self.policy.allowed_roles:
                 self._last_qualified_at = None
-                self._set_unlocked_locked(False, "disabled")
+                self._set_unlocked_locked(True, "open for everyone")
                 return
 
             reason = _qualification_reason(status, self.policy.allowed_roles)

@@ -4,7 +4,12 @@ import json
 
 import pytest
 
-from classroom.door import DoorAccess, LogicalDoorActuator, _validated_policy
+from classroom.door import (
+    DoorAccess,
+    JetsonGpioDoorActuator,
+    LogicalDoorActuator,
+    _validated_policy,
+)
 
 
 def pose(eye_distance: float = 20.0):
@@ -206,3 +211,77 @@ def test_policy_is_validated_and_persisted(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="guest"):
         _validated_policy({"allowed_roles": ["guest"]})
+
+
+def test_manual_lock_and_unlock_hold_when_auto_off_and_relock_when_auto_on(tmp_path) -> None:
+    current = {"value": status()}
+    door, actuator = controller(tmp_path, current, enabled=False)
+
+    snap = door.set_manual_state(True, now=0)
+    assert actuator.unlocked is True
+    assert snap["unlocked"] is True
+    assert snap["reason"] == "manual unlock"
+
+    door.tick(now=10)
+    assert actuator.unlocked is True
+
+    snap = door.set_manual_state(False, now=11)
+    assert actuator.unlocked is False
+    assert snap["reason"] == "manual lock"
+
+    door.update_policy({"enabled": True, "allowed_roles": ["student"], "relock_seconds": 1})
+    snap = door.set_manual_state(True, now=20)
+    assert actuator.unlocked is True
+    assert snap["relock_seconds_remaining"] == 1
+
+    door.tick(now=21)
+    assert actuator.unlocked is False
+
+
+def test_auto_enabled_with_no_roles_stays_unlocked_for_everyone(tmp_path) -> None:
+    current = {"value": status()}
+    door, actuator = controller(tmp_path, current, enabled=True, allowed_roles=[])
+
+    assert actuator.unlocked is True
+    assert door.snapshot(now=0)["reason"] == "open for everyone"
+
+    door.tick(now=60)
+    assert actuator.unlocked is True
+    assert door.snapshot(now=60)["reason"] == "open for everyone"
+
+
+def test_jetson_gpio_actuator_drives_board_pin_and_cleans_up() -> None:
+    class FakeGpio:
+        BOARD = 10
+        OUT = 0
+        HIGH = 1
+        LOW = 0
+
+        def __init__(self) -> None:
+            self.calls: list[tuple] = []
+
+        def setwarnings(self, flag: bool) -> None:
+            self.calls.append(("setwarnings", flag))
+
+        def setmode(self, mode: int) -> None:
+            self.calls.append(("setmode", mode))
+
+        def setup(self, pin: int, direction: int, *, initial: int) -> None:
+            self.calls.append(("setup", pin, direction, initial))
+
+        def output(self, pin: int, level: int) -> None:
+            self.calls.append(("output", pin, level))
+
+        def cleanup(self, pin: int) -> None:
+            self.calls.append(("cleanup", pin))
+
+    gpio = FakeGpio()
+    actuator = JetsonGpioDoorActuator(pin=7, active_high=True, gpio_module=gpio)
+    actuator.set_unlocked(True)
+    actuator.set_unlocked(False)
+    actuator.close()
+
+    assert actuator.configured is True
+    assert ("setup", 7, FakeGpio.OUT, FakeGpio.LOW) in gpio.calls
+    assert ("output", 7, FakeGpio.HIGH) in gpio.calls
+    assert gpio.calls[-2:] == [("output", 7, FakeGpio.LOW), ("cleanup", 7)]

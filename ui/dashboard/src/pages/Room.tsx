@@ -302,6 +302,19 @@ export function RoomPage({ active = true }: { active?: boolean }) {
     }
   }
 
+  async function setDoorManual(unlocked: boolean) {
+    setDoorWorking(true);
+    try {
+      const nextDoor = await setDoorAccess({ manual_unlocked: unlocked });
+      setError(null);
+      setRoom((current) => current ? { ...current, door: nextDoor } : current);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setDoorWorking(false);
+    }
+  }
+
   function toggleDoorRole(role: IdentityRole) {
     setDoorDraft((current) => ({
       ...current,
@@ -319,11 +332,24 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   const acDisabled = !roomReady || acWorking || acOnline === false || Boolean(acError);
   const controlUnavailable = Boolean(error || roomControlError);
   const lastAction = text(automation.last_action, runtimeLine);
-  const allowedLabel = doorDraft.allowed_roles.length === IDENTITY_ROLES.length
+  const allowedLabel = doorDraft.allowed_roles.length === 0
+    ? "Everyone (always unlocked)"
+    : doorDraft.allowed_roles.length === IDENTITY_ROLES.length
+      ? "All enrolled (excludes unknown)"
+      : doorDraft.allowed_roles.map((role) => identityRoleGroupLabels[role]).join(", ");
+  const allowedSummary = doorDraft.allowed_roles.length === 0
     ? "Everyone"
-    : doorDraft.allowed_roles.length
-      ? doorDraft.allowed_roles.map((role) => identityRoleGroupLabels[role]).join(", ")
-      : "No one";
+    : doorDraft.allowed_roles.length === IDENTITY_ROLES.length
+      ? "All enrolled"
+      : doorDraft.allowed_roles.length <= 2
+        ? doorDraft.allowed_roles.map((role) => identityRoleGroupLabels[role]).join(", ")
+        : `${doorDraft.allowed_roles.slice(0, 2).map((role) => identityRoleGroupLabels[role]).join(", ")} +${doorDraft.allowed_roles.length - 2}`;
+  const doorStatusNote = doorError
+    || (doorUnlocked && doorReason === "relock countdown"
+      ? `Relocking in ${doorRemaining}s`
+      : doorReason && doorReason !== "disabled" && doorReason !== "locked"
+        ? doorReason
+        : "");
 
   return (
     <div className="grid-2 room-view">
@@ -338,7 +364,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
                   ? <span className="is-bad">AC unavailable</span>
                 : acOnline === false
                   ? <span className="is-bad">IR hub offline</span>
-                  : "IR remote · sends on Save"}
+                  : "IR remote"}
             </span>
           </header>
 
@@ -346,14 +372,14 @@ export function RoomPage({ active = true }: { active?: boolean }) {
             <div className="ac-remote-head">
               <div>
                 <b>Air conditioner</b>
-                <span>{roomReady ? `${acOnline === false ? "Last virtual state" : "Last sent"}: ${Boolean(record(room?.ac).power) ? "On" : "Off"} · ${number(record(room?.ac).temperature, acDraft.temperature)}°C · ${cap(text(record(room?.ac).mode, acDraft.mode))} · ${cap(text(record(room?.ac).fan, acDraft.fan))}` : "Last sent unavailable"}</span>
+                {acOnline === false ? <span>Reconnect IR 5 in Smart Life</span> : null}
               </div>
               <Switch
                 checked={acDraft.power}
                 label={acDraft.power ? "On" : "Off"}
                 ariaLabel="AC power command"
                 disabled={acDisabled}
-                title="This is the command that will be sent when you save. The IR AC has no physical readback."
+                title="Command sent on Save. IR AC has no physical readback."
                 onChange={(power) => { setAcDraft((value) => ({ ...value, power })); markAcDirty(true); }}
               />
             </div>
@@ -366,7 +392,6 @@ export function RoomPage({ active = true }: { active?: boolean }) {
               </div>
               <div className="cycle"><i>Mode</i>
                 <Picker
-                  className="pick--inline"
                   ariaLabel="AC mode"
                   value={acDraft.mode}
                   disabled={acDisabled}
@@ -376,7 +401,6 @@ export function RoomPage({ active = true }: { active?: boolean }) {
               </div>
               <div className="cycle"><i>Fan</i>
                 <Picker
-                  className="pick--inline"
                   ariaLabel="AC fan"
                   value={acDraft.fan}
                   disabled={acDisabled}
@@ -386,10 +410,12 @@ export function RoomPage({ active = true }: { active?: boolean }) {
               </div>
             </div>
 
-            <div className="ac-remote-save">
-              <span className="muted">{acError ? "AC status unavailable" : acOnline === false ? "Reconnect IR 5 in Smart Life" : acDirty ? "Pending command not sent" : "No pending changes"}</span>
-              <button className="btn" type="button" onClick={() => void saveAc()} disabled={!acDirty || acDisabled}>{acWorking ? "Saving…" : "Save"}</button>
-            </div>
+            {acDirty || acWorking ? (
+              <div className="ac-remote-save">
+                <span className="muted">Pending command not sent</span>
+                <button className="btn" type="button" onClick={() => void saveAc()} disabled={!acDirty || acDisabled}>{acWorking ? "Saving…" : "Save"}</button>
+              </div>
+            ) : null}
           </div>
 
           {acError ? <div className="row row--note is-warn"><span>AC control · {acError}</span></div> : null}
@@ -426,39 +452,85 @@ export function RoomPage({ active = true }: { active?: boolean }) {
             <b>Door</b>
             <span className="card-m">
               <span className="swap">
-                <span className="swap-text" title={doorHardwareConfigured ? "Door actuator configured" : "Policy saved; physical GPIO is not configured yet."}>{doorHardwareConfigured ? (doorUnlocked ? "Unlocked" : "Locked") : "Logical policy"}</span>
+                <span className="swap-text" title={doorHardwareConfigured ? "Door GPIO configured" : "Policy saved; physical GPIO is not configured yet."}>{doorHardwareConfigured ? (doorUnlocked ? "Unlocked" : "Locked") : "Logical policy"}</span>
                 <button className="btn btn--defer" data-visible={doorDirty ? "true" : "false"} type="button" onClick={() => void saveDoor()} disabled={!doorDirty || doorWorking || !roomReady}>{doorWorking ? "Saving…" : "Save"}</button>
               </span>
             </span>
           </header>
           <div className="row">
-            <span className="label">Door policy</span>
-            <Switch checked={doorDraft.enabled} label={doorDraft.enabled ? "Enabled" : "Disabled"} onChange={(enabled) => { setDoorDraft((value) => ({ ...value, enabled })); markDoorDirty(true); }} disabled={!roomReady || doorWorking} />
-          </div>
-          <div className="row">
-            <span className="label">Open for</span>
-            <div className="role-tags" title={allowedLabel}>
-              {IDENTITY_ROLES.map((role) => (
-                <button className={`role-tag ${doorDraft.allowed_roles.includes(role) ? "is-selected" : ""}`} type="button" key={role} aria-pressed={doorDraft.allowed_roles.includes(role)} disabled={doorWorking} onClick={() => toggleDoorRole(role)}>
-                  {identityRoleGroupLabels[role]}
-                </button>
-              ))}
+            <span className="label">State</span>
+            <div className="seg door-seg" role="group" aria-label="Manual door control">
+              <button
+                type="button"
+                aria-pressed={!doorUnlocked}
+                disabled={!roomReady || doorWorking}
+                onClick={() => void setDoorManual(false)}
+              >
+                Lock
+              </button>
+              <button
+                type="button"
+                aria-pressed={doorUnlocked}
+                disabled={!roomReady || doorWorking}
+                onClick={() => void setDoorManual(true)}
+              >
+                Unlock
+              </button>
             </div>
           </div>
           <div className="row">
-            <span className="label">Relocks after</span>
-            <Picker
-              className="pick--field"
-              ariaLabel="Relock delay"
-              value={doorDraft.relock_seconds}
-              disabled={doorWorking}
-              options={[10, 30, 60, 300].map((seconds) => ({ value: seconds, label: seconds < 60 ? `${seconds} s` : seconds === 60 ? "1 min" : "5 min" }))}
-              onChange={(seconds) => { setDoorDraft((value) => ({ ...value, relock_seconds: seconds })); markDoorDirty(true); }}
-            />
+            <span className="label">Auto</span>
+            <Switch checked={doorDraft.enabled} label={doorDraft.enabled ? "On" : "Off"} onChange={(enabled) => { setDoorDraft((value) => ({ ...value, enabled })); markDoorDirty(true); }} disabled={!roomReady || doorWorking} />
           </div>
-          <div className="row row--note">
-            <span className="muted">{doorError || (doorUnlocked && doorReason === "relock countdown" ? `${doorReason} · ${doorRemaining}s` : doorReason)}</span>
-          </div>
+          {doorDraft.enabled ? (
+            <>
+              <div className="row">
+                <span className="label">Open for</span>
+                <details className="role-picker role-picker--door">
+                  <summary className="pick pick--roles" aria-label="Open for roles" title={allowedLabel}>
+                    <span className="door-roles-text">{allowedSummary}</span>
+                    <span className="chev" aria-hidden="true">▾</span>
+                  </summary>
+                  <div className="role-menu">
+                    {IDENTITY_ROLES.map((role) => {
+                      const selected = doorDraft.allowed_roles.includes(role);
+                      return (
+                        <button
+                          className="opt"
+                          type="button"
+                          key={role}
+                          disabled={doorWorking}
+                          aria-selected={selected}
+                          onClick={() => toggleDoorRole(role)}
+                        >
+                          <span>{identityRoleGroupLabels[role]}</span>
+                          <span aria-hidden="true">{selected ? "✓" : ""}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
+              </div>
+              {doorDraft.allowed_roles.length > 0 ? (
+                <div className="row">
+                  <span className="label">Relocks after</span>
+                  <Picker
+                    className="pick--field"
+                    ariaLabel="Relock delay"
+                    value={doorDraft.relock_seconds}
+                    disabled={doorWorking}
+                    options={[1, 5, 10, 30, 60, 300].map((seconds) => ({ value: seconds, label: seconds < 60 ? `${seconds} s` : seconds === 60 ? "1 min" : "5 min" }))}
+                    onChange={(seconds) => { setDoorDraft((value) => ({ ...value, relock_seconds: seconds })); markDoorDirty(true); }}
+                  />
+                </div>
+              ) : null}
+            </>
+          ) : null}
+          {doorStatusNote ? (
+            <div className="row row--note">
+              <span className="muted">{doorStatusNote}</span>
+            </div>
+          ) : null}
         </section>
       </div>
 

@@ -8,7 +8,7 @@ vi.mock("../api", () => ({
   setDoorAccess: vi.fn(),
   setRoomAutomation: vi.fn(),
 }));
-import { apiGet, roomControl } from "../api";
+import { apiGet, roomControl, setDoorAccess } from "../api";
 import { RoomPage } from "./Room";
 
 let host: HTMLDivElement;
@@ -18,6 +18,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(apiGet).mockReset();
   vi.mocked(roomControl).mockReset();
+  vi.mocked(setDoorAccess).mockReset();
   host = document.createElement("div");
   root = createRoot(host);
 });
@@ -60,19 +61,20 @@ it("keeps AC edits pending until Save and preserves accepted light state through
   await act(async () => root.render(<RoomPage active />));
   const acPower = host.querySelector<HTMLInputElement>('input[aria-label="AC power command"]')!;
   const warmer = host.querySelector<HTMLButtonElement>('button[aria-label="Warmer"]')!;
-  const save = host.querySelector<HTMLButtonElement>(".ac-remote-save .btn")!;
   expect(acPower.checked).toBe(false);
+  expect(host.querySelector(".ac-remote-save .btn")).toBeNull();
   await act(async () => acPower.click());
   await act(async () => warmer.click());
   expect(acPower.checked).toBe(true);
   expect(roomControl).not.toHaveBeenCalled();
   expect(host.textContent).toContain("Pending command not sent");
 
+  const save = host.querySelector<HTMLButtonElement>(".ac-remote-save .btn")!;
   await act(async () => save.click());
   expect(roomControl).toHaveBeenCalledWith({
     target: "ac", power: true, temperature: 25, mode: "cool", fan: "low",
   });
-  expect(host.textContent).toContain("No pending changes");
+  expect(host.querySelector(".ac-remote-save .btn")).toBeNull();
 
   const front = [...host.querySelectorAll<HTMLButtonElement>(".zone-btn")]
     .find((button) => button.textContent?.includes("Front"))!;
@@ -97,10 +99,9 @@ it("keeps working lights available when the independent IR hub is offline", asyn
   await act(async () => root.render(<RoomPage active />));
 
   expect(host.textContent).toContain("IR hub offline");
-  expect(host.textContent).toContain("Last virtual state");
   expect(host.textContent).toContain("Reconnect IR 5 in Smart Life");
   expect(host.querySelector<HTMLInputElement>('input[aria-label="AC power command"]')!.disabled).toBe(true);
-  expect(host.querySelector<HTMLButtonElement>('.ac-remote-save .btn')!.disabled).toBe(true);
+  expect(host.querySelector('.ac-remote-save .btn')).toBeNull();
 
   const front = [...host.querySelectorAll<HTMLButtonElement>(".zone-btn")]
     .find((button) => button.textContent?.includes("Front"))!;
@@ -129,4 +130,47 @@ it("keeps AC controls available when only the independent light status fails", a
   const front = [...host.querySelectorAll<HTMLButtonElement>(".zone-btn")]
     .find((button) => button.textContent?.includes("Front"))!;
   expect(front.disabled).toBe(true);
+});
+
+it("sends manual door unlock and lock commands", async () => {
+  vi.mocked(apiGet).mockResolvedValue({
+    available: true,
+    ac: { power: false, temperature: 24, mode: "cool", fan: "low" },
+    lights: { front: false, back: false },
+    lights_online: true,
+    automation: { policy: { enabled: false }, inside: { total: 0, named: [] }, state: "disabled" },
+    door: {
+      policy: { enabled: true, allowed_roles: ["admin"], relock_seconds: 30 },
+      unlocked: false,
+      hardware_configured: true,
+      relock_seconds_remaining: 0,
+      reason: "locked",
+      error: "",
+    },
+  });
+  vi.mocked(setDoorAccess).mockImplementation(async (payload) => {
+    const body = payload as Record<string, unknown>;
+    const manual = Boolean(body.manual_unlocked);
+    return {
+      policy: { enabled: true, allowed_roles: ["admin"], relock_seconds: 30 },
+      unlocked: manual,
+      hardware_configured: true,
+      relock_seconds_remaining: manual ? 30 : 0,
+      reason: manual ? "manual unlock" : "manual lock",
+      error: "",
+    };
+  });
+
+  await act(async () => root.render(<RoomPage active />));
+  const findButton = (label: string) =>
+    [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === label)!;
+
+  await act(async () => findButton("Unlock").click());
+  expect(setDoorAccess).toHaveBeenCalledWith({ manual_unlocked: true });
+  expect(host.textContent).toContain("manual unlock");
+  expect(findButton("Auto")).toBeUndefined();
+
+  await act(async () => findButton("Lock").click());
+  expect(setDoorAccess).toHaveBeenCalledWith({ manual_unlocked: false });
+  expect(host.textContent).toContain("manual lock");
 });

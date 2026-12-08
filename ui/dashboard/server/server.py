@@ -73,7 +73,7 @@ from pipeline.preview.ipc import default_ipc_dir, read_status
 
 from classroom.control import RoomController
 from classroom.automation import RoomAutomation
-from classroom.door import DoorAccess, LogicalDoorActuator
+from classroom.door import DoorAccess, default_door_actuator
 
 
 DEFAULT_PORT = 8765
@@ -187,7 +187,7 @@ class RemoteServer:
                 )
             )
             self.door_access: DoorAccess | None = DoorAccess(
-                door_actuator if door_actuator is not None else LogicalDoorActuator(),
+                door_actuator if door_actuator is not None else default_door_actuator(),
                 status_reader=lambda: read_status(
                     ipc_dir=self.ipc_dir,
                     max_age_seconds=3.0,
@@ -1216,6 +1216,11 @@ class RemoteServer:
             return error
         try:
             payload = await self._payload(request)
+            if "manual_unlocked" in payload:
+                raw = payload["manual_unlocked"]
+                if raw is not None and not isinstance(raw, bool):
+                    raise ValueError("manual_unlocked must be a boolean or null")
+                return self._json(await run_in_threadpool(self.door_access.set_manual_state, raw))
             return self._json(await run_in_threadpool(self.door_access.update_policy, payload))
         except Exception as exc:
             return self._json({"error": str(exc)}, status_code=400)
