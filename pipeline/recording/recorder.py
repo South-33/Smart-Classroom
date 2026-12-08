@@ -285,6 +285,42 @@ def activity_from_status(status: Mapping[str, Any]) -> tuple[bool, tuple[str, ..
     return (True, ("paired_bottom_contact",)) if paired else (False, ())
 
 
+def passage_event_ids_from_status(status: Mapping[str, Any]) -> tuple[set[str], set[str]]:
+    """Return (all_event_ids, fresh_event_ids) from status['passage']['events']."""
+    passage = status.get("passage")
+    if not isinstance(passage, Mapping):
+        return set(), set()
+    raw_events = passage.get("events")
+    if not isinstance(raw_events, list) or not raw_events:
+        return set(), set()
+    published_ns = int(status.get("published_at_monotonic_ns") or 0)
+    published_ms = published_ns / 1_000_000.0 if published_ns > 0 else None
+    all_ids: set[str] = set()
+    fresh_ids: set[str] = set()
+    max_age_s = RECORDING_LOOKBACK_SECONDS + 2.0
+    for event in raw_events:
+        if not isinstance(event, Mapping):
+            continue
+        event_id = str(event.get("event_id") or "").strip()
+        if not event_id:
+            continue
+        event_status = str(event.get("status") or "").strip().lower()
+        if event_status in {"rejected", "cancelled", "ignored"}:
+            continue
+        all_ids.add(event_id)
+        raw_ts = event.get("timestamp_ms")
+        if published_ms is not None and raw_ts is not None:
+            try:
+                age_s = (published_ms - float(raw_ts)) / 1_000.0
+            except (TypeError, ValueError):
+                age_s = 0.0
+            if -2.0 <= age_s <= max_age_s:
+                fresh_ids.add(event_id)
+        else:
+            fresh_ids.add(event_id)
+    return all_ids, fresh_ids
+
+
 def useful_face_capture_epochs(status: Mapping[str, Any]) -> set[tuple[str, int, int]]:
     """Return tracker epochs that queued one useful candidate face.
 
@@ -385,10 +421,13 @@ def _has_enrolled_passage_evidence(manifest: Mapping[str, Any]) -> bool:
     review = manifest.get("review_summary")
     review = review if isinstance(review, Mapping) else {}
     events = review.get("passage_events")
+    has_event = isinstance(events, list) and any(isinstance(event, Mapping) for event in events)
     if isinstance(events, list):
         for event in events:
             if isinstance(event, Mapping) and str(event.get("identity_label") or "").strip():
                 return True
+    if has_event and bool(review.get("known_presence")):
+        return True
     metadata = _recording_metadata(manifest)
     linked = metadata.get("linked_events")
     if isinstance(linked, list):
@@ -817,6 +856,8 @@ class AutomaticRecorder:
         self.face_evidence_until = 0.0
         self.face_evidence_started_at = 0.0
         self._face_evidence_epochs: set[tuple[str, int, int]] = set()
+        self._seen_passage_event_ids: set[str] = set()
+        self._passage_events_seeded = False
         self._pending_pairs: deque[tuple[float, RecordingFrame, RecordingFrame, dict[str, Any], bool, float]] = deque()
         self._buffer_limit = math.ceil(RECORDING_LOOKBACK_SECONDS * min(30.0, self.policy.event_fps)) + 2
         self._buffer_dropped_pairs = 0
@@ -1060,6 +1101,8 @@ class AutomaticRecorder:
             self.face_evidence_until = 0.0
             self.face_evidence_started_at = 0.0
             self._face_evidence_epochs.clear()
+            self._seen_passage_event_ids.clear()
+            self._passage_events_seeded = False
             self.event_reasons.clear()
             self._event_group_id = None
             # Audit clock survives engine restarts so restarts cannot postpone audit samples.
@@ -1067,7 +1110,19 @@ class AutomaticRecorder:
         capture_epochs = useful_face_capture_epochs(status)
         new_capture_epochs = capture_epochs - self._face_evidence_epochs
         self._face_evidence_epochs.update(capture_epochs)
+        all_passage_ids, fresh_passage_ids = passage_event_ids_from_status(status)
+        if not self._passage_events_seeded:
+            self._passage_events_seeded = True
+            new_passage_ids = fresh_passage_ids - self._seen_passage_event_ids
+        else:
+            new_passage_ids = all_passage_ids - self._seen_passage_event_ids
+        self._seen_passage_event_ids.update(all_passage_ids)
+        if len(self._seen_passage_event_ids) > 512:
+            self._seen_passage_event_ids = set(all_passage_ids)
         active, reasons = activity_from_status(status)
+        if new_passage_ids:
+            active = True
+            reasons = (*reasons, "passage_confirmed")
         if not self._last_health.allowed:
             return
         if new_capture_epochs:

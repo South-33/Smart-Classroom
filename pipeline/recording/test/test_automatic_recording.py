@@ -2754,3 +2754,46 @@ def test_track_metadata_deduplicates_unchanged_passage_ring_events(tmp_path):
     updated = {"passage": {"events": [{**event, "identity_label": "Alice", "identity_source": "endpoint"}]}}
     third = recorder._track_metadata(updated)
     assert third["passage"]["events"][0]["identity_label"] == "Alice"
+
+
+def test_passage_event_triggers_event_recording_without_paired_bottom_contact(tmp_path, monkeypatch):
+    import pipeline.recording.recorder as rec_mod
+
+    policy = AutomaticRecordingPolicy(
+        root=tmp_path / "archive",
+        event_post_roll_seconds=10.0,
+        recording_reserve_bytes=0,
+    )
+    recorder = AutomaticRecorder(ipc_dir=tmp_path / "ipc", policy=policy)
+    stale_status = {
+        "state": "running",
+        "engine_run_id": "run-1",
+        "published_at_monotonic_ns": 100_000_000_000,
+        "streams": {"A": {"state": "running"}, "B": {"state": "running"}},
+        "passage": {
+            "events": [
+                {"event_id": "passage:stale", "direction": "entry", "status": "confirmed", "timestamp_ms": 10_000.0},
+            ]
+        },
+    }
+    monkeypatch.setattr(rec_mod, "read_status", lambda **_kw: stale_status)
+    recorder._poll_status(100.0)
+    assert recorder.event_until == 0.0
+    assert "passage_confirmed" not in recorder.event_reasons
+
+    live_status = {
+        "state": "running",
+        "engine_run_id": "run-1",
+        "published_at_monotonic_ns": 101_000_000_000,
+        "streams": {"A": {"state": "running"}, "B": {"state": "running"}},
+        "passage": {
+            "events": [
+                {"event_id": "passage:stale", "direction": "entry", "status": "confirmed", "timestamp_ms": 10_000.0},
+                {"event_id": "passage:new", "direction": "exit", "status": "confirmed", "timestamp_ms": 100_500.0},
+            ]
+        },
+    }
+    monkeypatch.setattr(rec_mod, "read_status", lambda **_kw: live_status)
+    recorder._poll_status(101.0)
+    assert recorder.event_until == pytest.approx(111.0)
+    assert "passage_confirmed" in recorder.event_reasons
