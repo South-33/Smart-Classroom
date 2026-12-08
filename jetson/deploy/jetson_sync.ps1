@@ -226,7 +226,11 @@ function Test-SyncExcluded {
         "tmp/",
         "Arducam Noise/",
         "data/scenes/classroom_doorway_lidar/",
-        "data/evaluation/liveness/"
+        "data/evaluation/liveness/",
+        "pipeline/passage/training/assets/",
+        "pipeline/passage/training/scenes/",
+        "pipeline/passage/benchmark/receipts/",
+        "jetson/receipts/"
     )
     foreach ($prefix in $alwaysExcludedPrefixes) {
         if ($dirPath.StartsWith($prefix)) { return $true }
