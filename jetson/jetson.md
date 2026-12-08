@@ -653,7 +653,8 @@ Selected production choices (receipts own run-by-run numbers and rejected trials
 
 **Reporting & measurement rules:**
 
-- Default CLI and `brief.json` give a bounded decision view; `report.html` is the compact human summary; `summary.json` holds full aggregates; generate `detail.html` on demand via `benchmark report <run> --detail`.
+- Default CLI and `brief.json` give a bounded decision view (including 33.33 ms frame-budget slack, top-3 anomaly snapshots, Tegra EMC %, kernel reclaim stalls, and cgroup v2 pressure); `report.html` is the compact human summary; `summary.json` holds full aggregates. Compaction deletes disposable synthetic MP4s while retaining gzipped raw telemetry (`*.jsonl.gz`, ~0.5 MB) so `benchmark query <run> --anomalies|--window|--stage` and `benchmark report <run> --detail` always work (pass `--keep-media` to retain MP4s).
+- For architectural what-if studies on real hardware, pass `--disable recording,preview,passage,pad,face_id` for subsystem ablations or repeatable `--probe` specs (`gpu:duration_ms=...,period_ms=...`, `cpu:threads=...,duty_percent=...`, `emc:buffer_mb=...,duty_percent=...`, `ram:mb=...`, `delay:stage=...,delay_ms=...`) to inject calibrated hardware pressure or Coz-style causal stage delays; provenance records ablations/probes so they are never confused with normal capacity runs.
 - Keep capture, unique source, prepared, processed, recording-written, and client-delivered rates separate. Never add overlapping stage wall times or process/service CPU totals into one CPU budget, and never extrapolate sampled intervals into total call counts.
 - Device polling defaults to 100 ms (`--sample-ms 10` or `50` for diagnosis). `--recorder-io-timing` is diagnostic-only; do not compare diagnostic FPS as capacity.
 - The runner checks recording headroom before pausing services; collection verifies all files before deleting copied generated device evidence and never deletes real source sessions.

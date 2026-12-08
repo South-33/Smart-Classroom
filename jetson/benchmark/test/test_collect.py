@@ -68,14 +68,19 @@ def test_discard_synthetic_bulk_keeps_compact_results_and_labels(closed):
     (closed / "S01.jsonl").write_text('{"annotation":true}\n')
     original = (closed / "result.json").read_bytes()
     receipt = collect.discard_synthetic_bulk(closed)
-    assert receipt["complete"] and receipt["files"] == 3
+    assert receipt["complete"] and receipt["policy"] == "compact-telemetry-retained"
+    assert receipt["deleted_files"] == 2 and receipt["compressed_files"] == 1
     assert not (closed / "camera_a.mp4").exists()
+    assert not (closed / "camera_b.mp4").exists()
     assert not (closed / "resources.jsonl").exists()
+    assert (closed / "resources.jsonl.gz").is_file()
     assert (closed / "labels.jsonl").exists()
     assert (closed / "S01.jsonl").exists()
     assert (closed / "result.json").read_bytes() == original
     assert report_run(closed) == summary
     assert collect.discard_synthetic_bulk(closed) == receipt
+    # Legacy compacted runs with no raw telemetry still fail cleanly on --detail.
+    (closed / "resources.jsonl.gz").unlink()
     with pytest.raises(ValueError, match="saved summary"):
         report_run(closed, detail=True)
     with pytest.raises(ValueError, match="discarded"):

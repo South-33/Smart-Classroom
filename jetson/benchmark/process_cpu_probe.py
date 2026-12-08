@@ -56,6 +56,185 @@ def cgroup_sample(control_group: str) -> tuple[int, int | None] | None:
         return None
 
 
+def cgroup_pressure_sample(
+    control_group: str,
+    *,
+    cgroup_root: Path = Path("/sys/fs/cgroup"),
+) -> dict[str, int] | None:
+    """Read cgroup v2 memory pressure events and CPU throttle counters."""
+    root = cgroup_root / control_group.lstrip("/")
+    result: dict[str, int] = {}
+    try:
+        events_path = root / "memory.events"
+        if events_path.is_file():
+            for line in events_path.read_text(encoding="utf-8").splitlines():
+                parts = line.split()
+                if len(parts) == 2 and parts[0] in {"low", "high", "max", "oom", "oom_kill"}:
+                    result[f"memory_{parts[0]}"] = int(parts[1])
+        cpu_path = root / "cpu.stat"
+        if cpu_path.is_file():
+            for line in cpu_path.read_text(encoding="utf-8").splitlines():
+                parts = line.split()
+                if len(parts) == 2 and parts[0] in {"nr_throttled", "throttled_usec"}:
+                    result[f"cpu_{parts[0]}"] = int(parts[1])
+    except (OSError, ValueError):
+        return None
+    return result or None
+
+
+VMSTAT_STALL_KEYS = (
+    "allocstall_dma",
+    "allocstall_dma32",
+    "allocstall_normal",
+    "allocstall_movable",
+    "pgscan_direct",
+    "pgsteal_direct",
+    "pgmajfault",
+    "compact_stall",
+)
+
+
+def vmstat_stall_snapshot(path: Path = Path("/proc/vmstat")) -> dict[str, int]:
+    """Read kernel memory reclaim, compaction, and major-fault counters."""
+    wanted = set(VMSTAT_STALL_KEYS)
+    counts: dict[str, int] = {}
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[0] in wanted:
+                counts[parts[0]] = int(parts[1])
+    except (OSError, ValueError):
+        return {}
+    if not counts:
+        return {}
+    counts["allocstall"] = sum(
+        counts.get(key, 0)
+        for key in ("allocstall_dma", "allocstall_dma32", "allocstall_normal", "allocstall_movable")
+    )
+    return counts
+
+
+_EMC_ACTIVITY_PATH = Path("/sys/kernel/debug/cactmon/mc_all")
+_EMC_RATE_PATH = Path("/sys/kernel/debug/bpmp/debug/clk/emc/rate")
+
+
+def _parse_emc_values(mc_all_raw: str, rate_raw: str) -> dict[str, float | int] | None:
+    try:
+        mc_all = int(mc_all_raw.strip())
+        rate_hz = int(rate_raw.strip())
+    except (ValueError, TypeError):
+        return None
+    if rate_hz <= 0 or mc_all < 0:
+        return None
+    rate_khz = rate_hz / 1000.0
+    percent = min(100.0, round((mc_all / rate_khz) * 100.0, 2))
+    return {"emc_percent": percent, "emc_clock_hz": rate_hz}
+
+
+class EmcSampler:
+    """Read Tegra External Memory Controller (EMC) load % without per-tick forks.
+
+    Tries direct debugfs read first; if permission-denied (standard on L4T),
+    keeps a single persistent ``sudo -n sh`` reader open for <0.2 ms ticks.
+    """
+
+    def __init__(
+        self,
+        *,
+        activity_path: Path = _EMC_ACTIVITY_PATH,
+        rate_path: Path = _EMC_RATE_PATH,
+    ) -> None:
+        self._activity_path = activity_path
+        self._rate_path = rate_path
+        self._direct_ok: bool | None = None
+        self._proc: subprocess.Popen[str] | None = None
+        self._disabled = False
+
+    def __enter__(self) -> "EmcSampler":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        proc = self._proc
+        self._proc = None
+        if proc is None:
+            return
+        try:
+            if proc.stdin is not None:
+                proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            proc.wait(timeout=1.5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=1.0)
+
+    def _start_sudo_reader(self) -> bool:
+        script = (
+            f'while IFS= read -r _; do '
+            f'a=$(cat "{self._activity_path}" 2>/dev/null || echo -1); '
+            f'r=$(cat "{self._rate_path}" 2>/dev/null || echo -1); '
+            f'printf "%s %s\\n" "$a" "$r"; '
+            f'done'
+        )
+        try:
+            self._proc = subprocess.Popen(
+                ["sudo", "-n", "sh", "-c", script],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                bufsize=1,
+            )
+        except OSError:
+            self._disabled = True
+            return False
+        return True
+
+    def read(self) -> dict[str, float | int] | None:
+        if self._disabled:
+            return None
+        if self._direct_ok is not False:
+            try:
+                parsed = _parse_emc_values(
+                    self._activity_path.read_text(encoding="utf-8"),
+                    self._rate_path.read_text(encoding="utf-8"),
+                )
+                self._direct_ok = True
+                return parsed
+            except PermissionError:
+                self._direct_ok = False
+            except OSError:
+                self._disabled = True
+                return None
+        if self._proc is None or self._proc.poll() is not None:
+            self.close()
+            if not self._start_sudo_reader():
+                return None
+        assert self._proc is not None and self._proc.stdin is not None and self._proc.stdout is not None
+        try:
+            self._proc.stdin.write("\n")
+            self._proc.stdin.flush()
+            line = self._proc.stdout.readline()
+        except OSError:
+            self.close()
+            self._disabled = True
+            return None
+        parts = line.split()
+        if len(parts) != 2:
+            self.close()
+            self._disabled = True
+            return None
+        parsed = _parse_emc_values(parts[0], parts[1])
+        if parsed is None:
+            self.close()
+            self._disabled = True
+        return parsed
+
+
 def pgrep_oldest(name: str) -> int | None:
     try:
         return int(subprocess.check_output(["pgrep", "-o", name], text=True).strip())

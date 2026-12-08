@@ -527,6 +527,7 @@ class Trace:
         self.count_lock = threading.Lock()
         self._gc_callback = None
         self._gc_events: list[dict] = []
+        self.probe_controller: Any | None = None
         self.thread = threading.Thread(target=self._write, name="benchmark-trace", daemon=True)
         self.thread.start()
 
@@ -830,6 +831,9 @@ def wrap(
         )
         end = None
         try:
+            probe_controller = getattr(trace, "probe_controller", None)
+            if probe_controller is not None:
+                probe_controller.maybe_delay_stage(stage)
             output = original(*args, **kwargs)
             if start is not None:
                 end = stage_marker(scheduler_detail=gpu_sampled)
@@ -976,7 +980,13 @@ def wrap(
     setattr(owner, method, call)
 
 
-def install_scene(engine, scene: Scene, trace: Trace) -> None:
+def install_scene(
+    engine,
+    scene: Scene,
+    trace: Trace,
+    *,
+    disabled: set[str] | frozenset[str] = frozenset(),
+) -> None:
     from pipeline.runtime import engine as engine_module
     from pipeline.runtime import tensorrt_graph
     from pipeline.recognition.anti_spoof import AntiSpoofResult
@@ -1160,13 +1170,27 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
                     "job_context_scope": "Exact benchmark-submitted PAD/identity inputs; null is unlinked"}
         return context
 
+    if "face_id" in disabled and engine.face_embedder is not None:
+        embed_owner = getattr(engine.face_embedder, "source", engine.face_embedder)
+        if callable(getattr(embed_owner, "_encode_batch", None)):
+            def _ablate_encode_batch(crops):
+                n = len(crops)
+                if n == 0:
+                    return np.empty((0, 512), dtype=np.float32), []
+                vec = np.full((n, 512), 1.0 / math.sqrt(512.0), dtype=np.float32)
+                return vec, [1.0] * n
+            embed_owner._encode_batch = _ablate_encode_batch
     wrap(trace, scene, engine.face_embedder, "embed_detections_batch", "face_id",
          context=model_job_context("identity") if job_trace_enabled else None)
     if engine.anti_spoof is not None:
+        if "pad" in disabled:
+            engine.anti_spoof.predict_batch = lambda items: [AntiSpoofResult(0.5, 0.5, 1) for _ in items]
         wrap(trace, scene, engine.anti_spoof, "predict_batch", "pad",
              lambda output, *_: [AntiSpoofResult(.5,.5,1) for _ in output],
              context=model_job_context("pad") if job_trace_enabled else None)
     if engine.passage_worker is not None:
+        if "passage" in disabled:
+            engine.passage_worker.submit = lambda *_args, **_kwargs: None
         wrap(trace, scene, engine.passage_worker, "submit", "passage_submit")
     from pipeline.preview import publish as preview
     from pipeline.recording import publish as recording
@@ -1689,7 +1713,13 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     from pipeline.runtime.system_resources import system_memory_snapshot, jetson_clock_snapshot, jetson_thermal_snapshot, jetson_power_snapshot
     from pipeline.recording.status import read_recorder_status
     from jetson.deploy.soak import _process_cpu_snapshot, _process_cpu_delta
-    from jetson.benchmark.process_cpu_probe import cgroup_sample, unit_control_group
+    from jetson.benchmark.process_cpu_probe import (
+        EmcSampler,
+        cgroup_pressure_sample,
+        cgroup_sample,
+        unit_control_group,
+        vmstat_stall_snapshot,
+    )
     viewers: dict[tuple[str, int], tuple[threading.Event, threading.Thread]] = {}
     previous_cpu = None
     previous_processes = _process_cpu_snapshot()
@@ -1715,7 +1745,8 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
           allow_increase=allow_oc3_fallback,
       )
       with (root/"resources.jsonl").open("w",encoding="utf-8") as handle, \
-           (root/"status.jsonl").open("w",encoding="utf-8") as status_handle:
+           (root/"status.jsonl").open("w",encoding="utf-8") as status_handle, \
+           EmcSampler() as emc_sampler:
         while not stop.is_set():
             sampler_wall_started = time.perf_counter_ns()
             sampler_cpu_started = time.thread_time_ns()
@@ -1826,13 +1857,21 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                         / (processes_at - previous[1])
                         * 100.0
                     )
-                    service_cgroups.append({
+                    cg_entry = {
                         "service": label,
                         "unit": unit,
                         "cpu_percent_one_core": round(cpu_percent, 2),
                         "memory_mib": round(memory_bytes / (1024 * 1024), 1),
-                    })
+                    }
+                    pressure = cgroup_pressure_sample(known[1])
+                    if pressure:
+                        cg_entry["pressure"] = pressure
+                    service_cgroups.append(cg_entry)
                 clocks, thermal, power = jetson_clock_snapshot(), jetson_thermal_snapshot(), jetson_power_snapshot()
+                emc = emc_sampler.read()
+                if emc is not None and "emc_clock_hz" in emc and clocks.get("emc_clock_hz") is None:
+                    clocks["emc_clock_hz"] = emc["emc_clock_hz"]
+                vmstat_stalls = vmstat_stall_snapshot()
                 oc3_baseline = check_oc3_increase(
                     oc3_baseline,
                     thermal.get("oc3_count"),
@@ -1842,6 +1881,8 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 recorder = read_recorder_status(path=root/"recorder.json", max_age_seconds=5)
                 status_row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],
                     "clocks":clocks,"thermal":thermal,"power":power,
+                    "emc_percent": None if emc is None else emc.get("emc_percent"),
+                    "vmstat_stalls": vmstat_stalls,
                     "process_cpu":process_cpu,"slow_resources_at_ns":int(slow_at*1e9),
                     "service_cgroups":service_cgroups,
                     "status_published_at_ns":status.get("published_at_monotonic_ns"),
@@ -1953,12 +1994,26 @@ def run(
     performance_overrides: dict[str, str] | None = None,
     allow_oc3_fallback: bool = False,
     recorder_io_timing: bool = False,
+    disable: tuple[str, ...] | list[str] = (),
+    probes: tuple[dict, ...] | list[dict] = (),
 ) -> dict:
     from pipeline.runtime.runtime_provenance import build_runtime_provenance, ArtifactSpec
     from pipeline.recording.status import read_recorder_status
     from pipeline.recording.policy import AutomaticRecordingPolicy
+    from .probes import ProbeController, parse_ablation_list, validate_probes
     if not Path("/etc/nv_tegra_release").is_file():
         raise RuntimeError("Run appliance measurements on the Jetson. Report and compare work on the laptop.")
+    disabled_list = parse_ablation_list(disable or definition.get("disable"))
+    disabled_set = set(disabled_list)
+    valid_phases = {p["name"] for p in definition.get("phases", []) if isinstance(p, dict) and p.get("name")}
+    raw_probes = list(definition.get("probes") or ()) + list(probes or ())
+    validated_probes = validate_probes(raw_probes, valid_phases=valid_phases)
+    if disabled_list or validated_probes:
+        definition = dict(definition)
+        if disabled_list:
+            definition["disable"] = disabled_list
+        if validated_probes:
+            definition["probes"] = validated_probes
     selected = load_production_config(config)
     for profile in selected.app.camera.profiles.values():
         if profile.forced_fps != 30:
@@ -1992,7 +2047,7 @@ def run(
         "estimated_run_bytes":estimated_bytes,"required_free_bytes":required_free,
         "settings":policy.payload(),
     },indent=2))
-    if not policy.enabled:
+    if not policy.enabled and "recording" not in disabled_set:
         raise RuntimeError("Recording is disabled. A full-device benchmark needs the selected recorder enabled.")
     if free_bytes <= required_free:
         raise RuntimeError(
@@ -2009,6 +2064,13 @@ def run(
     (root/"scenario.json").write_text(json.dumps(definition,indent=2))
     trace = Trace(root)
     scene = Scene(definition,trace)
+    stop = threading.Event()
+    probe_controller = (
+        ProbeController(validated_probes, lambda: scene.phase()["name"], stop_event=stop)
+        if validated_probes
+        else None
+    )
+    trace.probe_controller = probe_controller
     from pipeline.detection import prepare
     wrap(trace,scene,prepare,"prepare_detector_frame","input_prepare")
     from pipeline.cameras import yuyv
@@ -2019,7 +2081,6 @@ def run(
         "prepare_qualified_detector_frame",
         "input_prepare_yuyv",
     )
-    stop = threading.Event()
     children: list[subprocess.Popen] = []
     client_units: list[str] = []
     client_exit_codes: list[int] | None = None
@@ -2040,11 +2101,16 @@ def run(
     class BenchmarkEngine(ProductionEngine):
         def _initialize(self):
             super()._initialize()
-            install_scene(self,scene,trace)
+            install_scene(self, scene, trace, disabled=disabled_set)
             (root/"initial-batch-costs.json").write_text(json.dumps({"pose_seconds":self.tracker.pose.batch_seconds,
                 "embedding_seconds":self.face_embedder.batch_seconds,"nominal_fps":self.scheduler.nominal_fps},indent=2))
             # Start readers after engine clears prior IPC so they cannot hold stale shared memory.
-            for kind in ("recorder", "media", "remote"):
+            client_kinds = [
+                kind for kind in ("recorder", "media", "remote")
+                if not (kind == "recorder" and "recording" in disabled_set)
+                and not (kind in {"media", "remote"} and "preview" in disabled_set)
+            ]
+            for kind in client_kinds:
                 unit = f"smartcampus-benchmark-{kind}-{self.run_id[:12]}.service"
                 services.register_client(unit)
                 with (root/f"{kind}.log").open("w") as log:
@@ -2063,8 +2129,9 @@ def run(
                     )
                 client_units.append(unit)
                 children.append(child)
-            watcher = threading.Thread(target=client_queries,args=(self,scene,trace,port,stop,errors),daemon=True)
-            watchers.append(watcher); watcher.start()
+            if "preview" not in disabled_set:
+                watcher = threading.Thread(target=client_queries,args=(self,scene,trace,port,stop,errors),daemon=True)
+                watchers.append(watcher); watcher.start()
 
         def _shutdown(self):
             stop.set()
@@ -2102,11 +2169,15 @@ def run(
         "semantic_replacements":["raw detector rows before production filtering","raw pose rows before production decoding","PAD classification","attendance identities", "camera exposure command readback"],
         "omitted":["external cloud download/claim/watch transport", "physical classroom actuator commands",
                    "external Wi-Fi/Tailscale delivery", "camera exposure command I/O",
-                   "engine systemd cgroup resource controls; benchmark controller and engine share one process"],
+                   "engine systemd cgroup resource controls; benchmark controller and engine share one process"]
+                   + ([f"ablation disabled: {', '.join(disabled_list)}"] if disabled_list else []),
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
                        "sampled stage tracing", "resource sampling", "loopback viewer clients"]
                        + (["LCD power status queries"] if any(phase.get("lcd_viewers", 0) for phase in definition["phases"]) else [])
-                       + (["recorder encoder-pipe/fsync observer timing"] if recorder_io_timing else []),
+                       + (["recorder encoder-pipe/fsync observer timing"] if recorder_io_timing else [])
+                       + ([f"synthetic probes ({len(validated_probes)})"] if validated_probes else []),
+        "ablations": disabled_list,
+        "probes": validated_probes,
         "recorder_io_timing_requested": bool(recorder_io_timing),
         "clock_alignment": {
             "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
@@ -2138,6 +2209,8 @@ def run(
         result["measurement_method"] = trace.measurement_method()
         with device_lock(root), PilotServices(root/"services.json") as services:
             try:
+                if probe_controller is not None:
+                    probe_controller.start()
                 for target, args in (
                     (monitor,(engine,scene,trace,root,port,stop,children,errors,allow_oc3_fallback,client_units)),
                     (enroll,(engine,scene,trace,stop,errors))):
@@ -2147,6 +2220,9 @@ def run(
                 signal.signal(signal.SIGINT,engine.request_stop)
                 engine.run()
             finally:
+                if probe_controller is not None:
+                    probe_controller.stop()
+                    result["probes"] = probe_controller.summary()
                 stop.set()
                 for watcher in watchers:
                     watcher.join(timeout=10)

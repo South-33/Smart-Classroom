@@ -221,6 +221,7 @@ def service_cgroup_summary(rows: list[dict]) -> list[dict]:
 
     cpu_by_service = defaultdict(list)
     memory_by_service = defaultdict(list)
+    pressure_by_service: dict[str, list[dict]] = defaultdict(list)
     unit_by_service: dict[str, str] = {}
     for row in rows:
         raw = row.get("service_cgroups")
@@ -241,15 +242,38 @@ def service_cgroup_summary(rows: list[dict]) -> list[dict]:
                 cpu_by_service[label].append(float(cpu))
             if isinstance(memory, (int, float)) and not isinstance(memory, bool) and np.isfinite(memory):
                 memory_by_service[label].append(float(memory))
-    result = [
-        {
+            pressure = service.get("pressure")
+            if isinstance(pressure, dict) and pressure:
+                pressure_by_service[label].append(pressure)
+    result = []
+    for label in sorted(set(cpu_by_service) | set(memory_by_service)):
+        entry: dict[str, object] = {
             "service": label,
             "unit": unit_by_service.get(label),
             "cpu_percent_one_core": stats(cpu_by_service[label]),
             "memory_mib": stats(memory_by_service[label]),
         }
-        for label in sorted(set(cpu_by_service) | set(memory_by_service))
-    ]
+        snaps = pressure_by_service.get(label) or []
+        if len(snaps) >= 2:
+            first, last = snaps[0], snaps[-1]
+            deltas: dict[str, float | int] = {}
+            for src_key, out_key in (
+                ("memory_high", "memory_high_events"),
+                ("memory_max", "memory_max_events"),
+                ("memory_oom", "oom_events"),
+                ("memory_oom_kill", "oom_kill_events"),
+                ("cpu_nr_throttled", "cpu_throttled_periods"),
+            ):
+                if src_key in first and src_key in last:
+                    deltas[out_key] = max(0, int(last[src_key]) - int(first[src_key]))
+            if "cpu_throttled_usec" in first and "cpu_throttled_usec" in last:
+                deltas["cpu_throttled_ms"] = round(
+                    max(0, int(last["cpu_throttled_usec"]) - int(first["cpu_throttled_usec"])) / 1000.0,
+                    2,
+                )
+            if deltas:
+                entry["pressure_deltas"] = deltas
+        result.append(entry)
     return sorted(
         result,
         key=lambda row: row["cpu_percent_one_core"]["mean"] or 0.0,
@@ -584,6 +608,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     for index, definition in enumerate(scenario["phases"]):
         name = definition["name"]
         phase = by_phase[name]
+        ablations = set(result.get("ablations") or ())
         batch_events = stages[name].get("model_batch", [])
         frame_keys = {key for event in batch_events for key in event.get("frame_ids", [])}
         clock_samples = [row for row in (status_samples or resources) if row["phase"] == name]
@@ -810,15 +835,17 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         passage = [row.get("passage") or {} for row in phase]
         inferences = [row["inference_total"] for row in passage if row.get("inference_total") is not None]
         inference_count = max(inferences)-min(inferences) if inferences else None
-        checks["passage"] = inference_count is not None and inference_count > 0
+        if "passage" not in ablations:
+            checks["passage"] = inference_count is not None and inference_count > 0
         deliveries = defaultdict(list)
         for event in stages[name]["preview_delivery"]:
             if phase_start <= event["end"]["wall_ns"] < phase_end:
                 deliveries[event["slot"],event["viewer"]].append(event)
         preview = {}
-        for slot, count in (("A", definition.get("viewers", 0)),
+        for slot, count in (() if "preview" in ablations else (
+                            ("A", definition.get("viewers", 0)),
                             ("B", definition.get("viewers", 0)),
-                            ("TERMINAL", definition.get("lcd_viewers", 0))):
+                            ("TERMINAL", definition.get("lcd_viewers", 0)))):
             for viewer in range(count):
                 packets = sorted(deliveries[slot,viewer],key=lambda event:event["end"]["wall_ns"])
                 times = [phase_start]+[event["end"]["wall_ns"] for event in packets]+[phase_end]
@@ -840,13 +867,14 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 row.get("streams",{}).get(slot,{}).get("processed",{}).get("current_2s",0) > 0 for row in phase)
         checks["engine_owner"] = bool(phase) and all(
             row.get("status_run_id") == result.get("run_id") and result.get("run_id") for row in phase)
-        checks["recording"] = bool(phase) and all(
-            (row.get("recorder") or {}).get("health_allowed") and
-            (row.get("recorder") or {}).get("effective_fps",0) > 0 for row in phase)
-        checks["recording"] = checks["recording"] and bool(pairs)
+        if "recording" not in ablations:
+            checks["recording"] = bool(phase) and all(
+                (row.get("recorder") or {}).get("health_allowed") and
+                (row.get("recorder") or {}).get("effective_fps",0) > 0 for row in phase)
+            checks["recording"] = checks["recording"] and bool(pairs)
         expected_recording_mode = definition.get("recording_mode")
         recording_workload = None
-        if expected_recording_mode is not None:
+        if expected_recording_mode is not None and "recording" not in ablations:
             recording_samples = (
                 [row for row in status_samples if row.get("phase") == name]
                 if status_samples else phase
@@ -1049,6 +1077,27 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 missing.append(f"{name}: camera {slot} scheduler replacement loss unverified")
             elif replaced > 0:
                 capacity_limits.append(f"{name}: camera {slot} replaced {replaced} scheduler frames")
+        from .diagnostics import anomaly_snapshots, frame_budget_summary, vmstat_stall_delta
+        emc_stats = stats(row.get("emc_percent") for row in clock_samples)
+        vmstat_delta = vmstat_stall_delta(clock_samples)
+        oc3_delta = (oc3[-1] - oc3[0]) if len(oc3) >= 2 else 0
+        origin_ns = int(resources[0]["wall_ns"]) if resources else 0
+        phase_stage_events = [ev for ev_list in stages[name].values() for ev in ev_list]
+        budget = frame_budget_summary(
+            timing,
+            batch_events,
+            vmstat_delta=vmstat_delta,
+            oc3_delta=oc3_delta,
+            emc_p95=emc_stats.get("p95"),
+        )
+        anomalies = anomaly_snapshots(
+            name,
+            phase_stage_events,
+            resources,
+            status_samples,
+            origin_ns=origin_ns,
+            limit=3,
+        )
         phases[name] = {"requested":definition,"coverage":checks, "throughput":throughput,
             "capture_paths": capture_paths,
             "recording_workload": recording_workload,
@@ -1106,6 +1155,10 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
             "gpu_percent":stats(row["gpu_percent"] for row in phase),
+            "emc_percent":emc_stats,
+            "vmstat_stalls":vmstat_delta,
+            "frame_budget":budget,
+            "anomalies":anomalies,
             "cpu_clock_khz":stats(row.get("clocks", {}).get("cpu_clock_khz") for row in clock_samples),
             "cpu_max_steps_khz":sorted({row["clocks"]["cpu_max_khz"] for row in clock_samples
                                        if row.get("clocks", {}).get("cpu_max_khz") is not None}),
@@ -1226,6 +1279,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "compute_target_met":not strict_missing and loaded_fps_met,
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "measurement_method":result.get("measurement_method"),
+        "ablations":result.get("ablations") or [],
+        "probes":result.get("probes") or [],
         "expected_enrollment_work":expected_enrollment_work,
         "counts":counts,"recorder_error":recorder.get("last_error"),
         "recorder_io_probe":result.get("recorder_io_probe"),
@@ -1439,6 +1494,32 @@ def brief_run(summary: dict) -> dict:
         viewer_fps = [stream.get("fps") for stream in previews.values()
                       if isinstance(stream, dict) and isinstance(stream.get("fps"), (int, float))]
         client_failures = phase.get("client_failures") or {}
+        raw_budget = phase.get("frame_budget")
+        compact_budget = None
+        if isinstance(raw_budget, dict):
+            compact_budget = {
+                key: raw_budget.get(key)
+                for key in (
+                    "budget_ms", "model_batch_p50_ms", "model_batch_p95_ms",
+                    "over_budget_pct", "headroom_p95_ms", "bottleneck_hint",
+                )
+            }
+            if name in {"busy", "overload"} or (raw_budget.get("over_budget_pct") or 0) > 0:
+                compact_budget["stage_p50_p95_ms"] = {
+                    lane["stage"]: [lane.get("wall_p50_ms"), lane.get("wall_p95_ms")]
+                    for lane in (raw_budget.get("stage_lanes") or [])
+                    if isinstance(lane, dict) and lane.get("stage")
+                }
+        compact_anomalies = [
+            {
+                "kind": item.get("kind"),
+                "t_rel_s": item.get("t_rel_s"),
+                "wall_ms": item.get("wall_ms"),
+                "top_stage": (item.get("concurrent_stages") or [{}])[0].get("stage"),
+                "emc_percent": (item.get("device") or {}).get("emc_percent"),
+            }
+            for item in (phase.get("anomalies") or [])
+        ]
         phases[name] = {
             "people_per_camera": requested.get("people"),
             "faces_per_camera": requested.get("faces"),
@@ -1464,10 +1545,21 @@ def brief_run(summary: dict) -> dict:
             "device_conditions": {
                 "system_cpu_percent_mean": (phase.get("cpu_percent") or {}).get("mean"),
                 "gpu_percent_mean": (phase.get("gpu_percent") or {}).get("mean"),
+                "emc_percent_mean": (phase.get("emc_percent") or {}).get("mean"),
+                "emc_percent_p95": (phase.get("emc_percent") or {}).get("p95"),
                 "cpu_ceiling_steps_khz": phase.get("cpu_max_steps_khz"),
                 "gpu_clock_steps_hz": phase.get("gpu_clock_steps_hz"),
                 "oc3_counter": phase.get("oc3_counter"),
             },
+            "memory_stalls": phase.get("vmstat_stalls") or {},
+            "cgroup_pressure": {
+                row["service"]: row["pressure_deltas"]
+                for row in services
+                if isinstance(row.get("pressure_deltas"), dict)
+                and any(v for v in row["pressure_deltas"].values())
+            },
+            "frame_budget": compact_budget,
+            "anomalies": compact_anomalies,
             "recording_target_fps": phase.get("recording_target_fps"),
             "recording_written_fps": phase.get("recording_written_fps"),
             "viewer_min_fps": min(viewer_fps) if viewer_fps else None,
@@ -1525,9 +1617,11 @@ def brief_run(summary: dict) -> dict:
         },
         "capacity_limits": {"count": len(losses), "first": losses[:5]},
         "missing_evidence": {"count": len(missing_evidence), "first": missing_evidence[:3]},
+        "ablations": summary.get("ablations") or [],
+        "probes": summary.get("probes") or [],
         "client_failures_outside_measured_phases": failures.get("total"),
         "interpretation": notes,
-        "detail": "See report.html first. For full evidence read summary.json; generate detail.html with 'dev.ps1 benchmark report <run> --detail' only if needed.",
+        "detail": "See report.html first. Drill into spikes with 'dev.ps1 benchmark query <run> --anomalies' or '--window <sec>'; generate detail.html with 'dev.ps1 benchmark report <run> --detail'.",
     }
 
 
@@ -1577,11 +1671,13 @@ def _readable_number(value: object) -> str:
 
 
 def report_run(root: Path, *, detail: bool = False) -> dict:
+    from .diagnostics import has_raw_telemetry
     root = root.resolve()
     if (root / "discarded.json").exists():
-        if detail:
+        if not detail:
+            return json.loads((root / "summary.json").read_text(encoding="utf-8"))
+        if not has_raw_telemetry(root):
             raise ValueError("Synthetic bulk was discarded; only the saved summary is available")
-        return json.loads((root / "summary.json").read_text(encoding="utf-8"))
     summary, resources, events = summarize(root)
     (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     (root/"brief.json").write_text(json.dumps(brief_run(summary),indent=2)+"\n",encoding="utf-8")
@@ -1878,11 +1974,37 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
             if before != after:
                 changes.setdefault(label, {})[name] = {"reference":before, "candidate":after}
         differences[name] = {}
-        for field in ("cpu_percent","gpu_percent","memory_used_mib","board_power_w",
+        for field in ("cpu_percent","gpu_percent","emc_percent","memory_used_mib","board_power_w",
                       "cpu_clock_khz","cpu_temp_c","gpu_temp_c",
                       "sampler_cpu_ms","status_sampler_cpu_ms"):
             a,b = left["phases"][name].get(field,{}).get("mean"),right["phases"][name].get(field,{}).get("mean")
             differences[name][field] = None if a is None or b is None else b-a
+        first_face = left["phases"][name].get("face_work") or {}
+        second_face = right["phases"][name].get("face_work") or {}
+        differences[name]["face_work"] = {
+            field: (
+                None
+                if first_face.get(field) is None or second_face.get(field) is None
+                else second_face.get(field) - first_face.get(field)
+            )
+            for field in ("pad_items", "face_id_items")
+        }
+        first_oc3 = left["phases"][name].get("oc3_counter") or {}
+        second_oc3 = right["phases"][name].get("oc3_counter") or {}
+        if first_oc3.get("first") is not None and first_oc3.get("last") is not None and second_oc3.get("first") is not None and second_oc3.get("last") is not None:
+            differences[name]["oc3_increase_delta"] = (
+                (second_oc3["last"] - second_oc3["first"])
+                - (first_oc3["last"] - first_oc3["first"])
+            )
+        else:
+            differences[name]["oc3_increase_delta"] = None
+        first_stalls = left["phases"][name].get("vmstat_stalls") or {}
+        second_stalls = right["phases"][name].get("vmstat_stalls") or {}
+        differences[name]["memory_stalls"] = {
+            key: second_stalls[key] - first_stalls[key]
+            for key in ("allocstall", "pgscan_direct", "pgmajfault", "compact_stall")
+            if key in first_stalls and key in second_stalls
+        }
         differences[name]["processed_fps"] = {}
         for slot in ("A","B"):
             a,b = left["phases"][name]["throughput"][slot]["fps"],right["phases"][name]["throughput"][slot]["fps"]
@@ -1957,7 +2079,19 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
                 slot_delta[metric] = None if a is None or b is None else b - a
             remote_delta["slots"][slot] = slot_delta
         differences[name]["remote_transport"] = remote_delta
+    verdict = {}
+    for name, diff in differences.items():
+        verdict[name] = {
+            "fps_delta": diff.get("processed_fps"),
+            "capture_misses_delta": diff.get("capture_missing_sequences"),
+            "scheduler_replacements_delta": diff.get("scheduler_replaced_frames"),
+            "face_work_delta": diff.get("face_work"),
+            "emc_percent_delta": diff.get("emc_percent"),
+            "oc3_increase_delta": diff.get("oc3_increase_delta"),
+            "memory_stalls_delta": diff.get("memory_stalls"),
+        }
     return {"comparable":not reasons,"reasons":reasons,"reference":left["run"],"candidate":right["run"],
+            "verdict":verdict,
             "capacity_note":"Observed frame loss is retained as a saturation result and does not by itself invalidate a matched comparison"
                 if left.get("capacity_limits") or right.get("capacity_limits") else None,
             "measurement_note":"Benchmark source changed; throughput changes can include measurement overhead"

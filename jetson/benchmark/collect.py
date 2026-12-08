@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
+import shutil
 
 OUTPUT = Path(__file__).resolve().parent / "output"
 
 
 def discard_synthetic_bulk(root: Path) -> dict:
-    """Keep results and provenance, not disposable fake video from a closed run."""
+    """Delete disposable fake video and gzip-compress raw telemetry for compact retention."""
     root = Path(root).absolute()
     owner = OUTPUT.resolve()
     if root != root.resolve() or owner not in root.parents:
@@ -22,23 +24,48 @@ def discard_synthetic_bulk(root: Path) -> dict:
     summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
     if not isinstance(summary, dict) or not summary:
         raise ValueError("Save a readable summary before discarding synthetic bulk")
-    # Select known generated artifacts, never arbitrary annotations or inputs.
-    generated = {"camera_a.mp4", "camera_b.mp4", "samples.jsonl", "timing.jsonl",
-                 "resources.jsonl", "stages.jsonl", "hardware.jsonl", "kernel.jsonl",
-                 "report.html", "detail.html"}
-    files = [
+    # Delete multi-hundred-MB disposable fake media and regenerable detail HTML;
+    # compress structured telemetry in place so query/detail work stays available.
+    disposable_media = {"camera_a.mp4", "camera_b.mp4", "detail.html"}
+    compressible_logs = {
+        "resources.jsonl", "status.jsonl", "stages.jsonl",
+        "samples.jsonl", "timing.jsonl", "hardware.jsonl", "kernel.jsonl",
+    }
+    delete_files = [
         path for path in root.rglob("*")
         if path.is_file() and not path.is_symlink() and path == path.resolve()
-        and path.name.removesuffix(".gz") in generated
+        and path.name.removesuffix(".gz") in disposable_media
     ]
-    receipt = {"policy": "compact-results-only", "files": len(files),
-               "bytes": sum(path.stat().st_size for path in files), "complete": False}
+    compress_files = [
+        path for path in root.rglob("*")
+        if path.is_file() and not path.is_symlink() and path == path.resolve()
+        and path.name in compressible_logs
+    ]
     marker = root / "discarded.json"
-    if not files and marker.exists():
+    if not delete_files and not compress_files and marker.exists():
         return json.loads(marker.read_text())
+    receipt = {
+        "policy": "compact-telemetry-retained",
+        "files": len(delete_files) + len(compress_files),
+        "deleted_files": len(delete_files),
+        "compressed_files": len(compress_files),
+        "bytes": sum(path.stat().st_size for path in delete_files),
+        "complete": False,
+    }
     save(marker, receipt)
-    for path in files:
+    reclaimed = receipt["bytes"]
+    for path in delete_files:
         path.unlink()
+    for path in compress_files:
+        raw_size = path.stat().st_size
+        gz_path = path.with_suffix(path.suffix + ".gz")
+        tmp_path = path.with_suffix(path.suffix + ".gz.tmp")
+        with path.open("rb") as src, gzip.open(tmp_path, "wb", compresslevel=6) as dst:
+            shutil.copyfileobj(src, dst)
+        tmp_path.replace(gz_path)
+        path.unlink()
+        reclaimed += max(0, raw_size - gz_path.stat().st_size)
+    receipt["bytes"] = reclaimed
     receipt["complete"] = True
     save(marker, receipt)
     return receipt

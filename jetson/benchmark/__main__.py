@@ -164,6 +164,13 @@ def show_brief(summary: dict) -> None:
     print(f"Run: {summary.get('run', '?')}")
     print(f"Capacity target: {status}; workload={result['workload_complete']}; "
           f"coverage={result['coverage_complete']}; services restored={result['services_restored']}")
+    if brief.get("ablations"):
+        print("Ablations (disabled): " + ", ".join(brief["ablations"]))
+    if brief.get("probes"):
+        print("Probes: " + "; ".join(
+            f"{p.get('kind')}({p.get('bursts', 0)} bursts, mean={p.get('mean_burst_ms')}ms)"
+            for p in brief["probes"]
+        ))
     for name, phase in brief["phases"].items():
         fps = phase["fps"]
         numbers = ["?" if fps[slot] is None else f"{fps[slot]:.2f}" for slot in ("A", "B")]
@@ -201,6 +208,27 @@ def show_brief(summary: dict) -> None:
 
                 print(f"  Camera sequence losses A/B={camera_pair(phase['camera_missing_sequences'])}; "
                       f"scheduler replacements A/B={camera_pair(phase['scheduler_replaced_frames'])}")
+            budget = phase.get("frame_budget") or {}
+            if budget.get("model_batch_p50_ms") is not None:
+                print(
+                    f"  Frame budget (33.33ms): p50={budget['model_batch_p50_ms']}ms, "
+                    f"p95={budget['model_batch_p95_ms']}ms, "
+                    f"over_budget={budget.get('over_budget_pct')}%, "
+                    f"hint={budget.get('bottleneck_hint')}"
+                )
+            cond = phase.get("device_conditions") or {}
+            stalls = phase.get("memory_stalls") or {}
+            extras = []
+            if cond.get("emc_percent_mean") is not None:
+                p95 = cond.get("emc_percent_p95")
+                p95_txt = f"{p95:.1f}%" if isinstance(p95, (int, float)) else "?"
+                extras.append(f"EMC={cond['emc_percent_mean']:.1f}% (p95={p95_txt})")
+            if stalls.get("allocstall"):
+                extras.append(f"allocstall={stalls['allocstall']}")
+            if phase.get("cgroup_pressure"):
+                extras.append("cgroup_pressure=" + ",".join(sorted(phase["cgroup_pressure"])))
+            if extras:
+                print("  SoC pressure: " + "; ".join(extras))
     print(f"Enrollment: {brief['enrollment']['completed_images']}/{brief['enrollment']['expected_images']} images; "
           f"recording drops: {brief['recording']['dropped_pairs']}; "
           f"capacity-limit findings: {brief['capacity_limits']['count']} (not lost-frame count)")
@@ -265,6 +293,21 @@ def main() -> int:
         action="store_true",
         help="Time recorder encoder-pipe writes and fsync calls (diagnostic overhead)",
     )
+    run.add_argument(
+        "--disable",
+        help="Ablation study: comma-separated subsystems to bypass (recording,preview,passage,pad,face_id)",
+    )
+    run.add_argument(
+        "--probe",
+        action="append",
+        default=[],
+        help="Inject a calibrated synthetic bubble/delay probe (repeatable), e.g. 'gpu:duration_ms=3,period_ms=33.3' or 'emc:buffer_mb=32,duty_percent=50' or 'delay:stage=tracking_cpu,delay_ms=2'",
+    )
+    run.add_argument(
+        "--keep-media",
+        action="store_true",
+        help="Keep disposable synthetic MP4s instead of compacting to gzipped telemetry after reporting",
+    )
     video = commands.add_parser("video", help="Replay frozen real windows; no synthetic outputs or accuracy claims without labels")
     from .video import DEFAULT_MANIFEST
     from pipeline.runtime.run import DEFAULT_REGISTRY_PATH
@@ -289,6 +332,15 @@ def main() -> int:
     report.add_argument("--detail", action="store_true", help="Also generate detail.html with every recorded stage call")
     brief = commands.add_parser("brief", help="Read saved brief evidence without parsing raw traces")
     brief.add_argument("run", type=Path)
+    query_cmd = commands.add_parser("query", help="Drill into anomalies, time windows, or slowest stage calls from a saved compute run")
+    query_cmd.add_argument("run", type=Path)
+    query_mode = query_cmd.add_mutually_exclusive_group(required=True)
+    query_mode.add_argument("--anomalies", action="store_true", help="Return worst over-budget batches, GC pauses, and OC3 events")
+    query_mode.add_argument("--window", type=float, metavar="START_S", help="Inspect stage spans and resources starting at START_S seconds from trace origin")
+    query_mode.add_argument("--stage", help="Return the slowest recorded calls for a specific stage name")
+    query_cmd.add_argument("--seconds", type=float, default=0.2, help="Window duration in seconds for --window (default 0.2)")
+    query_cmd.add_argument("--phase", help="Optional phase filter")
+    query_cmd.add_argument("--limit", type=int, default=10, help="Maximum rows to return (default 10)")
     audit = commands.add_parser("inventory", help="Count run folders and evidence sizes without opening raw traces")
     audit.add_argument("--root", type=Path, default=BENCHMARK_OUTPUT_DIR)
     audit.add_argument("--limit", type=int, default=5, help="Show up to this many large, collectable compute runs")
@@ -396,6 +448,19 @@ def main() -> int:
             if not source.is_file():
                 parser.error("No brief.json or summary.json found in this run")
             print(json.dumps(brief_run(json.loads(source.read_text(encoding="utf-8"))), indent=2))
+    elif args.action == "query":
+        from .diagnostics import query_run
+        run_dir = _resolve_run(args.run)
+        mode = "anomalies" if args.anomalies else ("window" if args.window is not None else "stage")
+        print(json.dumps(query_run(
+            run_dir,
+            mode=mode,
+            phase=args.phase,
+            start_s=args.window,
+            seconds=args.seconds,
+            stage=args.stage,
+            limit=args.limit,
+        ), indent=2))
     elif args.action == "report":
         run_dir = _resolve_run(args.run)
         saved = run_dir / "summary.json"
@@ -481,6 +546,8 @@ def main() -> int:
                 performance_overrides=performance_overrides,
                 allow_oc3_fallback=args.allow_oc3_fallback,
                 recorder_io_timing=args.recorder_io_timing,
+                disable=args.disable,
+                probes=args.probe,
             )
         except Exception:
             # The runner closes its evidence and restores services before
@@ -488,14 +555,16 @@ def main() -> int:
             if (root / "result.json").is_file():
                 try:
                     show_brief(report_run(root))
-                    if OUTPUT.resolve() in root.resolve().parents and "SMARTCAMPUS_BENCHMARK_JOB_TRACE" not in os.environ:
+                    if (not args.keep_media and OUTPUT.resolve() in root.resolve().parents
+                            and "SMARTCAMPUS_BENCHMARK_JOB_TRACE" not in os.environ):
                         discard_synthetic_bulk(root.resolve())
                 except Exception as report_error:
                     print(f"Could not report stopped benchmark {root}: {report_error}", file=sys.stderr)
             raise
         summary = report_run(root)
         show_brief(summary)
-        if OUTPUT.resolve() in root.resolve().parents and "SMARTCAMPUS_BENCHMARK_JOB_TRACE" not in os.environ:
+        if (not args.keep_media and OUTPUT.resolve() in root.resolve().parents
+                and "SMARTCAMPUS_BENCHMARK_JOB_TRACE" not in os.environ):
             discard_synthetic_bulk(root.resolve())
         # Coverage and capacity are benchmark results, not process failures.
         # Short diagnostic runs intentionally leave work incomplete. Keep
