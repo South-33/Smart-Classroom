@@ -596,15 +596,36 @@ class DoorwayFlowFeatureBuilder:
             else:
                 dt_s = (ts - cur.last_obs.timestamp_ms) / 1_000.0
                 if dt_s > 1e-4:
-                    vx = max(-3.0, min(3.0, (obs.cx - cur.last_obs.cx) / dt_s))
-                    vy = max(-3.0, min(3.0, (obs.cy - cur.last_obs.cy) / dt_s))
-                    dlw = max(-3.0, min(3.0, math.log(max(obs.w, 1e-4) / max(cur.last_obs.w, 1e-4)) / dt_s))
-                    dlh = max(-3.0, min(3.0, math.log(max(obs.h, 1e-4) / max(cur.last_obs.h, 1e-4)) / dt_s))
+                    last = cur.last_obs
+                    vx = (obs.cx - last.cx) / dt_s
+                    if vx < -3.0:
+                        vx = -3.0
+                    elif vx > 3.0:
+                        vx = 3.0
+                    vy = (obs.cy - last.cy) / dt_s
+                    if vy < -3.0:
+                        vy = -3.0
+                    elif vy > 3.0:
+                        vy = 3.0
+                    ow = obs.w if obs.w > 1e-4 else 1e-4
+                    lw = last.w if last.w > 1e-4 else 1e-4
+                    dlw = math.log(ow / lw) / dt_s
+                    if dlw < -3.0:
+                        dlw = -3.0
+                    elif dlw > 3.0:
+                        dlw = 3.0
+                    oh = obs.h if obs.h > 1e-4 else 1e-4
+                    lh = last.h if last.h > 1e-4 else 1e-4
+                    dlh = math.log(oh / lh) / dt_s
+                    if dlh < -3.0:
+                        dlh = -3.0
+                    elif dlh > 3.0:
+                        dlh = 3.0
                     cur.vx = 0.5 * cur.vx + 0.5 * vx if cur.prev_obs is not None else vx
                     cur.vy = 0.5 * cur.vy + 0.5 * vy if cur.prev_obs is not None else vy
                     cur.dlog_w = 0.5 * cur.dlog_w + 0.5 * dlw if cur.prev_obs is not None else dlw
                     cur.dlog_h = 0.5 * cur.dlog_h + 0.5 * dlh if cur.prev_obs is not None else dlh
-                    cur.prev_obs = cur.last_obs
+                    cur.prev_obs = last
                     cur.last_obs = obs
                     cur.last_ms = ts
 

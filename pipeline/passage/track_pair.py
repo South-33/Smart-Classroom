@@ -158,16 +158,47 @@ def normalize_bbox(
     bbox: Sequence[float],
     frame_size: tuple[int, int],
 ) -> tuple[float, float, float, float, float]:
-    fw = max(1.0, float(frame_size[0]))
-    fh = max(1.0, float(frame_size[1]))
-    x1, y1, x2, y2 = (float(v) for v in bbox[:4])
-    bw = max(1.0, x2 - x1)
-    bh = max(1.0, y2 - y1)
-    cx = max(-0.25, min(1.25, (x1 + x2) * 0.5 / fw))
-    cy = max(-0.25, min(1.25, (y1 + y2) * 0.5 / fh))
-    w = max(1e-4, min(1.5, bw / fw))
-    h = max(1e-4, min(1.5, bh / fh))
-    y_bottom = max(-0.25, min(1.25, y2 / fh))
+    fw = float(frame_size[0])
+    if fw < 1.0:
+        fw = 1.0
+    fh = float(frame_size[1])
+    if fh < 1.0:
+        fh = 1.0
+    x1 = float(bbox[0])
+    y1 = float(bbox[1])
+    x2 = float(bbox[2])
+    y2 = float(bbox[3])
+    bw = x2 - x1
+    if bw < 1.0:
+        bw = 1.0
+    bh = y2 - y1
+    if bh < 1.0:
+        bh = 1.0
+    cx = (x1 + x2) * 0.5 / fw
+    if cx < -0.25:
+        cx = -0.25
+    elif cx > 1.25:
+        cx = 1.25
+    cy = (y1 + y2) * 0.5 / fh
+    if cy < -0.25:
+        cy = -0.25
+    elif cy > 1.25:
+        cy = 1.25
+    w = bw / fw
+    if w < 1e-4:
+        w = 1e-4
+    elif w > 1.5:
+        w = 1.5
+    h = bh / fh
+    if h < 1e-4:
+        h = 1e-4
+    elif h > 1.5:
+        h = 1.5
+    y_bottom = y2 / fh
+    if y_bottom < -0.25:
+        y_bottom = -0.25
+    elif y_bottom > 1.25:
+        y_bottom = 1.25
     return cx, cy, w, h, y_bottom
 
 
