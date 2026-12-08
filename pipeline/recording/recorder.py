@@ -531,6 +531,8 @@ class RecordingRetention:
                     "enrolled_passage_direct": _has_enrolled_passage_evidence(manifest),
                     "recognized_event": retention_class != RETENTION_BACKGROUND
                     and bool((manifest.get("review_summary") or {}).get("known_presence")),
+                    "useful_face_capture": "useful_face_capture"
+                    in set(_recording_metadata(manifest).get("sampling_reasons") or ()),
                     "has_people": bool((manifest.get("review_summary") or {}).get("has_people")),
                     "attendance_evidence": manifest_has_attendance_evidence(manifest),
                     "started_at": str(manifest.get("started_at") or ""),
@@ -647,7 +649,7 @@ class RecordingRetention:
                 return 6
             if bool(item.get("passage_evidence")):
                 return 5
-            if bool(item.get("recognized_event")):
+            if bool(item.get("recognized_event")) or bool(item.get("useful_face_capture")):
                 return 4
             rclass = str(item["class"])
             if rclass == RETENTION_BACKGROUND:
@@ -664,6 +666,7 @@ class RecordingRetention:
                 and not bool(item.get("passage_evidence"))
                 and not bool(item.get("enrolled_passage_evidence"))
                 and not bool(item.get("recognized_event"))
+                and not bool(item.get("useful_face_capture"))
                 and not bool(item.get("validation_audit"))
             )
 
