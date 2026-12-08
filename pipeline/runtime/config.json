@@ -237,6 +237,7 @@
     "validation_audit_duration_seconds": 0,
     "recording_reserve_bytes": 25769803776,
     "continuous_review_seconds": 172800,
+    "empty_background_max_age_seconds": 21600,
     "recording_working_bytes": 3221225472
   }
 }

@@ -531,6 +531,7 @@ class RecordingRetention:
                     "enrolled_passage_direct": _has_enrolled_passage_evidence(manifest),
                     "recognized_event": retention_class != RETENTION_BACKGROUND
                     and bool((manifest.get("review_summary") or {}).get("known_presence")),
+                    "has_people": bool((manifest.get("review_summary") or {}).get("has_people")),
                     "attendance_evidence": manifest_has_attendance_evidence(manifest),
                     "started_at": str(manifest.get("started_at") or ""),
                     "day_segments": RecordingLibrary._manifest_day_segments(manifest),
@@ -648,11 +649,35 @@ class RecordingRetention:
                 return 5
             if bool(item.get("recognized_event")):
                 return 4
+            rclass = str(item["class"])
+            if rclass == RETENTION_BACKGROUND:
+                return 1 if bool(item.get("has_people")) else 0
             return {
-                RETENTION_BACKGROUND: 0,
-                RETENTION_CONTEXT: 1,
+                RETENTION_CONTEXT: 2,
                 RETENTION_EVENT: 3,
-            }.get(str(item["class"]), 3)
+            }.get(rclass, 3)
+
+        def is_empty_background(item: Mapping[str, Any]) -> bool:
+            return (
+                str(item["class"]) == RETENTION_BACKGROUND
+                and not bool(item.get("has_people"))
+                and not bool(item.get("passage_evidence"))
+                and not bool(item.get("enrolled_passage_evidence"))
+                and not bool(item.get("recognized_event"))
+                and not bool(item.get("validation_audit"))
+            )
+
+        # Proactively expire empty (zero-people) background sessions past the configured
+        # age limit so dark/empty corridors never crowd out real classroom events.
+        empty_max_age = float(self.policy.empty_background_max_age_seconds)
+        if empty_max_age > 0.0:
+            expired_empty = [
+                item for item in sessions
+                if is_empty_background(item) and not younger_than(item, empty_max_age)
+            ]
+            expired_empty.sort(key=lambda item: str(item["started_at"]))
+            for victim in expired_empty:
+                remove_session(victim)
 
         recent_review = [
             item for item in sessions

@@ -70,6 +70,9 @@ class AutomaticRecordingPolicy:
     temperature_suspend_c: float = 70.0
     recording_reserve_bytes: int = 24 * GIB
     continuous_review_seconds: float = 48 * 60 * 60
+    # Auto-expire empty (no-people) background sessions older than this age
+    # regardless of free disk space; 0 disables proactive expiry.
+    empty_background_max_age_seconds: float = 0.0
     # Working room above the floor. Cleanup starts halfway into this allowance
     # and refills it; zero preserves floor-only cleanup for explicit policies.
     recording_working_bytes: int = 0

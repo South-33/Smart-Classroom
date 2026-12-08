@@ -2775,3 +2775,42 @@ def test_passage_event_triggers_event_recording_without_paired_bottom_contact(tm
     recorder._poll_status(101.0)
     assert recorder.event_until == pytest.approx(111.0)
     assert "passage_confirmed" in recorder.event_reasons
+
+
+def test_retention_auto_expires_old_empty_background_while_keeping_people_and_events(tmp_path):
+    root = tmp_path / "archive"
+    old_iso = "2026-12-01T00:00:00+00:00"
+    fresh_iso = "2026-12-08T20:00:00+00:00"
+    now = datetime(2026, 12, 8, 21, 0, 0, tzinfo=timezone.utc)
+
+    def make_sess(name: str, started_at: str, rclass: str, has_people: bool):
+        d = root / name
+        d.mkdir(parents=True)
+        (d / "camera_a.mp4").write_bytes(b"x" * 1024)
+        (d / "manifest.json").write_text(
+            json.dumps({
+                "started_at": started_at,
+                "state": "completed",
+                "metadata": {"retention_class": rclass},
+                "review_summary": {"has_people": has_people},
+            }),
+            encoding="utf-8",
+        )
+        return d
+
+    old_empty = make_sess("old_empty", old_iso, "background", False)
+    fresh_empty = make_sess("fresh_empty", fresh_iso, "background", False)
+    old_people = make_sess("old_people", old_iso, "background", True)
+    old_event = make_sess("old_event", old_iso, "event", False)
+
+    policy = AutomaticRecordingPolicy(
+        root=root,
+        recording_reserve_bytes=0,
+        empty_background_max_age_seconds=6 * 3600,
+    )
+    result = RecordingRetention(policy).enforce(now=now)
+    assert "old_empty" in result["deleted"]
+    assert not old_empty.exists()
+    assert fresh_empty.exists()
+    assert old_people.exists()
+    assert old_event.exists()
