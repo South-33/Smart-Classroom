@@ -31,6 +31,7 @@ from pipeline.recording.ipc import (
     request_recording_pair,
 )
 from pipeline.recording.library import RecordingLibrary
+from pipeline.recording.sidecars import compress_samples_sidecar
 from pipeline.recording.status import default_recorder_status_path
 from pipeline.recording.writer import (
     DualPreviewRecorder,
@@ -379,6 +380,24 @@ def _has_passage_evidence(manifest: Mapping[str, Any]) -> bool:
     return isinstance(events, list) and any(isinstance(event, Mapping) for event in events)
 
 
+def _has_enrolled_passage_evidence(manifest: Mapping[str, Any]) -> bool:
+    """Return whether a session contains a Passage event for an enrolled identity."""
+    review = manifest.get("review_summary")
+    review = review if isinstance(review, Mapping) else {}
+    events = review.get("passage_events")
+    if isinstance(events, list):
+        for event in events:
+            if isinstance(event, Mapping) and str(event.get("identity_label") or "").strip():
+                return True
+    metadata = _recording_metadata(manifest)
+    linked = metadata.get("linked_events")
+    if isinstance(linked, list):
+        for event in linked:
+            if isinstance(event, Mapping) and str(event.get("identity_label") or "").strip():
+                return True
+    return False
+
+
 def _directory_size(path: Path) -> int:
     total = 0
     for child in path.rglob("*"):
@@ -470,6 +489,7 @@ class RecordingRetention:
                     "class": retention_class,
                     "event_group_id": _event_group_id(manifest),
                     "passage_direct": _has_passage_evidence(manifest),
+                    "enrolled_passage_direct": _has_enrolled_passage_evidence(manifest),
                     "recognized_event": retention_class != RETENTION_BACKGROUND
                     and bool((manifest.get("review_summary") or {}).get("known_presence")),
                     "attendance_evidence": manifest_has_attendance_evidence(manifest),
@@ -494,6 +514,11 @@ class RecordingRetention:
             for item in all_sessions
             if item.get("passage_direct") and item.get("event_group_id")
         }
+        enrolled_passage_groups = {
+            str(item["event_group_id"])
+            for item in all_sessions
+            if item.get("enrolled_passage_direct") and item.get("event_group_id")
+        }
         recognized_groups = {
             str(item["event_group_id"]) for item in all_sessions
             if item["recognized_event"] and item.get("event_group_id")
@@ -509,10 +534,35 @@ class RecordingRetention:
                     and str(item["event_group_id"]) in passage_groups
                 )
             )
+            item["enrolled_passage_evidence"] = bool(
+                item.get("enrolled_passage_direct")
+                or (
+                    item.get("event_group_id")
+                    and str(item["event_group_id"]) in enrolled_passage_groups
+                )
+            )
         sessions = [item for item in all_sessions if not item["active"]]
 
         deleted: list[str] = []
         cleanup_target = self.policy.recording_reserve_bytes + self.policy.recording_working_bytes
+
+        # Reclaim sidecar text bloat (typically 7-10x via gzip) before evicting any footage.
+        compressed_count = 0
+        compressed_bytes = 0
+        max_compress = 16 if free_bytes < cleanup_target else 8
+        for item in sessions:
+            if compressed_count >= max_compress:
+                break
+            session_path = Path(item["path"])
+            if session_path in protected:
+                continue
+            saved = compress_samples_sidecar(session_path)
+            if saved > 0:
+                compressed_count += 1
+                compressed_bytes += saved
+                item["bytes"] = max(0, int(item["bytes"]) - saved)
+        if compressed_bytes > 0:
+            free_bytes = int(shutil.disk_usage(root).free)
 
         def younger_than(item: Mapping[str, Any], minimum_age: float) -> bool:
             if minimum_age <= 0.0:
@@ -553,6 +603,8 @@ class RecordingRetention:
             return True
 
         def evidence_priority(item: Mapping[str, Any]) -> int:
+            if bool(item.get("enrolled_passage_evidence")):
+                return 6
             if bool(item.get("passage_evidence")):
                 return 5
             if bool(item.get("recognized_event")):
