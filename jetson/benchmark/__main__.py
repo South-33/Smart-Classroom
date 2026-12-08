@@ -417,7 +417,7 @@ def main() -> int:
         from .collect import OUTPUT, discard_synthetic_bulk
         definition = json.loads(args.scenario.read_text())
         if args.phases:
-            requested_phases = [item.strip() for item in args.phases.split(",") if item.strip()]
+            requested_phases = [item for item in args.phases.replace(",", " ").split() if item]
             available = {phase.get("name") for phase in definition.get("phases", [])}
             unknown = [name for name in requested_phases if name not in available]
             if unknown:
