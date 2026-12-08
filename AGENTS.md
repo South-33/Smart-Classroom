@@ -26,7 +26,7 @@ This is the project's AGENTS.md.
 
 ## Easy-to-miss boundaries
 
-- Automatic half enrollment must reuse existing full and half-enrolled people; human review labels are evaluation truth, not runtime routing. [current-plan.md](pipeline/recognition/current-plan.md) owns the lifecycle contract and current frozen-v4 status.
+- Automatic half enrollment must reuse existing full and half-enrolled people; human review labels are evaluation truth, not runtime routing. [current-plan.md](current-plan.md) owns the lifecycle contract and current frozen-v4 status.
 - Keep supplied evaluation labels outside live state and report missing independent evidence as unknown accuracy, not zero errors.
 - Quiet live FPS does not establish loaded capacity; report completed work and evidence limits with performance claims.
 - Start Passage research at [Passage](pipeline/passage/passage.md) using the installed cameras; keep fitting/selection synthetic-only, make heavy multi-scene runs resumable at scene/arm boundaries, and stop once a frozen gate is mathematically unreachable.

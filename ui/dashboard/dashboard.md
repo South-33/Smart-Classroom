@@ -315,7 +315,7 @@ require at least two distinct eligible source faces and can publish at most five
 representative enrollment images. A stale lifecycle is preview-only until the
 writer persists the current gallery/registry/candidate revision. Attendance stays
 named-only. The remaining population-accuracy evidence gap is tracked in
-[current-plan.md](../../pipeline/recognition/current-plan.md).
+[current-plan.md](../../current-plan.md).
 
 ## Query costs
 
