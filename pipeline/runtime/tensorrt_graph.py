@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+from pathlib import Path
+import struct
 from typing import Any
 
 import numpy as np
@@ -295,3 +298,142 @@ class YoloCudaGraphs:
             captured.graph.reset()
         self._batches.clear()
         self._workspace = None
+
+
+class _DirectTensorRTBackend:
+    """Minimal AutoBackend-compatible shim wrapping a raw TensorRT ICudaEngine."""
+
+    def __init__(
+        self,
+        *,
+        runtime: Any,
+        engine: Any,
+        metadata: dict[str, Any],
+        input_name: str,
+        output_names: list[str],
+        fp16: bool,
+    ) -> None:
+        self._runtime = runtime
+        self.model = engine
+        self.end2end = bool(metadata.get("end2end", False))
+        self.fp16 = bool(fp16)
+        self.names = metadata.get("names") or {}
+        self.kpt_shape = metadata.get("kpt_shape")
+        self.pt = False
+        self.engine = True
+        self._input_name = input_name
+        self._output_names = output_names
+
+
+class _DirectTensorRTPredictor:
+    """Direct TensorRT execution context for non-graph shapes without Ultralytics."""
+
+    def __init__(self, backend: _DirectTensorRTBackend, device: torch.device) -> None:
+        self.model = backend
+        self.device = device
+        # Lazy: YoloCudaGraphs owns all production shapes; avoid 267 MiB of idle TRT activation memory.
+        self._context: Any | None = None
+        self._outputs: dict[str, torch.Tensor] = {}
+
+    def inference(self, image_tensor: torch.Tensor) -> torch.Tensor | list[torch.Tensor]:
+        import tensorrt as trt
+
+        engine = self.model.model
+        if self._context is None:
+            self._context = engine.create_execution_context()
+            if self._context is None:
+                raise RuntimeError("TensorRT failed to create execution context")
+        context = self._context
+        input_name = self.model._input_name
+        expected_dtype = torch.float16 if self.model.fp16 else torch.float32
+        inp = image_tensor.to(device=self.device, dtype=expected_dtype).contiguous()
+        if not context.set_input_shape(input_name, tuple(inp.shape)):
+            raise RuntimeError(f"TensorRT rejected input shape {tuple(inp.shape)}")
+        if not context.set_tensor_address(input_name, inp.data_ptr()):
+            raise RuntimeError(f"TensorRT rejected input buffer {input_name}")
+        results: list[torch.Tensor] = []
+        for name in self.model._output_names:
+            shape = tuple(context.get_tensor_shape(name))
+            dtype = torch.from_numpy(np.empty((), dtype=trt.nptype(engine.get_tensor_dtype(name)))).dtype
+            buf = self._outputs.get(name)
+            if buf is None or tuple(buf.shape) != shape or buf.dtype != dtype:
+                buf = torch.empty(shape, device=self.device, dtype=dtype)
+                self._outputs[name] = buf
+            if not context.set_tensor_address(name, buf.data_ptr()):
+                raise RuntimeError(f"TensorRT rejected output buffer {name}")
+            results.append(buf)
+        stream = torch.cuda.current_stream(self.device)
+        if not context.execute_async_v3(stream.cuda_stream):
+            raise RuntimeError("TensorRT execute_async_v3 failed")
+        return results[0] if len(results) == 1 else results
+
+    def close(self) -> None:
+        self._outputs.clear()
+        self._context = None
+
+
+class DirectTensorRTYoloModel:
+    """Ultralytics-free loader for end-to-end YOLO TensorRT .engine files."""
+
+    is_direct_tensorrt = True
+
+    def __init__(self, backend: _DirectTensorRTBackend, device: torch.device) -> None:
+        self.device = device
+        self.predictor = _DirectTensorRTPredictor(backend, device)
+
+    def close(self) -> None:
+        self.predictor.close()
+        self.predictor.model.model = None
+        self.predictor.model._runtime = None
+
+
+def load_direct_tensorrt_yolo(
+    engine_path: str | Path,
+    *,
+    task: str,
+) -> DirectTensorRTYoloModel | None:
+    """Load an end-to-end YOLO .engine directly via TensorRT without importing Ultralytics."""
+    path = Path(str(engine_path))
+    if path.suffix.lower() != ".engine" or not path.is_file() or not torch.cuda.is_available():
+        return None
+    try:
+        import tensorrt as trt
+    except ImportError:
+        return None
+    raw = path.read_bytes()
+    if len(raw) < 8:
+        return None
+    meta_len = struct.unpack("<I", raw[:4])[0]
+    if 4 + meta_len >= len(raw):
+        return None
+    try:
+        metadata = json.loads(raw[4 : 4 + meta_len].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(metadata, dict) or not bool(metadata.get("end2end", False)):
+        return None
+    meta_task = str(metadata.get("task") or "").strip().lower()
+    if meta_task and meta_task != str(task).strip().lower():
+        return None
+    trt.init_libnvinfer_plugins(None, "")
+    logger = trt.Logger(trt.Logger.ERROR)
+    runtime = trt.Runtime(logger)
+    engine = runtime.deserialize_cuda_engine(raw[4 + meta_len :])
+    if engine is None:
+        return None
+    names = [engine.get_tensor_name(i) for i in range(engine.num_io_tensors)]
+    inputs = [n for n in names if engine.get_tensor_mode(n) == trt.TensorIOMode.INPUT]
+    outputs = [n for n in names if engine.get_tensor_mode(n) == trt.TensorIOMode.OUTPUT]
+    if inputs != ["images"] or len(outputs) != 1:
+        return None
+    fp16 = engine.get_tensor_dtype("images") == trt.float16
+    device = torch.device("cuda:0")
+    backend = _DirectTensorRTBackend(
+        runtime=runtime,
+        engine=engine,
+        metadata=metadata,
+        input_name="images",
+        output_names=outputs,
+        fp16=fp16,
+    )
+    return DirectTensorRTYoloModel(backend, device)

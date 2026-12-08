@@ -179,17 +179,22 @@ class YoloPoseFrameRunner:
         input_size: tuple[int, int] = DEFAULT_TOPDOWN_POSE_INPUT,
         shared_graph_inputs: dict[tuple[int, ...], Any] | None = None,
     ) -> None:
-        try:
-            from ultralytics import YOLO
-        except ImportError as exc:
-            raise RuntimeError("Ultralytics is required for YOLO pose inference") from exc
-
         self.model_path = str(model_path)
         width, height = (int(input_size[0]), int(input_size[1]))
         if width < 32 or height < 32 or width % 32 or height % 32:
             raise ValueError("YOLO pose frame input must be stride-32 aligned")
         self.input_size = (width, height)
-        self.model = YOLO(self.model_path, task="pose")
+        from pipeline.runtime.tensorrt_graph import YoloCudaGraphs, load_direct_tensorrt_yolo
+
+        direct_model = load_direct_tensorrt_yolo(self.model_path, task="pose")
+        if direct_model is not None:
+            self.model = direct_model
+        else:
+            try:
+                from ultralytics import YOLO
+            except ImportError as exc:
+                raise RuntimeError("Ultralytics is required for YOLO pose inference") from exc
+            self.model = YOLO(self.model_path, task="pose")
         self.forensic_trace_enabled = False
         self.last_timeline: dict[str, dict[str, object]] | None = None
         self.last_preprocess_worker_timelines: list[dict[str, dict[str, object]]] = []
@@ -201,15 +206,15 @@ class YoloPoseFrameRunner:
         self.enrollment_prepare_seconds = .001
 
         warm = np.full((height, width, 3), 114, dtype=np.uint8)
-        self.model.predict(
-            warm,
-            imgsz=(height, width),
-            conf=POSE_PERSON_CONFIDENCE,
-            classes=[0],
-            max_det=POSE_MAX_DETECTIONS,
-            verbose=False,
-        )
-        from pipeline.runtime.tensorrt_graph import YoloCudaGraphs
+        if not getattr(self.model, "is_direct_tensorrt", False):
+            self.model.predict(
+                warm,
+                imgsz=(height, width),
+                conf=POSE_PERSON_CONFIDENCE,
+                classes=[0],
+                max_det=POSE_MAX_DETECTIONS,
+                verbose=False,
+            )
 
         self._cuda_graphs = YoloCudaGraphs.for_backend(
             self.model.predictor.model,
@@ -244,6 +249,8 @@ class YoloPoseFrameRunner:
             graphs.close()
             self._cuda_graphs = None
         self._pending_shared_inference = None
+        if hasattr(self.model, "close"):
+            self.model.close()
         self.model = None
 
     def prelaunch_shared_tensor(self, model_input: Any) -> bool:
@@ -449,6 +456,40 @@ class YoloPoseFrameRunner:
                 "shared pose model input was not accepted and no detector frames "
                 "were supplied for the canonical fallback"
             )
+
+        if getattr(self.model, "is_direct_tensorrt", False):
+            started = time.perf_counter()
+            predictor = self.model.predictor
+            dtype = torch.float16 if predictor.model.fp16 else torch.float32
+            stacked = np.ascontiguousarray(np.stack(detector_frames, axis=0))
+            bgr = torch.from_numpy(stacked).to(device=predictor.device, non_blocking=False)
+            rgb = bgr[..., (2, 1, 0)].permute(0, 3, 1, 2).contiguous()
+            direct_input = rgb.to(dtype=dtype)
+            direct_input.mul_(1.0 / 255.0)
+            preprocess_ms += (time.perf_counter() - started) * 1000.0
+            started = time.perf_counter()
+            prediction = self._predict_shared_tensor(direct_input)
+            call_ms = (time.perf_counter() - started) * 1000.0
+            inference_ms += (
+                self._last_shared_inference_wall_ms
+                if self._last_shared_inference_wall_ms is not None
+                else call_ms
+            )
+            if prediction is not None:
+                mark("pose_inference_end")
+                started = time.perf_counter()
+                from pipeline.runtime.tensorrt_graph import copy_to_reusable_cpu
+
+                self._output_cpu, rows_by_frame = copy_to_reusable_cpu(
+                    prediction.detach(),
+                    getattr(self, "_output_cpu", None),
+                )
+                output = [decode_end2end_pose_rows(rows) for rows in rows_by_frame]
+                postprocess_ms += (time.perf_counter() - started) * 1000.0
+                mark("pose_postprocess_end")
+                self.last_timeline = timeline
+                self._finish_timing(batch_size, started_at)
+                return output, preprocess_ms, inference_ms, postprocess_ms
 
         started = time.perf_counter()
         results = self.model.predict(

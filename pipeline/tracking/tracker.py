@@ -144,30 +144,42 @@ class BatchedPersonTracker:
         frame_rate: int = 30,
         frame_rates: list[float | int | None] | tuple[float | int | None, ...] | None = None,
     ) -> None:
-        try:
-            from ultralytics import YOLO
-            from ultralytics.trackers.track import YAML, check_yaml
-            from ultralytics.utils import IterableSimpleNamespace
-        except ImportError as exc:
-            raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
-
         self.task = str(task).strip().lower()
         if self.task not in {"detect", "pose"}:
             raise ValueError("task must be 'detect' or 'pose'")
-        self.model = YOLO(model_name, task=self.task)
-        warmup_tensorrt_detector(
-            self.model,
-            model_name,
-            detector_max_side,
-            batch_size=max(1, int(stream_count)),
-        )
+        from pipeline.runtime.tensorrt_graph import YoloCudaGraphs, load_direct_tensorrt_yolo
+
+        direct_model = load_direct_tensorrt_yolo(model_name, task=self.task)
+        if direct_model is not None:
+            self.model = direct_model
+        else:
+            try:
+                from ultralytics import YOLO
+            except ImportError as exc:
+                raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
+            self.model = YOLO(model_name, task=self.task)
+            warmup_tensorrt_detector(
+                self.model,
+                model_name,
+                detector_max_side,
+                batch_size=max(1, int(stream_count)),
+            )
         self.detector_runtime_artifact = str(model_name)
         self.detector_runtime = (
             "tensorrt"
             if Path(str(model_name)).suffix.lower() == ".engine"
             else "pytorch"
         )
-        tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
+        tracker_path = Path(str(tracker_name))
+        if tracker_path.is_file():
+            import yaml
+
+            tracker_cfg = SimpleNamespace(**(yaml.safe_load(tracker_path.read_text(encoding="utf-8")) or {}))
+        else:
+            from ultralytics.trackers.track import YAML, check_yaml
+            from ultralytics.utils import IterableSimpleNamespace
+
+            tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
         # Set predictor device explicitly so AutoBackend does not pass CUDA index=None to ONNX Runtime.
         model_device = getattr(self.model, "device", None)
         if isinstance(model_device, torch.device) and model_device.type == "cuda":
@@ -217,7 +229,6 @@ class BatchedPersonTracker:
         self._prepared_output_cpu: torch.Tensor | None = None
         # Borrowed by same-tick pose only; invalidated on the next detector call.
         self.last_prepared_model_input: torch.Tensor | None = None
-        from pipeline.runtime.tensorrt_graph import YoloCudaGraphs
 
         self._cuda_graphs = YoloCudaGraphs.for_backend(
             getattr(getattr(self.model, "predictor", None), "model", None),
@@ -227,6 +238,11 @@ class BatchedPersonTracker:
         self.forensic_trace_enabled = bool(enabled)
 
     def close(self) -> None:
+        if self._cuda_graphs is not None:
+            self._cuda_graphs.close()
+            self._cuda_graphs = None
+        if hasattr(self.model, "close"):
+            self.model.close()
         for tracker in tuple(getattr(self, "trackers", ()) or ()):
             close = getattr(tracker, "close", None)
             if callable(close):
