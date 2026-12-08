@@ -879,6 +879,7 @@ class AutomaticRecorder:
         self._retention_last_completed_at: str | None = None
         self._retention_wake = threading.Event()
         self._retention_thread: threading.Thread | None = None
+        self._pending_compress: deque[Path] = deque(maxlen=64)
         self._last_source_pair_at = 0.0
         self.engine_run_id: str | None = None
         self._emitted_passage_events: dict[str, tuple[Any, ...]] = {}
@@ -926,9 +927,23 @@ class AutomaticRecorder:
             self._retention_wake.clear()
             if self.stop_event.is_set():
                 return
+            compressed_any = False
+            while self._pending_compress and not self.stop_event.is_set():
+                session_path = self._pending_compress.popleft()
+                if session_path != self.current_session:
+                    compressed_any = True
+                    try:
+                        compress_samples_sidecar(session_path)
+                    except OSError:
+                        pass
             started_at = time.monotonic()
-            self.next_retention_at = started_at + interval
-            self._run_retention_once()
+            if (
+                not compressed_any
+                or started_at >= self.next_retention_at
+                or bool(self._storage.get("cleanup_needed"))
+            ):
+                self.next_retention_at = started_at + interval
+                self._run_retention_once()
 
     def _start_retention_worker(self) -> None:
         if self.stop_event.is_set() or self._retention_thread is not None:
@@ -1872,6 +1887,8 @@ class AutomaticRecorder:
                     (completed / RECORDING_COMPLETE_MARKER).touch(exist_ok=False)
                     if self._last_error == "RuntimeError: Recording writer did not stop cleanly":
                         self._last_error = None
+                    self._pending_compress.append(completed)
+                    self._retention_wake.set()
                 if validation_audit and recorder.error is None:
                     # Audit completion sentinel written only after writer drain and file close.
                     (completed / VALIDATION_AUDIT_COMPLETE_MARKER).touch(exist_ok=False)
