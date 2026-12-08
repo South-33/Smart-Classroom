@@ -43,7 +43,7 @@ def open_jsonl_binary(path: Path) -> BinaryIO:
 def compress_samples_sidecar(
     session: Path,
     *,
-    compresslevel: int = 1,
+    compresslevel: int = 6,
     min_bytes: int = MIN_COMPRESS_SAMPLES_BYTES,
 ) -> int:
     """Atomically gzip-compress a closed session's samples.jsonl into samples.jsonl.gz.
