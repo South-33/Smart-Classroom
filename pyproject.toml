@@ -39,6 +39,7 @@ terminal = [
 ]
 test = [
   "pytest>=9.1.1",
+  "pytest-xdist>=3.6",
   "pyflakes>=4.0.2"
 ]
 [tool.setuptools]

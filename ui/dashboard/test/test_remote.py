@@ -38,12 +38,19 @@ def _publish_preview_frames(
     *,
     count: int = 90,
     start_index: int = 1,
+    stop: threading.Event | None = None,
 ) -> None:
     for offset in range(count):
+        if stop is not None and stop.is_set():
+            return
         frame = np.zeros((48, 64, 3), dtype=np.uint8)
         frame[:, :, 1] = 160 + (offset % 40)
         writer.publish(frame, frame_index=start_index + offset)
-        time.sleep(1 / 30)
+        if stop is not None:
+            if stop.wait(1 / 30):
+                return
+        else:
+            time.sleep(1 / 30)
 
 
 def _server_thread(server: RemoteServer) -> threading.Thread:
@@ -106,6 +113,7 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
     server_thread = _server_thread(server)
     reader = None
     publisher = None
+    stop_publisher = threading.Event()
     try:
         if control is not None:
             control.start()
@@ -142,7 +150,7 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         publisher = threading.Thread(
             target=_publish_preview_frames,
             args=(writer,),
-            kwargs={"start_index": 7},
+            kwargs={"start_index": 7, "stop": stop_publisher},
             daemon=True,
         )
         publisher.start()
@@ -186,6 +194,7 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
             server_thread.join(timeout=3.0)
         if control is not None:
             control.stop()
+        stop_publisher.set()
         if publisher is not None:
             publisher.join(timeout=4.0)
         media.close()
@@ -204,6 +213,7 @@ def test_remote_bridge_shutdown_closes_active_preview_stream(tmp_path) -> None:
     server_thread = _server_thread(server)
     reader = None
     publisher = None
+    stop_publisher = threading.Event()
     try:
         server_thread.start()
         reader = RemoteClient(
@@ -212,6 +222,7 @@ def test_remote_bridge_shutdown_closes_active_preview_stream(tmp_path) -> None:
         publisher = threading.Thread(
             target=_publish_preview_frames,
             args=(writer,),
+            kwargs={"stop": stop_publisher},
             daemon=True,
         )
         publisher.start()
@@ -227,6 +238,7 @@ def test_remote_bridge_shutdown_closes_active_preview_stream(tmp_path) -> None:
         if server_thread.is_alive():
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)
+        stop_publisher.set()
         if publisher is not None:
             publisher.join(timeout=4.0)
         media.close()

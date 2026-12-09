@@ -297,19 +297,43 @@ function Invoke-PythonTests {
         $PytestArgs | Where-Object { $_ -and -not $_.StartsWith("-") }
     ).Count -gt 0
     if ($specificPythonTargets.Count -eq 0 -and -not $hasPositionalPytestArg) {
-        $testGroups = @(
+        $testFiles = @(
             $pythonSources |
                 Where-Object {
                     (Split-Path -Leaf $_) -like 'test_*.py' -or
                     (Split-Path -Leaf $_) -like '*_test.py'
-                } |
-                Group-Object { Split-Path -Parent $_ }
+                }
         )
-        foreach ($group in $testGroups) {
-            # Explicit files prevent a parent owner from recursively collecting
-            # nested owners that will run in their own process later.
-            Write-Host ("Tests: {0}" -f $group.Name)
-            Invoke-NativeChecked $venvPython (@("-m", "pytest") + @($group.Group) + $PytestArgs) "$($group.Name) tests failed"
+        $callerSetWorkers = @(
+            $PytestArgs | Where-Object { $_ -eq "-n" -or $_ -like "-n*" -or $_ -like "--numprocesses*" }
+        ).Count -gt 0
+        $hasXdist = (
+            (Test-Path -LiteralPath (Join-Path $repoRoot ".venv/Lib/site-packages/xdist") -PathType Container) -or
+            (@(Get-ChildItem -Path (Join-Path $repoRoot ".venv/lib") -Filter "xdist" -Directory -Recurse -Depth 2 -ErrorAction SilentlyContinue).Count -gt 0)
+        )
+        if ($hasXdist -and -not $callerSetWorkers -and $testFiles.Count -gt 1) {
+            $workers = [Math]::Max(2, [Math]::Min(6, [int][Math]::Floor([Environment]::ProcessorCount / 2)))
+            $prevOmp = $env:OMP_NUM_THREADS
+            $prevMkl = $env:MKL_NUM_THREADS
+            try {
+                $env:OMP_NUM_THREADS = "1"
+                $env:MKL_NUM_THREADS = "1"
+                Write-Host ("Tests: {0} files across {1} workers" -f $testFiles.Count, $workers)
+                Invoke-NativeChecked $venvPython (@("-m", "pytest", "-n", "$workers", "--dist", "worksteal") + $testFiles + $PytestArgs) "Python tests failed"
+            }
+            finally {
+                $env:OMP_NUM_THREADS = $prevOmp
+                $env:MKL_NUM_THREADS = $prevMkl
+            }
+        }
+        else {
+            $testGroups = @($testFiles | Group-Object { Split-Path -Parent $_ })
+            foreach ($group in $testGroups) {
+                # Explicit files prevent a parent owner from recursively collecting
+                # nested owners that will run in their own process later.
+                Write-Host ("Tests: {0}" -f $group.Name)
+                Invoke-NativeChecked $venvPython (@("-m", "pytest") + @($group.Group) + $PytestArgs) "$($group.Name) tests failed"
+            }
         }
     }
     else {

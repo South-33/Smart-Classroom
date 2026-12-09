@@ -191,11 +191,45 @@ def test_stream_route_sends_terminal_stream(tmp_path, monkeypatch):
         media.close()
 
 
-def _publish_camera_frames(writer: PreviewStreamWriter, *, count: int = 60) -> None:
+def _publish_camera_frames(
+    writer: PreviewStreamWriter,
+    *,
+    count: int = 60,
+    stop: threading.Event | None = None,
+) -> None:
     for index in range(count):
+        if stop is not None and stop.is_set():
+            return
         frame = np.full((48, 64, 3), 40 + (index % 20), dtype=np.uint8)
         writer.publish(frame, frame_index=index + 1)
-        time.sleep(1 / 30)
+        if stop is not None:
+            if stop.wait(1 / 30):
+                return
+        else:
+            time.sleep(1 / 30)
+
+
+def _wait_video_snapshot(
+    source: SharedPreviewSource,
+    slot_id: str,
+    *,
+    after_sequence: int | None = None,
+    after_generation: str | None = None,
+    timeout: float = 8.0,
+):
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        item = source.video_snapshot(
+            slot_id,
+            after_sequence=after_sequence,
+            after_generation=after_generation,
+            wait_seconds=min(2.0, remaining),
+        )
+        if item is not None:
+            return item
 
 
 def test_later_video_fragment_decodes_without_earlier_fragments(tmp_path):
@@ -205,23 +239,27 @@ def test_later_video_fragment_decodes_without_earlier_fragments(tmp_path):
     try:
         with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48) as writer:
             source.request("A")
+            stop = threading.Event()
             publisher = threading.Thread(
                 target=_publish_camera_frames,
                 args=(writer,),
-                kwargs={"count": 90},
+                kwargs={"count": 300, "stop": stop},
                 daemon=True,
             )
             publisher.start()
-            first = source.video_snapshot("A", wait_seconds=3.0)
-            assert first is not None
-            second = source.video_snapshot(
-                "A",
-                after_sequence=first.sequence,
-                after_generation=first.generation_key,
-                wait_seconds=2.0,
-            )
-            assert second is not None
-            publisher.join(timeout=4.0)
+            try:
+                first = _wait_video_snapshot(source, "A")
+                assert first is not None
+                second = _wait_video_snapshot(
+                    source,
+                    "A",
+                    after_sequence=first.sequence,
+                    after_generation=first.generation_key,
+                )
+                assert second is not None
+            finally:
+                stop.set()
+                publisher.join(timeout=2.0)
 
         avcc = second.init_segment.find(b"avcC")
         assert avcc >= 0
@@ -269,10 +307,19 @@ def test_slow_lcd_capture_does_not_block_camera_encoder(tmp_path, monkeypatch):
         with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48) as writer:
             source.request("A")
             time.sleep(0.35)
-            publisher = threading.Thread(target=_publish_camera_frames, args=(writer,), daemon=True)
+            stop = threading.Event()
+            publisher = threading.Thread(
+                target=_publish_camera_frames,
+                args=(writer,),
+                kwargs={"stop": stop},
+                daemon=True,
+            )
             publisher.start()
-            assert source.video_snapshot("A", wait_seconds=3.0) is not None
-            publisher.join(timeout=2.0)
+            try:
+                assert _wait_video_snapshot(source, "A") is not None
+            finally:
+                stop.set()
+                publisher.join(timeout=2.0)
     finally:
         release.set()
         source.close()
@@ -302,10 +349,19 @@ def test_lcd_failure_is_visible_without_breaking_camera_preview(tmp_path, monkey
         with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48) as writer:
             server.previews.request("A")
             time.sleep(0.35)
-            publisher = threading.Thread(target=_publish_camera_frames, args=(writer,), daemon=True)
+            stop = threading.Event()
+            publisher = threading.Thread(
+                target=_publish_camera_frames,
+                args=(writer,),
+                kwargs={"stop": stop},
+                daemon=True,
+            )
             publisher.start()
-            assert server.previews.video_snapshot("A", wait_seconds=3.0) is not None
-            publisher.join(timeout=2.0)
+            try:
+                assert _wait_video_snapshot(server.previews, "A") is not None
+            finally:
+                stop.set()
+                publisher.join(timeout=2.0)
     finally:
         connection.close()
         server.httpd.shutdown()
