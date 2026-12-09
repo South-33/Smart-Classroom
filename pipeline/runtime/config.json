@@ -215,6 +215,7 @@
   "face_gallery": {
     "mode": "capture",
     "min_interval_seconds": 0.35,
+    "burst_interval_seconds": 0.1,
     "max_captures": 1500,
     "max_captures_per_encounter": 5
   },

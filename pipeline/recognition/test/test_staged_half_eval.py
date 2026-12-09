@@ -39,6 +39,7 @@ def _row(
     *,
     encounter: str,
     norm: float = 25.0,
+    view: str = "center",
 ) -> dict:
     vector = np.array(
         [math.cos(math.radians(angle)), math.sin(math.radians(angle))],
@@ -65,7 +66,7 @@ def _row(
                 "aligned_white_clip_ratio": 0,
                 "aligned_chroma_noise_ratio": 0,
                 "inter_eye_distance_px": 45,
-                "capture_view": "center",
+                "capture_view": view,
                 "capture_contract": CAPTURE_CONTRACT,
             }
         ),
@@ -576,7 +577,7 @@ def test_full_truth_binding_does_not_change_routing() -> None:
 
 def test_tracked_default_candidate_matches_frozen_rule_contract() -> None:
     candidate_id, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
-    assert candidate_id == "adaface-staged-provisional-v4"
+    assert candidate_id == "adaface-staged-provisional-v5"
     assert rules.full_match == RULES.full_match
     assert rules.provisional_match == RULES.provisional_match
     assert rules.mature_match == RULES.mature_match
@@ -588,6 +589,23 @@ def test_tracked_default_candidate_matches_frozen_rule_contract() -> None:
     assert rules.provisional_consensus_min_strong == 2
     assert rules.provisional_consensus_peak == 0.60
     assert rules.provisional_consensus_per_crop == 0.58
+    assert rules.full_consensus_min_strong == 2
+    assert rules.full_consensus_peak == 0.60
+    assert rules.full_consensus_per_crop == 0.54
+    assert rules.preserve_founding_on_lock is True
+    assert rules.locked_view_root_anchor_floor == 0.54
+    assert rules.locked_view_score_improvement == 0.05
+
+
+def test_v4_candidate_keeps_v5_reference_enrichment_disabled() -> None:
+    candidate_id, rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v4.json")
+    )
+
+    assert candidate_id == "adaface-staged-provisional-v4"
+    assert rules.preserve_founding_on_lock is False
+    assert rules.locked_view_root_anchor_floor is None
+    assert rules.full_consensus_min_strong == 0
 
 
 def test_v3_candidate_keeps_provisional_consensus_rescue_disabled() -> None:
@@ -617,3 +635,64 @@ def test_legacy_candidate_without_locked_threshold_replays_old_behavior() -> Non
 
     assert candidate_id == "adaface-staged-provisional-v1"
     assert rules.locked_match == rules.mature_match == 0.40
+
+
+def test_v5_preserves_founding_references_on_lock_preventing_duplicate_profile() -> None:
+    _cid, v5_rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    # E1 creates provisional at 0 deg; E2 locks at 45 deg (cos(45)=0.707 >= 0.64);
+    # E3 returns at -20 deg: cos(-20 - 0)=0.940 vs founding, cos(-20 - 45)=0.423 vs E2 alone.
+    rows = [
+        _row(1, 0.0, encounter="E1", view="center"),
+        _row(2, 0.0, encounter="E1", view="center"),
+        _row(3, 45.0, encounter="E2", view="center"),
+        _row(4, 45.0, encounter="E2", view="center"),
+        _row(5, 45.0, encounter="E2", view="center"),
+        _row(6, -20.0, encounter="E3", view="left"),
+        _row(7, -20.0, encounter="E3", view="left"),
+    ]
+    result = replay_staged_half_enrollment([rows], {}, rules=v5_rules)
+    assert result["half_profiles"] == 1
+    assert [t["action"] for t in result["trace"]] == [
+        "create_provisional",
+        "lock_half",
+        "match_locked",
+    ]
+    assert result["trace"][2]["target"] == "half:0001"
+
+
+def test_v5_locked_view_enrichment_improves_cross_view_return_without_drift() -> None:
+    _cid, v5_rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    # E1 creates mature at 0 deg (center); E2 locks with a center crop at 0 deg and
+    # a left crop at 50 deg (cos(50)=0.643 >= 0.54 anchor); E3 returns with a single
+    # left crop at 70 deg (cos(70)=0.342 vs root, cos(20)=0.940 vs enriched left ref).
+    rows = [
+        _row(1, 0.0, encounter="E1", view="center"),
+        _row(2, 0.0, encounter="E1", view="center"),
+        _row(3, 0.0, encounter="E1", view="center"),
+        _row(4, 0.0, encounter="E2", view="center"),
+        _row(5, 50.0, encounter="E2", view="left"),
+        _row(6, 70.0, encounter="E3", view="left"),
+    ]
+    result = replay_staged_half_enrollment([rows], {}, rules=v5_rules)
+    assert result["half_profiles"] == 1
+    assert result["trace"][2]["action"] == "match_locked"
+    assert result["trace"][2]["target"] == "half:0001"
+    # Verify an unanchored angle (cos(70)=0.342 < 0.54) from E3 did NOT replace the left ref.
+    ref_ids = result["half_profile_states"][0]["reference_capture_ids"]
+    assert "S0005" in ref_ids
+    assert "S0006" not in ref_ids
+
+
+def test_v5_full_consensus_rescue_reuses_enrolled_identity() -> None:
+    _cid, v5_rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    full_refs = {"registry:0000": [np.array([1.0, 0.0], dtype=np.float32)]}
+    # Two strong crops at 52 deg (cos=0.616 >= 0.60 peak) and 55 deg (cos=0.574 >= 0.54 per-crop)
+    rows = [
+        _row(1, 52.0, encounter="E1", view="center"),
+        _row(2, 55.0, encounter="E1", view="center"),
+    ]
+    result = replay_staged_half_enrollment([rows], full_refs, rules=v5_rules)
+    assert result["half_profiles"] == 0
+    assert result["trace"][0]["action"] == "match_full"
+    assert result["trace"][0]["reason"] == "full_multi_crop_consensus"
+    assert result["trace"][0]["target"] == "full:registry:0000"

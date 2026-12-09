@@ -246,3 +246,25 @@ def test_view_selection_keeps_distinct_pixels_before_filling_remaining_slots() -
 def test_view_uses_only_observed_eyes_and_nose(offset: int, expected: str) -> None:
     points = np.array([[0, 0], [100, 0], [50 + offset, 50], [-999, 999], [999, -999]], dtype=np.float32)
     assert capture_view(points) == expected
+
+
+def test_capture_rank_switches_to_missing_side_view_after_center_is_covered() -> None:
+    from types import SimpleNamespace
+    from pipeline.recognition.candidate_profiles import capture_rank
+
+    center = SimpleNamespace(
+        confidence=0.95,
+        source_landmarks=np.array([[20, 40], [60, 40], [40, 60]], dtype=np.float32),
+    )
+    left = SimpleNamespace(
+        confidence=0.95,
+        source_landmarks=np.array([[20, 40], [60, 40], [30, 60]], dtype=np.float32),
+    )
+    bbox = (0, 0, 100, 100)
+
+    assert capture_rank(center, bbox, 0.5, needed_views=frozenset({"center", "left"})) > capture_rank(
+        left, bbox, 0.9, needed_views=frozenset({"center", "left"})
+    )
+    assert capture_rank(left, bbox, 0.5, needed_views=frozenset({"left", "right"})) > capture_rank(
+        center, bbox, 0.9, needed_views=frozenset({"left", "right"})
+    )

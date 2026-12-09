@@ -17,10 +17,14 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from pipeline.recognition.candidate_profiles import capture_quality
+from pipeline.recognition.candidate_profiles import (
+    SAMPLE_IMPROVEMENT,
+    capture_quality,
+)
 
 
-DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v4.json")
+DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v5.json")
+_ENRICHABLE_VIEWS = frozenset({"center", "left", "right"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +45,12 @@ class StagedRules:
     provisional_consensus_min_strong: int = 0
     provisional_consensus_peak: float | None = None
     provisional_consensus_per_crop: float | None = None
+    full_consensus_min_strong: int = 0
+    full_consensus_peak: float | None = None
+    full_consensus_per_crop: float | None = None
+    preserve_founding_on_lock: bool = False
+    locked_view_root_anchor_floor: float | None = None
+    locked_view_score_improvement: float = SAMPLE_IMPROVEMENT
 
 
 @dataclass(slots=True)
@@ -50,6 +60,19 @@ class HalfProfile:
     reference_capture_ids: list[str]
     state: str = "provisional"
     encounter_ids: list[str] = field(default_factory=list)
+    view_references: dict[str, tuple[np.ndarray, str, float]] = field(
+        default_factory=dict
+    )
+
+    def all_references(self) -> list[np.ndarray]:
+        return list(self.references) + [
+            item[0] for item in self.view_references.values()
+        ]
+
+    def all_reference_capture_ids(self) -> list[str]:
+        return list(self.reference_capture_ids) + [
+            item[1] for item in self.view_references.values()
+        ]
 
 
 def unit_vector(values: Any, *, dimension: int | None = None) -> np.ndarray:
@@ -141,6 +164,21 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
     half_margin = float(half["rival_margin"])
     if abs(full_margin - half_margin) > 1e-9:
         raise ValueError("frozen full and half rival margins must agree")
+    full_rescue = full.get("consensus_rescue") or {}
+    ref_update = half.get("reference_update")
+    preserve_founding = False
+    view_anchor_floor: float | None = None
+    view_score_improvement = SAMPLE_IMPROVEMENT
+    if isinstance(ref_update, Mapping):
+        preserve_founding = bool(
+            ref_update.get("preserve_founding_on_lock", False)
+        )
+        view_cfg = ref_update.get("locked_view_enrichment") or {}
+        if isinstance(view_cfg, Mapping) and bool(view_cfg.get("enabled", False)):
+            view_anchor_floor = float(view_cfg["root_anchor_floor"])
+            view_score_improvement = float(
+                view_cfg.get("score_improvement", SAMPLE_IMPROVEMENT)
+            )
     staged = StagedRules(
         full_match=float(full["match_threshold"]),
         provisional_match=float(half["provisional_match_threshold"]),
@@ -206,6 +244,20 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
                 ]
             )
         ),
+        full_consensus_min_strong=int(full_rescue.get("min_strong", 0)),
+        full_consensus_peak=(
+            None
+            if full_rescue.get("peak_threshold") is None
+            else float(full_rescue["peak_threshold"])
+        ),
+        full_consensus_per_crop=(
+            None
+            if full_rescue.get("per_crop_threshold") is None
+            else float(full_rescue["per_crop_threshold"])
+        ),
+        preserve_founding_on_lock=preserve_founding,
+        locked_view_root_anchor_floor=view_anchor_floor,
+        locked_view_score_improvement=view_score_improvement,
     )
     if (
         staged.provisional_creation_min < 1
@@ -252,6 +304,27 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
         raise ValueError(
             "provisional consensus rescue thresholds require min_strong"
         )
+    full_rescue_values = (
+        staged.full_consensus_min_strong,
+        staged.full_consensus_peak,
+        staged.full_consensus_per_crop,
+    )
+    if staged.full_consensus_min_strong > 0:
+        if (
+            staged.full_consensus_min_strong < 2
+            or staged.full_consensus_peak is None
+            or staged.full_consensus_per_crop is None
+            or staged.full_consensus_per_crop > staged.full_consensus_peak
+            or staged.full_consensus_peak >= staged.full_match
+        ):
+            raise ValueError("invalid full consensus rescue rules")
+    elif full_rescue_values[1] is not None or full_rescue_values[2] is not None:
+        raise ValueError("full consensus rescue thresholds require min_strong")
+    if staged.locked_view_root_anchor_floor is not None:
+        if not (0.0 < staged.locked_view_root_anchor_floor < 1.0):
+            raise ValueError("invalid locked view root anchor floor")
+        if staged.locked_view_score_improvement < 0.0:
+            raise ValueError("invalid locked view score improvement")
     candidate_id = document.get("candidate_id")
     if not isinstance(candidate_id, str) or not candidate_id:
         raise ValueError("frozen candidate requires candidate_id")
@@ -322,6 +395,38 @@ def _score(query: np.ndarray, references: list[np.ndarray]) -> float:
     return float((query @ np.stack(references).T).max())
 
 
+def _enrich_locked_view_references(
+    profile: HalfProfile,
+    strong: Sequence[tuple[Mapping[str, Any], np.ndarray]],
+    *,
+    rules: StagedRules,
+) -> None:
+    """Add or upgrade bounded per-view supporting references anchored to founding roots."""
+    anchor_floor = rules.locked_view_root_anchor_floor
+    if anchor_floor is None or profile.state != "locked" or not profile.references:
+        return
+    root_matrix = np.stack(profile.references)
+    root_ids = set(profile.reference_capture_ids)
+    for row, vector in strong:
+        capture_id = str(row["capture_id"])
+        if capture_id in root_ids:
+            continue
+        quality = capture_quality(row)
+        view = str(quality.get("view") or "unknown")
+        if view not in _ENRICHABLE_VIEWS:
+            continue
+        # Anchor directly to immutable founding roots to prevent transitive drift.
+        if float((vector.reshape(1, -1) @ root_matrix.T).max()) < anchor_floor:
+            continue
+        score = float(quality["selection_score"])
+        current = profile.view_references.get(view)
+        if (
+            current is None
+            or score >= current[2] + rules.locked_view_score_improvement
+        ):
+            profile.view_references[view] = (vector, capture_id, score)
+
+
 def route_half_lifecycle(
     datasets: list[list[Mapping[str, Any]]],
     full_references: Mapping[str, list[np.ndarray]],
@@ -370,7 +475,7 @@ def route_half_lifecycle(
             )
             half_ranked = sorted(
                 (
-                    (profile_id, _score(query, profile.references))
+                    (profile_id, _score(query, profile.all_references()))
                     for profile_id, profile in half.items()
                 ),
                 key=lambda item: (-item[1], item[0]),
@@ -420,48 +525,110 @@ def route_half_lifecycle(
                             profile.state = "locked"
                             action = "lock_half"
                             reason = "independent_return_confirms_mature_profile"
+                            _enrich_locked_view_references(
+                                profile, strong, rules=rules
+                            )
                         elif (
                             profile.state == "provisional"
                             and len(strong) >= rules.mature_min
                         ):
-                            profile.references = [
-                                vector
-                                for _row, vector in strong[: rules.mature_min]
-                            ]
-                            profile.reference_capture_ids = [
-                                str(row["capture_id"])
-                                for row, _vector in strong[: rules.mature_min]
-                            ]
-                            profile.state = "locked"
+                            if rules.preserve_founding_on_lock:
+                                profile.state = "locked"
+                                _enrich_locked_view_references(
+                                    profile, strong, rules=rules
+                                )
+                                if rules.locked_view_root_anchor_floor is None:
+                                    profile.references = list(
+                                        profile.references
+                                    ) + [
+                                        vector
+                                        for _row, vector in strong[
+                                            : rules.mature_min
+                                        ]
+                                    ]
+                                    profile.reference_capture_ids = list(
+                                        profile.reference_capture_ids
+                                    ) + [
+                                        str(row["capture_id"])
+                                        for row, _vector in strong[
+                                            : rules.mature_min
+                                        ]
+                                    ]
+                            else:
+                                profile.references = [
+                                    vector
+                                    for _row, vector in strong[
+                                        : rules.mature_min
+                                    ]
+                                ]
+                                profile.reference_capture_ids = [
+                                    str(row["capture_id"])
+                                    for row, _vector in strong[
+                                        : rules.mature_min
+                                    ]
+                                ]
+                                profile.state = "locked"
                             action = "lock_half"
                             reason = "strict_return_supplies_mature_reference"
+                        elif profile.state == "locked":
+                            _enrich_locked_view_references(
+                                profile, strong, rules=rules
+                            )
                         profile.encounter_ids.append(encounter["encounter_id"])
 
             if target is None:
                 full_best = full_ranked[0][1] if full_ranked else -1.0
                 half_best = half_ranked[0][1] if half_ranked else -1.0
                 rescued_half = False
+                all_competitors = [
+                    (f"full:{route_id}", value)
+                    for route_id, value in full_ranked
+                ] + [
+                    (profile_id, value)
+                    for profile_id, value in half_ranked
+                ]
+                all_competitors.sort(key=lambda item: (-item[1], item[0]))
+                second_value = (
+                    all_competitors[1][1]
+                    if len(all_competitors) > 1
+                    else -1.0
+                )
                 if (
-                    full_best <= rules.novelty_ceiling
+                    rules.full_consensus_min_strong >= 2
+                    and full_ranked
+                    and all_competitors
+                    and all_competitors[0][0].startswith("full:")
+                    and len(strong) >= rules.full_consensus_min_strong
+                    and rules.full_consensus_peak is not None
+                    and rules.full_consensus_per_crop is not None
+                    and full_best >= rules.full_consensus_peak
+                    and full_best - second_value >= rules.margin
+                ):
+                    full_route_id = full_ranked[0][0]
+                    full_per_crop = [
+                        _score(
+                            vector.reshape(1, -1),
+                            full_references[full_route_id],
+                        )
+                        for _row, vector in strong
+                    ]
+                    if min(full_per_crop) >= rules.full_consensus_per_crop:
+                        target = f"full:{full_route_id}"
+                        action = "match_full"
+                        reason = "full_multi_crop_consensus"
+                        rescued_half = True
+                if (
+                    not rescued_half
+                    and full_best <= rules.novelty_ceiling
                     and half_ranked
                 ):
                     rescue_id, rescue_best = half_ranked[0]
                     rescue_profile = half[rescue_id]
-                    all_competitors = [
-                        (f"full:{route_id}", value)
-                        for route_id, value in full_ranked
-                    ] + [
-                        (profile_id, value)
-                        for profile_id, value in half_ranked
-                    ]
-                    all_competitors.sort(key=lambda item: (-item[1], item[0]))
-                    second_value = (
-                        all_competitors[1][1]
-                        if len(all_competitors) > 1
-                        else -1.0
-                    )
                     per_crop = [
-                        _score(vector.reshape(1, -1), rescue_profile.references)
+                        _score(
+                            vector.reshape(1, -1),
+                            rescue_profile.all_references(),
+                        )
                         for _row, vector in strong
                     ]
                     margin_ok = rescue_best - second_value >= rules.margin
@@ -566,6 +733,12 @@ def route_half_lifecycle(
             "provisional_consensus_min_strong": rules.provisional_consensus_min_strong,
             "provisional_consensus_peak": rules.provisional_consensus_peak,
             "provisional_consensus_per_crop": rules.provisional_consensus_per_crop,
+            "full_consensus_min_strong": rules.full_consensus_min_strong,
+            "full_consensus_peak": rules.full_consensus_peak,
+            "full_consensus_per_crop": rules.full_consensus_per_crop,
+            "preserve_founding_on_lock": rules.preserve_founding_on_lock,
+            "locked_view_root_anchor_floor": rules.locked_view_root_anchor_floor,
+            "locked_view_score_improvement": rules.locked_view_score_improvement,
         },
         "routing_input_captures": sum(len(rows) for rows in datasets),
         "full_profiles_loaded": len(full_references),
@@ -575,7 +748,7 @@ def route_half_lifecycle(
                 "profile_id": profile.profile_id,
                 "state": profile.state,
                 "encounter_ids": list(profile.encounter_ids),
-                "reference_capture_ids": list(profile.reference_capture_ids),
+                "reference_capture_ids": profile.all_reference_capture_ids(),
             }
             for profile in sorted(half.values(), key=lambda item: item.profile_id)
         ],

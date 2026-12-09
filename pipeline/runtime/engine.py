@@ -785,6 +785,7 @@ class ProductionEngine:
                 self.registry_path.with_name("candidate_faces.sqlite3"),
                 backend_id=self.face_embedder.backend_id,
                 min_interval_seconds=gallery_policy.min_interval_seconds,
+                burst_interval_seconds=gallery_policy.burst_interval_seconds,
                 max_captures=gallery_policy.max_captures,
                 max_captures_per_encounter=(
                     gallery_policy.max_captures_per_encounter
@@ -945,6 +946,10 @@ class ProductionEngine:
                 anti_spoof_policy=self.production_config.anti_spoof,
                 collection_interval=(
                     partial(self.face_gallery.initial_capture_interval, run_id=self.run_id, slot_id=slot_id)
+                    if self.face_gallery is not None else None
+                ),
+                needed_views=(
+                    partial(self.face_gallery.needed_capture_views, run_id=self.run_id, slot_id=slot_id)
                     if self.face_gallery is not None else None
                 ),
             )

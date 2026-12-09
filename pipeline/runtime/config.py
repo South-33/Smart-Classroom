@@ -612,6 +612,7 @@ class FaceGalleryPolicy:
 
     mode: str = "off"
     min_interval_seconds: float = 0.35
+    burst_interval_seconds: float = 0.10
     max_captures: int = 1_500
     max_captures_per_encounter: int = 5
 
@@ -620,6 +621,10 @@ class FaceGalleryPolicy:
             raise ValueError("face_gallery.mode must be 'off' or 'capture'")
         if not 0.25 <= self.min_interval_seconds <= 60.0:
             raise ValueError("face_gallery.min_interval_seconds must be between 0.25 and 60")
+        if not 0.0 <= self.burst_interval_seconds <= self.min_interval_seconds:
+            raise ValueError(
+                "face_gallery.burst_interval_seconds must be between 0 and min_interval_seconds"
+            )
         if not 100 <= self.max_captures <= 10_000:
             raise ValueError("face_gallery.max_captures must be between 100 and 10000")
         if not 1 <= self.max_captures_per_encounter <= 8:

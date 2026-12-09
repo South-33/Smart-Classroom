@@ -184,7 +184,7 @@ class CaptureScene:
         if self._jpeg is None:
             if self.image is None:
                 raise RuntimeError("Capture scene pixels were released before encoding")
-            ok, encoded = cv2.imencode(".jpg", self.image, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            ok, encoded = cv2.imencode(".jpg", self.image, [cv2.IMWRITE_JPEG_QUALITY, 80])
             if not ok:
                 raise RuntimeError("Could not encode capture scene")
             self._jpeg = encoded.tobytes()
@@ -224,11 +224,17 @@ class PendingFace:
     pad_status: str = "untested"
     pad_live_score: float | None = None
     scene: CaptureScene | None = None
+    needed_views: frozenset[str] | None = None
 
     @property
     def capture_rank(self) -> tuple[bool, float]:
         source = self.opportunity if self.opportunity is not None else self.detection
-        return capture_rank(source, self.face_bbox, self.score)
+        return capture_rank(
+            source,
+            self.face_bbox,
+            self.score,
+            needed_views=self.needed_views,
+        )
 
 
 @dataclass(slots=True)
@@ -321,12 +327,14 @@ class RecognitionPipeline:
         *,
         face_acquisition_enabled: bool = True,
         collection_interval: Callable[[int, int | None], float | None] | None = None,
+        needed_views: Callable[[int, int | None], frozenset[str]] | None = None,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
         self.face_embedder = face_embedder
         self.face_acquisition_enabled = bool(face_acquisition_enabled)
         self.collection_interval = collection_interval
+        self.needed_views = needed_views
         self.anti_spoof_policy = anti_spoof_policy or AntiSpoofPolicy()
         self.states: dict[int, IdentityEvidence] = {}
         self.hard_identities: dict[str, HardIdentityLineage] = {}
@@ -744,7 +752,18 @@ class RecognitionPipeline:
                                 getattr(auxiliary, "class_name", "display")
                             )
                 existing = self._pending_faces.get(track.track_id)
-                if existing is not None and capture_rank(geometry, bbox, score) <= existing.capture_rank:
+                needed = (
+                    self.needed_views(track.track_id, state.gallery_epoch_frame_index)
+                    if self.needed_views is not None
+                    else None
+                )
+                if existing is not None:
+                    existing.needed_views = needed
+                if (
+                    existing is not None
+                    and capture_rank(geometry, bbox, score, needed_views=needed)
+                    <= existing.capture_rank
+                ):
                     continue
                 if existing is None and len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM:
                     state.admission_rejections += 1
@@ -788,6 +807,7 @@ class RecognitionPipeline:
                         anti_spoof_crop=anti_spoof_crop,
                         anti_spoof_priority=anti_spoof_priority,
                         scene=capture_scene,
+                        needed_views=needed,
                     ),
                 )
             return PreparedRecognition(
@@ -1083,6 +1103,15 @@ class RecognitionPipeline:
         candidate.pending.pad_live_score = float(result.live_score)
         if state.pad_status != "spoof":
             candidate.pending.queue_entered_at_ms = time.monotonic() * 1_000.0
+            if self.needed_views is not None:
+                needed = self.needed_views(
+                    candidate.track.track_id,
+                    candidate.pending.track_epoch_frame_index,
+                )
+                candidate.pending.needed_views = needed
+                existing_approved = self._approved_faces.get(candidate.track.track_id)
+                if existing_approved is not None:
+                    existing_approved.needed_views = needed
             status, evicted = self._store_best_face(
                 self._approved_faces,
                 candidate.track.track_id,

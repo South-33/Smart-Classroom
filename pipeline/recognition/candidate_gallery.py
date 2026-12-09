@@ -60,6 +60,7 @@ _REVIEW_ACTIONS = {"link", "split", "cannot_link", "allow_link"}
 _REVIEW_CACHE_LOCK = threading.Lock()
 _COMPLETE_VIEW_SCORE = 0.7
 _LIFECYCLE_REFRESH_SECONDS = 10.0
+_ALL_CAPTURE_VIEWS = frozenset({"center", "left", "right"})
 
 
 def _capture_views_complete(samples: list[dict[str, Any]]) -> bool:
@@ -507,6 +508,7 @@ class CandidateFaceStore:
         lifecycle_state_path: Path | None = None,
         lifecycle_refresh_seconds: float = _LIFECYCLE_REFRESH_SECONDS,
         min_interval_seconds: float = 0.35,
+        burst_interval_seconds: float | None = None,
         max_captures: int = 1_500,
         max_captures_per_encounter: int = 5,
     ) -> None:
@@ -527,6 +529,11 @@ class CandidateFaceStore:
         )
         self.backend_id = str(backend_id)
         self.min_interval_ms = max(0.0, float(min_interval_seconds) * 1_000.0)
+        self.burst_interval_ms = (
+            self.min_interval_ms
+            if burst_interval_seconds is None
+            else min(self.min_interval_ms, max(0.0, float(burst_interval_seconds) * 1_000.0))
+        )
         self.max_captures = max(1, int(max_captures))
         self.max_captures_per_encounter = max(
             1,
@@ -867,6 +874,23 @@ class CandidateFaceStore:
         _candidate_review_payload.cache_clear()
         return True
 
+    @staticmethod
+    def _unseen_view_eviction_candidates(
+        samples: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        replaceable = samples[2:]
+        unknown = [
+            sample for sample in replaceable if sample["quality"]["view"] == "unknown"
+        ]
+        if unknown:
+            return unknown
+        view_counts = Counter(str(sample["quality"]["view"]) for sample in samples)
+        return [
+            sample
+            for sample in replaceable
+            if view_counts[str(sample["quality"]["view"])] > 1
+        ]
+
     def initial_capture_interval(
         self,
         track_id: int,
@@ -893,7 +917,49 @@ class CandidateFaceStore:
                 and len(self._non_evictable_encounters) >= len(self._encounter_counts)
             ):
                 return None
+            if len(samples) < 2:
+                return self.burst_interval_ms / 1000.0
         return self.min_interval_ms / 1000.0
+
+    def needed_capture_views(
+        self,
+        track_id: int,
+        track_epoch_frame_index: int | None,
+        *,
+        run_id: str,
+        slot_id: str,
+    ) -> frozenset[str]:
+        """Return views that still need a useful capture for this encounter."""
+        encounter_id = candidate_encounter_id(
+            run_id, slot_id, track_id, track_epoch_frame_index, self.backend_id,
+        )
+        with self._lock:
+            if encounter_id in self._deleted_encounters:
+                return frozenset()
+            samples = self._samples_by_encounter.get(encounter_id, [])
+            if not samples:
+                return _ALL_CAPTURE_VIEWS
+            if _capture_views_complete(samples):
+                return frozenset()
+            if len(samples) >= self.max_captures_per_encounter:
+                if (
+                    encounter_id in self._protected_encounters
+                    or not self._unseen_view_eviction_candidates(samples)
+                ):
+                    return frozenset()
+                existing_views = {
+                    str(sample["quality"]["view"])
+                    for sample in samples
+                    if sample["quality"]["eligible"]
+                }
+                return _ALL_CAPTURE_VIEWS - existing_views
+            covered = {
+                str(sample["quality"]["view"])
+                for sample in samples
+                if sample["quality"]["eligible"]
+                and float(sample["quality"]["selection_score"]) >= _COMPLETE_VIEW_SCORE
+            }
+            return _ALL_CAPTURE_VIEWS - covered
 
     def record_candidate(
         self,
@@ -1107,7 +1173,11 @@ class CandidateFaceStore:
                 if encounter_id in self._protected_encounters:
                     self._skipped_encounter_full += 1
                     return CaptureDecision("encounter_full", quality)
-                candidates = same_view or [sample for sample in replaceable if sample["quality"]["view"] == "unknown"]
+                candidates = same_view
+                if not candidates:
+                    candidates = [sample for sample in replaceable if sample["quality"]["view"] == "unknown"]
+                if not candidates and quality["view"] in _ALL_CAPTURE_VIEWS:
+                    candidates = self._unseen_view_eviction_candidates(saved)
                 if not candidates:
                     self._skipped_encounter_full += 1
                     return CaptureDecision("encounter_full", quality)
@@ -1118,9 +1188,21 @@ class CandidateFaceStore:
                     return CaptureDecision("no_improvement", quality)
                 replacement = str(weakest["capture_id"])
             previous = self._last_by_encounter.get(encounter_id)
+            existing_views = {
+                str(sample["quality"]["view"])
+                for sample in saved
+                if sample["quality"]["eligible"]
+            }
+            introduces_new_view = (
+                quality["view"] in _ALL_CAPTURE_VIEWS
+                and quality["view"] not in existing_views
+            )
+            required_interval_ms = self.min_interval_ms
+            if count < 2 or introduces_new_view:
+                required_interval_ms = self.burst_interval_ms
             if (
                 previous is not None
-                and timestamp - previous < self.min_interval_ms
+                and timestamp - previous < required_interval_ms
             ):
                 self._skipped_rate += 1
                 return CaptureDecision("rate", quality)
@@ -1422,6 +1504,7 @@ class CandidateFaceStore:
                     self.max_captures_per_encounter
                 ),
                 "min_interval_seconds": self.min_interval_ms / 1_000.0,
+                "burst_interval_seconds": self.burst_interval_ms / 1_000.0,
                 "stores_exact_aligned_faces": True,
                 "automatic_linking": False,
                 "lifecycle": dict(self._lifecycle_status),

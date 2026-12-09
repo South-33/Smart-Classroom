@@ -137,7 +137,7 @@ def test_review_uses_default_full_and_half_competition_without_persisting_links(
     assert report["grouping_role"] == "suggestion_only"
     assert report["automatic_linking"] is False
     assert report["lifecycle"] == {
-        "candidate_id": "adaface-staged-provisional-v4",
+        "candidate_id": "adaface-staged-provisional-v5",
         "full_profiles_loaded": 1,
         "half_profiles": 1,
         "locked_half_profiles": 1,
@@ -1953,3 +1953,96 @@ def test_delete_action_removes_all_confirmed_profile_encounters_atomically(tmp_p
     after = candidate_review_payload(path)
     assert {row["encounter_id"] for row in after["encounters"]} == {enc_by_track[3]}
     assert after["review_store"]["deleted_encounters"] == 2
+
+
+def test_burst_interval_captures_second_crop_and_new_view_while_throttling_same_view(tmp_path) -> None:
+    path = tmp_path / "burst.sqlite3"
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.35,
+        burst_interval_seconds=0.10,
+        max_captures=100,
+        max_captures_per_encounter=5,
+    )
+    assert _record(
+        store, track_id=1, frame_index=1, timestamp_ms=1_000,
+        vector=[1.0, 0.0], face_value=20, quality_metrics={"capture_view": "center"},
+    )
+    too_fast = _record(
+        store, track_id=1, frame_index=2, timestamp_ms=1_050,
+        vector=[1.0, 0.0], face_value=25, quality_metrics={"capture_view": "center"},
+    )
+    assert too_fast.status == "rate"
+    assert _record(
+        store, track_id=1, frame_index=3, timestamp_ms=1_120,
+        vector=[1.0, 0.0], face_value=30, quality_metrics={"capture_view": "center"},
+    )
+    same_view_fast = _record(
+        store, track_id=1, frame_index=4, timestamp_ms=1_250,
+        vector=[1.0, 0.0], face_value=35, quality_metrics={"capture_view": "center"},
+    )
+    assert same_view_fast.status == "rate"
+    assert _record(
+        store, track_id=1, frame_index=5, timestamp_ms=1_250,
+        vector=[1.0, 0.0], face_value=40, quality_metrics={"capture_view": "left"},
+    )
+    assert store.needed_capture_views(1, 101, run_id="run-1", slot_id="A") == frozenset({"right"})
+    store.close()
+
+
+def test_initial_capture_interval_uses_burst_before_two_crops(tmp_path) -> None:
+    store = CandidateFaceStore(
+        tmp_path / "interval.sqlite3",
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.35,
+        burst_interval_seconds=0.10,
+        max_captures=100,
+        max_captures_per_encounter=5,
+    )
+    assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") == pytest.approx(0.10)
+    assert _record(
+        store, track_id=1, frame_index=1, timestamp_ms=1_000,
+        vector=[1.0, 0.0], face_value=20, quality_metrics={"capture_view": "center"},
+    )
+    assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") == pytest.approx(0.10)
+    assert _record(
+        store, track_id=1, frame_index=2, timestamp_ms=1_120,
+        vector=[1.0, 0.0], face_value=25, quality_metrics={"capture_view": "center"},
+    )
+    assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") == pytest.approx(0.35)
+    store.close()
+
+
+def test_unseen_view_replaces_redundant_duplicate_at_encounter_cap(tmp_path) -> None:
+    store = CandidateFaceStore(
+        tmp_path / "redundant.sqlite3",
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.35,
+        burst_interval_seconds=0.10,
+        max_captures=100,
+        max_captures_per_encounter=3,
+    )
+    for idx, ts in enumerate((1_000, 1_150, 1_600), start=1):
+        assert _record(
+            store, track_id=1, frame_index=idx, timestamp_ms=ts,
+            vector=[1.0, 0.0], face_value=20 + idx * 5, quality_metrics={"capture_view": "center"},
+        )
+    # Encounter is at max=3 with [center, center, center]: left/right are still needed and replaceable.
+    assert store.needed_capture_views(1, 101, run_id="run-1", slot_id="A") == frozenset({"left", "right"})
+    assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") is None
+    # Unseen 'left' replaces the 3rd redundant 'center' without touching anchors saved[:2].
+    left_decision = _record(
+        store, track_id=1, frame_index=4, timestamp_ms=1_750,
+        vector=[1.0, 0.0], face_value=45, quality_metrics={"capture_view": "left"},
+    )
+    assert left_decision.status == "queued"
+    # Now saved is [center, center, left]: replaceable=[left] has count 1, so unique 'left' is NOT evicted.
+    assert store.needed_capture_views(1, 101, run_id="run-1", slot_id="A") == frozenset()
+    assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") is None
+    right_decision = _record(
+        store, track_id=1, frame_index=5, timestamp_ms=2_200,
+        vector=[1.0, 0.0], face_value=50, quality_metrics={"capture_view": "right"},
+    )
+    assert right_decision.status == "encounter_full"
+    store.close()

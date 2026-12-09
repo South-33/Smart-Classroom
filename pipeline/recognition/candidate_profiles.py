@@ -124,8 +124,19 @@ def capture_view(landmarks: np.ndarray | None) -> str:
     return "unknown" if metrics is None else metrics[0]
 
 
-def capture_rank(source: Any, bbox: Sequence[int], score: float) -> tuple[bool, float]:
-    """Prefer a capture-sized frontal opportunity, before copying its pixels.
+def capture_rank(
+    source: Any,
+    bbox: Sequence[int],
+    score: float,
+    *,
+    needed_views: frozenset[str] | set[str] | None = None,
+) -> tuple[bool, float]:
+    """Prefer a capture-sized needed view opportunity, before copying its pixels.
+
+    When ``needed_views`` is omitted or still includes ``"center"``, frontal
+    opportunities keep top priority. Once ``"center"`` is already covered for
+    the encounter, still-missing side views (``"left"`` / ``"right"``) take
+    priority over redundant frontal frames.
 
     This is queue preference, not quality admission. Pixel quality, PAD and
     identity checks still apply after materialization.
@@ -139,9 +150,16 @@ def capture_rank(source: Any, bbox: Sequence[int], score: float) -> tuple[bool, 
     ):
         return False, score
     metrics = _eye_nose_metrics(getattr(source, "source_landmarks", None))
-    if metrics is None or metrics[0] != "center":
+    if metrics is None:
         return False, score
-    return metrics[1] >= MIN_CAPTURE_EYE_SPAN_PX * MIN_CAPTURE_EYE_SPAN_PX, score
+    view, span_sq = metrics
+    if needed_views is None or not needed_views or "center" in needed_views:
+        preferred = view == "center"
+    else:
+        preferred = view in needed_views
+    if not preferred:
+        return False, score
+    return span_sq >= MIN_CAPTURE_EYE_SPAN_PX * MIN_CAPTURE_EYE_SPAN_PX, score
 
 
 def capture_quality(row: Mapping[str, Any]) -> dict[str, Any]:
