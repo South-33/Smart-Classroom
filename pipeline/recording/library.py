@@ -858,15 +858,15 @@ class RecordingLibrary:
                     or at_seconds is None
                 ):
                     continue
-                at_seconds = max(0.0, min(duration, at_seconds))
                 occurred_at = started_at + at_seconds
                 if occurred_at < day_start or occurred_at >= day_end:
                     continue
+                recording_at_seconds = max(0.0, min(duration, at_seconds))
                 payload = {
                     "event_id": event_id,
                     "session_id": session_dir.name,
                     "occurred_at": occurred_at,
-                    "recording_at_seconds": at_seconds,
+                    "recording_at_seconds": recording_at_seconds,
                     "direction": direction,
                     "confidence": event.get("confidence"),
                     "timing_quality": timing_quality,
@@ -1009,7 +1009,7 @@ class RecordingLibrary:
             started_at = self._epoch_from_iso(self._coverage_started_at(passage_manifest))
             at_seconds = _optional_number(passage.get("at_seconds"))
             if started_at is not None and at_seconds is not None:
-                occurred_at = started_at + max(0.0, at_seconds)
+                occurred_at = started_at + at_seconds
         from pipeline.attendance.store import set_manual_passage_correction
 
         set_manual_passage_correction(

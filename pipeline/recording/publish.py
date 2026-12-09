@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 import threading
@@ -70,6 +71,43 @@ class RecordingPublishItem:
             }
         return list(payloads.values())
 
+    def compact_track_snapshot(self) -> dict[str, Any]:
+        """Lightweight 30 FPS track/bbox/pose snapshot carried on skipped video frames."""
+        tracks: list[dict[str, Any]] = []
+        if self.person_tracks:
+            for track in self.person_tracks:
+                entry: dict[str, Any] = {
+                    "track_id": track.track_id,
+                    "bbox": [round(float(v), 1) for v in track.bbox],
+                    "confidence": round(float(track.confidence), 4),
+                }
+                if track.pose_keypoints is not None:
+                    entry["pose_keypoints"] = track.pose_keypoints
+                if track.pose_direction is not None:
+                    entry["pose_direction"] = track.pose_direction
+                tracks.append(entry)
+        elif self.snapshots:
+            for snap in self.snapshots:
+                p = snap.payload()
+                entry = {
+                    "track_id": p["track_id"],
+                    "bbox": [round(float(v), 1) for v in p["bbox"]],
+                    "confidence": round(float(p["confidence"]), 4),
+                }
+                if p.get("pose_keypoints") is not None:
+                    entry["pose_keypoints"] = p["pose_keypoints"]
+                if p.get("pose_direction") is not None:
+                    entry["pose_direction"] = p["pose_direction"]
+                tracks.append(entry)
+        payload: dict[str, Any] = {
+            "frame_index": self.frame_index,
+            "captured_at_ns": int(self.captured_at * 1_000_000_000),
+            "tracks": tracks,
+        }
+        if self.dispatch_id:
+            payload["dispatch_id"] = self.dispatch_id
+        return payload
+
 
 def tracker_lifecycle_snapshot(tracker: object) -> dict[str, list[int]]:
     """Return anonymous production tracker membership for recording evidence."""
@@ -128,6 +166,9 @@ class RecordingPublisher:
         }
         self.last_frame_indices = {slot_id: -1 for slot_id in slot_ids}
         self._latest: dict[str, RecordingPublishItem] = {}
+        self._skipped_tracks: dict[str, deque[dict[str, Any]]] = {
+            slot_id: deque(maxlen=2) for slot_id in slot_ids
+        }
         self._condition = threading.Condition()
         self._stop = False
         self._error: str | None = None
@@ -258,6 +299,10 @@ class RecordingPublisher:
                 continue
             if request_token == self._last_request_token:
                 for item in items.values():
+                    if item.recording_available:
+                        buf = self._skipped_tracks.get(item.slot_id)
+                        if buf is not None:
+                            buf.append(item.compact_track_snapshot())
                     item.release()
                 continue
             started = time.perf_counter()
@@ -349,6 +394,12 @@ class RecordingPublisher:
                         )
                     if item.dispatch_id:
                         metadata["dispatch_id"] = item.dispatch_id
+                    skipped = self._skipped_tracks.get(item.slot_id)
+                    if skipped:
+                        subframes = list(skipped)
+                        skipped.clear()
+                        if item.recording_available:
+                            metadata["subframes"] = subframes
                     self.writers[item.slot_id].publish(
                         recording_frame,
                         frame_index=item.frame_index,

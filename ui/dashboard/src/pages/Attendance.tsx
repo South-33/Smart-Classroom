@@ -43,16 +43,20 @@ interface RecordingLink {
   atSeconds: number;
 }
 
-interface UnnamedBlock {
-  startMinute: number;
+interface UnnamedWave {
+  id: string;
+  startAt: number;
+  endAt: number;
   events: AttendanceUnnamedEvent[];
 }
 
 interface UnnamedHour {
   hour: number;
   events: AttendanceUnnamedEvent[];
-  blocks: UnnamedBlock[];
+  waves: UnnamedWave[];
 }
+
+const UNNAMED_WAVE_GAP_SECONDS = 120;
 
 function SelectionBar({ index }: { index: number }) {
   const ref = useRef<HTMLElement>(null);
@@ -130,14 +134,30 @@ function hourLabel(hour: number): string {
   return `${hour - 12} PM`;
 }
 
-function minuteClock(hour: number, minute: number): string {
-  const suffix = hour < 12 ? "AM" : "PM";
-  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${suffix}`;
+function crossingCount(count: number): string {
+  return `${count} ${count === 1 ? "crossing" : "crossings"}`;
 }
 
-function blockEndClock(hour: number, startMinute: number): string {
-  const totalMinutes = hour * 60 + startMinute + 10;
-  return minuteClock(Math.floor(totalMinutes / 60) % 24, totalMinutes % 60);
+function clockSeconds(epoch: number): string {
+  if (!Number.isFinite(epoch) || epoch <= 0) return "";
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: SITE_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(new Date(epoch * 1000));
+}
+
+function waveLabel(startAt: number, endAt: number): string {
+  const start = clock(startAt);
+  const end = clock(endAt);
+  if (!end || start === end) return start;
+  const startParts = start.split(" ");
+  const endParts = end.split(" ");
+  if (startParts.length === 2 && endParts.length === 2 && startParts[1] === endParts[1]) {
+    return `${startParts[0]} - ${end}`;
+  }
+  return `${start} - ${end}`;
 }
 
 export function AttendancePage({
@@ -160,7 +180,7 @@ export function AttendancePage({
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
   const [selectedUnnamedHour, setSelectedUnnamedHour] = useState<number | null>(null);
-  const [selectedUnnamedBlock, setSelectedUnnamedBlock] = useState<number | null>(null);
+  const [selectedUnnamedWave, setSelectedUnnamedWave] = useState<string | null>(null);
   const treeRef = useRef<HTMLDivElement>(null);
   const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [linkPaths, setLinkPaths] = useState<[string | null, string | null]>([null, null]);
@@ -275,7 +295,7 @@ export function AttendancePage({
   useEffect(() => {
     setExpandedTimelineMoment(null);
     setSelectedUnnamedHour(null);
-    setSelectedUnnamedBlock(null);
+    setSelectedUnnamedWave(null);
   }, [selectedDay, selectedId]);
 
   const today = siteDayKey(Date.now() / 1000);
@@ -383,21 +403,27 @@ export function AttendancePage({
         event.occurred_at >= hourStart && event.occurred_at < hourEnd
       ));
       if (!events.length) continue;
-      const blocks: UnnamedBlock[] = [];
-      for (let startMinute = 0; startMinute < 60; startMinute += 10) {
-        const blockStart = hourStart + startMinute * 60;
-        const blockEnd = blockStart + 10 * 60;
-        const blockEvents = events.filter((event) => (
-          event.occurred_at >= blockStart && event.occurred_at < blockEnd
-        ));
-        if (blockEvents.length) blocks.push({ startMinute, events: blockEvents });
+      const waves: UnnamedWave[] = [];
+      for (const event of events) {
+        const current = waves.at(-1);
+        if (current && event.occurred_at - current.endAt <= UNNAMED_WAVE_GAP_SECONDS) {
+          current.events.push(event);
+          current.endAt = event.occurred_at;
+        } else {
+          waves.push({
+            id: `${hour}:${waves.length}:${event.event_id}`,
+            startAt: event.occurred_at,
+            endAt: event.occurred_at,
+            events: [event],
+          });
+        }
       }
-      groups.push({ hour, events, blocks });
+      groups.push({ hour, events, waves });
     }
     return groups;
   }, [selectedDay, unnamedEvents]);
   const activeUnnamedHour = unnamedHours.find((group) => group.hour === selectedUnnamedHour) ?? null;
-  const activeUnnamedBlock = activeUnnamedHour?.blocks.find((block) => block.startMinute === selectedUnnamedBlock) ?? null;
+  const activeUnnamedWave = activeUnnamedHour?.waves.find((wave) => wave.id === selectedUnnamedWave) ?? null;
 
   const openUnnamedEvent = (event: AttendanceUnnamedEvent) => {
     onOpenRecording?.(
@@ -417,7 +443,7 @@ export function AttendancePage({
     : unnamedHours.findIndex((group) => group.hour === selectedUnnamedHour);
   const secondarySelectionIndex = mode === "students"
     ? selectedTimeline.findIndex((moment) => moment.id === expandedTimelineMoment)
-    : activeUnnamedHour?.blocks.findIndex((block) => block.startMinute === selectedUnnamedBlock) ?? -1;
+    : activeUnnamedHour?.waves.findIndex((wave) => wave.id === selectedUnnamedWave) ?? -1;
   const presencePercent = (epoch: number) => {
     if (!epoch) return 0;
     const parts = new Intl.DateTimeFormat("en-GB", {
@@ -475,14 +501,14 @@ export function AttendancePage({
       observer?.disconnect();
     };
   }, [
-    activeUnnamedBlock?.events.length,
-    activeUnnamedHour?.blocks.length,
+    activeUnnamedWave?.events.length,
+    activeUnnamedHour?.waves.length,
     expandedTimelineMoment,
     mode,
     selectedId,
     selectedMoment?.events.length,
     selectedTimeline.length,
-    selectedUnnamedBlock,
+    selectedUnnamedWave,
     selectedUnnamedHour,
     visibleRows.length,
   ]);
@@ -521,7 +547,7 @@ export function AttendancePage({
                   onClick={() => {
                     setMode("unnamed");
                     setSelectedUnnamedHour(null);
-                    setSelectedUnnamedBlock(null);
+                    setSelectedUnnamedWave(null);
                   }}
                 >
                   Unnamed
@@ -559,7 +585,7 @@ export function AttendancePage({
                     aria-pressed={selectedUnnamedHour === group.hour}
                     onClick={() => {
                       setSelectedUnnamedHour(group.hour);
-                      setSelectedUnnamedBlock(null);
+                      setSelectedUnnamedWave(group.waves.length === 1 ? group.waves[0].id : null);
                       if (group.events[0]) openUnnamedEvent(group.events[0]);
                     }}
                   >
@@ -619,28 +645,28 @@ export function AttendancePage({
             <section className="card">
               <header className="card-h">
                 <b>{hourLabel(activeUnnamedHour.hour)}</b>
-                <span className="card-m">{activeUnnamedHour.events.length} crossings</span>
+                <span className="card-m">{crossingCount(activeUnnamedHour.events.length)}</span>
               </header>
               <div className="list">
                 <SelectionBar index={secondarySelectionIndex} />
-                {activeUnnamedHour.blocks.map((block) => {
-                  const max = Math.max(1, ...activeUnnamedHour.blocks.map((item) => item.events.length));
+                {activeUnnamedHour.waves.map((wave) => {
+                  const max = Math.max(1, ...activeUnnamedHour.waves.map((item) => item.events.length));
                   return (
                     <button
                       className="item"
                       type="button"
-                      key={block.startMinute}
-                      aria-pressed={selectedUnnamedBlock === block.startMinute}
+                      key={wave.id}
+                      aria-pressed={selectedUnnamedWave === wave.id}
                       onClick={() => {
-                        setSelectedUnnamedBlock(block.startMinute);
-                        if (block.events[0]) openUnnamedEvent(block.events[0]);
+                        setSelectedUnnamedWave(wave.id);
+                        if (wave.events[0]) openUnnamedEvent(wave.events[0]);
                       }}
                     >
-                      <span className="mono">{minuteClock(activeUnnamedHour.hour, block.startMinute)}</span>
+                      <span className="mono">{waveLabel(wave.startAt, wave.endAt)}</span>
                       <span className="presence" aria-hidden="true">
-                        <i className="span" style={{ left: 0, width: `${block.events.length / max * 100}%` }} />
+                        <i className="span" style={{ left: 0, width: `${wave.events.length / max * 100}%` }} />
                       </span>
-                      <span className="mono muted">{block.events.length}</span>
+                      <span className="mono muted">{wave.events.length}</span>
                     </button>
                   );
                 })}
@@ -651,7 +677,7 @@ export function AttendancePage({
 
         <div
           className="slot is-in"
-          key={`attendance-detail-${mode}-${expandedTimelineMoment ?? selectedUnnamedBlock ?? "none"}`}
+          key={`attendance-detail-${mode}-${expandedTimelineMoment ?? selectedUnnamedWave ?? "none"}`}
           ref={(element) => { slotRefs.current[2] = element; }}
         >
           {mode === "students" && selectedMoment ? (
@@ -682,14 +708,14 @@ export function AttendancePage({
                 {!selectedChildren.length && selectedMoment.events.length === 1 ? <div className="empty">One accepted observation</div> : null}
               </div>
             </section>
-          ) : mode === "unnamed" && activeUnnamedHour && activeUnnamedBlock ? (
+          ) : mode === "unnamed" && activeUnnamedHour && activeUnnamedWave ? (
             <section className="card">
               <header className="card-h">
-                <b>{minuteClock(activeUnnamedHour.hour, activeUnnamedBlock.startMinute)} - {blockEndClock(activeUnnamedHour.hour, activeUnnamedBlock.startMinute)}</b>
-                <span className="card-m">{activeUnnamedBlock.events.length} crossings</span>
+                <b>{waveLabel(activeUnnamedWave.startAt, activeUnnamedWave.endAt)}</b>
+                <span className="card-m">{crossingCount(activeUnnamedWave.events.length)}</span>
               </header>
               <div className="list">
-                {activeUnnamedBlock.events.map((event) => (
+                {activeUnnamedWave.events.map((event) => (
                   <button
                     className="item"
                     type="button"
@@ -697,7 +723,7 @@ export function AttendancePage({
                     onClick={() => openUnnamedEvent(event)}
                     title="Open this unnamed Passage crossing"
                   >
-                    <span className="mono">{clock(event.occurred_at)}</span>
+                    <span className="mono">{clockSeconds(event.occurred_at)}</span>
                     <span className="where">
                       <i className={`dot ${event.direction === "exit" ? "dot--muted" : ""}`} />
                       {event.direction === "entry" ? "Entry" : "Exit"}

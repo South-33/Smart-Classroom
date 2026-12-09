@@ -1608,18 +1608,11 @@ class AutomaticRecorder:
         effective_fps = min(requested, health.max_fps)
         if self.recorder is not None and (not self.recorder.active or self.recorder.error):
             self._last_error = self.recorder.error or "recording writer stopped unexpectedly"
-            if self.mode == "event":
-                self._rotate_event(
-                    now,
-                    fps=effective_fps,
-                    validation_audit=validation_audit_active,
-                )
-            else:
-                self._rotate_background(
-                    now,
-                    fps=effective_fps,
-                    validation_audit=validation_audit_active,
-                )
+            self._rotate_current(
+                now,
+                fps=effective_fps,
+                validation_audit=validation_audit_active,
+            )
             self._effective_fps = effective_fps
             return
         if self.mode != target_mode:
@@ -1636,32 +1629,18 @@ class AutomaticRecorder:
                     validation_audit=validation_audit_active,
                 )
         elif self.recorder is not None and self._session_validation_audit != validation_audit_active:
-            if self.mode == "event":
-                self._rotate_event(
-                    now,
-                    fps=effective_fps,
-                    validation_audit=validation_audit_active,
-                )
-            else:
-                self._rotate_background(
-                    now,
-                    fps=effective_fps,
-                    validation_audit=validation_audit_active,
-                )
+            self._rotate_current(
+                now,
+                fps=effective_fps,
+                validation_audit=validation_audit_active,
+            )
         elif self.recorder is not None and abs(self.recorder.fps - effective_fps) > 1e-6:
             # VideoWriter FPS is fixed in the header; rotate on rate change.
-            if self.mode == "event":
-                self._rotate_event(
-                    now,
-                    fps=effective_fps,
-                    validation_audit=validation_audit_active,
-                )
-            else:
-                self._rotate_background(
-                    now,
-                    fps=effective_fps,
-                    validation_audit=validation_audit_active,
-                )
+            self._rotate_current(
+                now,
+                fps=effective_fps,
+                validation_audit=validation_audit_active,
+            )
         elif (
             not validation_audit_active
             and self.mode == "background"
@@ -1684,6 +1663,18 @@ class AutomaticRecorder:
             )
 
         self._effective_fps = effective_fps
+
+    def _rotate_current(
+        self,
+        now: float,
+        *,
+        fps: float | None = None,
+        validation_audit: bool = False,
+    ) -> None:
+        if self.mode == "event":
+            self._rotate_event(now, fps=fps, validation_audit=validation_audit)
+        else:
+            self._rotate_background(now, fps=fps, validation_audit=validation_audit)
 
     def _enter_event(
         self,

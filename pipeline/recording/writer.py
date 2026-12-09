@@ -21,7 +21,7 @@ import cv2
 from pipeline.runtime.doorway import PASSAGE_BOTTOM_CONTACT_RATIO, PASSAGE_CONTACT_PAIR_SECONDS
 from pipeline.preview.ipc import PreviewFrame
 from pipeline.recording.ipc import RecordingFrame
-from pipeline.recording.sidecars import SAMPLES_JSONL, open_jsonl_text
+from pipeline.recording.sidecars import SAMPLES_JSONL, TRACKS_30FPS_JSONL, open_jsonl_text
 from pipeline.recording.timing import (
     TIMING_INDEX_FILENAME,
     build_timing_summary,
@@ -143,6 +143,65 @@ def _compact_sample_tracks(
         else:
             compact[key] = value
     return compact
+
+
+def _compact_tracks_30fps_list(tracks: Any) -> list[dict[str, Any]]:
+    if not isinstance(tracks, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for tr in tracks:
+        if not isinstance(tr, Mapping):
+            continue
+        bbox = tr.get("bbox")
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+            continue
+        entry: dict[str, Any] = {
+            "track_id": tr.get("track_id"),
+            "bbox": [round(float(v), 1) for v in bbox],
+            "confidence": round(float(tr.get("confidence") or 0.0), 4),
+        }
+        if tr.get("pose_keypoints") is not None:
+            entry["pose_keypoints"] = tr["pose_keypoints"]
+        if tr.get("pose_direction") is not None:
+            entry["pose_direction"] = tr["pose_direction"]
+        out.append(entry)
+    return out
+
+
+def _pair_subframes(
+    camera_a: RecordableFrame,
+    camera_b: RecordableFrame,
+) -> list[tuple[dict[str, Any] | None, dict[str, Any] | None]]:
+    meta_a = getattr(camera_a, "metadata", None)
+    meta_b = getattr(camera_b, "metadata", None)
+    raw_a = list(meta_a.get("subframes") or ()) if isinstance(meta_a, Mapping) else []
+    raw_b = list(meta_b.get("subframes") or ()) if isinstance(meta_b, Mapping) else []
+    sub_a = [item for item in raw_a if isinstance(item, Mapping)]
+    sub_b = [item for item in raw_b if isinstance(item, Mapping)]
+    if not sub_a and not sub_b:
+        return []
+    used_b: set[int] = set()
+    pairs: list[tuple[int, dict[str, Any] | None, dict[str, Any] | None]] = []
+    for item_a in sub_a:
+        da = item_a.get("dispatch_id")
+        matched_idx: int | None = None
+        if da:
+            for idx_b, item_b in enumerate(sub_b):
+                if idx_b not in used_b and item_b.get("dispatch_id") == da:
+                    matched_idx = idx_b
+                    break
+        if matched_idx is not None:
+            used_b.add(matched_idx)
+            item_b = sub_b[matched_idx]
+            ts = max(int(item_a.get("captured_at_ns") or 0), int(item_b.get("captured_at_ns") or 0))
+            pairs.append((ts, dict(item_a), dict(item_b)))
+        else:
+            pairs.append((int(item_a.get("captured_at_ns") or 0), dict(item_a), None))
+    for idx_b, item_b in enumerate(sub_b):
+        if idx_b not in used_b:
+            pairs.append((int(item_b.get("captured_at_ns") or 0), None, dict(item_b)))
+    pairs.sort(key=lambda row: row[0])
+    return [(a, b) for _, a, b in pairs]
 
 
 class _PeakQueue(queue.Queue):
@@ -1101,11 +1160,17 @@ class DualPreviewRecorder:
         durability = _DurabilitySyncWorker()
         emitted_passages: dict[str, dict[str, Any]] = {}
         stale_passages: set[str] = set()
+        write_tracks_30fps = self.fps >= 10.0
+        tracks_30fps_handle = None
+        tracks_30fps_rows = 0
+        tracks_30fps_path = self._session_dir / TRACKS_30FPS_JSONL
         try:
             with (
                 (self._session_dir / SAMPLES_JSONL).open("w", encoding="utf-8") as samples,
                 (self._session_dir / TIMING_INDEX_FILENAME).open("w", encoding="utf-8") as timing,
             ):
+                if write_tracks_30fps:
+                    tracks_30fps_handle = tracks_30fps_path.open("w", encoding="utf-8")
                 while True:
                     try:
                         pair = self._queue.get(timeout=0.1)
@@ -1181,11 +1246,69 @@ class DualPreviewRecorder:
                         + "\n"
                     )
                     timing.write(json.dumps(saved_timing, separators=(",", ":")) + "\n")
+                    if tracks_30fps_handle is not None:
+                        for sub_a, sub_b in _pair_subframes(camera_a, camera_b):
+                            sub_ns = max(
+                                int((sub_a or {}).get("captured_at_ns") or 0),
+                                int((sub_b or {}).get("captured_at_ns") or 0),
+                            )
+                            sub_at = (
+                                round(max(0.0, sample_at_seconds + (sub_ns - captured_at_ns) / 1_000_000_000.0), 4)
+                                if sub_ns > 0 and captured_at_ns > 0
+                                else round(sample_at_seconds, 4)
+                            )
+                            tracks_30fps_handle.write(
+                                json.dumps(
+                                    {
+                                        "sample_index": sample_index,
+                                        "subframe": True,
+                                        "captured_at_ns": sub_ns,
+                                        "at_seconds": sub_at,
+                                        "A": sub_a,
+                                        "B": sub_b,
+                                    },
+                                    separators=(",", ":"),
+                                )
+                                + "\n"
+                            )
+                            tracks_30fps_rows += 1
+                        main_a_tracks = _compact_tracks_30fps_list(
+                            (saved_tracks.get("A") or {}).get("tracks") if isinstance(saved_tracks, Mapping) else []
+                        )
+                        main_b_tracks = _compact_tracks_30fps_list(
+                            (saved_tracks.get("B") or {}).get("tracks") if isinstance(saved_tracks, Mapping) else []
+                        )
+                        tracks_30fps_handle.write(
+                            json.dumps(
+                                {
+                                    "sample_index": sample_index,
+                                    "subframe": False,
+                                    "captured_at_ns": captured_at_ns,
+                                    "at_seconds": round(sample_at_seconds, 4),
+                                    "A": {
+                                        "frame_index": camera_a.frame_index,
+                                        "captured_at_ns": camera_a.captured_at_ns,
+                                        "tracks": main_a_tracks,
+                                    },
+                                    "B": {
+                                        "frame_index": camera_b.frame_index,
+                                        "captured_at_ns": camera_b.captured_at_ns,
+                                        "tracks": main_b_tracks,
+                                    },
+                                },
+                                separators=(",", ":"),
+                            )
+                            + "\n"
+                        )
+                        tracks_30fps_rows += 1
                     if time.monotonic() - last_flush >= 1:
-                        for handle in (samples, timing):
+                        flush_handles = [samples, timing]
+                        if tracks_30fps_handle is not None:
+                            flush_handles.append(tracks_30fps_handle)
+                        for handle in flush_handles:
                             handle.flush()
                         durability.request(
-                            (samples.fileno(), timing.fileno()),
+                            tuple(handle.fileno() for handle in flush_handles),
                             tuple(video_paths.values()),
                         )
                         last_flush = time.monotonic()
@@ -1202,6 +1325,15 @@ class DualPreviewRecorder:
             except Exception as exc:
                 with self._lock:
                     self._error = self._error or str(exc)
+            if tracks_30fps_handle is not None:
+                try:
+                    tracks_30fps_handle.close()
+                except OSError:
+                    pass
+                if tracks_30fps_rows == 0:
+                    tracks_30fps_path.unlink(missing_ok=True)
+                elif self._manifest is not None:
+                    self._manifest["tracks_30fps_file"] = TRACKS_30FPS_JSONL
             # Close both pipes first so both FFmpeg processes flush concurrently.
             for writer in writers.values():
                 close_input = getattr(writer, "close_input", None)

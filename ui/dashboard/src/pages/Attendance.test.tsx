@@ -185,12 +185,13 @@ it("does not treat a null recording offset as an exact link to the start of the 
   expect(openRecording).toHaveBeenLastCalledWith("", occurredAt, undefined);
 });
 
-it("drills unnamed Passage crossings by hour and block", async () => {
+it("drills unnamed Passage crossings by hour and natural activity wave", async () => {
   vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
   const openRecording = vi.fn();
   const crossing = new Date("2026-10-19T12:59:50+07:00").getTime() / 1000;
-  const first = new Date("2026-10-19T13:04:00+07:00").getTime() / 1000;
-  const second = new Date("2026-10-19T13:07:00+07:00").getTime() / 1000;
+  const first = new Date("2026-10-19T13:04:05+07:00").getTime() / 1000;
+  const second = new Date("2026-10-19T13:05:30+07:00").getTime() / 1000;
+  const third = new Date("2026-10-19T13:15:10+07:00").getTime() / 1000;
   vi.mocked(apiGet).mockImplementation(async (path) => {
     if (path.includes("/attendance/calendar?")) return { available: true, month: "2026-10", days: [] };
     if (path.includes("/attendance/unnamed?")) {
@@ -202,6 +203,7 @@ it("drills unnamed Passage crossings by hour and block", async () => {
           { event_id: "crossing", session_id: "session-crossing", occurred_at: crossing, recording_at_seconds: 1, direction: "entry", confidence: 0.82 },
           { event_id: "a", session_id: "session-a", occurred_at: first, recording_at_seconds: 4, direction: "entry", confidence: 0.91 },
           { event_id: "b", session_id: "session-b", occurred_at: second, recording_at_seconds: 9, direction: "exit", confidence: 0.76 },
+          { event_id: "c", session_id: "session-c", occurred_at: third, recording_at_seconds: 2, direction: "entry", confidence: 0.88 },
         ],
       };
     }
@@ -222,14 +224,22 @@ it("drills unnamed Passage crossings by hour and block", async () => {
   await act(async () => unnamed.click());
   expect(host.textContent).toContain("12 PM");
   expect(host.textContent).toContain("1 PM");
+  // Single-wave hour (12 PM) auto-expands into Column 3 and uses singular "1 crossing"
+  const noon = [...host.querySelectorAll<HTMLButtonElement>(".slot:first-child .item")].find((button) => button.textContent?.includes("12 PM"))!;
+  await act(async () => noon.click());
+  expect(host.textContent).toContain("1 crossing");
+  expect(host.textContent).not.toContain("1 crossings");
+  expect(host.textContent).toContain(":50");
+  // Multi-wave hour (1 PM) groups <=2min bursts into one wave and separates >2min lulls
   const hour = [...host.querySelectorAll<HTMLButtonElement>(".slot:first-child .item")].find((button) => button.textContent?.includes("1 PM"))!;
   await act(async () => hour.click());
-  expect(host.textContent).toContain("1:00 PM");
-  expect(host.textContent).toContain("2 crossings");
-  const block = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(2) .item")].find((button) => button.textContent?.includes("1:00 PM"))!;
-  await act(async () => block.click());
+  expect(host.textContent).toContain("3 crossings");
+  const wave = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(2) .item")].find((button) => button.textContent?.includes("1:04"))!;
+  await act(async () => wave.click());
   expect(host.textContent).toContain("Entry");
   expect(host.textContent).toContain("Exit");
+  expect(host.textContent).toContain(":05");
+  expect(host.textContent).toContain(":30");
   const exit = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(3) .item")].find((button) => button.textContent?.includes("Exit"))!;
   await act(async () => exit.click());
   expect(openRecording).toHaveBeenLastCalledWith("", second, { sessionId: "session-b", atSeconds: 9 });

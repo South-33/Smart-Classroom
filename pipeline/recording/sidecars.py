@@ -10,6 +10,8 @@ from typing import BinaryIO, TextIO
 
 SAMPLES_JSONL = "samples.jsonl"
 SAMPLES_JSONL_GZ = "samples.jsonl.gz"
+TRACKS_30FPS_JSONL = "tracks_30fps.jsonl"
+TRACKS_30FPS_JSONL_GZ = "tracks_30fps.jsonl.gz"
 MIN_COMPRESS_SAMPLES_BYTES = 64 * 1024
 
 
@@ -40,21 +42,18 @@ def open_jsonl_binary(path: Path) -> BinaryIO:
     return path.open("rb")
 
 
-def compress_samples_sidecar(
+def _compress_jsonl_sidecar(
     session: Path,
     *,
+    plain_name: str,
+    gz_name: str,
+    manifest_key: str,
     compresslevel: int = 6,
     min_bytes: int = MIN_COMPRESS_SAMPLES_BYTES,
 ) -> int:
-    """Atomically gzip-compress a closed session's samples.jsonl into samples.jsonl.gz.
-
-    Returns bytes reclaimed (0 when missing, already compressed, below min_bytes,
-    or when compression does not shrink the file). Updates manifest.json atomically
-    before unlinking the plain sidecar so readers always see a valid file.
-    """
     session = Path(session)
-    plain = session / SAMPLES_JSONL
-    compressed = session / SAMPLES_JSONL_GZ
+    plain = session / plain_name
+    compressed = session / gz_name
     if compressed.is_file() or not plain.is_file():
         return 0
     try:
@@ -63,7 +62,7 @@ def compress_samples_sidecar(
         return 0
     if plain_size < max(0, int(min_bytes)):
         return 0
-    tmp = session / f"{SAMPLES_JSONL_GZ}.{os.getpid()}.tmp"
+    tmp = session / f"{gz_name}.{os.getpid()}.tmp"
     try:
         with plain.open("rb") as src, gzip.open(tmp, "wb", compresslevel=compresslevel) as dst:
             shutil.copyfileobj(src, dst, length=256 * 1024)
@@ -81,7 +80,7 @@ def compress_samples_sidecar(
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             if isinstance(manifest, dict):
-                manifest["samples_file"] = SAMPLES_JSONL_GZ
+                manifest[manifest_key] = gz_name
                 if isinstance(manifest.get("payload_bytes"), int):
                     manifest["payload_bytes"] = max(0, manifest["payload_bytes"] - (plain_size - gz_size))
                 manifest_tmp = manifest_path.with_name(f"manifest.{os.getpid()}.tmp")
@@ -91,3 +90,29 @@ def compress_samples_sidecar(
             pass
     plain.unlink(missing_ok=True)
     return max(0, plain_size - gz_size)
+
+
+def compress_samples_sidecar(
+    session: Path,
+    *,
+    compresslevel: int = 6,
+    min_bytes: int = MIN_COMPRESS_SAMPLES_BYTES,
+) -> int:
+    """Atomically gzip-compress a closed session's samples.jsonl and tracks_30fps.jsonl."""
+    reclaimed = _compress_jsonl_sidecar(
+        session,
+        plain_name=SAMPLES_JSONL,
+        gz_name=SAMPLES_JSONL_GZ,
+        manifest_key="samples_file",
+        compresslevel=compresslevel,
+        min_bytes=min_bytes,
+    )
+    reclaimed += _compress_jsonl_sidecar(
+        session,
+        plain_name=TRACKS_30FPS_JSONL,
+        gz_name=TRACKS_30FPS_JSONL_GZ,
+        manifest_key="tracks_30fps_file",
+        compresslevel=compresslevel,
+        min_bytes=min_bytes,
+    )
+    return reclaimed

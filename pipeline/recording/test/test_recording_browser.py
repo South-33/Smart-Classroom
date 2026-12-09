@@ -840,6 +840,32 @@ def test_unnamed_passages_dedupes_recording_copies_and_prefers_best_footage(tmp_
     assert payload["events"][0]["session_id"] == event_copy.name
     assert payload["events"][0]["session_id"] != background.name
 
+
+def test_unnamed_passages_preserves_unclamped_occurred_at_for_negative_boundary_offsets(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    path = session / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["metadata"] = {"retention_class": "event", "trigger_reasons": ["paired_bottom_contact"]}
+    manifest["review_summary"]["version"] = REVIEW_SUMMARY_VERSION
+    manifest["review_summary"]["passage_events"] = [
+        {"event_id": "boundary-entry", "direction": "entry", "status": "confirmed", "at_seconds": -0.35},
+        {"event_id": "boundary-exit", "direction": "exit", "status": "confirmed", "at_seconds": -0.10},
+    ]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.unnamed_passages("2026-08-25")
+    finally:
+        library.close()
+
+    events = payload["events"]
+    assert [e["event_id"] for e in events] == ["boundary-entry", "boundary-exit"]
+    # occurred_at keeps true distinct sub-second crossing times while seek offset clamps to 0.0
+    assert events[1]["occurred_at"] - events[0]["occurred_at"] == pytest.approx(0.25, abs=1e-3)
+    assert events[0]["recording_at_seconds"] == pytest.approx(0.0)
+    assert events[1]["recording_at_seconds"] == pytest.approx(0.0)
+
+
 @pytest.mark.parametrize("summary_version", [3, 8])
 def test_source_timed_passages_survive_without_retired_group_flags(tmp_path, summary_version) -> None:
     session = _make_recording(tmp_path)

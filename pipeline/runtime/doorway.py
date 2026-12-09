@@ -4,7 +4,7 @@ from typing import Sequence
 
 
 PASSAGE_BOTTOM_CONTACT_RATIO = 0.95
-PASSAGE_CONTACT_PAIR_SECONDS = 2.0
+PASSAGE_CONTACT_PAIR_SECONDS = 5.0
 
 
 def touches_bottom(bbox: Sequence[float], frame_height: int) -> bool:

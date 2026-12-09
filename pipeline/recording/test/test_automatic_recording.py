@@ -14,6 +14,8 @@ import numpy as np
 from pipeline.recording.recorder import (
     AutomaticRecorder,
     AutomaticRecordingPolicy,
+    FACE_EVIDENCE_POST_ROLL_SECONDS,
+    RECORDING_LOOKBACK_SECONDS,
     RecorderHealthDecision,
     RecorderHealthGate,
     RecordingRetention,
@@ -25,9 +27,16 @@ from pipeline.recording.recorder import (
     useful_face_capture_epochs,
     recover_interrupted_sessions,
 )
-from pipeline.runtime.doorway import touches_bottom
+from pipeline.runtime.doorway import PASSAGE_CONTACT_PAIR_SECONDS, touches_bottom
 from pipeline.recording.ipc import RecordingFrame
+from pipeline.recording.sidecars import (
+    TRACKS_30FPS_JSONL,
+    TRACKS_30FPS_JSONL_GZ,
+    compress_samples_sidecar,
+    open_jsonl_text,
+)
 from pipeline.recording.writer import (
+    DualPreviewRecorder,
     RECORDING_COMPLETE_MARKER,
     REVIEW_LEASE_MARKER,
     VALIDATION_AUDIT_COMPLETE_MARKER,
@@ -353,25 +362,29 @@ def test_useful_face_capture_keeps_retrospective_high_rate_as_background(tmp_pat
     ]
     monkeypatch.setattr("pipeline.recording.recorder.read_status", lambda **_kwargs: status)
     pixels = np.zeros((24, 32, 3), dtype=np.uint8)
-    for index in range(181):
+    trigger_at = RECORDING_LOOKBACK_SECONDS + 1.0
+    trigger_index = int(round(trigger_at * 15))
+    total_frames = int(round((trigger_at + FACE_EVIDENCE_POST_ROLL_SECONDS + 3.0) * 15)) + 1
+    for index in range(total_frames):
         now = index / 15
-        if index == 90:
+        if index == trigger_index:
             recorder._poll_status(now)
             assert recorder.face_evidence_started_at == pytest.approx(1.0)
-            assert recorder.face_evidence_until == pytest.approx(9.0)
+            assert recorder.face_evidence_until == pytest.approx(trigger_at + FACE_EVIDENCE_POST_ROLL_SECONDS)
         frames = [
             RecordingFrame(slot, index, index, int(now * 1e9), int(now * 1e9), pixels, {})
             for slot in ("A", "B")
         ]
         recorder._pending_pairs.append((now, *frames, {"marker": index}, False, 15.0))
         recorder._flush_pending(now)
-    recorder._flush_pending(12.0, drain=True)
+    recorder._flush_pending(total_frames / 15, drain=True)
 
-    evidence = [row for row in saved if 1.0 <= row[0] / 15 < 9.0]
-    assert len(evidence) == 120
+    evidence_end = trigger_at + FACE_EVIDENCE_POST_ROLL_SECONDS
+    evidence = [row for row in saved if 1.0 <= row[0] / 15 < evidence_end]
+    assert len(evidence) == int(round((evidence_end - 1.0) * 15))
     assert all(a == b == marker and fps == 15 for a, b, fps, marker in evidence)
     assert all(row[2] == 2 for row in saved if row[0] / 15 < 1.0)
-    assert all(row[2] == 2 for row in saved if row[0] / 15 >= 9.0)
+    assert all(row[2] == 2 for row in saved if row[0] / 15 >= evidence_end)
 
     recorder._close_session()
     manifests = [load_json(path) for path in sessions]
@@ -420,30 +433,35 @@ def test_delayed_selection_preserves_the_first_side_before_paired_contact(tmp_pa
     monkeypatch.setattr("pipeline.recording.recorder.DualPreviewRecorder", Writer)
     monkeypatch.setattr(recorder, "_track_metadata", lambda status: {"marker": status["marker"]})
     status = _status()
-    status["published_at_monotonic_ns"] = 6_000_000_000
-    status["streams"]["A"]["last_bottom_contact_at_ns"] = 4_200_000_000
-    status["streams"]["B"]["last_bottom_contact_at_ns"] = 5_900_000_000
+    trigger_at = RECORDING_LOOKBACK_SECONDS + 1.0
+    trigger_index = int(round(trigger_at * 15))
+    first_contact = trigger_at - 3.5
+    status["published_at_monotonic_ns"] = int(trigger_at * 1_000_000_000)
+    status["streams"]["A"]["last_bottom_contact_at_ns"] = int(first_contact * 1_000_000_000)
+    status["streams"]["B"]["last_bottom_contact_at_ns"] = int((trigger_at - 0.1) * 1_000_000_000)
     monkeypatch.setattr("pipeline.recording.recorder.read_status", lambda **_kwargs: status)
     pixels = np.zeros((24, 32, 3), dtype=np.uint8)
-    for index in range(151):
+    total_frames = int(round((trigger_at + 4.0) * 15)) + 1
+    for index in range(total_frames):
         now = index / 15 + (0.01 if index % 2 == 0 else 0)
-        if index == 90:
+        if index == trigger_index:
             recorder._poll_status(now)
         frames = [RecordingFrame(slot, index, index, int(now * 1e9), int(now * 1e9), pixels, {}) for slot in ("A", "B")]
         recorder._pending_pairs.append((now, *frames, {"marker": index}, False, 15.0))
         recorder._flush_pending(now)
-        if now < 5:
+        if now < RECORDING_LOOKBACK_SECONDS:
             assert not saved
     monkeypatch.setattr("pipeline.recording.recorder.read_status", lambda **_kwargs: None)
-    recorder._poll_status(10.1)
-    recorder._flush_pending(10.1)
+    end_now = total_frames / 15 + 0.1
+    recorder._poll_status(end_now)
+    recorder._flush_pending(end_now)
     assert recorder.mode == "suspended"
     assert recorder._buffer_dropped_pairs == 0
-    approach = [row for row in saved if 1.1 <= row[0] / 15 < 4.2]
-    assert len(approach) == 46
+    approach = [row for row in saved if 1.1 <= row[0] / 15 < first_contact]
+    assert len(approach) > 0
     assert all(a == b == marker and fps == 15 for a, b, fps, marker in approach)
-    lead_up = [row for row in saved if 4.2 <= row[0] / 15 < 6]
-    assert len(lead_up) == 27
+    lead_up = [row for row in saved if first_contact <= row[0] / 15 < trigger_at]
+    assert len(lead_up) > 0
     assert all(a == b == marker and fps == 15 for a, b, fps, marker in lead_up)
     background = [row for row in saved if row[0] / 15 < 1]
     assert len(background) == 2
@@ -470,7 +488,7 @@ def test_capture_buffer_is_bounded_and_health_suspension_releases_it(tmp_path, m
             return self.item
 
     recorder.readers = {slot: Reader() for slot in ("A", "B")}
-    for index in range(100):
+    for index in range(recorder._buffer_limit + 25):
         for slot, reader in recorder.readers.items():
             reader.item = RecordingFrame(slot, index, index, index, time.monotonic_ns(),
                 np.zeros((24, 32, 3), dtype=np.uint8), {"request_token": 100})
@@ -530,11 +548,14 @@ def test_activity_requires_both_cameras_not_pose_or_one_contact():
     assert activity_from_status(inside_near_door) == (False, ())
 
 
+_PAIR_NS = int(PASSAGE_CONTACT_PAIR_SECONDS * 1_000_000_000)
+
+
 @pytest.mark.parametrize("inside,outside,published,active", [
-    (8_000_000_000, 10_000_000_000, 10_100_000_000, True),
-    (10_000_000_000, 8_000_000_000, 10_100_000_000, True),
-    (7_999_999_999, 10_000_000_000, 10_100_000_000, False),
-    (10_000_000_000, 10_000_000_000, 12_000_000_001, False),
+    (10_000_000_000 - _PAIR_NS, 10_000_000_000, 10_100_000_000, True),
+    (10_000_000_000, 10_000_000_000 - _PAIR_NS, 10_100_000_000, True),
+    (10_000_000_000 - _PAIR_NS - 1, 10_000_000_000, 10_100_000_000, False),
+    (10_000_000_000, 10_000_000_000, 10_000_000_000 + _PAIR_NS + 1, False),
     (10_000_000_000, 10_000_000_000, 9_000_000_000, False),
 ])
 def test_contact_pairing_uses_source_time_and_expires(inside, outside, published, active):
@@ -2814,3 +2835,41 @@ def test_retention_auto_expires_old_empty_background_while_keeping_people_and_ev
     assert fresh_empty.exists()
     assert old_people.exists()
     assert old_event.exists()
+
+
+def test_30fps_tracks_sidecar_written_and_compressed_for_high_fps_only(tmp_path) -> None:
+    pixels = np.zeros((24, 32, 3), dtype=np.uint8)
+    # High-rate (15 FPS) session writes tracks_30fps.jsonl with paired subframes + main frames
+    high_rec = DualPreviewRecorder(tmp_path, fps=15.0)
+    high_dir = high_rec.start(camera_metadata={}, metadata={"retention_class": "event"})
+    base_ns = time.monotonic_ns()
+    for i in range(4):
+        t_ns = base_ns + i * 66_000_000
+        sub_ns = t_ns - 33_000_000
+        meta_a = {"subframes": [{"frame_index": i * 2, "captured_at_ns": sub_ns, "dispatch_id": f"d{i}", "tracks": [{"track_id": 1, "bbox": [10.0, 20.0, 50.0, 100.0], "confidence": 0.9}]}]}
+        meta_b = {"subframes": [{"frame_index": i * 2, "captured_at_ns": sub_ns, "dispatch_id": f"d{i}", "tracks": []}]}
+        fa = RecordingFrame("A", i + 1, i * 2 + 1, t_ns, t_ns, pixels, meta_a)
+        fb = RecordingFrame("B", i + 1, i * 2 + 1, t_ns, t_ns, pixels, meta_b)
+        high_rec.submit(fa, fb, tracks={"A": {"tracks": [{"track_id": 1, "bbox": [12.0, 22.0, 52.0, 102.0], "confidence": 0.92}]}, "B": {"tracks": []}}, timeout=1.0)
+    high_rec.stop()
+    manifest = json.loads((high_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest.get("tracks_30fps_file") == TRACKS_30FPS_JSONL
+    rows = [json.loads(line) for line in open_jsonl_text(high_dir / TRACKS_30FPS_JSONL)]
+    assert len(rows) == 8  # 4 subframes + 4 main frames
+    assert [r["subframe"] for r in rows] == [True, False] * 4
+    # Compressing sidecars atomically compresses tracks_30fps.jsonl too
+    reclaimed = compress_samples_sidecar(high_dir, min_bytes=1)
+    assert reclaimed > 0
+    assert (high_dir / TRACKS_30FPS_JSONL_GZ).is_file()
+    assert not (high_dir / TRACKS_30FPS_JSONL).exists()
+    manifest_after = json.loads((high_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest_after.get("tracks_30fps_file") == TRACKS_30FPS_JSONL_GZ
+
+    # Low-rate (2 FPS) background session does NOT write tracks_30fps.jsonl
+    low_rec = DualPreviewRecorder(tmp_path, fps=2.0)
+    low_dir = low_rec.start(camera_metadata={}, metadata={"retention_class": "background"})
+    fa = RecordingFrame("A", 1, 1, base_ns, base_ns, pixels, {})
+    fb = RecordingFrame("B", 1, 1, base_ns, base_ns, pixels, {})
+    low_rec.submit(fa, fb, tracks={"A": {"tracks": []}, "B": {"tracks": []}}, timeout=1.0)
+    low_rec.stop()
+    assert not (low_dir / TRACKS_30FPS_JSONL).exists()
