@@ -18,7 +18,6 @@ from pipeline.passage.training.source_binding import synthetic_cache_binding, re
 
 from pipeline.passage.doorway_flow import (
     CAUSAL_TARGET_DELAY_MS,
-    LOST_HOLD_MS,
     MAX_SLOTS,
     META_DIM,
     MIN_PEAK_SEP_MS,

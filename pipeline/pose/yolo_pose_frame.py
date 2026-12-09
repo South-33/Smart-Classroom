@@ -484,6 +484,8 @@ class YoloPoseFrameRunner:
             )
 
         if getattr(self.model, "is_direct_tensorrt", False):
+            import torch
+
             started = time.perf_counter()
             predictor = self.model.predictor
             dtype = torch.float16 if predictor.model.fp16 else torch.float32
