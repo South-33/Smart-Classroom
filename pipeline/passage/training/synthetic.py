@@ -1173,14 +1173,17 @@ def runtime_track_replay(
     fps = float(detection_stream["fps"])
     frame_period_ms = 1000.0 / fps
     use_native_tracker = bool(getattr(tracker_args, "native_core", False))
-    if not use_native_tracker:
-        # Reset Ultralytics' process-global track ID counter per isolated replay.
-        TTSTrack.reset_id()
     tracker_cls = NativeTrackTrack if use_native_tracker else TRACKTRACK
     trackers = {
         role: tracker_cls(args=tracker_args)
         for role in cameras
     }
+    if use_native_tracker:
+        for tracker in trackers.values():
+            tracker.reset()
+            break
+    else:
+        TTSTrack.reset_id()
     pose_observer = (
         SyntheticPoseObserver(
             world,

@@ -1263,7 +1263,7 @@ def test_navigation_resolves_file_edges_from_metadata_before_pixels(tmp_path: Pa
     recording("20260923_235950_previous", "2026-09-23T23:59:50+07:00", [], [9.5], [(75, 99)])
     recording("20260924_000000_crossing", "2026-09-24T00:00:00+07:00", [.5], [], [(0, 25)])
     recording("20260924_140000_passby", "2026-09-24T14:00:00+07:00", [], [0], [(0, 29)])
-    recording("20260924_150000_unrelated", "2026-09-24T15:00:00+07:00", [5], [0], [(0, 79)])
+    recording("20260924_150000_unrelated", "2026-09-24T15:00:00+07:00", [6], [0], [(0, 79)])
     recording("20260924_160000_unknown", "2026-09-24T16:00:00+07:00", [0], [0], [(0, 29)], indexed=False)
     stationary = "20260924_170000_stationary"
     recording("20260924_165950_previous", "2026-09-24T16:59:50+07:00", [], [9.5], [(75, 99)])

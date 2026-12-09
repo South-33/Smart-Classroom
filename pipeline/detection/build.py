@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -182,12 +183,7 @@ def _export_engine(args: argparse.Namespace) -> Path:
         temporary_model = Path(directory) / model_path.name
         shutil.copy2(model_path, temporary_model)
         model = YOLO(str(temporary_model), task=args.task)
-        try:
-            import tensorrt  # noqa: F401
-
-            has_trt = True
-        except ImportError:
-            has_trt = False
+        has_trt = importlib.util.find_spec("tensorrt") is not None
         export_kwargs: dict[str, Any] = {
             "format": "onnx" if has_trt else "engine",
             "dynamic": bool(args.dynamic),
