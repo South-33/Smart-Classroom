@@ -1,0 +1,81 @@
+{
+  "receipt_id": "half-enrollment-v5-20261209",
+  "date": "2026-12-09",
+  "candidate_contract": "pipeline/recognition/staged_half_candidate_v5.json",
+  "candidate_id": "adaface-staged-provisional-v5",
+  "baseline_contract": "pipeline/recognition/staged_half_candidate_v4.json",
+  "scope": "acquisition_depth_view_diversity_and_v5_lifecycle",
+  "changes": [
+    "Adaptive burst_interval_seconds=0.10 in CandidateFaceStore.record() and initial_capture_interval() for count < 2 or newly unseen yaw view (center/left/right); keeps min_interval_seconds=0.35 for redundant same-view captures once count >= 2.",
+    "View-need-aware capture_rank and live pending/approved queue refresh (needed_capture_views) so missing left/right views outrank redundant center frames once center reaches >= 0.70.",
+    "Redundant-duplicate view eviction in saved[2:] when an unseen view arrives at max_captures_per_encounter, preserving immutable anchors saved[:2] and never evicting a unique view.",
+    "CaptureScene.jpeg() quality 90 -> 80 (~35-40% smaller scene JPEGs; capture_scenes was 52% of the 84.5 MiB live SQLite DB).",
+    "v5 lifecycle: preserve_founding_on_lock=true, root-anchored multi-view enrichment for locked profiles (locked_view_root_anchor_floor=0.54, locked_view_score_improvement=0.05 on lock_half and clear_half_match only), and symmetric full_identity.consensus_rescue (min_strong=2, peak>=0.60, per_crop>=0.54, margin>=0.06)."
+  ],
+  "live_jetson_diagnostics_20261209": {
+    "sqlite_size_mib": 84.5,
+    "captures": 1407,
+    "encounters": 728,
+    "single_crop_encounters": 287,
+    "single_view_encounters_pct": 74.2,
+    "all_3_view_encounters": 6,
+    "useful_face_capture_sessions_dec9": 40,
+    "useful_face_capture_single_crop_rate_blocked": "4/11 (36.4%) had a valid PAD-live, quality-eligible 2nd crop 67-233 ms later rejected solely by min_interval_seconds=0.35"
+  },
+  "replay_comparison_v4_to_v5": {
+    "live_db_20261209": {
+      "v4": {
+        "half_profiles": 149,
+        "locked_half_profiles": 62,
+        "match_locked": 202,
+        "match_full": 14,
+        "half_gray_zone": 107,
+        "full_gray_zone": 39,
+        "hidden_duplicates_ge_064": 1,
+        "multi_view_ref_profiles": 43,
+        "all3_view_ref_profiles": 1,
+        "protected_encounters": 211
+      },
+      "v5": {
+        "half_profiles": 148,
+        "locked_half_profiles": 61,
+        "match_locked": 225,
+        "match_full": 15,
+        "half_gray_zone": 88,
+        "full_gray_zone": 37,
+        "hidden_duplicates_ge_064": 0,
+        "multi_view_ref_profiles": 72,
+        "all3_view_ref_profiles": 21,
+        "protected_encounters": 259,
+        "recovered_encounter_margin_range": [0.253, 0.479]
+      }
+    },
+    "labeled_20261028": {
+      "v4": "37/55 (67.3%), wrong=0, mixed=0, dups=0",
+      "v5": "38/55 (69.1%), wrong=0, mixed=0, dups=0"
+    },
+    "labeled_20261102_combined": {
+      "v4": "10/13 (76.9%), wrong=0, mixed=0, dups=0",
+      "v5": "11/13 (84.6%), wrong=0, mixed=0, dups=0"
+    },
+    "full_gallery_20261102_combined": {
+      "v4": "half=93 (locked=44), mixed=0, dups=0",
+      "v5": "half=92 (locked=45), mixed=0, dups=0"
+    },
+    "full_gallery_20261103_0955": {
+      "v4": "half=87 (locked=37), mixed=0, dups=0",
+      "v5": "half=86 (locked=36), mixed=0, dups=0"
+    }
+  },
+  "rejected_hypotheses": [
+    "Relaxing full_identity.novelty_ceiling above 0.28: rejected because true full-enrolled students on 20261028 scored 0.258-0.307 on hard angles while strangers peaked at 0.399.",
+    "Consensus rescue on provisional profiles below 0.64: rejected because impostor pair P043 vs P056 on 20261028 scored [0.5738, 0.6292; 0.5671, 0.5912] across all four crop pairs.",
+    "Lowering PAD live threshold (0.95) or capture quality floors (sharpness/size): rejected; Dec 9 15 FPS rejections were genuine low-sharpness, small-face, or ambiguous-PAD frames."
+  ],
+  "verification": {
+    "pytest_command": ".\\dev.ps1 test pipeline/recognition pipeline/runtime -q",
+    "pytest_result": "554 passed, 1 skipped",
+    "adversarial_wrong_join_drift_changes": 0,
+    "live_jetson_deploy_status": "pending_clean_passage_checkpoint"
+  }
+}

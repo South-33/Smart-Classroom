@@ -58,7 +58,7 @@ The current research hypothesis is deliberately small:
 5. admin naming changes the external identity binding, not the automatic
    confidence calculation.
 
-This state model is now implemented as durable frozen-v4 anonymous lifecycle
+This state model is now implemented as durable frozen-v5 anonymous lifecycle
 state plus the existing named enrollment registry. It remains conservative:
 ambiguous evidence stays unresolved, review labels never route identities, and
 anonymous state does not become attendance. The evidence history below explains
@@ -132,8 +132,11 @@ open. Future native traffic is still required for both held-out continuity and a
 population error bound, but return-reuse acceptance is also open again until a
 safe acquisition change is justified and verified on new native evidence. Do not
 substitute replay, synthetic visitors or pair-count inflation for that evidence.
-The current daily receipts are `jetson/receipts/half-enrollment-20261104.json` and
-`jetson/receipts/half-enrollment-20261105.json`. The investigation history below
+The current receipts are `jetson/receipts/half-enrollment-20261104.json`,
+`jetson/receipts/half-enrollment-20261105.json`, and the Dec 9 acquisition/v5
+upgrade receipt `jetson/receipts/half-enrollment-v5-20261209.json` (awaiting
+Jetson deployment once concurrent passage work reaches a clean checkpoint so
+new native traffic can be evaluated). The investigation history below
 is chronological; earlier pilot and shadow descriptions are retained as historical
 evidence, not current behavior.
 
@@ -145,7 +148,7 @@ Full chronological trial logs remain in Git history; reusable measurements are p
 - Daily native reviews: `jetson/receipts/half-enrollment-20261104.json`, `jetson/receipts/half-enrollment-20261105.json`, `jetson/receipts/recording-useful-face-evidence-20261105.json`.
 - Lifecycle & safety audits (v2-v4): `jetson/receipts/half-enrollment-full-history-lock-guard-20261103.json`, `jetson/receipts/half-enrollment-v2-lock-risk-audit-20261103.json`, `jetson/receipts/half-enrollment-v3-locked-consensus-20261103.json`, `jetson/receipts/half-enrollment-v3-return-purity-20261103.json`, `jetson/receipts/half-enrollment-v4-provisional-consensus-20261103.json`, `jetson/receipts/half-enrollment-archive-return-purity-20261103.json`, `jetson/receipts/half-enrollment-reviewed-return-purity-20261103.json`, `jetson/receipts/half-enrollment-return-evidence-integrity-20261103.json`.
 - Native traffic, convergence & capacity checks: `jetson/receipts/half-enrollment-afternoon-native-20261103.json`, `jetson/receipts/half-enrollment-natural-native-20261103.json`, `jetson/receipts/half-enrollment-incremental-native-20261103-1606.json`, `jetson/receipts/half-enrollment-physical-return-reuse-20261103.json`, `jetson/receipts/half-enrollment-third-visit-convergence-20261103.json`, `jetson/receipts/half-enrollment-retention-continuity-20261103.json`, `jetson/receipts/half-enrollment-context-review-20261103.json`, `jetson/receipts/half-enrollment-controlled-collector-load-20261103.json`, `jetson/receipts/half-enrollment-postchange-capacity-20261103.json`.
-- Tracked shadow rule contract: `pipeline/recognition/staged_half_candidate_v3.json`.
+- Tracked shadow rule contracts: `pipeline/recognition/staged_half_candidate_v5.json` (active; `v1`–`v4` preserved for provenance).
 
 ## Production acceptance after feasibility
 
