@@ -416,9 +416,12 @@ class DualPassageRuntime:
             {
                 "event_id": f"{self.run_id}:{self._event_count}",
                 "direction": direction,
+                "status": "confirmed",
                 "timestamp_ms": round(float(timestamp_ms), 3),
                 "emitted_at_ms": round(float(emitted_at_ms), 3),
                 "probability": round(float(probability), 6),
+                "confidence": round(float(probability), 6),
+                "reason": settlement,
                 "evidence_ids": list(evidence_ids),
                 "settlement": settlement,
             }

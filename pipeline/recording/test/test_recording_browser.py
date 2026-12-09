@@ -684,6 +684,57 @@ def test_attendance_evidence_reports_anonymous_crossings_and_review_queue(tmp_pa
     assert pending["occurred_at"] == pytest.approx(started + 1.25)
 
 
+def test_dual_passage_blank_status_events_recover_as_confirmed_not_review(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entry = {
+        "event_id": "dual:1",
+        "direction": "entry",
+        "status": "",
+        "identity_label": None,
+        "confidence": None,
+        "reason": "",
+        "at_seconds": 0.25,
+    }
+    exit_event = {
+        "event_id": "dual:2",
+        "direction": "exit",
+        "status": "",
+        "identity_label": None,
+        "confidence": None,
+        "reason": "",
+        "at_seconds": 0.5,
+    }
+    explicit_review = {
+        "event_id": "dual:3",
+        "direction": "exit",
+        "status": "ambiguous",
+        "identity_label": None,
+        "confidence": 0.51,
+        "reason": "pair_margin",
+        "at_seconds": 0.75,
+    }
+    manifest["metadata"]["passage"] = {"enabled": True, "mode": "dual_passage"}
+    manifest["metadata"]["trigger_reasons"] = ["passage_confirmed"]
+    manifest["metadata"]["linked_event_ids"] = []
+    manifest["metadata"]["linked_events"] = []
+    manifest["review_summary"]["version"] = 9
+    manifest["review_summary"]["passage_events"] = [entry, exit_event, explicit_review]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        attendance = library.attendance_evidence("2026-08-25")
+        unnamed = library.unnamed_passages("2026-08-25")
+    finally:
+        library.close()
+
+    assert attendance["movement_summary"] == {"entries": 1, "exits": 1, "needs_review": 1}
+    assert [event["event_id"] for event in attendance["review_events"]] == ["dual:3"]
+    assert [event["event_id"] for event in unnamed["events"]] == ["dual:1", "dual:2"]
+
+
 def test_unnamed_passages_uses_confirmed_anonymous_passages_only(tmp_path) -> None:
     session = _make_recording(tmp_path, "20260825_120000_current")
     manifest_path = session / "manifest.json"

@@ -2322,6 +2322,12 @@ class RecordingLibrary:
         passage = metadata.get("passage")
         if isinstance(passage, Mapping) and passage.get("shadow") is True:
             return []
+        passage_mode = (
+            str(passage.get("mode") or "").casefold()
+            if isinstance(passage, Mapping)
+            else ""
+        )
+        implicit_confirmed = passage_mode in {"dual_passage", "track_pair", "doorway_flow"}
         review = manifest.get("review_summary")
         review = review if isinstance(review, Mapping) else {}
         linked_event_ids = {
@@ -2400,6 +2406,10 @@ class RecordingLibrary:
             for event in passages.values()
             if str(event.get("event_id") or "").strip() in footage_backed
         ]
+        if implicit_confirmed:
+            for event in events:
+                if not str(event.get("status") or "").strip():
+                    event["status"] = "confirmed"
         if not manual_corrections:
             return events
         return [

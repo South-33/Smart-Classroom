@@ -1297,9 +1297,12 @@ class TrackPairRuntime:
                     {
                         "event_id": f"{self.run_id}:{self._event_count}",
                         "direction": direction,
+                        "status": "confirmed",
                         "timestamp_ms": round(float(event_ts), 3),
                         "emitted_at_ms": round(float(now_ms), 3),
                         "probability": round(float(prob), 6),
+                        "confidence": round(float(prob), 6),
+                        "reason": "paired",
                         "evidence_ids": [s_id, d_id],
                         "settlement": "paired",
                     }

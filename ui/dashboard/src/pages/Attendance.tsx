@@ -717,10 +717,13 @@ export function AttendancePage({
             </g>
           ))}
         </svg>
+      </div>
 
-        {mode === "students" && reviewCount ? (
-          <div className="tree-note">
-            {reviewCount} crossing{reviewCount === 1 ? "" : "s"} need review.
+      {mode === "students" && reviewCount ? (
+        <div className="tree-note">
+          <span>{reviewCount} crossing{reviewCount === 1 ? "" : "s"} need review.</span>
+          {reviewEvents.length ? (
+            <div className="tree-note-links">
             {reviewEvents.map((event) => {
               const occurredAt = number(event.occurred_at);
               const sessionId = String(event.session_id || "").trim();
@@ -730,9 +733,10 @@ export function AttendancePage({
                 ? <button className="text-button" type="button" key={event.event_id || occurredAt} onClick={() => onOpenRecording?.("", occurredAt, link ?? undefined)}>Open {clock(occurredAt)}</button>
                 : null;
             })}
-          </div>
-        ) : null}
-      </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -179,6 +179,8 @@ it("does not treat a null recording offset as an exact link to the start of the 
   expect(openRecording).toHaveBeenCalledWith("Alice", occurredAt, undefined);
   const openCrossing = host.querySelector<HTMLButtonElement>(".tree-note button")!;
   expect(openCrossing).not.toBeNull();
+  expect(host.querySelector(".tree .tree-note")).toBeNull();
+  expect(host.querySelector(".tree-note .tree-note-links button")).toBe(openCrossing);
   await act(async () => openCrossing.click());
   expect(openRecording).toHaveBeenLastCalledWith("", occurredAt, undefined);
 });

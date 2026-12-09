@@ -115,3 +115,26 @@ def test_doorway_flow_decoder_bounds_history_without_resetting_lifetime_count():
     assert snapshot["event_history_total"] == 600
     assert len(snapshot["events"]) == EVENT_HISTORY_LIMIT
     assert snapshot["events"][-1]["event_id"].endswith(":600")
+    assert snapshot["events"][-1]["status"] == "confirmed"
+    assert snapshot["events"][-1]["confidence"] == snapshot["events"][-1]["probability"]
+
+
+def test_dual_passage_emits_confirmed_status_and_confidence():
+    runtime = DualPassageRuntime.__new__(DualPassageRuntime)
+    runtime.run_id = "dual-status"
+    runtime._events = deque(maxlen=EVENT_HISTORY_LIMIT)
+    runtime._event_count = 0
+    runtime._sc_dedup_consumed = set()
+
+    runtime._emit(
+        direction="entry",
+        timestamp_ms=1_000.0,
+        emitted_at_ms=1_500.0,
+        probability=0.875,
+        evidence_ids=["tp:1"],
+        settlement="dual_corroborated",
+    )
+    event = runtime._events[-1]
+    assert event["status"] == "confirmed"
+    assert event["confidence"] == 0.875
+    assert event["reason"] == "dual_corroborated"

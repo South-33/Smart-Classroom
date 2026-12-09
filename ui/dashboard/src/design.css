@@ -349,7 +349,9 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 .links g{transition:opacity .15s}
 .links path{fill:none;stroke:var(--ink);stroke-width:1.5}
 .links path.is-new{stroke-dasharray:1;animation:draw .45s var(--ease)}
-.tree-note{position:absolute;left:0;right:0;bottom:0;background:var(--sunk);color:var(--bad);padding:8px var(--pad)}
+.tree-note{flex:none;display:flex;flex-direction:column;gap:6px;background:var(--sunk);color:var(--bad);padding:10px var(--pad)}
+.tree-note-links{display:flex;flex-wrap:wrap;gap:4px 10px;max-height:112px;overflow-y:auto}
+.tree-note-links .text-button{min-height:26px;padding:2px 6px}
 .presence{position:relative;width:72px;height:12px;background:var(--sunk);flex:none}
 .presence .span{position:absolute;top:4px;height:4px;background:var(--accent-2)}
 .presence .tick{position:absolute;top:0;bottom:0;width:2px;background:var(--accent)}
