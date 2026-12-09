@@ -16,22 +16,12 @@ from pipeline.passage.scene_crossing import (
     DecodedCrossing,
     EVENT_LANES,
     EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX,
-    HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
-    HANDOFF_AMBIGUITY_GATE_POLICY,
-    HANDOFF_FIFO_CHECKPOINT_VERSION,
-    HANDOFF_FIFO_POLICY,
-    HANDOFF_LIFECYCLE_EVENT_DIM,
-    HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET,
-    HANDOFF_LIFECYCLE_GEOMETRY_POLICY,
-    HANDOFF_TRANSITION_MAX_AGE_MS,
     LIFECYCLE_EVENT_DIM,
     MAX_CAMERA_AGE_MS,
     MAX_PEOPLE,
     MAX_TRACK_STATES_PER_SLOT,
     LOST_TRACKLET_MAX_AGE_MS,
     LOST_TRACKLET_POLICY,
-    HISTORY_SET_CHECKPOINT_VERSION,
-    HISTORY_SET_POLICY,
     RETIRED_MEMORY_CHECKPOINT_VERSION,
     RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY,
     RETIRED_MEMORY_TRACKLET_POLICY,
@@ -55,8 +45,6 @@ from pipeline.passage.scene_crossing import (
     SceneCrossingFrame,
     SceneCrossingDecoder,
     SceneCrossingDirectionalModel,
-    SceneCrossingHandoffFifoDirectionalModel,
-    SceneCrossingHistorySetDirectionalModel,
     SceneCrossingModel,
     SceneCrossingRuntime,
     SceneCrossingSettlement,
@@ -310,206 +298,6 @@ def test_directional_scene_checkpoint_preserves_functions_and_streaming(tmp_path
         torch.save(payload, path)
         with pytest.raises(ValueError, match="two V46/V56 experts"):
             load_scene_crossing_checkpoint(path)
-
-
-def test_handoff_fifo_checkpoint_has_batch_stream_parity(tmp_path: Path) -> None:
-    path = _checkpoint(tmp_path / "directional-handoff-fifo.pt")
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    source = SceneCrossingDirectionalModel().eval()
-    model = SceneCrossingHandoffFifoDirectionalModel().eval()
-    model.load_state_dict(source.state_dict(), strict=False)
-    torch.manual_seed(20261107)
-    with torch.no_grad():
-        model.transition_input.weight.normal_(mean=0.0, std=0.03)
-        model.transition_head.weight.normal_(mean=0.0, std=0.03)
-    payload["checkpoint_version"] = HANDOFF_FIFO_CHECKPOINT_VERSION
-    payload["state_dict"] = model.state_dict()
-    payload["architecture"].update(
-        {
-            "direction_experts": 2,
-            "handoff_fifo_policy": HANDOFF_FIFO_POLICY,
-            "handoff_lifecycle_geometry_policy": HANDOFF_LIFECYCLE_GEOMETRY_POLICY,
-            "handoff_lifecycle_event_dim": HANDOFF_LIFECYCLE_EVENT_DIM,
-            "handoff_transition_hidden_dim": 16,
-            "handoff_transition_max_age_ms": HANDOFF_TRANSITION_MAX_AGE_MS,
-        }
-    )
-    torch.save(payload, path)
-
-    loaded, metadata, _ = load_scene_crossing_checkpoint(path)
-    assert isinstance(loaded, SceneCrossingHandoffFifoDirectionalModel)
-    assert metadata["checkpoint_version"] == HANDOFF_FIFO_CHECKPOINT_VERSION
-    people, mask, camera = _random_inputs(72)
-    lifecycle = torch.zeros(1, 72, HANDOFF_LIFECYCLE_EVENT_DIM)
-    shaped = lifecycle.reshape(
-        1,
-        72,
-        len(CAMERA_ROLES),
-        2,
-        HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET,
-    )
-    inside = CAMERA_ROLES.index("inside")
-    outside = CAMERA_ROLES.index("outside")
-    birth = 0
-    loss = 1
-    shaped[0, 5, inside, loss, 0] = 0.125
-    shaped[0, 5, inside, loss, 6:10] = torch.tensor((0.2, 0.5, 0.4, 0.5))
-    shaped[0, 11, outside, birth, 0] = 0.125
-    shaped[0, 11, outside, birth, 6:10] = torch.tensor((0.3, 0.5, 0.4, 0.5))
-    with torch.inference_mode():
-        expected = loaded(people, mask, camera, lifecycle)
-        base = SceneCrossingDirectionalModel.forward(
-            loaded, people, mask, camera, lifecycle
-        )
-        state = loaded.new_step_state()
-        actual = torch.stack(
-            [
-                loaded.forward_step(
-                    people[0, index],
-                    mask[0, index],
-                    camera[0, index],
-                    state,
-                    lifecycle[0, index],
-                    timestamp_ms=index * 50.0,
-                )
-                for index in range(72)
-            ]
-        ).unsqueeze(0)
-    assert torch.allclose(actual, expected, atol=3e-6, rtol=1e-6)
-    assert float((expected - base).abs().max()) > 1e-6
-    runtime = SceneCrossingRuntime(checkpoint_path=path, run_id="handoff-fifo")
-    assert runtime.features.endpoint_lifecycle_geometry is True
-
-
-def test_handoff_ambiguity_checkpoint_gates_partial_consumption(tmp_path: Path) -> None:
-    path = _checkpoint(tmp_path / "directional-handoff-ambiguity.pt")
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    source = SceneCrossingDirectionalModel().eval()
-    model = SceneCrossingHandoffFifoDirectionalModel(
-        ambiguity_gate_policy=HANDOFF_AMBIGUITY_GATE_POLICY
-    ).eval()
-    model.load_state_dict(source.state_dict(), strict=False)
-    torch.manual_seed(2026127604)
-    with torch.no_grad():
-        model.transition_input.weight.normal_(mean=0.0, std=0.03)
-        model.transition_head.weight.normal_(mean=0.0, std=0.03)
-    payload["checkpoint_version"] = HANDOFF_AMBIGUITY_CHECKPOINT_VERSION
-    payload["state_dict"] = model.state_dict()
-    payload["architecture"].update(
-        {
-            "direction_experts": 2,
-            "handoff_fifo_policy": HANDOFF_FIFO_POLICY,
-            "handoff_lifecycle_geometry_policy": HANDOFF_LIFECYCLE_GEOMETRY_POLICY,
-            "handoff_lifecycle_event_dim": HANDOFF_LIFECYCLE_EVENT_DIM,
-            "handoff_transition_hidden_dim": 16,
-            "handoff_transition_max_age_ms": HANDOFF_TRANSITION_MAX_AGE_MS,
-            "handoff_ambiguity_gate_policy": HANDOFF_AMBIGUITY_GATE_POLICY,
-        }
-    )
-    torch.save(payload, path)
-
-    loaded, metadata, _ = load_scene_crossing_checkpoint(path)
-    assert isinstance(loaded, SceneCrossingHandoffFifoDirectionalModel)
-    assert metadata["checkpoint_version"] == HANDOFF_AMBIGUITY_CHECKPOINT_VERSION
-    assert loaded.ambiguity_gate_policy == HANDOFF_AMBIGUITY_GATE_POLICY
-    people, mask, camera = _random_inputs(40)
-    lifecycle = torch.zeros(1, 40, HANDOFF_LIFECYCLE_EVENT_DIM)
-    shaped = lifecycle.reshape(
-        1,
-        40,
-        len(CAMERA_ROLES),
-        2,
-        HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET,
-    )
-    inside = CAMERA_ROLES.index("inside")
-    outside = CAMERA_ROLES.index("outside")
-    birth = 0
-    loss = 1
-    shaped[0, 5, inside, loss, 0] = 0.5
-    shaped[0, 5, inside, loss, 1:] = torch.tensor(
-        (0.8, 0.1, 0.2, -0.1, 0.05, 0.4, 0.6, 0.3, 0.5)
-    )
-    shaped[0, 11, outside, birth, 0] = 0.125
-    shaped[0, 11, outside, birth, 1:] = torch.tensor(
-        (0.9, 0.1, 0.3, 0.2, 0.02, 0.7, 0.6, 0.3, 0.4)
-    )
-    ungated = SceneCrossingHandoffFifoDirectionalModel().eval()
-    ungated.load_state_dict(loaded.state_dict())
-    with torch.inference_mode():
-        expected = loaded(people, mask, camera, lifecycle)
-        base = SceneCrossingDirectionalModel.forward(
-            loaded, people, mask, camera, lifecycle
-        )
-        ungated_logits = ungated(people, mask, camera, lifecycle)
-        state = loaded.new_step_state()
-        actual = torch.stack(
-            [
-                loaded.forward_step(
-                    people[0, index],
-                    mask[0, index],
-                    camera[0, index],
-                    state,
-                    lifecycle[0, index],
-                    timestamp_ms=index * 50.0,
-                )
-                for index in range(40)
-            ]
-        ).unsqueeze(0)
-    assert torch.allclose(actual, expected, atol=3e-6, rtol=1e-6)
-    gated_delta = expected[0, 11, 1] - base[0, 11, 1]
-    ungated_delta = ungated_logits[0, 11, 1] - base[0, 11, 1]
-    assert float(ungated_delta.abs().max()) > 1e-7
-    assert torch.allclose(gated_delta, ungated_delta * 0.25, atol=2e-7, rtol=2e-6)
-    runtime = SceneCrossingRuntime(checkpoint_path=path, run_id="handoff-ambiguity")
-    assert runtime.features.endpoint_lifecycle_geometry is True
-
-
-def test_history_set_directional_checkpoint_has_batch_stream_parity(tmp_path: Path) -> None:
-    path = _checkpoint(tmp_path / "directional-history-set.pt")
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    source = SceneCrossingDirectionalModel().eval()
-    model = SceneCrossingHistorySetDirectionalModel(
-        history_lags_steps=(1, 4, 8, 16, 32),
-        history_slots_per_lag=2,
-    ).eval()
-    model.load_state_dict(source.state_dict(), strict=False)
-    with torch.no_grad():
-        model.history_set.queries.normal_(mean=0.0, std=0.05)
-        model.history_camera.weight.normal_(mean=0.0, std=0.02)
-    payload["checkpoint_version"] = HISTORY_SET_CHECKPOINT_VERSION
-    payload["state_dict"] = model.state_dict()
-    payload["architecture"].update(
-        {
-            "direction_experts": 2,
-            "history_set_policy": HISTORY_SET_POLICY,
-            "history_set_lags_steps": [1, 4, 8, 16, 32],
-            "history_set_slots_per_lag": 2,
-        }
-    )
-    torch.save(payload, path)
-
-    loaded, metadata, _ = load_scene_crossing_checkpoint(path)
-    assert isinstance(loaded, SceneCrossingHistorySetDirectionalModel)
-    assert metadata["checkpoint_version"] == HISTORY_SET_CHECKPOINT_VERSION
-    people, mask, camera = _random_inputs(144)
-    with torch.inference_mode():
-        expected = loaded(people, mask, camera)
-        state = loaded.new_step_state()
-        actual = torch.stack(
-            [
-                loaded.forward_step(
-                    people[0, index],
-                    mask[0, index],
-                    camera[0, index],
-                    state,
-                    torch.zeros(LIFECYCLE_EVENT_DIM),
-                )
-                for index in range(144)
-            ]
-        ).unsqueeze(0)
-    assert torch.allclose(actual, expected, atol=3e-6, rtol=1e-6)
-    assert len(state.encoded_history) == 32
-    assert len(state.mask_history) == 32
 
 
 def test_directional_retired_memory_checkpoint_loads_v56_runtime(tmp_path: Path) -> None:
@@ -1091,59 +879,6 @@ def test_scene_crossing_endpoint_loss_reuses_causal_motion_history() -> None:
     assert event.snapshot.vh_750 == pytest.approx(0.0)
     assert event.snapshot.association_cost == pytest.approx(0.20)
     assert event.snapshot.association_margin == pytest.approx(0.40)
-
-
-def test_scene_crossing_handoff_lifecycle_geometry_is_opt_in_and_ordered() -> None:
-    from dataclasses import replace
-    import math
-
-    edge = _endpoint_lifecycle_edge(
-        kind="loss", camera_role="inside", track_id=3, timestamp_ms=800.0
-    )
-    edge = replace(
-        edge,
-        snapshot=replace(
-            edge.snapshot,
-            cx=0.2,
-            cy=0.7,
-            height=0.4,
-            confidence=0.8,
-            association_cost=0.25,
-            association_margin=0.5,
-            vx_750=0.2,
-            vh_750=-0.1,
-            observed_span_ms=750.0,
-        ),
-    )
-    ordinary = SceneCrossingFeatureStream(capture_endpoint_lifecycle=True)
-    ordinary._pending_endpoint_lifecycle.append(edge)
-    ordinary_packed = ordinary._pack_endpoint_lifecycle(800.0)
-    assert ordinary_packed.shape == (LIFECYCLE_EVENT_DIM,)
-
-    handoff = SceneCrossingFeatureStream(
-        capture_endpoint_lifecycle=True, endpoint_lifecycle_geometry=True
-    )
-    handoff._pending_endpoint_lifecycle.append(edge)
-    packed = handoff._pack_endpoint_lifecycle(800.0)
-    assert packed.shape == (HANDOFF_LIFECYCLE_EVENT_DIM,)
-    shaped = packed.reshape(
-        len(CAMERA_ROLES), 2, HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET
-    )
-    row = shaped[CAMERA_ROLES.index("inside"), 1]
-    assert row.tolist() == pytest.approx(
-        [
-            1.0 / MAX_PEOPLE,
-            0.8,
-            math.tanh(0.25),
-            math.tanh(0.5),
-            math.tanh(0.5),
-            math.tanh(-0.1),
-            0.2,
-            0.7,
-            0.4,
-            0.5,
-        ]
-    )
 
 
 def test_scene_crossing_feature_stream_retains_recent_lost_tracklet_without_counting_it_active() -> None:

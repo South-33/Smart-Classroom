@@ -61,4 +61,5 @@ pythonpath = ["."]
 norecursedirs = [".*", "node_modules", "output", "data", "models", "dist", "target"]
 filterwarnings = [
   "ignore:Setting the shape on a NumPy array has been deprecated.*:DeprecationWarning:joblib.numpy_pickle",
+  "ignore:`torch\\.jit\\.(trace|trace_method|freeze|optimize_for_inference)` is deprecated.*:FutureWarning",
 ]
