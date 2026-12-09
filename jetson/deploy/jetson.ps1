@@ -1294,7 +1294,7 @@ python jetson/deploy/check_deployment_alignment.py --summary
             }
         ) | Select-Object -Unique
         $unexpected = @($requested | Where-Object {
-            $pipeline = $_ -match '^pipeline/(?!passage/).*\.(py|cpp|cu|ya?ml)$' -or $_ -eq 'pipeline/runtime/config.json'
+            $pipeline = $_ -match '^pipeline/(?!passage/).*\.(py|cpp|cu|ya?ml)$' -or $_ -eq 'pipeline/runtime/config.json' -or $_ -match '^pipeline/recognition/staged_half_candidate_v\d+\.json$'
             $passage = $_ -match '^pipeline/passage/[^/]+\.(py|pt)$'
             $check = $_ -eq 'jetson/deploy/check_production_runtime.py'
             $_ -match '/(tests?|experiment|output|data|models)/' -or -not ($pipeline -or $passage -or $check)
