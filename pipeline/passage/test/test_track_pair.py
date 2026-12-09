@@ -552,3 +552,372 @@ def test_linear_sum_assignment_exact_rectangular_and_sparse() -> None:
                     for perm in permutations(range(n_rows), n_cols)
                 )
             assert abs(got - best) <= 1e-9
+
+
+def test_dynamic_endpoint_expire_and_long_gap_emission(tmp_path: Path) -> None:
+    """TrackPair with pair_max_gap_ms=5200 must retain src endpoints across a 4.0s pause."""
+    torch.manual_seed(7)
+    model = TrackPairCrossingModel(hidden_dim=16, embed_dim=16, pair_hidden_dim=32, dropout=0.0)
+    with torch.no_grad():
+        for p in model.parameters():
+            p.zero_()
+        # Positive bias on pair head so every valid pair scores > 0.85
+        for mod in model.modules():
+            if isinstance(mod, torch.nn.Linear) and mod.out_features == 1:
+                mod.bias.fill_(3.0)
+    ckpt = tmp_path / "tp_long_gap.pt"
+    save_track_pair_checkpoint(
+        ckpt,
+        model=model,
+        entry_threshold=0.5,
+        exit_threshold=0.5,
+        pair_min_gap_ms=-500.0,
+        pair_max_gap_ms=5200.0,
+        smooth_vel_ms=100.0,
+        training_metadata={"unit_test": True},
+    )
+    payload = torch.load(ckpt, map_location="cpu", weights_only=True)
+    assert float(payload["architecture"]["smooth_vel_ms"]) == 100.0
+    assert float(payload["architecture"]["pair_max_gap_ms"]) == 5200.0
+
+    rt = TrackPairRuntime(
+        model=model,
+        entry_threshold=0.5,
+        exit_threshold=0.5,
+        run_id="long-gap-test",
+        smooth_vel_ms=100.0,
+    )
+    rt.pair_max_gap_ms = 5200.0
+    rt.exit_pair_max_gap_ms = 5200.0
+    assert rt.endpoint_expire_ms >= 5200.0 + 600.0 + 700.0 + 700.0
+
+    # Establish initial empty frames so births are not censored
+    for t_ms in (0.0, 100.0):
+        rt.observe_stream(slot_id="A", camera_role="inside", timestamp_ms=t_ms, frame_index=int(t_ms / 100), frame_size=(640, 480), person_tracks=[], tracker_lifecycle={})
+        rt.observe_stream(slot_id="B", camera_role="outside", timestamp_ms=t_ms, frame_index=int(t_ms / 100), frame_size=(640, 480), person_tracks=[], tracker_lifecycle={})
+        rt.advance(t_ms)
+
+    # Person exits inside at t=200..1000ms, pauses 4.0s in doorway, appears outside at t=5000..6500ms
+    for step in range(2, 75):
+        t_ms = step * 100.0
+        in_tracks = [PersonTrack(track_id=10, bbox=(280.0, 200.0, 360.0, 420.0), confidence=0.95)] if 200.0 <= t_ms <= 1000.0 else []
+        out_tracks = [PersonTrack(track_id=20, bbox=(280.0, 200.0, 360.0, 420.0), confidence=0.95)] if 5000.0 <= t_ms <= 6500.0 else []
+        rt.observe_stream(slot_id="A", camera_role="inside", timestamp_ms=t_ms, frame_index=step, frame_size=(640, 480), person_tracks=in_tracks, tracker_lifecycle={})
+        rt.observe_stream(slot_id="B", camera_role="outside", timestamp_ms=t_ms, frame_index=step, frame_size=(640, 480), person_tracks=out_tracks, tracker_lifecycle={})
+        rt.advance(t_ms)
+    rt.flush(7500.0)
+    events = rt.snapshot()["events"]
+    assert len(events) == 1
+    ev = events[0]
+    assert ev["direction"] == "exit"
+    assert abs(float(ev["src_anchor_ms"]) - 1000.0) < 1e-3
+    assert abs(float(ev["dst_anchor_ms"]) - 5000.0) < 1e-3
+    assert abs(float(ev["gap_ms"]) - 4000.0) < 1e-3
+
+
+def test_pack_tracklet_smooth_vel_ms_reduces_high_fps_jitter() -> None:
+    from pipeline.passage.track_pair import TrackObs, pack_tracklet
+
+    # Constant velocity vx = 0.20/s with alternating +-0.005 bbox jitter at 30 FPS (dt=33.3ms)
+    obs = [
+        TrackObs(
+            timestamp_ms=i * (1000.0 / 30.0),
+            cx=0.3 + 0.20 * (i / 30.0) + (0.005 if i % 2 else -0.005),
+            cy=0.5,
+            w=0.12,
+            h=0.40,
+            y_bottom=0.70,
+        )
+        for i in range(18)
+    ]
+    steps_raw, _, _ = pack_tracklet(obs, anchor_ms=obs[-1].timestamp_ms, track_first_ms=0.0, camera_role="inside", is_start=False, smooth_vel_ms=0.0)
+    steps_smooth, _, _ = pack_tracklet(obs, anchor_ms=obs[-1].timestamp_ms, track_first_ms=0.0, camera_role="inside", is_start=False, smooth_vel_ms=100.0)
+    # Column 6 is vx; smoothed vx std should be dramatically smaller than raw 30 FPS jittered vx std
+    raw_std = float(steps_raw[2:, 6].std())
+    smooth_std = float(steps_smooth[4:, 6].std())
+    assert smooth_std < raw_std * 0.55
+
+
+def test_doorway_flow_5block_physical_time_ema_streaming_parity(tmp_path: Path) -> None:
+    import numpy as np
+    from pipeline.passage.doorway_flow import (
+        DoorwayFlowFeatureBuilder,
+        DoorwayFlowModel,
+        DoorwayFlowRuntime,
+        save_doorway_flow_checkpoint,
+    )
+
+    torch.manual_seed(11)
+    model = DoorwayFlowModel(tok_hidden=16, pool_heads=2, tcn_channels=24, dilations=(1, 2, 4, 8, 16), dropout=0.0)
+    assert model.receptive_ticks == 1 + 4 * (1 + 2 + 4 + 8 + 16)
+    ckpt = tmp_path / "df_5block.pt"
+    save_doorway_flow_checkpoint(
+        ckpt,
+        model=model,
+        entry_threshold=0.5,
+        exit_threshold=0.5,
+        physical_time_ema=True,
+        lost_hold_ms=900.0,
+        training_metadata={"unit_test": True},
+    )
+    rt = DoorwayFlowRuntime(checkpoint_path=ckpt, run_id="df5", device="cpu")
+    assert rt.builder.physical_time_ema is True
+    assert rt.builder.lost_hold_ms == 900.0
+
+    # Stream 40 frames at 30 FPS and verify builder matches offline forward pass
+    b_off = DoorwayFlowFeatureBuilder(physical_time_ema=True, lost_hold_ms=900.0)
+    in_t, in_m, out_t, out_m, mt = [], [], [], [], []
+    next_tick = 0.0
+    last_rt_probs = None
+    for f in range(40):
+        t_ms = f * (1000.0 / 30.0)
+        tr = [PersonTrack(track_id=1, bbox=(100.0 + f * 3.0, 150.0, 180.0 + f * 3.0, 380.0), confidence=0.9)] if f < 25 else []
+        rt.observe_stream(slot_id="A", camera_role="inside", timestamp_ms=t_ms, frame_index=f, frame_size=(640, 480), person_tracks=tr, tracker_lifecycle={})
+        rt.observe_stream(slot_id="B", camera_role="outside", timestamp_ms=t_ms, frame_index=f, frame_size=(640, 480), person_tracks=[], tracker_lifecycle={})
+        rt.advance(t_ms)
+        b_off.observe(camera_role="inside", timestamp_ms=t_ms, frame_size=(640, 480), person_tracks=tr)
+        b_off.observe(camera_role="outside", timestamp_ms=t_ms, frame_size=(640, 480), person_tracks=[])
+        while next_tick <= t_ms + 1e-6:
+            it, im, ot, om, m_vec = b_off.sample_tick(next_tick)
+            in_t.append(it); in_m.append(im); out_t.append(ot); out_m.append(om); mt.append(m_vec)
+            next_tick += 1000.0 / 15.0
+        if rt._latest_scores is not None:
+            last_rt_probs = (rt._latest_scores["entry_probability"], rt._latest_scores["exit_probability"])
+    assert last_rt_probs is not None
+    with torch.inference_mode():
+        logits = model(
+            torch.from_numpy(np.stack(in_t))[None],
+            torch.from_numpy(np.stack(in_m))[None],
+            torch.from_numpy(np.stack(out_t))[None],
+            torch.from_numpy(np.stack(out_m))[None],
+            torch.from_numpy(np.stack(mt))[None],
+        )
+        off_probs = torch.sigmoid(logits[0, -1]).tolist()
+    assert abs(off_probs[0] - last_rt_probs[0]) < 1e-4
+    assert abs(off_probs[1] - last_rt_probs[1]) < 1e-4
+
+
+def test_dual_passage_two_tier_long_gap_and_span_dedup() -> None:
+    from collections import deque
+    from pipeline.passage.dual_passage import DualPassageRuntime
+
+    class _StubSub:
+        def __init__(self) -> None:
+            self._events: list[dict[str, object]] = []
+            self._event_count = 0
+
+        def snapshot(self) -> dict[str, object]:
+            return {"events": list(self._events), "event_history_total": self._event_count}
+
+    rt = DualPassageRuntime.__new__(DualPassageRuntime)
+    rt.run_id = "span-dedup"
+    rt.track_pair = _StubSub()
+    rt.scene = _StubSub()
+    rt.flow = None
+    rt.pair_corroborated_th = {"entry": 0.45, "exit": 0.45}
+    rt.scene_corroborate_th = {"entry": 0.35, "exit": 0.35}
+    rt.pair_solo_th = {"entry": 0.92, "exit": 0.92}
+    rt.scene_solo_th = {"entry": 0.72, "exit": 0.72}
+    rt.scene_weak_pair_sc_th = {"entry": 1.01, "exit": 1.01}
+    rt.flow_corroborate_th = {"entry": 1.01, "exit": 1.01}
+    rt.scene_flow_sc_th = {"entry": 1.01, "exit": 1.01}
+    rt.scene_flow_df_th = {"entry": 1.01, "exit": 1.01}
+    rt.long_gap_threshold_ms = 2400.0
+    rt.long_gap_pair_corroborated_th = {"entry": 0.80, "exit": 0.80}
+    rt.long_gap_pair_solo_th = {"entry": 0.97, "exit": 0.97}
+    rt.long_gap_scene_corroborate_th = {"entry": 0.35, "exit": 0.35}
+    rt.long_gap_flow_corroborate_th = {"entry": 1.01, "exit": 1.01}
+    rt.weak_pair_th = 0.15
+    rt.corroborate_window_ms = 1500.0
+    rt.solo_dedup_window_ms = 1500.0
+    rt.scene_solo_wait_ms = 2600.0
+    rt._sc_scores = deque([(1800.0, 0.0, 0.0, 0.50, 0.0)], maxlen=600)
+    rt._df_scores = deque(maxlen=600)
+    rt._tp_recent = deque(maxlen=120)
+    rt._tp_seen = 0
+    rt._sc_seen = 0
+    rt._pending_tp = []
+    rt._pending_sc = []
+    rt._df_cand = {"entry": None, "exit": None}
+    rt._pending_df = []
+    rt._events = deque(maxlen=128)
+    rt._sc_dedup_consumed = set()
+    rt._event_count = 0
+
+    # 1. Low-prob long-gap pair (p=0.60 < long_gap_pair_corroborated_th=0.80) must be suppressed
+    rt.track_pair._events.append(
+        {"direction": "exit", "timestamp_ms": 3000.0, "src_anchor_ms": 1200.0, "dst_anchor_ms": 4800.0, "gap_ms": 3600.0, "probability": 0.60, "evidence_ids": ["a", "b"]}
+    )
+    rt.track_pair._event_count = 1
+    rt._harvest_and_settle(7000.0, force_flush=True)
+    assert len(rt._events) == 0
+
+    # 2. If SceneCrossing solo already emitted at t=2000ms during a 3.6s pause, a later high-prob TrackPair [1200, 4800] must be deduped
+    rt._emit(direction="exit", timestamp_ms=2000.0, emitted_at_ms=4600.0, probability=0.85, evidence_ids=["sc1"], settlement="dual_scene_solo")
+    rt.track_pair._events.append(
+        {"direction": "exit", "timestamp_ms": 3000.0, "src_anchor_ms": 1200.0, "dst_anchor_ms": 4800.0, "gap_ms": 3600.0, "probability": 0.99, "evidence_ids": ["a2", "b2"]}
+    )
+    rt.track_pair._event_count = 2
+    rt._harvest_and_settle(7500.0, force_flush=True)
+    assert len(rt._events) == 1
+
+
+def test_recorded_30fps_runtime_tape_parses_subframes_and_main_frames() -> None:
+    from pipeline.passage.training.runtime_tape import recorded_30fps_runtime_tape
+
+    rows = [
+        {
+            "sample_index": 0,
+            "subframe": True,
+            "captured_at_ns": 1_000_000_000,
+            "at_seconds": 1.0,
+            "A": {"frame_index": 0, "captured_at_ns": 1_000_000_000, "tracks": [{"track_id": 1, "bbox": [10, 20, 110, 220], "confidence": 0.9}]},
+            "B": {"frame_index": 0, "captured_at_ns": 1_000_000_000, "tracks": []},
+        },
+        {
+            "sample_index": 0,
+            "subframe": False,
+            "captured_at_ns": 1_033_333_333,
+            "at_seconds": 1.0333,
+            "A": {"frame_index": 1, "captured_at_ns": 1_033_333_333, "tracks": [{"track_id": 1, "bbox": [14, 20, 114, 220], "confidence": 0.92}]},
+            "B": {"frame_index": 1, "captured_at_ns": 1_033_333_333, "tracks": []},
+        },
+    ]
+    tape = recorded_30fps_runtime_tape(
+        rows,
+        camera_roles={"A": "inside", "B": "outside"},
+        frame_sizes={"A": (1920, 1080), "B": (1920, 1080)},
+    )
+    assert len(tape.camera_samples) == 4
+    assert len(tape.observations) == 2
+    assert abs(float(tape.observations[1]["timestamp_ms"]) - float(tape.observations[0]["timestamp_ms"]) - 33.3333) < 0.01
+
+
+def test_tiered_settlement_protects_short_gap_from_long_gap_steal() -> None:
+    from pipeline.passage.track_pair import TrackObs, TrackPairRuntime, _Endpoint
+
+    rt = TrackPairRuntime.__new__(TrackPairRuntime)
+    rt.run_id = "test-tiered"
+    rt.entry_threshold = 0.25
+    rt.exit_threshold = 0.25
+    rt.pair_max_gap_ms = 5_200.0
+    rt.exit_pair_max_gap_ms = 5_200.0
+    rt._events = []
+    rt._event_count = 0
+    rt._tracks = {}
+    dummy_obs = TrackObs(1000.0, 0.5, 0.5, 0.2, 0.4, 0.9)
+    # Old endpoint src_old (t=1000ms) has higher prob (0.95) to dst (t=5000ms, gap=4000ms)
+    # than real short-gap src_new (t=4600ms, gap=400ms, prob=0.70). Pass 1 must let src_new win dst.
+    rt._src_endpoints = {
+        "src_old": _Endpoint("src_old", "outside", 1, "end", 1000.0, 1300.0, 0.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
+        "src_new": _Endpoint("src_new", "outside", 2, "end", 4600.0, 4900.0, 3500.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
+        "src_solo_long": _Endpoint("src_solo_long", "outside", 3, "end", 10000.0, 10300.0, 9000.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
+    }
+    rt._dst_endpoints = {
+        "dst_shared": _Endpoint("dst_shared", "inside", 10, "start", 5000.0, 5600.0, 5000.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
+        "dst_solo_long": _Endpoint("dst_solo_long", "inside", 11, "start", 13800.0, 14400.0, 13800.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
+    }
+    rt._pair_probs = {
+        ("src_old", "dst_shared"): 0.95,
+        ("src_new", "dst_shared"): 0.70,
+        ("src_solo_long", "dst_solo_long"): 0.93,
+    }
+    rt._pair_ready_ms = {
+        ("src_old", "dst_shared"): 5600.0,
+        ("src_new", "dst_shared"): 5600.0,
+        ("src_solo_long", "dst_solo_long"): 14400.0,
+    }
+    rt._settle_direction("entry", now_ms=16000.0, force_flush=False)
+    assert len(rt._events) == 2
+    ev_by_dst = {e["evidence_ids"][1]: e["evidence_ids"][0] for e in rt._events}
+    assert ev_by_dst["dst_shared"] == "src_new"
+    assert ev_by_dst["dst_solo_long"] == "src_solo_long"
+
+
+def test_dual_passage_long_gap_suppressed_by_prior_track_pair_in_span() -> None:
+    from collections import deque
+    from types import SimpleNamespace
+    from pipeline.passage.dual_passage import DualPassageRuntime
+
+    rt = DualPassageRuntime.__new__(DualPassageRuntime)
+    rt.run_id = "test-lg-supp"
+    rt.pair_corroborated_th = {"entry": 0.55, "exit": 0.25}
+    rt.scene_corroborate_th = {"entry": 0.35, "exit": 0.35}
+    rt.pair_solo_th = {"entry": 0.92, "exit": 0.92}
+    rt.scene_solo_th = {"entry": 0.72, "exit": 0.72}
+    rt.scene_weak_pair_sc_th = {"entry": 1.01, "exit": 1.01}
+    rt.flow_corroborate_th = {"entry": 0.50, "exit": 0.60}
+    rt.scene_flow_sc_th = {"entry": 0.45, "exit": 0.45}
+    rt.scene_flow_df_th = {"entry": 0.55, "exit": 0.65}
+    rt.long_gap_threshold_ms = {"entry": 2400.0, "exit": 2400.0}
+    rt.long_gap_pair_corroborated_th = {"entry": 0.50, "exit": 0.50}
+    rt.long_gap_pair_solo_th = {"entry": 0.90, "exit": 0.90}
+    rt.long_gap_scene_corroborate_th = {"entry": 0.35, "exit": 0.35}
+    rt.long_gap_flow_corroborate_th = {"entry": 0.35, "exit": 0.65}
+    rt.corroborate_window_ms = 1500.0
+    rt.solo_dedup_window_ms = 1500.0
+    rt.scene_solo_wait_ms = 2600.0
+    rt.weak_pair_th = 0.15
+    rt.flow = None
+    rt._sc_scores = deque(maxlen=600)
+    rt._df_scores = deque(maxlen=600)
+    rt._tp_recent = deque(maxlen=120)
+    rt._tp_seen = 0
+    rt._sc_seen = 0
+    rt._pending_tp = []
+    rt._pending_sc = []
+    rt._df_cand = {"entry": None, "exit": None}
+    rt._pending_df = []
+    rt._events = deque(maxlen=500)
+    rt._sc_dedup_consumed = set()
+    rt._event_count = 0
+    rt.scene = SimpleNamespace(_events=[], _event_count=0)
+    rt.track_pair = SimpleNamespace(_events=[], _event_count=0)
+
+    # Prior normal exit already emitted at t=10000ms
+    rt._emit(direction="exit", timestamp_ms=10000.0, emitted_at_ms=11200.0, probability=0.95, evidence_ids=["in1", "out1"], settlement="dual_corroborated")
+    # Ghost long-gap pair [10200, 14200] (gap=4000ms, p=0.95) spans near t=10000ms -> must be suppressed without overflow
+    rt.track_pair._events.append(
+        {"direction": "exit", "timestamp_ms": 12200.0, "src_anchor_ms": 10200.0, "dst_anchor_ms": 14200.0, "gap_ms": 4000.0, "probability": 0.95, "evidence_ids": ["in2", "out2"]}
+    )
+    rt.track_pair._event_count = 1
+    rt._harvest_and_settle(16500.0, force_flush=True)
+    assert len(rt._events) == 1
+
+
+def test_tiered_settlement_blocks_long_gap_steal_while_short_gap_maturing() -> None:
+    from collections import deque
+    from types import SimpleNamespace
+
+    rt = TrackPairRuntime.__new__(TrackPairRuntime)
+    rt.run_id = "test-tier-defer"
+    rt.entry_threshold = 0.3
+    rt.exit_threshold = 0.25
+    rt.pair_max_gap_ms = 5200.0
+    rt.exit_pair_max_gap_ms = 5200.0
+    rt._events = deque(maxlen=500)
+    rt._event_count = 0
+    rt._tracks = {}
+    rt._src_endpoints = {
+        "src_old": SimpleNamespace(camera_role="inside", track_id=1, anchor_ms=1000.0, ready_ms=1300.0, consumed=False),
+        "src_new": SimpleNamespace(camera_role="inside", track_id=2, anchor_ms=4800.0, ready_ms=5100.0, consumed=False),
+    }
+    rt._dst_endpoints = {
+        "dst_shared": SimpleNamespace(camera_role="outside", track_id=3, anchor_ms=5000.0, ready_ms=5600.0, consumed=False),
+    }
+    rt._pair_probs = {
+        ("src_old", "dst_shared"): 0.96,  # gap=4000ms (long), ready earlier at 4000ms
+        ("src_new", "dst_shared"): 0.85,  # gap=200ms (short), ready at 5600ms
+    }
+    rt._pair_ready_ms = {
+        ("src_old", "dst_shared"): 4000.0,  # already past 700+600ms at now_ms=5900
+        ("src_new", "dst_shared"): 5600.0,  # only 300ms elapsed (< 700ms) at now_ms=5900
+    }
+    # At t=5900ms, short-gap pair is still maturing -> Pass 2 MUST NOT steal dst_shared
+    rt._settle_direction("exit", 5900.0, force_flush=False)
+    assert len(rt._events) == 0
+    assert not rt._dst_endpoints["dst_shared"].consumed
+    # At t=6400ms, short-gap pair matures and wins dst_shared
+    rt._settle_direction("exit", 6400.0, force_flush=False)
+    assert len(rt._events) == 1
+    assert rt._events[0]["evidence_ids"] == ["src_new", "dst_shared"]

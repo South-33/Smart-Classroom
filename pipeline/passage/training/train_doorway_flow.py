@@ -18,6 +18,7 @@ from pipeline.passage.training.source_binding import synthetic_cache_binding, re
 
 from pipeline.passage.doorway_flow import (
     CAUSAL_TARGET_DELAY_MS,
+    LOST_HOLD_MS,
     MAX_SLOTS,
     META_DIM,
     MIN_PEAK_SEP_MS,
@@ -30,7 +31,6 @@ from pipeline.passage.doorway_flow import (
 )
 from pipeline.passage.training.curriculum import (
     CurriculumCounts,
-    CurriculumWorld,
     build_curriculum,
 )
 from pipeline.passage.training.resource_policy import (
@@ -46,8 +46,13 @@ from pipeline.passage.training.train_track_pair import (
 from pipeline.runtime.types import PersonTrack
 
 
-def _extract_world_seq(task: tuple[CurriculumWorld, float]) -> dict[str, Any] | None:
-    item, sigma_ms = task
+def _extract_world_seq(task: tuple[Any, ...]) -> dict[str, Any] | None:
+    if len(task) == 4:
+        item, sigma_ms, physical_time_ema, lost_hold_ms = task
+    else:
+        item, sigma_ms = task
+        physical_time_ema = False
+        lost_hold_ms = LOST_HOLD_MS
     build = samples_for_world(
         item,
         start_observe_seconds=1.0,
@@ -58,7 +63,10 @@ def _extract_world_seq(task: tuple[CurriculumWorld, float]) -> dict[str, Any] | 
     if tape is None or not tape.camera_samples:
         return None
     truths = _world_truth(item)
-    builder = DoorwayFlowFeatureBuilder()
+    builder = DoorwayFlowFeatureBuilder(
+        physical_time_ema=bool(physical_time_ema),
+        lost_hold_ms=float(lost_hold_ms),
+    )
     in_toks_l: list[np.ndarray] = []
     in_mask_l: list[np.ndarray] = []
     out_toks_l: list[np.ndarray] = []
@@ -305,6 +313,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--seed", type=int, default=20261209)
     parser.add_argument("--cam-drop-prob", type=float, default=0.0)
+    parser.add_argument("--physical-time-ema", action="store_true")
+    parser.add_argument("--lost-hold-ms", type=float, default=LOST_HOLD_MS)
+    parser.add_argument("--doorway-pause-count", type=int, default=0)
+    parser.add_argument("--long-gap-neg-count", type=int, default=0)
     parser.add_argument("--out-dir", type=Path, default=Path("pipeline/passage/output/doorway_flow_v1"))
     parser.add_argument("--cache-path", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -312,7 +324,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     cache_path = args.cache_path or (args.out_dir / f"flow_cache_s{args.scale}_seed{args.seed}.pt")
 
-    cache_binding = synthetic_cache_binding({key: getattr(args, key) for key in ('scale', 'seed', 'sigma_ms')})
+    cache_binding = synthetic_cache_binding(
+        {
+            key: getattr(args, key)
+            for key in (
+                'scale', 'seed', 'sigma_ms', 'physical_time_ema',
+                'lost_hold_ms', 'doorway_pause_count', 'long_gap_neg_count',
+            )
+        }
+    )
 
     if cache_path.is_file():
         cached = torch.load(cache_path, map_location="cpu", weights_only=False)
@@ -331,6 +351,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             inside_edge_entry_transfer=s(80), multi_crossing=s(120),
             local_multiplicity=s(80), handoff_robustness=s(64),
             dense_crowd=s(200), tangential_edge_transfer=s(64),
+            doorway_pause_crossing=(s(args.doorway_pause_count) if args.doorway_pause_count > 0 else 0),
+            long_gap_unrelated=(s(args.long_gap_neg_count) if args.long_gap_neg_count > 0 else 0),
         )
         dev_counts = CurriculumCounts(
             ordinary=48, crowded=40, mirrored_crowded=40,
@@ -339,6 +361,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             inside_edge_entry_transfer=20, multi_crossing=32,
             local_multiplicity=20, handoff_robustness=16,
             dense_crowd=64, tangential_edge_transfer=20,
+            doorway_pause_crossing=(max(8, args.doorway_pause_count // 4) if args.doorway_pause_count > 0 else 0),
+            long_gap_unrelated=(max(8, args.long_gap_neg_count // 4) if args.long_gap_neg_count > 0 else 0),
         )
         train_items = _with_domain_randomization(
             build_curriculum(split="df-train", counts=train_counts, base_seed=args.seed + 100),
@@ -351,9 +375,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(json.dumps({"phase": "curriculum_built", "train_worlds": len(train_items), "dev_worlds": len(dev_items), "seconds": round(time.perf_counter() - t0, 2)}), flush=True)
         t1 = time.perf_counter()
         sigma_ms = float(args.sigma_ms)
+        phys_ema = bool(args.physical_time_ema)
+        lost_hold_ms = float(args.lost_hold_ms)
         with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
-            train_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms) for w in train_items], chunksize=4) if x is not None]
-            dev_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms) for w in dev_items], chunksize=4) if x is not None]
+            train_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms, phys_ema, lost_hold_ms) for w in train_items], chunksize=4) if x is not None]
+            dev_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms, phys_ema, lost_hold_ms) for w in dev_items], chunksize=4) if x is not None]
         print(json.dumps({"phase": "extracted", "train_seqs": len(train_seqs), "dev_seqs": len(dev_seqs), "seconds": round(time.perf_counter() - t1, 2)}), flush=True)
         torch.save({"binding": cache_binding, "train_seqs": train_seqs, "dev_seqs": dev_seqs}, cache_path)
 
@@ -475,6 +501,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         model=ens,
         entry_threshold=best_th["entry"],
         exit_threshold=best_th["exit"],
+        physical_time_ema=bool(args.physical_time_ema),
+        lost_hold_ms=float(args.lost_hold_ms),
         training_metadata={"dataset_cache": artifact_binding(cache_path), "best_losses": [round(x, 5) for x in best_losses], "synthetic_dev": dev_summary},
     )
     print(json.dumps({"phase": "complete", "checkpoint": str(ckpt_path), "sha256": sha, "thresholds": best_th, "synthetic_dev": dev_summary}), flush=True)

@@ -577,3 +577,48 @@ def recorded_runtime_tape(
     )
 
 
+def recorded_30fps_runtime_tape(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    camera_roles: Mapping[str, str],
+    frame_sizes: Mapping[str, Sequence[int]],
+) -> RuntimeTape:
+    """Build a RuntimeTape from a recorder tracks_30fps.jsonl(.gz) sidecar."""
+    adapted: list[dict[str, Any]] = []
+    for ordinal, row in enumerate(rows):
+        row_ns = row.get("captured_at_ns")
+        if not isinstance(row_ns, int) or row_ns <= 0:
+            at_s = row.get("at_seconds")
+            row_ns = int(round(float(at_s) * 1_000_000_000.0)) if at_s is not None else None
+        sample_out: dict[str, Any] = {
+            "sample_index": int(row.get("sample_index", ordinal)),
+            "tracks": {},
+        }
+        if row_ns is not None:
+            sample_out["recorded_at_monotonic_ns"] = row_ns
+        for slot_id in camera_roles:
+            slot_key = str(slot_id)
+            cam = row.get(slot_key)
+            if not isinstance(cam, Mapping):
+                continue
+            fsize = frame_sizes.get(slot_key)
+            if fsize is None or len(fsize) != 2:
+                continue
+            cam_ns = cam.get("captured_at_ns")
+            cam_entry: dict[str, Any] = {
+                "frame_index": int(cam.get("frame_index", ordinal)),
+            }
+            if isinstance(cam_ns, int) and cam_ns > 0:
+                cam_entry["captured_at_ns"] = cam_ns
+            elif row_ns is not None:
+                cam_entry["captured_at_ns"] = row_ns
+            sample_out[slot_key] = cam_entry
+            sample_out["tracks"][slot_key] = {
+                "frame_index": cam_entry["frame_index"],
+                "frame_size": [int(fsize[0]), int(fsize[1])],
+                "tracks": list(cam.get("tracks") or ()),
+            }
+        adapted.append(sample_out)
+    return recorded_runtime_tape(adapted, camera_roles=camera_roles)
+
+

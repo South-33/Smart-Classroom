@@ -40,6 +40,10 @@ from pipeline.passage.training.worlds import (
     generate_worlds,
     truth_for_world,
 )
+from pipeline.passage.training.crowded_worlds import (
+    generate_doorway_pause_worlds,
+    generate_long_gap_unrelated_worlds,
+)
 
 
 WorldLike = World | CrowdedWorld
@@ -83,6 +87,8 @@ class CurriculumCounts:
     handoff_robustness: int = 0
     dense_crowd: int = 0
     tangential_edge_transfer: int = 0
+    doorway_pause_crossing: int = 0
+    long_gap_unrelated: int = 0
 
     def scaled(self, factor: float) -> "CurriculumCounts":
         if factor <= 0.0:
@@ -119,6 +125,16 @@ class CurriculumCounts:
                 0
                 if self.tangential_edge_transfer == 0
                 else scale(self.tangential_edge_transfer)
+            ),
+            doorway_pause_crossing=(
+                0
+                if self.doorway_pause_crossing == 0
+                else scale(self.doorway_pause_crossing)
+            ),
+            long_gap_unrelated=(
+                0
+                if self.long_gap_unrelated == 0
+                else scale(self.long_gap_unrelated)
             ),
         )
 
@@ -431,6 +447,24 @@ def build_curriculum(
                 counts.tangential_edge_transfer,
                 split=_family_split(split, "tangential-edge-transfer"),
                 base_seed=base_seed + 97,
+            ),
+        )
+    if counts.doorway_pause_crossing:
+        add(
+            "doorway_pause_crossing",
+            generate_doorway_pause_worlds(
+                counts.doorway_pause_crossing,
+                split=_family_split(split, "doorway-pause-crossing"),
+                base_seed=base_seed + 101,
+            ),
+        )
+    if counts.long_gap_unrelated:
+        add(
+            "long_gap_unrelated",
+            generate_long_gap_unrelated_worlds(
+                counts.long_gap_unrelated,
+                split=_family_split(split, "long-gap-unrelated"),
+                base_seed=base_seed + 103,
             ),
         )
 

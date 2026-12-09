@@ -903,7 +903,6 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
                     alphas.append(a)
                     valids.append(1.0)
         device = ring.device
-        cache_key = (depth, device)
         layer_idx = getattr(self, "_tap_layer_idx_cache", None)
         if layer_idx is None or layer_idx.shape[0] != depth or layer_idx.device != device:
             layer_idx = torch.arange(depth, dtype=torch.long, device=device).unsqueeze(1)

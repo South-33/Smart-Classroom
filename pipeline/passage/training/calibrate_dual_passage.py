@@ -7,20 +7,22 @@ from concurrent.futures import ProcessPoolExecutor
 import json
 from pathlib import Path
 import sys
+import tempfile
 import time
 from typing import Any, Sequence
 
 import torch
 
+from pipeline.passage.doorway_flow import DoorwayFlowRuntime
 from pipeline.passage.dual_passage import (
     DEFAULT_CORROBORATE_WINDOW_MS,
     DEFAULT_SCENE_SOLO_WAIT_MS,
     DEFAULT_SOLO_DEDUP_WINDOW_MS,
-    _build_scene_runtime_from_payload,
     _build_track_pair_from_payload,
     save_dual_passage_checkpoint,
     upgrade_scene_payload_to_physical_time,
 )
+from pipeline.passage.scene_crossing import SceneCrossingRuntime
 from pipeline.passage.training.resource_policy import (
     configure_development_environment,
     initialize_cpu_worker,
@@ -35,62 +37,87 @@ def _run_world_chunk(
 ) -> list[dict[str, Any]]:
     tp_payload, sc_payload, df_payload, chunk = task
     out: list[dict[str, Any]] = []
-    for tape, truths, world_id in chunk:
-        if tape is None:
-            continue
-        tp_w = _build_track_pair_from_payload(
-            tp_payload,
-            entry_threshold=0.15,
-            exit_threshold=0.15,
-            run_id=str(world_id),
-        )
-        tp_snap = replay_runtime_tape(tp_w, tape)
-        sc_scores: list[tuple[float, float, float]] = []
-        sc_snap: dict[str, Any] = {"events": []}
+    sc_tmp: Path | None = None
+    df_tmp: Path | None = None
+    try:
         if sc_payload is not None:
-            sc_w = _build_scene_runtime_from_payload(sc_payload, run_id=str(world_id))
-            orig_adv = sc_w.advance
-
-            def _wrapped_adv(ts_ms: float) -> None:
-                orig_adv(ts_ms)
-                ls = sc_w._latest_scores
-                if ls is not None:
-                    e_p = max(float(ls.get("entry_probability", 0.0)), float(ls.get("entry_overflow_probability", 0.0)))
-                    x_p = max(float(ls.get("exit_probability", 0.0)), float(ls.get("exit_overflow_probability", 0.0)))
-                    sc_scores.append((float(ls["timestamp_ms"]), e_p, x_p))
-
-            sc_w.advance = _wrapped_adv  # type: ignore[method-assign]
-            sc_snap = replay_runtime_tape(sc_w, tape)
-
-        df_scores: list[tuple[float, float, float]] = []
+            with tempfile.NamedTemporaryFile(suffix=".pt", delete=False) as tmp:
+                sc_tmp = Path(tmp.name)
+            torch.save(dict(sc_payload), sc_tmp)
         if df_payload is not None:
-            df_w = _build_scene_runtime_from_payload(df_payload, run_id=f"{world_id}:df")
-            orig_df_adv = df_w.advance
+            with tempfile.NamedTemporaryFile(suffix=".pt", delete=False) as tmp:
+                df_tmp = Path(tmp.name)
+            torch.save(dict(df_payload), df_tmp)
 
-            def _wrapped_df_adv(ts_ms: float) -> None:
-                orig_df_adv(ts_ms)
-                fls = df_w._latest_scores
-                if fls is not None:
-                    df_scores.append((float(fls["timestamp_ms"]) - 533.333, float(fls.get("entry_probability", 0.0)), float(fls.get("exit_probability", 0.0))))
+        for tape, truths, world_id in chunk:
+            if tape is None:
+                continue
+            tp_w = _build_track_pair_from_payload(
+                tp_payload,
+                entry_threshold=0.15,
+                exit_threshold=0.15,
+                run_id=str(world_id),
+                cache_key="cal-tp",
+            )
+            tp_snap = replay_runtime_tape(tp_w, tape)
+            sc_scores: list[tuple[float, float, float]] = []
+            sc_snap: dict[str, Any] = {"events": []}
+            if sc_tmp is not None:
+                sc_w = SceneCrossingRuntime(checkpoint_path=sc_tmp, run_id=f"{world_id}:sc")
+                orig_adv = sc_w.advance
 
-            df_w.advance = _wrapped_df_adv  # type: ignore[method-assign]
-            replay_runtime_tape(df_w, tape)
-        out.append(
-            {
-                "world_id": str(world_id),
-                "truths": [(str(t.direction), float(t.timestamp_ms)) for t in truths],
-                "tp_events": [
-                    (str(e["direction"]), float(e["timestamp_ms"]), float(e.get("probability", 0.0)))
-                    for e in tp_snap.get("events", [])
-                ],
-                "sc_events": [
-                    (str(e["direction"]), float(e["timestamp_ms"]), float(e.get("confidence", e.get("probability", 0.0))))
-                    for e in sc_snap.get("events", [])
-                ],
-                "sc_scores": sc_scores,
-                "df_scores": df_scores,
-            }
-        )
+                def _wrapped_adv(ts_ms: float) -> None:
+                    orig_adv(ts_ms)
+                    ls = sc_w._latest_scores
+                    if ls is not None:
+                        e_p = max(float(ls.get("entry_probability", 0.0)), float(ls.get("entry_overflow_probability", 0.0)))
+                        x_p = max(float(ls.get("exit_probability", 0.0)), float(ls.get("exit_overflow_probability", 0.0)))
+                        sc_scores.append((float(ls["timestamp_ms"]), e_p, x_p))
+
+                sc_w.advance = _wrapped_adv  # type: ignore[method-assign]
+                sc_snap = replay_runtime_tape(sc_w, tape)
+
+            df_scores: list[tuple[float, float, float]] = []
+            if df_tmp is not None:
+                df_w = DoorwayFlowRuntime(checkpoint_path=df_tmp, run_id=f"{world_id}:df")
+                orig_df_adv = df_w.advance
+
+                def _wrapped_df_adv(ts_ms: float) -> None:
+                    orig_df_adv(ts_ms)
+                    fls = df_w._latest_scores
+                    if fls is not None:
+                        df_scores.append((float(fls["timestamp_ms"]) - 533.333, float(fls.get("entry_probability", 0.0)), float(fls.get("exit_probability", 0.0))))
+
+                df_w.advance = _wrapped_df_adv  # type: ignore[method-assign]
+                replay_runtime_tape(df_w, tape)
+            out.append(
+                {
+                    "world_id": str(world_id),
+                    "truths": [(str(t.direction), float(t.timestamp_ms)) for t in truths],
+                    "tp_events": [
+                        (
+                            str(e["direction"]),
+                            float(e["timestamp_ms"]),
+                            float(e.get("probability", 0.0)),
+                            float(e.get("src_anchor_ms", e["timestamp_ms"])),
+                            float(e.get("dst_anchor_ms", e["timestamp_ms"])),
+                            float(e.get("gap_ms", 0.0)),
+                        )
+                        for e in tp_snap.get("events", [])
+                    ],
+                    "sc_events": [
+                        (str(e["direction"]), float(e["timestamp_ms"]), float(e.get("confidence", e.get("probability", 0.0))))
+                        for e in sc_snap.get("events", [])
+                    ],
+                    "sc_scores": sc_scores,
+                    "df_scores": df_scores,
+                }
+            )
+    finally:
+        if sc_tmp is not None:
+            sc_tmp.unlink(missing_ok=True)
+        if df_tmp is not None:
+            df_tmp.unlink(missing_ok=True)
     return out
 
 
@@ -133,6 +160,11 @@ def _eval_side(
     weak_pair_th: float = 0.15,
     corroborate_window_ms: float = DEFAULT_CORROBORATE_WINDOW_MS,
     solo_dedup_window_ms: float = DEFAULT_SOLO_DEDUP_WINDOW_MS,
+    long_gap_threshold_ms: float | None = None,
+    long_gap_pair_corroborated_th: float | None = None,
+    long_gap_pair_solo_th: float | None = None,
+    long_gap_scene_corroborate_th: float | None = None,
+    long_gap_flow_corroborate_th: float | None = None,
 ) -> tuple[int, int, int]:
     idx = 1 if direction == "entry" else 2
     tot_tp = tot_fp = tot_fn = 0
@@ -140,23 +172,61 @@ def _eval_side(
         truths = [t for d, t in rec["truths"] if d == direction]
         scores = rec["sc_scores"]
         df_scores = rec.get("df_scores", [])
-        tp_side = [(ts, p_tp) for d, ts, p_tp in rec["tp_events"] if d == direction]
+        tp_side: list[tuple[float, float, float, float, float]] = []
+        for ev in rec["tp_events"]:
+            if ev[0] != direction:
+                continue
+            if len(ev) >= 6:
+                _, ts, p_tp, src_ts, dst_ts, gap_ms = ev[:6]
+            else:
+                _, ts, p_tp = ev[:3]
+                src_ts, dst_ts, gap_ms = ts, ts, 0.0
+            tp_side.append((ts, p_tp, src_ts, dst_ts, gap_ms))
         emitted: list[float] = []
-        for ts, p_tp in tp_side:
-            if p_tp >= pair_solo_th:
+        for ts, p_tp, src_ts, dst_ts, gap_ms in tp_side:
+            is_long = long_gap_threshold_ms is not None and gap_ms > long_gap_threshold_ms
+            p_solo_eff = (
+                long_gap_pair_solo_th
+                if is_long and long_gap_pair_solo_th is not None
+                else pair_solo_th
+            )
+            p_corr_eff = (
+                long_gap_pair_corroborated_th
+                if is_long and long_gap_pair_corroborated_th is not None
+                else pair_corroborated_th
+            )
+            s_corr_eff = (
+                long_gap_scene_corroborate_th
+                if is_long and long_gap_scene_corroborate_th is not None
+                else scene_corroborate_th
+            )
+            f_corr_eff = (
+                long_gap_flow_corroborate_th
+                if is_long and long_gap_flow_corroborate_th is not None
+                else flow_corroborate_th
+            )
+            if p_tp >= p_solo_eff:
+                if is_long and any(
+                    min(src_ts, dst_ts) - 1_200.0 <= et <= max(src_ts, dst_ts) + 1_200.0 for et in emitted
+                ):
+                    continue
                 emitted.append(ts)
-            elif p_tp >= pair_corroborated_th:
-                lo, hi = ts - corroborate_window_ms, ts + corroborate_window_ms
+            elif p_tp >= p_corr_eff:
+                span_lo = min(src_ts, dst_ts)
+                span_hi = max(src_ts, dst_ts)
+                if is_long and any(span_lo - 1_200.0 <= et <= span_hi + 1_200.0 for et in emitted):
+                    continue
+                lo, hi = span_lo - corroborate_window_ms, span_hi + corroborate_window_ms
                 peak = 0.0
                 for row in scores:
                     if lo <= row[0] <= hi and row[idx] > peak:
                         peak = row[idx]
                 df_peak = 0.0
-                if df_scores and flow_corroborate_th <= 1.0:
+                if df_scores and f_corr_eff <= 1.0:
                     for row in df_scores:
                         if lo <= row[0] <= hi and row[idx] > df_peak:
                             df_peak = row[idx]
-                if peak >= scene_corroborate_th or df_peak >= flow_corroborate_th:
+                if peak >= s_corr_eff or df_peak >= f_corr_eff:
                     emitted.append(ts)
         for d, ts, p_sc in rec["sc_events"]:
             if d != direction:
@@ -166,7 +236,7 @@ def _eval_side(
             if p_sc >= scene_solo_th:
                 emitted.append(ts)
             elif p_sc >= scene_weak_pair_sc_th and any(
-                p_tp >= weak_pair_th and abs(t_tp - ts) <= 2_000.0 for t_tp, p_tp in tp_side
+                p_tp >= weak_pair_th and abs(t_tp - ts) <= 2_000.0 for t_tp, p_tp, _, _, _ in tp_side
             ):
                 emitted.append(ts)
             elif df_scores and p_sc >= scene_flow_sc_th and scene_flow_df_th <= 1.0:
@@ -205,6 +275,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--symmetric-fusion", action="store_true", help="Share identical fusion thresholds across entry and exit.")
     parser.add_argument("--disable-weak-pair", action="store_true", help="Disable scene_weak_pair_sc_th (set 1.01).")
+    parser.add_argument("--long-gap-threshold-ms", type=float, default=None, help="Enable two-tier long-gap calibration for TrackPair pairs with gap_ms > threshold.")
     args = parser.parse_args(argv)
 
     t0 = time.perf_counter()
@@ -295,6 +366,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     summary: dict[str, Any] = {}
     weak_grid = (1.01,) if args.disable_weak_pair else (0.50, 0.60, 1.01)
     dir_groups = (("entry", "exit"),) if args.symmetric_fusion else (("entry",), ("exit",))
+    lg_thr = float(args.long_gap_threshold_ms) if args.long_gap_threshold_ms is not None else None
     for dirs in dir_groups:
         direction = dirs[0]
         best_key = (-1.0, -1.0)
@@ -317,6 +389,11 @@ def main(argv: Sequence[str] | None = None) -> None:
                                     pair_solo_th=p_solo,
                                     scene_solo_th=s_solo,
                                     scene_weak_pair_sc_th=s_weak,
+                                    long_gap_threshold_ms=lg_thr,
+                                    long_gap_pair_corroborated_th=(1.01 if lg_thr is not None else None),
+                                    long_gap_pair_solo_th=(1.01 if lg_thr is not None else None),
+                                    long_gap_scene_corroborate_th=(1.01 if lg_thr is not None else None),
+                                    long_gap_flow_corroborate_th=(1.01 if lg_thr is not None else None),
                                 )
                                 tp += a; fp += b; fn += c
                             p = tp / max(1, tp + fp)
@@ -353,6 +430,11 @@ def main(argv: Sequence[str] | None = None) -> None:
                                 flow_corroborate_th=f_corr,
                                 scene_flow_sc_th=sf_sc,
                                 scene_flow_df_th=sf_df,
+                                long_gap_threshold_ms=lg_thr,
+                                long_gap_pair_corroborated_th=(1.01 if lg_thr is not None else None),
+                                long_gap_pair_solo_th=(1.01 if lg_thr is not None else None),
+                                long_gap_scene_corroborate_th=(1.01 if lg_thr is not None else None),
+                                long_gap_flow_corroborate_th=(1.01 if lg_thr is not None else None),
                             )
                             tp += a; fp += b; fn += c
                         p = tp / max(1, tp + fp)
@@ -368,6 +450,58 @@ def main(argv: Sequence[str] | None = None) -> None:
                                 "scene_flow_sc_th": sf_sc,
                                 "scene_flow_df_th": sf_df,
                             }
+        if lg_thr is not None:
+            base_cfg = dict(best_cfg)
+            best_cfg = {
+                **base_cfg,
+                "long_gap_threshold_ms": lg_thr,
+                "long_gap_pair_corroborated_th": 1.01,
+                "long_gap_pair_solo_th": 1.01,
+                "long_gap_scene_corroborate_th": 1.01,
+                "long_gap_flow_corroborate_th": 1.01,
+            }
+            lg_flow_grid = (0.35, 0.45, 0.55, 0.65, 1.01) if df_payload is not None else (1.01,)
+            for lg_p_corr in (0.50, 0.65, 0.75, 0.85, 0.92, 1.01):
+                for lg_s_corr in (0.25, 0.35, 0.45, 0.55, 1.01):
+                    for lg_f_corr in lg_flow_grid:
+                        for lg_p_solo in (0.90, 0.94, 0.97, 0.99, 1.01):
+                            if lg_p_solo < lg_p_corr:
+                                continue
+                            tp = fp = fn = 0
+                            for d_i in dirs:
+                                a, b, c = _eval_side(
+                                    records,
+                                    direction=d_i,
+                                    pair_corroborated_th=base_cfg["pair_corroborated_th"],
+                                    scene_corroborate_th=base_cfg["scene_corroborate_th"],
+                                    pair_solo_th=base_cfg["pair_solo_th"],
+                                    scene_solo_th=base_cfg["scene_solo_th"],
+                                    scene_weak_pair_sc_th=base_cfg["scene_weak_pair_sc_th"],
+                                    flow_corroborate_th=base_cfg.get("flow_corroborate_th", 1.01),
+                                    scene_flow_sc_th=base_cfg.get("scene_flow_sc_th", 1.01),
+                                    scene_flow_df_th=base_cfg.get("scene_flow_df_th", 1.01),
+                                    long_gap_threshold_ms=lg_thr,
+                                    long_gap_pair_corroborated_th=lg_p_corr,
+                                    long_gap_pair_solo_th=lg_p_solo,
+                                    long_gap_scene_corroborate_th=lg_s_corr,
+                                    long_gap_flow_corroborate_th=lg_f_corr,
+                                )
+                                tp += a; fp += b; fn += c
+                            p = tp / max(1, tp + fp)
+                            r = tp / max(1, tp + fn)
+                            fb = (1.0 + beta2) * p * r / max(1e-9, beta2 * p + r)
+                            key = (round(fb, 6), round(p, 6))
+                            if key > best_key:
+                                best_key = key
+                                best_counts = (tp, fp, fn)
+                                best_cfg = {
+                                    **base_cfg,
+                                    "long_gap_threshold_ms": lg_thr,
+                                    "long_gap_pair_corroborated_th": lg_p_corr,
+                                    "long_gap_pair_solo_th": lg_p_solo,
+                                    "long_gap_scene_corroborate_th": lg_s_corr,
+                                    "long_gap_flow_corroborate_th": lg_f_corr,
+                                }
         for d_i in dirs:
             fusion[d_i] = dict(best_cfg)
         tp, fp, fn = best_counts

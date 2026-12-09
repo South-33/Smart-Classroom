@@ -119,6 +119,8 @@ def _build_track_pair_from_payload(
         rt.exit_pair_max_gap_ms = float(arch.get("exit_pair_max_gap_ms", arch["pair_max_gap_ms"]))
     if "min_track_obs" in arch:
         rt.min_track_obs = int(arch["min_track_obs"])
+    if "smooth_vel_ms" in arch:
+        rt.smooth_vel_ms = float(arch["smooth_vel_ms"])
     return rt
 
 
@@ -221,6 +223,31 @@ class DualPassageRuntime:
         self.corroborate_window_ms = float(fusion.get("corroborate_window_ms", DEFAULT_CORROBORATE_WINDOW_MS))
         self.solo_dedup_window_ms = float(fusion.get("solo_dedup_window_ms", DEFAULT_SOLO_DEDUP_WINDOW_MS))
         self.scene_solo_wait_ms = float(fusion.get("scene_solo_wait_ms", DEFAULT_SCENE_SOLO_WAIT_MS))
+        self.long_gap_threshold_ms = {
+            d: float(
+                fusion[d].get(
+                    "long_gap_threshold_ms",
+                    fusion.get("long_gap_threshold_ms", 2_400.0 if d == "entry" else 2_800.0),
+                )
+            )
+            for d in ("entry", "exit")
+        }
+        self.long_gap_pair_corroborated_th = {
+            d: float(fusion[d].get("long_gap_pair_corroborated_th", self.pair_corroborated_th[d]))
+            for d in ("entry", "exit")
+        }
+        self.long_gap_pair_solo_th = {
+            d: float(fusion[d].get("long_gap_pair_solo_th", self.pair_solo_th[d]))
+            for d in ("entry", "exit")
+        }
+        self.long_gap_scene_corroborate_th = {
+            d: float(fusion[d].get("long_gap_scene_corroborate_th", self.scene_corroborate_th[d]))
+            for d in ("entry", "exit")
+        }
+        self.long_gap_flow_corroborate_th = {
+            d: float(fusion[d].get("long_gap_flow_corroborate_th", self.flow_corroborate_th[d]))
+            for d in ("entry", "exit")
+        }
 
         self.track_pair = _build_track_pair_from_payload(
             payload["track_pair_payload"],
@@ -247,8 +274,8 @@ class DualPassageRuntime:
         )
         self.peak_prominence = self.scene.peak_prominence
 
-        self._sc_scores: deque[tuple[float, float, float, float, float]] = deque(maxlen=300)
-        self._df_scores: deque[tuple[float, float, float]] = deque(maxlen=300)
+        self._sc_scores: deque[tuple[float, float, float, float, float]] = deque(maxlen=600)
+        self._df_scores: deque[tuple[float, float, float]] = deque(maxlen=600)
         self._tp_recent: deque[tuple[str, float, float]] = deque(maxlen=120)
         self._tp_seen = 0
         self._sc_seen = 0
@@ -315,12 +342,22 @@ class DualPassageRuntime:
             )
 
     def _scene_peak_near(self, direction: str, ts_ms: float, *, overflow_only: bool = False) -> float:
+        return self._scene_peak_in_span(direction, ts_ms, ts_ms, overflow_only=overflow_only)
+
+    def _scene_peak_in_span(
+        self,
+        direction: str,
+        lo_ts_ms: float,
+        hi_ts_ms: float,
+        *,
+        overflow_only: bool = False,
+    ) -> float:
         if overflow_only:
             idx = 2 if direction == "entry" else 4
         else:
             idx = 1 if direction == "entry" else 3
-        lo = ts_ms - self.corroborate_window_ms
-        hi = ts_ms + self.corroborate_window_ms
+        lo = min(lo_ts_ms, hi_ts_ms) - self.corroborate_window_ms
+        hi = max(lo_ts_ms, hi_ts_ms) + self.corroborate_window_ms
         peak = 0.0
         for row in self._sc_scores:
             if lo <= row[0] <= hi and row[idx] > peak:
@@ -344,9 +381,12 @@ class DualPassageRuntime:
         return peak, peak_ts
 
     def _flow_peak_near(self, direction: str, ts_ms: float) -> float:
+        return self._flow_peak_in_span(direction, ts_ms, ts_ms)
+
+    def _flow_peak_in_span(self, direction: str, lo_ts_ms: float, hi_ts_ms: float) -> float:
         idx = 1 if direction == "entry" else 2
-        lo = ts_ms - self.corroborate_window_ms
-        hi = ts_ms + self.corroborate_window_ms
+        lo = min(lo_ts_ms, hi_ts_ms) - self.corroborate_window_ms
+        hi = max(lo_ts_ms, hi_ts_ms) + self.corroborate_window_ms
         peak = 0.0
         for row in self._df_scores:
             if lo <= row[0] <= hi and row[idx] > peak:
@@ -356,6 +396,16 @@ class DualPassageRuntime:
     def _has_emitted_near(self, direction: str, ts_ms: float, window_ms: float) -> bool:
         for ev in self._events:
             if ev["direction"] == direction and abs(float(ev["timestamp_ms"]) - ts_ms) <= window_ms:
+                return True
+        return False
+
+    def _has_emitted_in_span(
+        self, direction: str, lo_ts_ms: float, hi_ts_ms: float, window_ms: float
+    ) -> bool:
+        lo = min(lo_ts_ms, hi_ts_ms) - window_ms
+        hi = max(lo_ts_ms, hi_ts_ms) + window_ms
+        for ev in self._events:
+            if ev["direction"] == direction and lo <= float(ev["timestamp_ms"]) <= hi:
                 return True
         return False
 
@@ -376,7 +426,12 @@ class DualPassageRuntime:
             if ev_id in self._sc_dedup_consumed:
                 continue
             e_ts = float(ev["timestamp_ms"])
-            dist = abs(e_ts - ts_ms)
+            e_lo = float(ev.get("span_lo_ms", e_ts))
+            e_hi = float(ev.get("span_hi_ms", e_ts))
+            if e_lo <= ts_ms <= e_hi:
+                dist = 0.0
+            else:
+                dist = min(abs(e_lo - ts_ms), abs(e_hi - ts_ms))
             if dist > window_ms or dist >= best_dist:
                 continue
             # Do not steal an emitted event that clearly belongs to a closer pending SC peak
@@ -390,11 +445,18 @@ class DualPassageRuntime:
         return False
 
     def _has_scene_emitted_near(self, direction: str, ts_ms: float, window_ms: float) -> bool:
+        return self._has_scene_emitted_in_span(direction, ts_ms, ts_ms, window_ms)
+
+    def _has_scene_emitted_in_span(
+        self, direction: str, lo_ts_ms: float, hi_ts_ms: float, window_ms: float
+    ) -> bool:
+        lo = min(lo_ts_ms, hi_ts_ms) - window_ms
+        hi = max(lo_ts_ms, hi_ts_ms) + window_ms
         for ev in self._events:
             if (
                 ev["direction"] == direction
                 and str(ev.get("settlement", "")).startswith(("dual_scene_", "tri_scene_", "tri_flow_"))
-                and abs(float(ev["timestamp_ms"]) - ts_ms) <= window_ms
+                and lo <= float(ev["timestamp_ms"]) <= hi
             ):
                 return True
         return False
@@ -408,32 +470,43 @@ class DualPassageRuntime:
         probability: float,
         evidence_ids: list[str],
         settlement: str,
+        span_lo_ms: float | None = None,
+        span_hi_ms: float | None = None,
     ) -> None:
         self._event_count += 1
         if len(self._events) == EVENT_HISTORY_LIMIT:
             self._sc_dedup_consumed.discard(str(self._events[0]["event_id"]))
-        self._events.append(
-            {
-                "event_id": f"{self.run_id}:{self._event_count}",
-                "direction": direction,
-                "status": "confirmed",
-                "timestamp_ms": round(float(timestamp_ms), 3),
-                "emitted_at_ms": round(float(emitted_at_ms), 3),
-                "probability": round(float(probability), 6),
-                "confidence": round(float(probability), 6),
-                "reason": settlement,
-                "evidence_ids": list(evidence_ids),
-                "settlement": settlement,
-            }
-        )
+        rec = {
+            "event_id": f"{self.run_id}:{self._event_count}",
+            "direction": direction,
+            "status": "confirmed",
+            "timestamp_ms": round(float(timestamp_ms), 3),
+            "emitted_at_ms": round(float(emitted_at_ms), 3),
+            "probability": round(float(probability), 6),
+            "confidence": round(float(probability), 6),
+            "reason": settlement,
+            "evidence_ids": list(evidence_ids),
+            "settlement": settlement,
+        }
+        if span_lo_ms is not None and span_hi_ms is not None:
+            rec["span_lo_ms"] = round(float(min(span_lo_ms, span_hi_ms)), 3)
+            rec["span_hi_ms"] = round(float(max(span_lo_ms, span_hi_ms)), 3)
+        self._events.append(rec)
 
     def _harvest_and_settle(self, now_ms: float, *, force_flush: bool = False) -> None:
         tp_events = self.track_pair._events
         tp_total = getattr(self.track_pair, "_event_count", len(tp_events))
         for event in events_since(tp_events, tp_total, self._tp_seen):
             ev_d = dict(event)
-            self._tp_recent.append((str(ev_d["direction"]), float(ev_d["timestamp_ms"]), float(ev_d.get("probability", 0.0))))
-            if float(ev_d.get("probability", 0.0)) >= self.pair_corroborated_th[str(ev_d["direction"])]:
+            d_ev = str(ev_d["direction"])
+            self._tp_recent.append((d_ev, float(ev_d["timestamp_ms"]), float(ev_d.get("probability", 0.0))))
+            min_p_th = min(
+                self.pair_corroborated_th[d_ev],
+                getattr(self, "long_gap_pair_corroborated_th", self.pair_corroborated_th)[d_ev],
+                self.pair_solo_th[d_ev],
+                getattr(self, "long_gap_pair_solo_th", self.pair_solo_th)[d_ev],
+            )
+            if float(ev_d.get("probability", 0.0)) >= min_p_th:
                 self._pending_tp.append(ev_d)
         self._tp_seen = tp_total
 
@@ -455,23 +528,65 @@ class DualPassageRuntime:
         for ev in sorted(self._pending_tp, key=lambda x: float(x.get("probability", 0.0)), reverse=True):
             d = str(ev["direction"])
             ts = float(ev["timestamp_ms"])
+            src_ts = float(ev.get("src_anchor_ms", ts))
+            dst_ts = float(ev.get("dst_anchor_ms", ts))
+            gap_ms = float(ev.get("gap_ms", dst_ts - src_ts))
+            lg_thr_map = getattr(self, "long_gap_threshold_ms", 2_400.0)
+            lg_thr = float(lg_thr_map[d]) if isinstance(lg_thr_map, Mapping) else float(lg_thr_map)
+            is_long_gap = gap_ms > lg_thr + 1e-6
+            p_corr_th = (
+                getattr(self, "long_gap_pair_corroborated_th", self.pair_corroborated_th)[d]
+                if is_long_gap
+                else self.pair_corroborated_th[d]
+            )
+            p_solo_th = (
+                getattr(self, "long_gap_pair_solo_th", self.pair_solo_th)[d]
+                if is_long_gap
+                else self.pair_solo_th[d]
+            )
+            sc_corr_th = (
+                getattr(self, "long_gap_scene_corroborate_th", self.scene_corroborate_th)[d]
+                if is_long_gap
+                else self.scene_corroborate_th[d]
+            )
+            df_corr_th = (
+                getattr(self, "long_gap_flow_corroborate_th", self.flow_corroborate_th)[d]
+                if is_long_gap
+                else self.flow_corroborate_th[d]
+            )
             p_tp = float(ev["probability"])
-            has_prior_near = self._has_emitted_near(d, ts, 1_200.0)
-            p_sc = self._scene_peak_near(d, ts)
-            p_df = self._flow_peak_near(d, ts) if self.flow is not None else 0.0
-            p_sc_ov = self._scene_peak_near(d, ts, overflow_only=True) if has_prior_near else 0.0
+            has_prior_near = (
+                self._has_emitted_in_span(d, src_ts, dst_ts, 1_200.0)
+                if is_long_gap
+                else self._has_emitted_near(d, ts, 1_200.0)
+            )
+            if is_long_gap:
+                p_sc = self._scene_peak_in_span(d, src_ts, dst_ts)
+                p_df = self._flow_peak_in_span(d, src_ts, dst_ts) if self.flow is not None else 0.0
+                p_sc_ov = self._scene_peak_in_span(d, src_ts, dst_ts, overflow_only=True) if has_prior_near else 0.0
+            else:
+                p_sc = self._scene_peak_near(d, ts)
+                p_df = self._flow_peak_near(d, ts) if self.flow is not None else 0.0
+                p_sc_ov = self._scene_peak_near(d, ts, overflow_only=True) if has_prior_near else 0.0
             if has_prior_near:
                 # Prevent a single primary SceneCrossing/DoorwayFlow peak from corroborating
                 # multiple weak TrackPair background-flicker pairs within 1200 ms.
                 # A 2nd crossing within 1200 ms must either clear pair_solo_th (0.92)
                 # or be backed by SceneCrossing's 2nd-person overflow head.
-                corroborated = p_sc_ov >= self.scene_corroborate_th[d]
+                corroborated = p_sc_ov >= sc_corr_th
             else:
                 corroborated = (
-                    p_sc >= self.scene_corroborate_th[d] or p_df >= self.flow_corroborate_th[d]
+                    p_sc >= sc_corr_th or p_df >= df_corr_th
                 )
-            if p_tp >= self.pair_solo_th[d]:
-                if self._has_scene_emitted_near(d, ts, self.solo_dedup_window_ms):
+            if p_tp >= p_solo_th:
+                if is_long_gap and has_prior_near and not corroborated:
+                    continue
+                scene_dup = (
+                    self._has_scene_emitted_in_span(d, src_ts, dst_ts, self.solo_dedup_window_ms)
+                    if is_long_gap
+                    else self._has_scene_emitted_near(d, ts, self.solo_dedup_window_ms)
+                )
+                if scene_dup:
                     continue
                 self._emit(
                     direction=d,
@@ -480,9 +595,16 @@ class DualPassageRuntime:
                     probability=p_tp,
                     evidence_ids=list(ev.get("evidence_ids", [])),
                     settlement="dual_corroborated" if corroborated else "dual_track_solo",
+                    span_lo_ms=(src_ts if is_long_gap else None),
+                    span_hi_ms=(dst_ts if is_long_gap else None),
                 )
-            elif p_tp >= self.pair_corroborated_th[d] and corroborated:
-                if self._has_scene_emitted_near(d, ts, self.solo_dedup_window_ms):
+            elif p_tp >= p_corr_th and corroborated:
+                scene_dup = (
+                    self._has_scene_emitted_in_span(d, src_ts, dst_ts, self.solo_dedup_window_ms)
+                    if is_long_gap
+                    else self._has_scene_emitted_near(d, ts, self.solo_dedup_window_ms)
+                )
+                if scene_dup:
                     continue
                 self._emit(
                     direction=d,
@@ -491,8 +613,10 @@ class DualPassageRuntime:
                     probability=max(p_tp, 0.5 * (p_tp + max(p_sc, p_df))),
                     evidence_ids=list(ev.get("evidence_ids", [])),
                     settlement="dual_corroborated",
+                    span_lo_ms=(src_ts if is_long_gap else None),
+                    span_hi_ms=(dst_ts if is_long_gap else None),
                 )
-            elif not force_flush and now_ms < ts + self.corroborate_window_ms:
+            elif not force_flush and now_ms < (max(ts, dst_ts) if is_long_gap else ts) + self.corroborate_window_ms:
                 still_tp.append(ev)
         self._pending_tp = still_tp
 

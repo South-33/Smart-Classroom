@@ -87,6 +87,7 @@ def _pairs_from_build(
     *,
     pair_min_gap_ms: float = PAIR_MIN_GAP_MS,
     pair_max_gap_ms: float = PAIR_MAX_GAP_MS,
+    smooth_vel_ms: float = 0.0,
 ) -> tuple[list[PairSample], dict[str, Any]]:
     tape = build.tape
     if tape is None:
@@ -146,6 +147,7 @@ def _pairs_from_build(
                 track_first_ms=t_first,
                 camera_role=role,
                 is_start=False,
+                smooth_vel_ms=smooth_vel_ms,
             )
             src_endpoints.append(
                 {
@@ -167,6 +169,7 @@ def _pairs_from_build(
                 track_first_ms=t_first,
                 camera_role=role,
                 is_start=True,
+                smooth_vel_ms=smooth_vel_ms,
             )
             dst_endpoints.append(
                 {
@@ -281,37 +284,49 @@ def _pairs_from_build(
 
 
 def _extract_world_pairs(
-    task: CurriculumWorld | tuple[CurriculumWorld, float, float],
+    task: CurriculumWorld | tuple[Any, ...],
 ) -> tuple[list[PairSample], dict[str, Any]]:
     """Simulate one synthetic world and extract exact candidate pairs + labels."""
     if isinstance(task, tuple):
-        item, min_gap, max_gap = task
+        if len(task) == 4:
+            item, min_gap, max_gap, smooth_vel_ms = task
+        else:
+            item, min_gap, max_gap = task
+            smooth_vel_ms = 0.0
     else:
-        item, min_gap, max_gap = task, PAIR_MIN_GAP_MS, PAIR_MAX_GAP_MS
+        item, min_gap, max_gap, smooth_vel_ms = task, PAIR_MIN_GAP_MS, PAIR_MAX_GAP_MS, 0.0
     build = samples_for_world(
         item,
         start_observe_seconds=1.0,
         include_pose=False,
         retain_scorer_labels=True,
     )
-    return _pairs_from_build(item, build, pair_min_gap_ms=min_gap, pair_max_gap_ms=max_gap)
+    return _pairs_from_build(
+        item, build, pair_min_gap_ms=min_gap, pair_max_gap_ms=max_gap, smooth_vel_ms=smooth_vel_ms
+    )
 
 
 def _extract_dev_world(
-    task: CurriculumWorld | tuple[CurriculumWorld, float, float],
+    task: CurriculumWorld | tuple[Any, ...],
 ) -> tuple[list[PairSample], Any, list[Any], str]:
     """Build both pairs and retained tape/truth for streaming dev calibration."""
     if isinstance(task, tuple):
-        item, min_gap, max_gap = task
+        if len(task) == 4:
+            item, min_gap, max_gap, smooth_vel_ms = task
+        else:
+            item, min_gap, max_gap = task
+            smooth_vel_ms = 0.0
     else:
-        item, min_gap, max_gap = task, PAIR_MIN_GAP_MS, PAIR_MAX_GAP_MS
+        item, min_gap, max_gap, smooth_vel_ms = task, PAIR_MIN_GAP_MS, PAIR_MAX_GAP_MS, 0.0
     build = samples_for_world(
         item,
         start_observe_seconds=1.0,
         include_pose=False,
         retain_scorer_labels=True,
     )
-    samples, _ = _pairs_from_build(item, build, pair_min_gap_ms=min_gap, pair_max_gap_ms=max_gap)
+    samples, _ = _pairs_from_build(
+        item, build, pair_min_gap_ms=min_gap, pair_max_gap_ms=max_gap, smooth_vel_ms=smooth_vel_ms
+    )
     truths = _world_truth(item)
     return samples, build.tape, truths, str(item.world.world_id)
 
@@ -716,9 +731,9 @@ def _match_events_to_truth(
 
 
 def _eval_one_threshold_worker(
-    task: tuple[dict[str, Any], list[Any], float, float, int, int, int, bool, bool, int, float, float],
+    task: tuple[Any, ...],
 ) -> dict[str, Any]:
-    state_dict, dev_worlds, entry_th, exit_th, h_dim, e_dim, p_dim, factorized, rich_enc, ens_size, min_gap, max_gap = task
+    state_dict, dev_worlds, entry_th, exit_th, h_dim, e_dim, p_dim, factorized, rich_enc, ens_size, min_gap, max_gap, smooth_vel_ms = task
     if ens_size > 1:
         model: TrackPairCrossingModel | TrackPairEnsembleModel = TrackPairEnsembleModel(
             [
@@ -755,9 +770,13 @@ def _eval_one_threshold_worker(
             exit_threshold=exit_th,
             run_id=world_id,
             device="cpu",
+            smooth_vel_ms=float(smooth_vel_ms),
+            cache_key=f"sweep-{id(model)}",
         )
         rt.pair_min_gap_ms = float(min_gap)
+        rt.exit_pair_min_gap_ms = float(min_gap)
         rt.pair_max_gap_ms = float(max_gap)
+        rt.exit_pair_max_gap_ms = float(max_gap)
         snap = replay_runtime_tape(rt, tape)
         events = settled_events_from_snapshot(snap, stream_id=world_id)
         ev_e = [e for e in events if e.direction == "entry"]
@@ -799,6 +818,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--lr", type=float, default=1.5e-3)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--sweep-workers", type=int, default=1)
     parser.add_argument("--seed", type=int, default=20261129)
     parser.add_argument("--hidden-dim", type=int, default=96)
     parser.add_argument("--embed-dim", type=int, default=96)
@@ -815,6 +835,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--brief-src-prob", type=float, default=0.0)
     parser.add_argument("--pair-min-gap-ms", type=float, default=PAIR_MIN_GAP_MS)
     parser.add_argument("--pair-max-gap-ms", type=float, default=PAIR_MAX_GAP_MS)
+    parser.add_argument(
+        "--clean-pause-gap-ms",
+        type=float,
+        default=0.0,
+        help="If > pair-max-gap-ms, use this wider gap ONLY on doorway_pause_crossing / long_gap_unrelated worlds (avoiding crowded cross-actor poisoning) and as runtime max gap.",
+    )
+    parser.add_argument("--smooth-vel-ms", type=float, default=0.0)
+    parser.add_argument("--doorway-pause-count", type=int, default=0)
+    parser.add_argument("--long-gap-neg-count", type=int, default=0)
     parser.add_argument("--out-dir", type=Path, default=Path("pipeline/passage/output/track_pair_v1"))
     parser.add_argument("--cache-path", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -850,6 +879,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         handoff_robustness=s(64),
         dense_crowd=s(320),
         tangential_edge_transfer=s(64),
+        doorway_pause_crossing=(s(args.doorway_pause_count) if args.doorway_pause_count > 0 else 0),
+        long_gap_unrelated=(s(args.long_gap_neg_count) if args.long_gap_neg_count > 0 else 0),
     )
     dev_counts = CurriculumCounts(
         ordinary=sd(40),
@@ -865,9 +896,19 @@ def main(argv: Sequence[str] | None = None) -> None:
         handoff_robustness=sd(16),
         dense_crowd=sd(64),
         tangential_edge_transfer=sd(16),
+        doorway_pause_crossing=(sd(max(4, args.doorway_pause_count // 5)) if args.doorway_pause_count > 0 else 0),
+        long_gap_unrelated=(sd(max(4, args.long_gap_neg_count // 5)) if args.long_gap_neg_count > 0 else 0),
     )
 
-    cache_binding = synthetic_cache_binding({key: getattr(args, key) for key in ('scale', 'seed', 'pair_min_gap_ms', 'pair_max_gap_ms')})
+    cache_binding = synthetic_cache_binding(
+        {
+            key: getattr(args, key)
+            for key in (
+                'scale', 'seed', 'pair_min_gap_ms', 'pair_max_gap_ms', 'clean_pause_gap_ms',
+                'smooth_vel_ms', 'doorway_pause_count', 'long_gap_neg_count',
+            )
+        }
+    )
 
     if cache_path.is_file():
         cached = torch.load(cache_path, map_location="cpu", weights_only=False)
@@ -915,9 +956,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         train_samples = []
         min_gap = float(args.pair_min_gap_ms)
         max_gap = float(args.pair_max_gap_ms)
+        pause_gap = max(max_gap, float(args.clean_pause_gap_ms))
+        smooth_vel_ms = float(args.smooth_vel_ms)
+        _pause_fams = {"doorway_pause_crossing", "long_gap_unrelated"}
         with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
             for idx, (samples, _) in enumerate(
-                pool.map(_extract_world_pairs, [(w, min_gap, max_gap) for w in train_items], chunksize=4), 1
+                pool.map(
+                    _extract_world_pairs,
+                    [(w, min_gap, (pause_gap if w.family in _pause_fams else max_gap), smooth_vel_ms) for w in train_items],
+                    chunksize=4,
+                ),
+                1,
             ):
                 train_samples.extend(samples)
                 if idx % 200 == 0 or idx == len(train_items):
@@ -940,7 +989,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         dev_worlds = []
         with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
             for samples, tape, truths, wid in pool.map(
-                _extract_dev_world, [(w, min_gap, max_gap) for w in dev_items], chunksize=4
+                _extract_dev_world,
+                [(w, min_gap, (pause_gap if w.family in _pause_fams else max_gap), smooth_vel_ms) for w in dev_items],
+                chunksize=4,
             ):
                 dev_samples.extend(samples)
                 dev_worlds.append((tape, truths, wid))
@@ -1146,14 +1197,19 @@ def main(argv: Sequence[str] | None = None) -> None:
             bool(args.rich_encoder),
             ens_size,
             float(args.pair_min_gap_ms),
-            float(args.pair_max_gap_ms),
+            max(float(args.pair_max_gap_ms), float(args.clean_pause_gap_ms)),
+            float(args.smooth_vel_ms),
         )
         for th in grid
     ]
-    with ProcessPoolExecutor(
-        max_workers=min(len(grid), args.workers), initializer=initialize_cpu_worker
-    ) as pool:
-        sweep = list(pool.map(_eval_one_threshold_worker, sweep_tasks))
+    sweep_workers = max(1, int(args.sweep_workers))
+    if sweep_workers <= 1:
+        sweep = [_eval_one_threshold_worker(task) for task in sweep_tasks]
+    else:
+        with ProcessPoolExecutor(
+            max_workers=min(len(grid), sweep_workers), initializer=initialize_cpu_worker
+        ) as pool:
+            sweep = list(pool.map(_eval_one_threshold_worker, sweep_tasks))
 
     best_e_th = 0.50
     best_e_score = (-1.0, -1.0)
@@ -1193,7 +1249,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                 bool(args.rich_encoder),
                 ens_size,
                 float(args.pair_min_gap_ms),
-                float(args.pair_max_gap_ms),
+                max(float(args.pair_max_gap_ms), float(args.clean_pause_gap_ms)),
+                float(args.smooth_vel_ms),
             )
         )
     sha = save_track_pair_checkpoint(
@@ -1202,7 +1259,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         entry_threshold=best_e_th,
         exit_threshold=best_x_th,
         pair_min_gap_ms=float(args.pair_min_gap_ms),
-        pair_max_gap_ms=float(args.pair_max_gap_ms),
+        pair_max_gap_ms=max(float(args.pair_max_gap_ms), float(args.clean_pause_gap_ms)),
+        smooth_vel_ms=float(args.smooth_vel_ms),
         training_metadata={
             "dataset_cache": artifact_binding(cache_path),
             "seed": args.seed,

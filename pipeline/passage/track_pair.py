@@ -223,6 +223,7 @@ def pack_tracklet(
     camera_role: str,
     is_start: bool,
     max_steps: int = MAX_TRACKLET_STEPS,
+    smooth_vel_ms: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Pack one endpoint's continuous-time trajectory into fixed-size arrays.
 
@@ -243,11 +244,18 @@ def pack_tracklet(
         vx = vy = dlog_w = dlog_h = dt_s = 0.0
         if prev is not None:
             dt_s = max(0.0, (item.timestamp_ms - prev.timestamp_ms) / 1_000.0)
-            if dt_s > 1e-4:
-                vx = max(-3.0, min(3.0, (item.cx - prev.cx) / dt_s))
-                vy = max(-3.0, min(3.0, (item.cy - prev.cy) / dt_s))
-                dlog_w = max(-3.0, min(3.0, math.log(max(item.w, 1e-4) / max(prev.w, 1e-4)) / dt_s))
-                dlog_h = max(-3.0, min(3.0, math.log(max(item.h, 1e-4) / max(prev.h, 1e-4)) / dt_s))
+            ref = prev
+            if smooth_vel_ms > 0.0 and idx > 0:
+                for back in range(idx - 1, -1, -1):
+                    ref = sampled[back]
+                    if item.timestamp_ms - ref.timestamp_ms >= smooth_vel_ms - 1e-6:
+                        break
+            vel_dt_s = max(0.0, (item.timestamp_ms - ref.timestamp_ms) / 1_000.0)
+            if vel_dt_s > 1e-4:
+                vx = max(-3.0, min(3.0, (item.cx - ref.cx) / vel_dt_s))
+                vy = max(-3.0, min(3.0, (item.cy - ref.cy) / vel_dt_s))
+                dlog_w = max(-3.0, min(3.0, math.log(max(item.w, 1e-4) / max(ref.w, 1e-4)) / vel_dt_s))
+                dlog_h = max(-3.0, min(3.0, math.log(max(item.h, 1e-4) / max(ref.h, 1e-4)) / vel_dt_s))
         rel_t_s = max(-3.0, min(3.0, (item.timestamp_ms - anchor_ms) / 1_000.0))
         steps[idx] = (
             item.cx,
@@ -489,6 +497,7 @@ def save_track_pair_checkpoint(
     training_metadata: Mapping[str, Any],
     pair_min_gap_ms: float = PAIR_MIN_GAP_MS,
     pair_max_gap_ms: float = PAIR_MAX_GAP_MS,
+    smooth_vel_ms: float = 0.0,
 ) -> str:
     target = Path(path).expanduser().resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -514,6 +523,7 @@ def save_track_pair_checkpoint(
             "pair_min_gap_ms": float(pair_min_gap_ms),
             "pair_max_gap_ms": float(pair_max_gap_ms),
             "settle_compete_ms": SETTLE_COMPETE_MS,
+            "smooth_vel_ms": float(smooth_vel_ms),
         },
         "thresholds": {
             "entry": float(entry_threshold),
@@ -784,6 +794,7 @@ class TrackPairRuntime:
         candidate_id: str | None = None,
         device: torch.device | str = "cpu",
         cache_key: str | None = None,
+        smooth_vel_ms: float = 0.0,
     ) -> None:
         self.device = torch.device(device)
         if checkpoint_path is not None:
@@ -799,6 +810,7 @@ class TrackPairRuntime:
             self.exit_pair_min_gap_ms = float(arch.get("exit_pair_min_gap_ms", self.pair_min_gap_ms))
             self.exit_pair_max_gap_ms = float(arch.get("exit_pair_max_gap_ms", self.pair_max_gap_ms))
             self.min_track_obs = int(arch.get("min_track_obs", 1))
+            self.smooth_vel_ms = float(arch.get("smooth_vel_ms", smooth_vel_ms))
         elif model is not None:
             self.checkpoint_path = None
             self.model = model.to(self.device).eval()
@@ -814,6 +826,7 @@ class TrackPairRuntime:
             self.exit_pair_min_gap_ms = PAIR_MIN_GAP_MS
             self.exit_pair_max_gap_ms = PAIR_MAX_GAP_MS
             self.min_track_obs = MIN_TRACK_OBS
+            self.smooth_vel_ms = float(smooth_vel_ms)
         else:
             raise ValueError("either checkpoint_path or model must be provided")
 
@@ -885,6 +898,16 @@ class TrackPairRuntime:
         self.sample_count = 0
         self._last_advance_ms = 0.0
 
+    @property
+    def endpoint_expire_ms(self) -> float:
+        return max(
+            ENDPOINT_EXPIRE_MS,
+            max(self.pair_max_gap_ms, self.exit_pair_max_gap_ms)
+            + DEST_MIN_OBSERVE_MS
+            + SETTLE_COMPETE_MS
+            + 700.0,
+        )
+
     def observe_stream(
         self,
         *,
@@ -944,6 +967,7 @@ class TrackPairRuntime:
                         track_first_ms=ts,
                         camera_role=role,
                         is_start=True,
+                        smooth_vel_ms=self.smooth_vel_ms,
                     )
                     self._dst_endpoints[ep_id] = _Endpoint(
                         endpoint_id=ep_id,
@@ -1034,6 +1058,7 @@ class TrackPairRuntime:
                     track_first_ms=live.first_ms,
                     camera_role=role,
                     is_start=False,
+                    smooth_vel_ms=self.smooth_vel_ms,
                 )
                 self._src_endpoints[ep_id] = _Endpoint(
                     endpoint_id=ep_id,
@@ -1054,7 +1079,7 @@ class TrackPairRuntime:
                     if bep is not None and not bep.consumed:
                         self._refresh_dst_endpoint(bep, live, ts)
                         bep.ready_ms = min(bep.ready_ms, ts)
-            elif gap_ms > ENDPOINT_EXPIRE_MS + 1_000.0:
+            elif gap_ms > self.endpoint_expire_ms + 1_000.0:
                 self._tracks.pop(key, None)
 
     def _refresh_dst_endpoint(self, ep: _Endpoint, live: _LiveTrack, now_ms: float) -> None:
@@ -1067,6 +1092,7 @@ class TrackPairRuntime:
             track_first_ms=live.first_ms,
             camera_role=ep.camera_role,
             is_start=True,
+            smooth_vel_ms=self.smooth_vel_ms,
         )
         ep.steps = steps
         ep.mask = mask
@@ -1210,7 +1236,9 @@ class TrackPairRuntime:
 
     def _settle_direction(self, direction: str, now_ms: float, *, force_flush: bool = False) -> None:
         threshold = self._threshold_for(direction)
-        eligible: list[tuple[str, str, float, float]] = []
+        short_limit = PAIR_MAX_GAP_MS if direction == "entry" else 2_800.0
+        short_eligible: list[tuple[str, str, float, float]] = []
+        long_eligible: list[tuple[str, str, float, float]] = []
         for (src_id, dst_id), prob in self._pair_probs.items():
             if prob < threshold:
                 continue
@@ -1221,8 +1249,50 @@ class TrackPairRuntime:
             if self._pair_direction(src, dst) != direction:
                 continue
             ready_ms = self._pair_ready_ms.get((src_id, dst_id), max(src.ready_ms, dst.ready_ms))
-            eligible.append((src_id, dst_id, prob, ready_ms))
+            gap_ms = dst.anchor_ms - src.anchor_ms
+            if gap_ms <= short_limit + 1e-6:
+                short_eligible.append((src_id, dst_id, prob, ready_ms))
+            else:
+                long_eligible.append((src_id, dst_id, prob, ready_ms))
 
+        if short_eligible:
+            self._settle_eligible_tier(
+                direction, short_eligible, now_ms, compete_ms=SETTLE_COMPETE_MS, force_flush=force_flush
+            )
+        if long_eligible:
+            short_claimed_src: set[str] = set()
+            short_claimed_dst: set[str] = set()
+            if not force_flush:
+                for s_id, d_id, _, _ in short_eligible:
+                    if not self._src_endpoints[s_id].consumed and not self._dst_endpoints[d_id].consumed:
+                        short_claimed_src.add(s_id)
+                        short_claimed_dst.add(d_id)
+            rem_long = [
+                row
+                for row in long_eligible
+                if not self._src_endpoints[row[0]].consumed
+                and not self._dst_endpoints[row[1]].consumed
+                and row[0] not in short_claimed_src
+                and row[1] not in short_claimed_dst
+            ]
+            if rem_long:
+                self._settle_eligible_tier(
+                    direction,
+                    rem_long,
+                    now_ms,
+                    compete_ms=SETTLE_COMPETE_MS + 600.0,
+                    force_flush=force_flush,
+                )
+
+    def _settle_eligible_tier(
+        self,
+        direction: str,
+        eligible: list[tuple[str, str, float, float]],
+        now_ms: float,
+        *,
+        compete_ms: float,
+        force_flush: bool = False,
+    ) -> None:
         if not eligible:
             return
 
@@ -1253,7 +1323,7 @@ class TrackPairRuntime:
                         stack.append(nxt)
 
             comp_ready_ms = min(eligible[i][3] for i in comp_indices)
-            if not force_flush and now_ms < comp_ready_ms + SETTLE_COMPETE_MS - 1e-6:
+            if not force_flush and now_ms < comp_ready_ms + compete_ms - 1e-6:
                 continue
 
             srcs = sorted({eligible[i][0] for i in comp_indices})
@@ -1269,7 +1339,7 @@ class TrackPairRuntime:
                 cost[r, c] = -float(prob) + 0.04 * gap_s
                 prob_map[(r, c)] = float(prob)
             row_ind, col_ind = _linear_sum_assignment(cost)
-            matched: list[tuple[float, str, str, float]] = []
+            matched: list[tuple[float, str, str, float, float, float]] = []
             for r, c in zip(row_ind, col_ind, strict=True):
                 if (r, c) not in prob_map:
                     continue
@@ -1289,9 +1359,9 @@ class TrackPairRuntime:
                         if rev_ep is not None and not rev_ep.consumed and rev_ep.anchor_ms - dst.anchor_ms < DST_TO_SRC_COOLDOWN_MS:
                             self._remove_src_endpoint(dst_live.end_endpoint_id)
                 event_ts = 0.5 * (src.anchor_ms + dst.anchor_ms)
-                matched.append((event_ts, s_id, d_id, prob_map[(r, c)]))
+                matched.append((event_ts, s_id, d_id, prob_map[(r, c)], src.anchor_ms, dst.anchor_ms))
             matched.sort(key=lambda row: (row[0], row[1], row[2]))
-            for event_ts, s_id, d_id, prob in matched:
+            for event_ts, s_id, d_id, prob, src_ms, dst_ms in matched:
                 self._event_count += 1
                 self._events.append(
                     {
@@ -1299,6 +1369,9 @@ class TrackPairRuntime:
                         "direction": direction,
                         "status": "confirmed",
                         "timestamp_ms": round(float(event_ts), 3),
+                        "src_anchor_ms": round(float(src_ms), 3),
+                        "dst_anchor_ms": round(float(dst_ms), 3),
+                        "gap_ms": round(float(dst_ms - src_ms), 3),
                         "emitted_at_ms": round(float(now_ms), 3),
                         "probability": round(float(prob), 6),
                         "confidence": round(float(prob), 6),
@@ -1309,11 +1382,12 @@ class TrackPairRuntime:
                 )
 
     def _prune(self, now_ms: float) -> None:
+        expire_ms = self.endpoint_expire_ms
         for ep_id, ep in list(self._src_endpoints.items()):
-            if ep.consumed or now_ms - ep.anchor_ms > ENDPOINT_EXPIRE_MS:
+            if ep.consumed or now_ms - ep.anchor_ms > expire_ms:
                 self._remove_src_endpoint(ep_id)
         for ep_id, ep in list(self._dst_endpoints.items()):
-            if ep.consumed or now_ms - ep.anchor_ms > ENDPOINT_EXPIRE_MS:
+            if ep.consumed or now_ms - ep.anchor_ms > expire_ms:
                 self._dst_endpoints.pop(ep_id, None)
                 for k in [k for k in self._pair_probs if k[1] == ep_id]:
                     self._pair_probs.pop(k, None)

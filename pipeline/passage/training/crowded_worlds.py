@@ -1024,6 +1024,188 @@ def generate_archive_failure_family_worlds(
     return worlds
 
 
+def generate_doorway_pause_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20261209,
+) -> list[CrowdedWorld]:
+    """Generate doorway crossings with 1.8-5.0s threshold blind-zone pauses.
+
+    Models realistic slow doorway passages (stopping to turn off lights, close
+    or lock the door, adjust a bag, or pause at the threshold) in both empty
+    and populated scenes. Each trajectory crosses y=0.0 exactly once.
+    """
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    from pipeline.passage.training.worlds import Actor as ExtendedActor
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        is_entry = (index % 2) == 0
+        direction = "entry" if is_entry else "exit"
+        seed = _world_seed(base_seed, f"{split}:doorway_pause_{direction}", index)
+        rng = random.Random(seed)
+        start_ms = rng.uniform(350.0, 950.0)
+        approach_ms = rng.uniform(900.0, 1_700.0)
+        pause_ms = rng.uniform(1_800.0, 5_000.0)
+        depart_ms = rng.uniform(900.0, 1_700.0)
+        dur_ms = approach_ms + pause_ms + depart_ms
+        p1 = approach_ms / dur_ms
+        p_mid = (approach_ms + 0.5 * pause_ms) / dur_ms
+        p2 = (approach_ms + pause_ms) / dur_ms
+        x_door = rng.uniform(1.88, 2.72)
+        x_start = x_door + rng.uniform(-0.22, 0.22)
+        x_end = x_door + rng.uniform(-0.35, 0.35)
+        sway = rng.uniform(-0.07, 0.07)
+        if is_entry:
+            traj = (
+                (0.0, x_start, -1.45),
+                (p1, x_door, -0.07),
+                (p_mid, x_door + sway, -0.03),
+                (p2, x_door, -0.05),
+                (1.0, x_end, 1.60),
+            )
+        else:
+            traj = (
+                (0.0, x_start, 1.60),
+                (p1, x_door, 0.07),
+                (p_mid, x_door + sway, 0.03),
+                (p2, x_door, 0.05),
+                (1.0, x_end, -1.45),
+            )
+        actors: list[Any] = [
+            ExtendedActor(
+                actor_id=f"doorway-pause-{index:04d}-crosser",
+                scenario="goal_walk",
+                x=x_door,
+                height=rng.uniform(1.54, 1.94),
+                start_ms=start_ms,
+                end_ms=start_ms + dur_ms,
+                floor_trajectory=traj,
+            )
+        ]
+        if index % 2 == 1 or rng.random() < 0.5:
+            n_bg = rng.randint(1, 3)
+            bg_scenarios = (
+                "inside_passby",
+                "hall_passby",
+                "inside_edge_linger",
+                "outside_edge_linger",
+                "inside_retreat",
+            )
+            for bg_idx in range(n_bg):
+                bg_sc = bg_scenarios[rng.randrange(len(bg_scenarios))]
+                bg_start = rng.uniform(150.0, max(300.0, start_ms + dur_ms * 0.55))
+                bg_dur = rng.uniform(1_800.0, 4_600.0)
+                bg_x = (
+                    rng.uniform(1.35, 1.78)
+                    if bg_sc == "inside_edge_linger"
+                    else rng.uniform(1.85, 2.85)
+                )
+                actors.append(
+                    Actor(
+                        actor_id=f"doorway-pause-{index:04d}-bg{bg_idx}",
+                        scenario=bg_sc,
+                        x=bg_x,
+                        height=rng.uniform(1.52, 1.95),
+                        start_ms=bg_start,
+                        end_ms=min(start_ms + dur_ms + 800.0, bg_start + bg_dur),
+                    )
+                )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-doorway-pause-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern=f"doorway_pause_{direction}",  # type: ignore[arg-type]
+                actors=tuple(actors),
+            )
+        )
+    return worlds
+
+
+def generate_long_gap_unrelated_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20261209,
+) -> list[CrowdedWorld]:
+    """Generate hard negatives with 1.8-5.2s cross-camera unrelated endpoints.
+
+    Pairs a non-crossing disappearance on camera 1 with an unrelated non-crossing
+    appearance on camera 2 separated by 1.8-5.2s, directly stress-testing wider
+    TrackPair/DoorwayFlow windows against false long-gap pairings.
+    """
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    worlds: list[CrowdedWorld] = []
+    inside_negs = ("inside_retreat", "inside_edge_linger", "inside_passby")
+    outside_negs = ("outside_edge_linger", "hall_passby")
+    for index in range(count):
+        outside_first = (index % 2) == 0
+        seed = _world_seed(base_seed, f"{split}:long_gap_unrelated", index)
+        rng = random.Random(seed)
+        t1_start = rng.uniform(250.0, 800.0)
+        t1_dur = rng.uniform(1_500.0, 3_400.0)
+        t1_end = t1_start + t1_dur
+        gap_ms = rng.uniform(1_800.0, 5_200.0)
+        t2_start = t1_end + gap_ms
+        t2_dur = rng.uniform(1_600.0, 3_500.0)
+        if outside_first:
+            sc1 = outside_negs[rng.randrange(len(outside_negs))]
+            sc2 = inside_negs[rng.randrange(len(inside_negs))]
+            x1 = rng.uniform(1.90, 2.75)
+            x2 = rng.uniform(1.42, 1.80) if sc2 == "inside_edge_linger" else rng.uniform(1.80, 2.75)
+        else:
+            sc1 = inside_negs[rng.randrange(len(inside_negs))]
+            sc2 = outside_negs[rng.randrange(len(outside_negs))]
+            x1 = rng.uniform(1.42, 1.80) if sc1 == "inside_edge_linger" else rng.uniform(1.80, 2.75)
+            x2 = rng.uniform(1.90, 2.75)
+        actors: list[Actor] = [
+            Actor(
+                actor_id=f"long-gap-neg-{index:04d}-first",
+                scenario=sc1,
+                x=x1,
+                height=rng.uniform(1.52, 1.95),
+                start_ms=t1_start,
+                end_ms=t1_end,
+            ),
+            Actor(
+                actor_id=f"long-gap-neg-{index:04d}-second",
+                scenario=sc2,
+                x=x2,
+                height=rng.uniform(1.52, 1.95),
+                start_ms=t2_start,
+                end_ms=t2_start + t2_dur,
+            ),
+        ]
+        if rng.random() < 0.5:
+            bg_sc = inside_negs[rng.randrange(len(inside_negs))] if rng.random() < 0.6 else outside_negs[rng.randrange(len(outside_negs))]
+            bg_start = rng.uniform(200.0, t2_start)
+            actors.append(
+                Actor(
+                    actor_id=f"long-gap-neg-{index:04d}-bg",
+                    scenario=bg_sc,
+                    x=rng.uniform(1.45, 2.75),
+                    height=rng.uniform(1.52, 1.95),
+                    start_ms=bg_start,
+                    end_ms=bg_start + rng.uniform(1_800.0, 4_200.0),
+                )
+            )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-long-gap-neg-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern="long_gap_unrelated_negative",  # type: ignore[arg-type]
+                actors=tuple(actors),
+            )
+        )
+    return worlds
+
+
 def _bbox_area(box: Sequence[float]) -> float:
     return max(0.0, float(box[2]) - float(box[0])) * max(0.0, float(box[3]) - float(box[1]))
 
