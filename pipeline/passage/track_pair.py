@@ -223,7 +223,6 @@ def pack_tracklet(
     camera_role: str,
     is_start: bool,
     max_steps: int = MAX_TRACKLET_STEPS,
-    smooth_vel_ms: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Pack one endpoint's continuous-time trajectory into fixed-size arrays.
 
@@ -244,18 +243,11 @@ def pack_tracklet(
         vx = vy = dlog_w = dlog_h = dt_s = 0.0
         if prev is not None:
             dt_s = max(0.0, (item.timestamp_ms - prev.timestamp_ms) / 1_000.0)
-            ref = prev
-            if smooth_vel_ms > 0.0 and idx > 0:
-                for back in range(idx - 1, -1, -1):
-                    ref = sampled[back]
-                    if item.timestamp_ms - ref.timestamp_ms >= smooth_vel_ms - 1e-6:
-                        break
-            vel_dt_s = max(0.0, (item.timestamp_ms - ref.timestamp_ms) / 1_000.0)
-            if vel_dt_s > 1e-4:
-                vx = max(-3.0, min(3.0, (item.cx - ref.cx) / vel_dt_s))
-                vy = max(-3.0, min(3.0, (item.cy - ref.cy) / vel_dt_s))
-                dlog_w = max(-3.0, min(3.0, math.log(max(item.w, 1e-4) / max(ref.w, 1e-4)) / vel_dt_s))
-                dlog_h = max(-3.0, min(3.0, math.log(max(item.h, 1e-4) / max(ref.h, 1e-4)) / vel_dt_s))
+            if dt_s > 1e-4:
+                vx = max(-3.0, min(3.0, (item.cx - prev.cx) / dt_s))
+                vy = max(-3.0, min(3.0, (item.cy - prev.cy) / dt_s))
+                dlog_w = max(-3.0, min(3.0, math.log(max(item.w, 1e-4) / max(prev.w, 1e-4)) / dt_s))
+                dlog_h = max(-3.0, min(3.0, math.log(max(item.h, 1e-4) / max(prev.h, 1e-4)) / dt_s))
         rel_t_s = max(-3.0, min(3.0, (item.timestamp_ms - anchor_ms) / 1_000.0))
         steps[idx] = (
             item.cx,
@@ -497,7 +489,6 @@ def save_track_pair_checkpoint(
     training_metadata: Mapping[str, Any],
     pair_min_gap_ms: float = PAIR_MIN_GAP_MS,
     pair_max_gap_ms: float = PAIR_MAX_GAP_MS,
-    smooth_vel_ms: float = 0.0,
 ) -> str:
     target = Path(path).expanduser().resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -523,7 +514,6 @@ def save_track_pair_checkpoint(
             "pair_min_gap_ms": float(pair_min_gap_ms),
             "pair_max_gap_ms": float(pair_max_gap_ms),
             "settle_compete_ms": SETTLE_COMPETE_MS,
-            "smooth_vel_ms": float(smooth_vel_ms),
         },
         "thresholds": {
             "entry": float(entry_threshold),
@@ -794,7 +784,6 @@ class TrackPairRuntime:
         candidate_id: str | None = None,
         device: torch.device | str = "cpu",
         cache_key: str | None = None,
-        smooth_vel_ms: float = 0.0,
     ) -> None:
         self.device = torch.device(device)
         if checkpoint_path is not None:
@@ -810,7 +799,6 @@ class TrackPairRuntime:
             self.exit_pair_min_gap_ms = float(arch.get("exit_pair_min_gap_ms", self.pair_min_gap_ms))
             self.exit_pair_max_gap_ms = float(arch.get("exit_pair_max_gap_ms", self.pair_max_gap_ms))
             self.min_track_obs = int(arch.get("min_track_obs", 1))
-            self.smooth_vel_ms = float(arch.get("smooth_vel_ms", smooth_vel_ms))
         elif model is not None:
             self.checkpoint_path = None
             self.model = model.to(self.device).eval()
@@ -826,7 +814,6 @@ class TrackPairRuntime:
             self.exit_pair_min_gap_ms = PAIR_MIN_GAP_MS
             self.exit_pair_max_gap_ms = PAIR_MAX_GAP_MS
             self.min_track_obs = MIN_TRACK_OBS
-            self.smooth_vel_ms = float(smooth_vel_ms)
         else:
             raise ValueError("either checkpoint_path or model must be provided")
 
@@ -967,7 +954,6 @@ class TrackPairRuntime:
                         track_first_ms=ts,
                         camera_role=role,
                         is_start=True,
-                        smooth_vel_ms=self.smooth_vel_ms,
                     )
                     self._dst_endpoints[ep_id] = _Endpoint(
                         endpoint_id=ep_id,
@@ -1058,7 +1044,6 @@ class TrackPairRuntime:
                     track_first_ms=live.first_ms,
                     camera_role=role,
                     is_start=False,
-                    smooth_vel_ms=self.smooth_vel_ms,
                 )
                 self._src_endpoints[ep_id] = _Endpoint(
                     endpoint_id=ep_id,
@@ -1092,7 +1077,6 @@ class TrackPairRuntime:
             track_first_ms=live.first_ms,
             camera_role=ep.camera_role,
             is_start=True,
-            smooth_vel_ms=self.smooth_vel_ms,
         )
         ep.steps = steps
         ep.mask = mask

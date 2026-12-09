@@ -47,12 +47,7 @@ from pipeline.runtime.types import PersonTrack
 
 
 def _extract_world_seq(task: tuple[Any, ...]) -> dict[str, Any] | None:
-    if len(task) == 4:
-        item, sigma_ms, physical_time_ema, lost_hold_ms = task
-    else:
-        item, sigma_ms = task
-        physical_time_ema = False
-        lost_hold_ms = LOST_HOLD_MS
+    item, sigma_ms = task
     build = samples_for_world(
         item,
         start_observe_seconds=1.0,
@@ -63,10 +58,7 @@ def _extract_world_seq(task: tuple[Any, ...]) -> dict[str, Any] | None:
     if tape is None or not tape.camera_samples:
         return None
     truths = _world_truth(item)
-    builder = DoorwayFlowFeatureBuilder(
-        physical_time_ema=bool(physical_time_ema),
-        lost_hold_ms=float(lost_hold_ms),
-    )
+    builder = DoorwayFlowFeatureBuilder()
     in_toks_l: list[np.ndarray] = []
     in_mask_l: list[np.ndarray] = []
     out_toks_l: list[np.ndarray] = []
@@ -313,8 +305,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--seed", type=int, default=20261209)
     parser.add_argument("--cam-drop-prob", type=float, default=0.0)
-    parser.add_argument("--physical-time-ema", action="store_true")
-    parser.add_argument("--lost-hold-ms", type=float, default=LOST_HOLD_MS)
     parser.add_argument("--doorway-pause-count", type=int, default=0)
     parser.add_argument("--long-gap-neg-count", type=int, default=0)
     parser.add_argument("--out-dir", type=Path, default=Path("pipeline/passage/output/doorway_flow_v1"))
@@ -328,8 +318,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         {
             key: getattr(args, key)
             for key in (
-                'scale', 'seed', 'sigma_ms', 'physical_time_ema',
-                'lost_hold_ms', 'doorway_pause_count', 'long_gap_neg_count',
+                'scale', 'seed', 'sigma_ms',
+                'doorway_pause_count', 'long_gap_neg_count',
             )
         }
     )
@@ -375,11 +365,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(json.dumps({"phase": "curriculum_built", "train_worlds": len(train_items), "dev_worlds": len(dev_items), "seconds": round(time.perf_counter() - t0, 2)}), flush=True)
         t1 = time.perf_counter()
         sigma_ms = float(args.sigma_ms)
-        phys_ema = bool(args.physical_time_ema)
-        lost_hold_ms = float(args.lost_hold_ms)
         with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
-            train_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms, phys_ema, lost_hold_ms) for w in train_items], chunksize=4) if x is not None]
-            dev_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms, phys_ema, lost_hold_ms) for w in dev_items], chunksize=4) if x is not None]
+            train_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms) for w in train_items], chunksize=4) if x is not None]
+            dev_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms) for w in dev_items], chunksize=4) if x is not None]
         print(json.dumps({"phase": "extracted", "train_seqs": len(train_seqs), "dev_seqs": len(dev_seqs), "seconds": round(time.perf_counter() - t1, 2)}), flush=True)
         torch.save({"binding": cache_binding, "train_seqs": train_seqs, "dev_seqs": dev_seqs}, cache_path)
 
@@ -501,8 +489,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         model=ens,
         entry_threshold=best_th["entry"],
         exit_threshold=best_th["exit"],
-        physical_time_ema=bool(args.physical_time_ema),
-        lost_hold_ms=float(args.lost_hold_ms),
         training_metadata={"dataset_cache": artifact_binding(cache_path), "best_losses": [round(x, 5) for x in best_losses], "synthetic_dev": dev_summary},
     )
     print(json.dumps({"phase": "complete", "checkpoint": str(ckpt_path), "sha256": sha, "thresholds": best_th, "synthetic_dev": dev_summary}), flush=True)

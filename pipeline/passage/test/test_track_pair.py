@@ -573,11 +573,9 @@ def test_dynamic_endpoint_expire_and_long_gap_emission(tmp_path: Path) -> None:
         exit_threshold=0.5,
         pair_min_gap_ms=-500.0,
         pair_max_gap_ms=5200.0,
-        smooth_vel_ms=100.0,
         training_metadata={"unit_test": True},
     )
     payload = torch.load(ckpt, map_location="cpu", weights_only=True)
-    assert float(payload["architecture"]["smooth_vel_ms"]) == 100.0
     assert float(payload["architecture"]["pair_max_gap_ms"]) == 5200.0
 
     rt = TrackPairRuntime(
@@ -585,7 +583,6 @@ def test_dynamic_endpoint_expire_and_long_gap_emission(tmp_path: Path) -> None:
         entry_threshold=0.5,
         exit_threshold=0.5,
         run_id="long-gap-test",
-        smooth_vel_ms=100.0,
     )
     rt.pair_max_gap_ms = 5200.0
     rt.exit_pair_max_gap_ms = 5200.0
@@ -615,30 +612,7 @@ def test_dynamic_endpoint_expire_and_long_gap_emission(tmp_path: Path) -> None:
     assert abs(float(ev["gap_ms"]) - 4000.0) < 1e-3
 
 
-def test_pack_tracklet_smooth_vel_ms_reduces_high_fps_jitter() -> None:
-    from pipeline.passage.track_pair import TrackObs, pack_tracklet
-
-    # Constant velocity vx = 0.20/s with alternating +-0.005 bbox jitter at 30 FPS (dt=33.3ms)
-    obs = [
-        TrackObs(
-            timestamp_ms=i * (1000.0 / 30.0),
-            cx=0.3 + 0.20 * (i / 30.0) + (0.005 if i % 2 else -0.005),
-            cy=0.5,
-            w=0.12,
-            h=0.40,
-            y_bottom=0.70,
-        )
-        for i in range(18)
-    ]
-    steps_raw, _, _ = pack_tracklet(obs, anchor_ms=obs[-1].timestamp_ms, track_first_ms=0.0, camera_role="inside", is_start=False, smooth_vel_ms=0.0)
-    steps_smooth, _, _ = pack_tracklet(obs, anchor_ms=obs[-1].timestamp_ms, track_first_ms=0.0, camera_role="inside", is_start=False, smooth_vel_ms=100.0)
-    # Column 6 is vx; smoothed vx std should be dramatically smaller than raw 30 FPS jittered vx std
-    raw_std = float(steps_raw[2:, 6].std())
-    smooth_std = float(steps_smooth[4:, 6].std())
-    assert smooth_std < raw_std * 0.55
-
-
-def test_doorway_flow_5block_physical_time_ema_streaming_parity(tmp_path: Path) -> None:
+def test_doorway_flow_5block_streaming_parity(tmp_path: Path) -> None:
     import numpy as np
     from pipeline.passage.doorway_flow import (
         DoorwayFlowFeatureBuilder,
@@ -656,16 +630,12 @@ def test_doorway_flow_5block_physical_time_ema_streaming_parity(tmp_path: Path) 
         model=model,
         entry_threshold=0.5,
         exit_threshold=0.5,
-        physical_time_ema=True,
-        lost_hold_ms=900.0,
         training_metadata={"unit_test": True},
     )
     rt = DoorwayFlowRuntime(checkpoint_path=ckpt, run_id="df5", device="cpu")
-    assert rt.builder.physical_time_ema is True
-    assert rt.builder.lost_hold_ms == 900.0
 
     # Stream 40 frames at 30 FPS and verify builder matches offline forward pass
-    b_off = DoorwayFlowFeatureBuilder(physical_time_ema=True, lost_hold_ms=900.0)
+    b_off = DoorwayFlowFeatureBuilder()
     in_t, in_m, out_t, out_m, mt = [], [], [], [], []
     next_tick = 0.0
     last_rt_probs = None

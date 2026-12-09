@@ -119,8 +119,6 @@ def _build_track_pair_from_payload(
         rt.exit_pair_max_gap_ms = float(arch.get("exit_pair_max_gap_ms", arch["pair_max_gap_ms"]))
     if "min_track_obs" in arch:
         rt.min_track_obs = int(arch["min_track_obs"])
-    if "smooth_vel_ms" in arch:
-        rt.smooth_vel_ms = float(arch["smooth_vel_ms"])
     return rt
 
 

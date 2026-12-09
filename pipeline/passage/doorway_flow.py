@@ -498,8 +498,6 @@ def save_doorway_flow_checkpoint(
     entry_threshold: float,
     exit_threshold: float,
     training_metadata: Mapping[str, Any] | None = None,
-    physical_time_ema: bool = False,
-    lost_hold_ms: float = LOST_HOLD_MS,
 ) -> str:
     if isinstance(model, DoorwayFlowEnsembleModel):
         base = model.members[0]
@@ -517,8 +515,6 @@ def save_doorway_flow_checkpoint(
             "ensemble_size": ens_size,
             "tick_ms": TICK_MS,
             "causal_target_delay_ms": CAUSAL_TARGET_DELAY_MS,
-            "physical_time_ema": bool(physical_time_ema),
-            "lost_hold_ms": float(lost_hold_ms),
         },
         "thresholds": {"entry": float(entry_threshold), "exit": float(exit_threshold)},
         "state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
@@ -559,14 +555,7 @@ def load_doorway_flow_checkpoint(
 class DoorwayFlowFeatureBuilder:
     """Builds fixed-tick 15 Hz physical-time feature frames from arbitrary-FPS camera streams."""
 
-    def __init__(
-        self,
-        *,
-        physical_time_ema: bool = False,
-        lost_hold_ms: float = LOST_HOLD_MS,
-    ) -> None:
-        self.physical_time_ema = bool(physical_time_ema)
-        self.lost_hold_ms = float(lost_hold_ms)
+    def __init__(self) -> None:
         self._initialized: set[str] = set()
         self._tracks: dict[str, dict[int, _FlowTrack]] = {"inside": {}, "outside": {}}
         self._last_cam_ms: dict[str, float] = {}
@@ -642,16 +631,10 @@ class DoorwayFlowFeatureBuilder:
                     elif dlh > 3.0:
                         dlh = 3.0
                     if cur.prev_obs is not None:
-                        alpha = (
-                            1.0 - math.exp(-dt_s / 0.09618)
-                            if self.physical_time_ema
-                            else 0.5
-                        )
-                        keep = 1.0 - alpha
-                        cur.vx = keep * cur.vx + alpha * vx
-                        cur.vy = keep * cur.vy + alpha * vy
-                        cur.dlog_w = keep * cur.dlog_w + alpha * dlw
-                        cur.dlog_h = keep * cur.dlog_h + alpha * dlh
+                        cur.vx = 0.5 * cur.vx + 0.5 * vx
+                        cur.vy = 0.5 * cur.vy + 0.5 * vy
+                        cur.dlog_w = 0.5 * cur.dlog_w + 0.5 * dlw
+                        cur.dlog_h = 0.5 * cur.dlog_h + 0.5 * dlh
                     else:
                         cur.vx = vx
                         cur.vy = vy
@@ -663,14 +646,13 @@ class DoorwayFlowFeatureBuilder:
 
     def sample_tick(self, tick_ms: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         out_pair: list[tuple[np.ndarray, np.ndarray, float, float, float]] = []
-        hold_ms = self.lost_hold_ms
         for role in ("inside", "outside"):
             toks = np.zeros((MAX_SLOTS, TOK_DIM), dtype=np.float32)
             mask = np.zeros((MAX_SLOTS,), dtype=np.bool_)
             bucket = self._tracks[role]
             cam_now = self._last_cam_ms.get(role, tick_ms)
             # Prune expired tracks
-            for tid in [k for k, v in bucket.items() if tick_ms - v.last_ms > hold_ms + 100.0]:
+            for tid in [k for k, v in bucket.items() if tick_ms - v.last_ms > LOST_HOLD_MS + 100.0]:
                 bucket.pop(tid, None)
             # Collect active + recently-lost tracks, prioritize doorway proximity if > MAX_SLOTS
             items = list(bucket.values())
@@ -689,7 +671,7 @@ class DoorwayFlowFeatureBuilder:
                 age_s = max(0.0, (tick_ms - tr.first_ms) / 1_000.0)
                 is_born = 0.0 if tr.censored_birth else math.exp(-age_s / 0.45)
                 since_seen_ms = max(0.0, min(tick_ms, cam_now) - tr.last_ms)
-                is_lost = 1.0 if (120.0 <= since_seen_ms <= hold_ms) else 0.0
+                is_lost = 1.0 if (120.0 <= since_seen_ms <= LOST_HOLD_MS) else 0.0
                 dx_b = max(-1.5, min(1.5, o.cx - tr.first_obs.cx))
                 dlh_b = max(-2.5, min(2.5, math.log(max(o.h, 1e-4) / max(tr.first_obs.h, 1e-4))))
                 toks[i] = (
@@ -747,11 +729,7 @@ class DoorwayFlowRuntime:
         self.candidate_id = str(candidate_id or f"doorway-flow-{self.model_sha256[:12]}")
         self.thresholds = ((self.entry_threshold, self.exit_threshold), (self.entry_threshold, self.exit_threshold))
         self.peak_prominence = 0.0
-        arch = self.metadata.get("architecture", {}) if isinstance(self.metadata, Mapping) else {}
-        self.builder = DoorwayFlowFeatureBuilder(
-            physical_time_ema=bool(arch.get("physical_time_ema", False)),
-            lost_hold_ms=float(arch.get("lost_hold_ms", LOST_HOLD_MS)),
-        )
+        self.builder = DoorwayFlowFeatureBuilder()
         self._buf_len = int(self.model.receptive_ticks) + 2
         self._members: list[DoorwayFlowModel] = (
             list(self.model.members)
