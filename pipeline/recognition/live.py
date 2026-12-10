@@ -765,7 +765,14 @@ class RecognitionPipeline:
                     <= existing.capture_rank
                 ):
                     continue
-                if existing is None and len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM:
+                if (
+                    existing is None
+                    and len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM
+                    and (
+                        state.locked_label is not None
+                        or not any(item.evidence.locked_label is not None for item in self._pending_faces.values())
+                    )
+                ):
                     state.admission_rejections += 1
                     continue
                 copy_started = time.perf_counter()
@@ -908,8 +915,18 @@ class RecognitionPipeline:
                 target[track_id] = pending
             return "existing", None
         if len(target) >= MAX_PENDING_FACES_PER_STREAM:
-            # Keep first-come slots per unknown track; never evict another track before service.
-            return "rejected", None
+            if getattr(getattr(pending, "evidence", None), "locked_label", None) is not None:
+                return "rejected", None
+            locked_ids = [
+                tid for tid, item in target.items()
+                if getattr(getattr(item, "evidence", None), "locked_label", None) is not None
+            ]
+            if not locked_ids:
+                return "rejected", None
+            evict_id = min(locked_ids, key=lambda tid: target[tid].capture_rank)
+            evicted = target.pop(evict_id)
+            target[track_id] = pending
+            return "added", evicted
         target[track_id] = pending
         return "added", None
 
@@ -1052,6 +1069,15 @@ class RecognitionPipeline:
                 for track_id in track_ids
                 if self._pending_faces[track_id].anti_spoof_priority == maximum_priority
             ]
+        else:
+            now_ms = time.monotonic() * 1_000.0
+            priority_ids = [
+                track_id for track_id in track_ids
+                if self._pending_faces[track_id].evidence.locked_label is None
+                or now_ms - self._pending_faces[track_id].queue_entered_at_ms >= 1_000.0
+            ]
+            if priority_ids:
+                track_ids = priority_ids
         if self._last_pad_track_id in track_ids:
             start = track_ids.index(self._last_pad_track_id) + 1
             track_ids = track_ids[start:] + track_ids[:start]
@@ -1134,6 +1160,14 @@ class RecognitionPipeline:
         if not pending_faces:
             return None
         track_ids = list(pending_faces)
+        now_ms = time.monotonic() * 1_000.0
+        priority_ids = [
+            track_id for track_id in track_ids
+            if pending_faces[track_id].evidence.locked_label is None
+            or now_ms - pending_faces[track_id].queue_entered_at_ms >= 1_000.0
+        ]
+        if priority_ids:
+            track_ids = priority_ids
         if self._last_attempted_track_id in track_ids:
             start = track_ids.index(self._last_attempted_track_id) + 1
             track_ids = track_ids[start:] + track_ids[:start]

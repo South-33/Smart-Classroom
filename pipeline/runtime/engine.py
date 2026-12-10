@@ -1585,6 +1585,20 @@ class ProductionEngine:
                 batch_size=pad_capacity or overdue_batch
             ):
                 self._last_anti_spoof_service_at = time.monotonic()
+                # Chain PAD -> AdaFace in the same slack window when remaining camera slack still fits.
+                approved_after_pad = sum(
+                    stream.recognition.approved_face_count()
+                    for stream in self.streams.values()
+                )
+                chained_capacity = (
+                    self._gpu_batch_capacity(
+                        self.face_embedder,
+                        min(approved_after_pad, DEFERRED_RECOGNITION_BATCH_SIZE),
+                    )
+                    if approved_after_pad else 0
+                )
+                if chained_capacity and self._service_recognition_gpu(batch_size=chained_capacity):
+                    self._last_recognition_service_at = time.monotonic()
                 return True
         if any(
             stream.recognition.pending_anti_spoof_count() > 0

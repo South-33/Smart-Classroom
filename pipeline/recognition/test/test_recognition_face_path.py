@@ -1185,3 +1185,43 @@ def test_pose_pad_device_geometry_is_reused_across_faces() -> None:
     )
     assert pipeline.pending_face_count() == 3
     assert device.calls == 1
+
+
+def test_unlocked_tracks_take_priority_over_locked_rechecks() -> None:
+    """Unknown tracks crossing the door are popped before routine locked rechecks."""
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source),
+        anti_spoof_policy=AntiSpoofPolicy(enabled=True, runtime="cpu", model_path="unused-in-policy-test.onnx"),
+    )
+    locked_track = replace(_track(head_x=200), track_id=1, bbox=(120, 100, 280, 650))
+    unknown_track = replace(_track(head_x=500), track_id=2, bbox=(420, 100, 580, 650))
+    locked_state = pipeline._state_for(locked_track)
+    locked_state.locked_label = "Alice"
+    locked_state.last_match_timestamp_ms = 0.0
+
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    # Queue locked recheck first, then unknown track.
+    pipeline.prepare(frame, [locked_track], frame_index=1, timestamp_ms=10_000.0)
+    pipeline.prepare(frame, [locked_track, unknown_track], frame_index=2, timestamp_ms=10_033.0)
+
+    first_pad = pipeline.pop_pending_anti_spoof_candidate()
+    second_pad = pipeline.pop_pending_anti_spoof_candidate()
+    assert first_pad is not None and first_pad.track.track_id == 2
+    assert second_pad is not None and second_pad.track.track_id == 1
+
+    # Resolve locked PAD first, then unknown PAD; unknown should still pop first for AdaFace.
+    live_result = AntiSpoofResult(live_score=0.99, spoof_score=0.01, predicted_class=1)
+    pipeline.resolve_anti_spoof(second_pad, live_result)
+    pipeline.resolve_anti_spoof(first_pad, live_result)
+    first_id = pipeline.pop_pending_candidate()
+    second_id = pipeline.pop_pending_candidate()
+    assert first_id is not None and first_id.track.track_id == 2
+    assert second_id is not None and second_id.track.track_id == 1
+
+    # A locked recheck that has waited >= 1s is promoted back into round-robin so it never starves.
+    pipeline.prepare(frame, [locked_track, unknown_track], frame_index=3, timestamp_ms=10_066.0)
+    pipeline._pending_faces[1].queue_entered_at_ms -= 1_500.0
+    pipeline._last_pad_track_id = 2
+    promoted_pad = pipeline.pop_pending_anti_spoof_candidate()
+    assert promoted_pad is not None and promoted_pad.track.track_id == 1

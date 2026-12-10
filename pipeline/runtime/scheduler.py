@@ -125,7 +125,7 @@ class LatestFrameScheduler:
         """
         required = max(0.0, float(minimum_seconds))
         with self._condition:
-            if self._ready():
+            if self._dispatch_ready():
                 return False
             if self._last_dispatch_at is None:
                 return True

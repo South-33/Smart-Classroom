@@ -478,6 +478,42 @@ def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
     assert calls == ["pad"]
 
 
+def test_slack_scheduler_chains_pad_to_adaface_only_when_slack_remains() -> None:
+    engine = ProductionEngine(
+        config_path=Path("pipeline/runtime/config.json"),
+        registry_path=Path("registry.json"),
+    )
+    calls: list[str] = []
+    approved = [0]
+    remaining = [0.020]
+    engine.scheduler = SimpleNamespace(
+        has_nominal_slack=lambda required: required <= remaining[0]
+    )
+    engine.anti_spoof = SimpleNamespace(batch_seconds={1: 0.002})
+    engine.face_embedder = SimpleNamespace(batch_seconds={1: 0.010})
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 1 if approved[0] == 0 else 0,
+        approved_face_count=lambda: approved[0],
+    ))}
+    def run_pad(**_kwargs: object) -> bool:
+        calls.append("pad")
+        approved[0] = 1
+        remaining[0] -= 0.002
+        return True
+    engine._service_anti_spoof = run_pad
+    engine._service_recognition_gpu = lambda **_kwargs: calls.append("adaface") or True
+
+    assert engine._service_one_slack_unit() is True
+    assert calls == ["pad", "adaface"]
+
+    # When remaining slack after PAD is too tight for AdaFace, stop after PAD.
+    calls.clear()
+    approved[0] = 0
+    remaining[0] = 0.006
+    assert engine._service_one_slack_unit() is True
+    assert calls == ["pad"]
+
+
 def test_slack_scheduler_runs_enrollment_after_face_work() -> None:
     engine = ProductionEngine(
         config_path=Path("pipeline/runtime/config.json"),
@@ -944,7 +980,9 @@ def test_scheduler_nominal_slack_reserves_the_next_camera_tick() -> None:
 
     scheduler.publish(_packet("A", 2, now["value"]))
     assert scheduler.has_waiting_frame()
-    assert not scheduler.has_nominal_slack(0.0)
+    # One out-of-phase camera frame alone cannot dispatch a pair; nominal slack still holds.
+    assert scheduler.has_nominal_slack(0.020)
+    assert not scheduler.has_nominal_slack(0.024)
     scheduler.publish(_packet("B", 2, now["value"]))
     assert not scheduler.has_nominal_slack(0.0)
 
