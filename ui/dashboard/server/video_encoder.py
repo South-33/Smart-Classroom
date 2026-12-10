@@ -296,12 +296,16 @@ class CameraVideoEncoder:
         metadata: queue.Queue[_FrameMeta] = queue.Queue(maxsize=max(60, round(self.fps * 3)))
         failures: list[str] = []
         stderr_file = tempfile.TemporaryFile()
-        process = subprocess.Popen(
-            self._command(width, height),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=stderr_file,
-        )
+        try:
+            process = subprocess.Popen(
+                self._command(width, height),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=stderr_file,
+            )
+        except BaseException:
+            stderr_file.close()
+            raise
         output_thread = threading.Thread(
             target=self._consume_output,
             args=(process, generation_key, metadata, failures),
@@ -337,6 +341,8 @@ class CameraVideoEncoder:
                     self.stop_event.wait(0.004)
                     continue
                 if self._last_sequence is not None and frame.sequence <= self._last_sequence:
+                    break
+                if frame.frame.shape[:2] != (height, width):
                     break
                 self._last_sequence = frame.sequence
                 self._last_published_ns = frame.published_at_ns

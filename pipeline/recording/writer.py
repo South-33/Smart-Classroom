@@ -305,7 +305,10 @@ class FragmentedVideoWriter:
     def close_input(self) -> None:
         """Send EOF without waiting so paired encoders can finalize together."""
         if self._process.stdin is not None and not self._process.stdin.closed:
-            self._process.stdin.close()
+            try:
+                self._process.stdin.close()
+            except OSError:
+                pass
             self._input_closed_at = time.monotonic()
 
     def release(self) -> None:

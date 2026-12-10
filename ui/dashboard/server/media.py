@@ -117,6 +117,7 @@ class RemotePreviewEncoder:
 
     def close(self) -> None:
         self._stop.set()
+        self._status_wake.set()
         for thread in (*self._video_threads.values(), self._terminal_thread, self._status_thread):
             if thread.ident is not None:
                 thread.join(timeout=6.0)

@@ -297,16 +297,18 @@ class PassageProcessWorker(_PassageWorkerBase):
     def start(self) -> None:
         self._process.start()
         self._child_connection.close()
-        if not self._parent_connection.poll(self.startup_timeout):
+        try:
+            if not self._parent_connection.poll(self.startup_timeout):
+                raise RuntimeError("Passage process did not become ready")
+            message = self._parent_connection.recv()
+            if not message or message[0] != "ready":
+                detail = message[1] if message and len(message) > 1 else "startup failed"
+                raise RuntimeError(f"Passage process failed to start: {detail}")
+        except BaseException:
             self._process.terminate()
             self._process.join(timeout=1.0)
-            raise RuntimeError("Passage process did not become ready")
-        message = self._parent_connection.recv()
-        if not message or message[0] != "ready":
-            self._process.terminate()
-            self._process.join(timeout=1.0)
-            detail = message[1] if message and len(message) > 1 else "startup failed"
-            raise RuntimeError(f"Passage process failed to start: {detail}")
+            self._parent_connection.close()
+            raise
         with self._snapshot_lock:
             self._snapshot = dict(message[1])
         self._thread.start()
