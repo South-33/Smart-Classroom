@@ -1970,3 +1970,38 @@ def test_compact_calendar_reports_unavailable_archive_and_retries_partial_manife
             calendar.month("2026-13")
     finally:
         library.close()
+
+
+def test_recording_library_prunes_inference_and_excludes_non_overlapping_previous_day(tmp_path):
+    root = tmp_path / "recordings"
+    prev_daytime = _make_recording(root, session_id="20260824_100000_prev")
+    prev_midnight = _make_recording(root, session_id="20260824_235959_midnight")
+    today = _make_recording(root, session_id="20260825_080000_today")
+    for session, started_at in (
+        (prev_daytime, "2026-08-24T10:00:00+07:00"),
+        (prev_midnight, "2026-08-24T23:59:59+07:00"),
+        (today, "2026-08-25T08:00:00+07:00"),
+    ):
+        manifest_path = session / "manifest.json"
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+        payload["started_at"] = started_at
+        payload.setdefault("metadata", {})["inference"] = {"blob": "x" * 4096}
+        manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    library = RecordingLibrary(root=root)
+    try:
+        day = library.list_day("2026-08-25", include_days=False)
+        assert {item["session_id"] for item in day["recordings"]} == {
+            prev_midnight.name,
+            today.name,
+        }
+        snapshot = library._day_cache["2026-08-25"]
+        assert {session_dir.name for session_dir, _ in snapshot.manifests} == {
+            prev_midnight.name,
+            today.name,
+        }
+        assert prev_daytime.name not in library._session_cache
+        for _session_dir, manifest in snapshot.manifests:
+            assert "inference" not in (manifest.get("metadata") or {})
+    finally:
+        library.close()

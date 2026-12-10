@@ -143,7 +143,10 @@ class AttendanceCalendar:
                 or not isinstance(cached.get("labels"), list)
                 or not all(isinstance(label, str) for label in cached["labels"])
             ):
-                manifest = load_manifest(path.parent)
+                try:
+                    manifest = load_manifest(path.parent)
+                except FileNotFoundError:
+                    continue  # Retention may remove a file after stat().
                 stamp = path.parent.name[:8]
                 if len(stamp) != 8 or not stamp.isdigit():
                     raise ValueError("Recording session date is invalid")
@@ -159,9 +162,10 @@ class AttendanceCalendar:
             labels.setdefault(cached["date"], set()).update(cached["labels"])
         if current != previous:
             # Cache failure must not make otherwise readable attendance fail.
+            temporary: Path | None = None
             try:
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
-                temporary = cache_file.with_suffix(".tmp")
+                temporary = cache_file.with_suffix(f".{os.getpid()}.tmp")
                 temporary.write_text(
                     json.dumps(
                         {
@@ -178,4 +182,7 @@ class AttendanceCalendar:
                     old.unlink(missing_ok=True)
             except OSError:
                 pass
+            finally:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
         return labels

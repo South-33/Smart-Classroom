@@ -39,9 +39,9 @@ JPEG_QUALITY = 70
 MAX_SAMPLE_OFFSETS = 20_000
 CATALOG_CACHE_SIZE = 4
 ATTENDANCE_CACHE_SIZE = 14
-DAY_SNAPSHOT_CACHE_SIZE = 14
+DAY_SNAPSHOT_CACHE_SIZE = 2
 TIMING_CACHE_SIZE = 8
-SESSION_CACHE_SIZE = 4096
+SESSION_CACHE_SIZE = 512
 CATALOG_SEMANTICS_VERSION = 4
 
 
@@ -100,7 +100,6 @@ class RecordingLibrary:
         self._explicit_root = None if root is None else Path(root)
         self.recorder_status_path = recorder_status_path
         self.attendance_path = None if attendance_path is None else Path(attendance_path)
-        self._decoder_lock = threading.Lock()
         self._slot_locks: dict[str, threading.Lock] = {
             "A": threading.Lock(),
             "B": threading.Lock(),
@@ -196,6 +195,7 @@ class RecordingLibrary:
             pass
 
     def _save_day_summary_disk_cache(self, root: Path) -> None:
+        tmp: Path | None = None
         try:
             cache_file = self._day_summary_cache_file(root)
             cache_file.parent.mkdir(parents=True, exist_ok=True)
@@ -203,7 +203,7 @@ class RecordingLibrary:
                 name: [sig[0], sig[1], [[d, s, e] for d, s, e in segs]]
                 for name, (sig, segs) in self._day_summary_sessions.items()
             }
-            tmp = cache_file.with_suffix(".tmp")
+            tmp = cache_file.with_suffix(f".{os.getpid()}.tmp")
             tmp.write_text(
                 json.dumps(
                     {"version": CATALOG_SEMANTICS_VERSION, "sessions": serialized},
@@ -214,6 +214,9 @@ class RecordingLibrary:
             tmp.replace(cache_file)
         except OSError:
             pass
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -456,11 +459,20 @@ class RecordingLibrary:
             for name in RecordingLibrary._day_session_names(root, day)
         ]
 
+    @staticmethod
+    def _prune_manifest_for_library(manifest: dict[str, Any]) -> dict[str, Any]:
+        """Drop bulky inference provenance that RecordingLibrary never reads."""
+        metadata = manifest.get("metadata")
+        if isinstance(metadata, dict) and "inference" in metadata:
+            metadata.pop("inference", None)
+        return manifest
+
     def _cached_manifest(
         self,
         manifest_path: Path,
         *,
         signature: tuple[int, int] | None = None,
+        cache: bool = True,
     ) -> tuple[Path, dict[str, Any]]:
         """Load one manifest once per on-disk signature."""
 
@@ -474,12 +486,13 @@ class RecordingLibrary:
             if cached is not None and cached[0] == signature:
                 self._session_cache.move_to_end(session_id)
                 return cached[1], cached[2]
-        manifest = load_manifest(session_dir)
-        with self._session_lock:
-            self._session_cache[session_id] = (signature, session_dir, manifest)
-            self._session_cache.move_to_end(session_id)
-            while len(self._session_cache) > SESSION_CACHE_SIZE:
-                self._session_cache.popitem(last=False)
+        manifest = self._prune_manifest_for_library(load_manifest(session_dir))
+        if cache:
+            with self._session_lock:
+                self._session_cache[session_id] = (signature, session_dir, manifest)
+                self._session_cache.move_to_end(session_id)
+                while len(self._session_cache) > SESSION_CACHE_SIZE:
+                    self._session_cache.popitem(last=False)
         return session_dir, manifest
 
     def _store_generation(self, root: Path) -> str:
@@ -553,20 +566,51 @@ class RecordingLibrary:
             else {}
         )
         previous_signatures = dict(previous.signatures) if previous is not None else {}
+        day_compact = day.replace("-", "")
+        day_start, day_end = self.day_bounds(day)
+        with self._day_summary_lock:
+            self._load_day_summary_disk_cache(root)
+            known_day_segments = dict(self._day_summary_sessions)
         for manifest_path, signature in inventory:
             session_id = manifest_path.parent.name
-            reused = previous_manifests.get(session_id)
-            if reused is not None and previous_signatures.get(session_id) == signature:
-                manifests.append(reused)
+            if previous_signatures.get(session_id) == signature:
+                reused = previous_manifests.get(session_id)
+                if reused is not None:
+                    manifests.append(reused)
                 continue
+            same_day = session_id[:8] == day_compact
+            if not same_day:
+                compact = known_day_segments.get(session_id)
+                if (
+                    compact is not None
+                    and compact[0] == signature
+                    and compact[1]
+                    and not any(seg_day == day for seg_day, _s, _e in compact[1])
+                ):
+                    continue
             try:
                 session_dir, manifest = self._cached_manifest(
                     manifest_path,
                     signature=signature,
+                    cache=same_day,
                 )
-                manifests.append((session_dir, manifest))
             except (OSError, ValueError, TypeError):
                 continue
+            if not same_day:
+                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+                duration = max(0.0, self._coverage_duration(manifest))
+                if (
+                    started_at is not None
+                    and duration > 0.0
+                    and (started_at + duration <= day_start or started_at >= day_end)
+                ):
+                    continue
+                with self._session_lock:
+                    self._session_cache[session_id] = (signature, session_dir, manifest)
+                    self._session_cache.move_to_end(session_id)
+                    while len(self._session_cache) > SESSION_CACHE_SIZE:
+                        self._session_cache.popitem(last=False)
+            manifests.append((session_dir, manifest))
         snapshot = _DaySnapshot(
             generation=generation,
             revision=revision,
