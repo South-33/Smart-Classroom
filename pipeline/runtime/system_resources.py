@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+from functools import lru_cache
 from pathlib import Path
 import sys
 
@@ -190,6 +191,86 @@ def system_memory_snapshot(
         }
 
 
+@lru_cache(maxsize=8)
+def _discover_thermal_zones(thermal_dir: Path) -> tuple[Path | None, Path | None]:
+    cpu_path: Path | None = None
+    gpu_path: Path | None = None
+    if not thermal_dir.exists():
+        return cpu_path, gpu_path
+    for zone in thermal_dir.glob("thermal_zone*"):
+        try:
+            zone_type = (zone / "type").read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if zone_type == "cpu-thermal":
+            cpu_path = zone / "temp"
+        elif zone_type == "gpu-thermal":
+            gpu_path = zone / "temp"
+    return cpu_path, gpu_path
+
+
+@lru_cache(maxsize=8)
+def _discover_oc3_paths(hwmon_dir: Path) -> tuple[Path, ...]:
+    if not hwmon_dir.exists():
+        return ()
+    return tuple(hwmon_dir.glob("hwmon*/oc3_event_cnt"))
+
+
+@lru_cache(maxsize=8)
+def _discover_cpufreq_paths(cpufreq_root: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
+    if not cpufreq_root.exists():
+        return (), ()
+    return (
+        tuple(cpufreq_root.glob("policy*/scaling_cur_freq")),
+        tuple(cpufreq_root.glob("policy*/scaling_max_freq")),
+    )
+
+
+@lru_cache(maxsize=8)
+def _discover_ina3221_rails(
+    hwmon_root: Path,
+) -> tuple[str | None, tuple[tuple[str, Path, Path], ...]]:
+    if not hwmon_root.exists():
+        return None, ()
+    for device in hwmon_root.glob("hwmon*"):
+        try:
+            if (device / "name").read_text(encoding="utf-8").strip().casefold() != "ina3221":
+                continue
+        except OSError:
+            continue
+        rails: list[tuple[str, Path, Path]] = []
+        for label_path in sorted(device.glob("in*_label")):
+            channel_text = label_path.stem.removeprefix("in").removesuffix("_label")
+            if not channel_text.isdigit():
+                continue
+            channel = int(channel_text)
+            current_path = device / f"curr{channel}_input"
+            voltage_path = device / f"in{channel}_input"
+            if not (current_path.exists() and voltage_path.exists()):
+                continue
+            try:
+                label = label_path.read_text(encoding="utf-8").strip()
+            except OSError:
+                continue
+            if label:
+                rails.append((label, current_path, voltage_path))
+        if rails:
+            return str(device), tuple(rails)
+    return None, ()
+
+
+@lru_cache(maxsize=2)
+def _discover_first_existing_glob(patterns: tuple[str, ...]) -> Path | None:
+    for pattern in patterns:
+        for path in Path("/").glob(pattern.removeprefix("/")):
+            try:
+                int(path.read_text(encoding="utf-8").strip())
+                return path
+            except (OSError, ValueError):
+                continue
+    return None
+
+
 def jetson_thermal_snapshot() -> dict[str, float | int | None]:
     """Read Jetson CPU/GPU thermal sensors and OC3 over-current counters."""
     cpu_temp: float | None = None
@@ -197,28 +278,26 @@ def jetson_thermal_snapshot() -> dict[str, float | int | None]:
     oc3_count: int | None = None
 
     thermal_dir = Path("/sys/devices/virtual/thermal")
-    if thermal_dir.exists():
-        for zone in thermal_dir.glob("thermal_zone*"):
-            try:
-                zone_type = (zone / "type").read_text(encoding="utf-8").strip()
-                if zone_type not in {"cpu-thermal", "gpu-thermal"}:
-                    continue
-                raw_temp = int((zone / "temp").read_text(encoding="utf-8").strip())
-                temp_c = round(raw_temp / 1000.0, 1)
-                if zone_type == "cpu-thermal":
-                    cpu_temp = temp_c
-                elif zone_type == "gpu-thermal":
-                    gpu_temp = temp_c
-            except Exception:
-                continue
+    cpu_path, gpu_path = _discover_thermal_zones(thermal_dir)
+    if cpu_path is not None:
+        try:
+            cpu_temp = round(int(cpu_path.read_text(encoding="utf-8").strip()) / 1000.0, 1)
+        except (OSError, ValueError):
+            cpu_temp = None
+    if gpu_path is not None:
+        try:
+            gpu_temp = round(int(gpu_path.read_text(encoding="utf-8").strip()) / 1000.0, 1)
+        except (OSError, ValueError):
+            gpu_temp = None
 
     hwmon_dir = Path("/sys/class/hwmon")
-    if hwmon_dir.exists():
+    oc_paths = _discover_oc3_paths(hwmon_dir)
+    if oc_paths:
         oc_values: list[int] = []
-        for oc_file in hwmon_dir.glob("hwmon*/oc3_event_cnt"):
+        for oc_file in oc_paths:
             try:
                 oc_values.append(int(oc_file.read_text(encoding="utf-8").strip()))
-            except Exception:
+            except (OSError, ValueError):
                 continue
         if oc_values:
             oc3_count = sum(oc_values)
@@ -240,14 +319,16 @@ def jetson_clock_snapshot(
             Path("/sys/class/devfreq/17000000.gpu/cur_freq"),
         )
     )
-    emc_hz = _first_glob_int(
+    emc_path = _discover_first_existing_glob(
         (
             "/sys/kernel/debug/bpmp/debug/clk/emc/rate",
             "/sys/class/devfreq/*memory-controller*/cur_freq",
         )
     )
-    cpu_current = _path_int_values(cpufreq_root.glob("policy*/scaling_cur_freq"))
-    cpu_maximum = _path_int_values(cpufreq_root.glob("policy*/scaling_max_freq"))
+    emc_hz = _first_int((emc_path,)) if emc_path is not None else None
+    cur_paths, max_paths = _discover_cpufreq_paths(cpufreq_root)
+    cpu_current = _path_int_values(cur_paths)
+    cpu_maximum = _path_int_values(max_paths)
     return {
         "cpu_clock_khz": max(cpu_current) if cpu_current else None,
         "cpu_max_khz": max(cpu_maximum) if cpu_maximum else None,
@@ -264,39 +345,27 @@ def jetson_power_snapshot(
     This is not adapter/whole-carrier power or an electrical spike waveform.
     """
 
-    if not hwmon_root.exists():
+    sensor, rail_paths = _discover_ina3221_rails(hwmon_root)
+    if sensor is None or not rail_paths:
         return {}
-    for device in hwmon_root.glob("hwmon*"):
+    rails: dict[str, dict[str, float | int]] = {}
+    for label, current_path, voltage_path in rail_paths:
         try:
-            if (device / "name").read_text(encoding="utf-8").strip().casefold() != "ina3221":
-                continue
-        except OSError:
+            current_ma = int(current_path.read_text(encoding="utf-8").strip())
+            voltage_mv = int(voltage_path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
             continue
-        rails: dict[str, dict[str, float | int]] = {}
-        for label_path in sorted(device.glob("in*_label")):
-            channel_text = label_path.stem.removeprefix("in").removesuffix("_label")
-            if not channel_text.isdigit():
-                continue
-            channel = int(channel_text)
-            current_path = device / f"curr{channel}_input"
-            voltage_path = device / f"in{channel}_input"
-            try:
-                label = label_path.read_text(encoding="utf-8").strip()
-                current_ma = int(current_path.read_text(encoding="utf-8").strip())
-                voltage_mv = int(voltage_path.read_text(encoding="utf-8").strip())
-            except (OSError, ValueError):
-                continue
-            rails[label] = {
-                "voltage_mv": voltage_mv,
-                "current_ma": current_ma,
-                "power_w": round(voltage_mv * current_ma / 1_000_000.0, 4),
-            }
-        if rails:
-            return {
-                "sensor": str(device),
-                "rails": rails,
-                "board_power_w": (rails.get("VDD_IN") or {}).get("power_w"),
-            }
+        rails[label] = {
+            "voltage_mv": voltage_mv,
+            "current_ma": current_ma,
+            "power_w": round(voltage_mv * current_ma / 1_000_000.0, 4),
+        }
+    if rails:
+        return {
+            "sensor": sensor,
+            "rails": rails,
+            "board_power_w": (rails.get("VDD_IN") or {}).get("power_w"),
+        }
     return {}
 
 
@@ -306,16 +375,6 @@ def _first_int(paths: tuple[Path, ...]) -> int | None:
             return int(path.read_text(encoding="utf-8").strip())
         except (OSError, ValueError):
             continue
-    return None
-
-
-def _first_glob_int(patterns: tuple[str, ...]) -> int | None:
-    for pattern in patterns:
-        for path in Path("/").glob(pattern.removeprefix("/")):
-            try:
-                return int(path.read_text(encoding="utf-8").strip())
-            except (OSError, ValueError):
-                continue
     return None
 
 

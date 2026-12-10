@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from bisect import bisect_left, insort
+from collections import OrderedDict
 from contextlib import closing
 from datetime import datetime, timedelta
 import hashlib
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
 ATTENDANCE_SCHEMA_VERSION = 3
 PRESENCE_HEARTBEAT_MS = 60_000.0
 TRACK_CHANGE_MIN_INTERVAL_MS = 10_000.0
+_MAX_SEEN_PASSAGE_IDS = 4096
 
 
 def default_attendance_path() -> Path:
@@ -131,7 +133,7 @@ class AttendanceStore:
         self._io_lock = threading.Lock()
         self._pending: dict[str, dict[str, Any]] = {}
         self._pending_deletes: set[str] = set()
-        self._event_cache: dict[str, dict[str, Any]] = {}
+        self._seen_passage_ids: OrderedDict[str, None] = OrderedDict()
         self._last_presence: dict[str, tuple[str, int, float]] = {}
         self._next_presence = itertools.count()
         self._wall_clock_offset = time.time() - time.monotonic()
@@ -221,8 +223,11 @@ class AttendanceStore:
         except (TypeError, ValueError):
             track_id_value = None
         with self._lock:
-            if event_id in self._event_cache:
+            if event_id in self._seen_passage_ids:
                 return False
+            self._seen_passage_ids[event_id] = None
+            while len(self._seen_passage_ids) > _MAX_SEEN_PASSAGE_IDS:
+                self._seen_passage_ids.popitem(last=False)
             self._queue_locked(
                 {
                     "event_id": event_id,
@@ -249,7 +254,7 @@ class AttendanceStore:
                 if not self._pending and not self._pending_deletes and not rebase_run:
                     return 0
                 if rebase_run:
-                    for payload in self._event_cache.values():
+                    for payload in self._pending.values():
                         monotonic_ms = payload.get("monotonic_ms")
                         if monotonic_ms is not None:
                             payload["occurred_at"] = wall_clock_offset + (float(monotonic_ms) / 1000.0)
@@ -324,15 +329,13 @@ class AttendanceStore:
         new_subject = f"known:{new}"
         with self._io_lock:
             with self._lock:
-                for event_id, payload in list(self._event_cache.items()):
+                for event_id, payload in list(self._pending.items()):
                     if payload.get("subject_id") != old_subject:
                         continue
                     updated = dict(payload)
                     updated["subject_id"] = new_subject
                     updated["identity_label"] = new
-                    self._event_cache[event_id] = updated
-                    if event_id in self._pending:
-                        self._pending[event_id] = updated
+                    self._pending[event_id] = updated
                 previous_presence = self._last_presence.pop(old, None)
                 if previous_presence is not None:
                     self._last_presence[new] = previous_presence
@@ -361,7 +364,6 @@ class AttendanceStore:
     def _queue_locked(self, payload: dict[str, Any]) -> None:
         event_id = str(payload["event_id"])
         self._pending_deletes.discard(event_id)
-        self._event_cache[event_id] = payload
         self._pending[event_id] = payload
 
     def _epoch_seconds(self, timestamp_ms: float) -> float:

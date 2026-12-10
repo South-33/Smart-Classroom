@@ -6,6 +6,7 @@ from pathlib import Path
 import queue
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from uuid import uuid4
@@ -294,11 +295,12 @@ class CameraVideoEncoder:
         generation_key = f"{self.instance_id}{self.generation:016x}"
         metadata: queue.Queue[_FrameMeta] = queue.Queue(maxsize=max(60, round(self.fps * 3)))
         failures: list[str] = []
+        stderr_file = tempfile.TemporaryFile()
         process = subprocess.Popen(
             self._command(width, height),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=stderr_file,
         )
         output_thread = threading.Thread(
             target=self._consume_output,
@@ -374,9 +376,19 @@ class CameraVideoEncoder:
             except subprocess.TimeoutExpired:
                 process.kill()
                 return_code = process.wait(timeout=2.0)
+            if process.stdout is not None:
+                try:
+                    process.stdout.close()
+                except OSError:
+                    pass
             stderr = b""
-            if process.stderr is not None:
-                stderr = process.stderr.read()[-1000:]
+            try:
+                stderr_file.seek(0)
+                stderr = stderr_file.read()[-1000:]
+            except OSError:
+                pass
+            finally:
+                stderr_file.close()
             if return_code and not self.stop_event.is_set():
                 failures.append(stderr.decode(errors="replace").strip() or f"ffmpeg exit {return_code}")
         self.error = failures[-1] if failures else None

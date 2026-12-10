@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import OrderedDict
 from functools import partial
 
 from copy import deepcopy
@@ -57,7 +58,7 @@ from pipeline.recording.publish import RecordingPublishItem, RecordingPublisher
 from pipeline.recognition.live import RecognitionPipeline, RecognitionSnapshot
 from pipeline.runtime.scheduler import FramePacket, LatestFrameScheduler
 from pipeline.tracking.tracker import AuxiliaryDetection
-from pipeline.detection.prepare import detector_to_original_xyxy
+from pipeline.detection.prepare import detector_to_original_xyxy, prepare_detector_frame
 from pipeline.cameras.adaptive_exposure import AdaptiveExposureController
 from pipeline.cameras.camera_reader_process import CameraReaderProcess
 from pipeline.runtime.config import AppConfig
@@ -349,7 +350,6 @@ class CaptureWorker:
         return reader
 
     def _run(self) -> None:
-        from pipeline.detection.prepare import prepare_detector_frame
         from pipeline.cameras.yuyv import (
             is_yuyv_frame,
             prepare_qualified_detector_frame,
@@ -587,7 +587,7 @@ class ProductionEngine:
         self.passage: Any | None = None
         self.passage_worker: PassageWorker | None = None
         self.passage_identity = PassageIdentityResolver()
-        self._attendance_passage_ids: set[str] = set()
+        self._attendance_passage_ids: OrderedDict[str, None] = OrderedDict()
         self.control: ControlServer | None = None
         self.global_metrics = MetricSet(
             (
@@ -1121,8 +1121,6 @@ class ProductionEngine:
             frames = [packet.frame for packet in packets]
             frame_indices = [packet.frame_index for packet in packets]
             timestamps_ms = [packet.captured_at * 1000.0 for packet in packets]
-            from pipeline.detection.prepare import prepare_detector_frame
-
             detector_frames = [
                 (
                     packet.detector_frame
@@ -1751,7 +1749,9 @@ class ProductionEngine:
                 if not event_id or event_id in self._attendance_passage_ids:
                     continue
                 if self.attendance.record_passage(event):
-                    self._attendance_passage_ids.add(event_id)
+                    self._attendance_passage_ids[event_id] = None
+                    while len(self._attendance_passage_ids) > 2048:
+                        self._attendance_passage_ids.popitem(last=False)
         return passage
 
     def _service_enrollment_gpu(self, *, force_progress_only: bool = False) -> bool:

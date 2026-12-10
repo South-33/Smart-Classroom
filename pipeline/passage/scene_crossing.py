@@ -1431,6 +1431,12 @@ class SceneCrossingFeatureStream:
                     )
                 )
         seen.update(active_ids)
+        if len(seen) > 4096:
+            retained_ids = active_ids | lost_ids
+            newest_ids = sorted(seen)[-2048:]
+            seen.clear()
+            seen.update(newest_ids)
+            seen.update(retained_ids)
         self._endpoint_previous_active[slot] = set(active_ids)
         return tuple(events)
 

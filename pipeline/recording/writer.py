@@ -319,13 +319,16 @@ class FragmentedVideoWriter:
             ENCODER_STOP_TIMEOUT_SECONDS - (time.monotonic() - closed_at),
         )
         try:
-            code = self._process.wait(timeout=remaining)
-        except subprocess.TimeoutExpired:
-            self._process.kill()
-            self._process.wait()
-            raise RuntimeError("recording encoder did not finish")
-        error = self._process.stderr.read().decode(errors="replace")
-        self._process.stderr.close()
+            try:
+                code = self._process.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                self._process.kill()
+                self._process.wait()
+                raise RuntimeError("recording encoder did not finish")
+            error = self._process.stderr.read().decode(errors="replace")
+        finally:
+            if self._process.stderr is not None:
+                self._process.stderr.close()
         if code:
             raise RuntimeError(f"recording encoder failed: {error}")
 

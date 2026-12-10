@@ -5,6 +5,7 @@ from io import BytesIO
 import logging
 import os
 from pathlib import Path
+import signal
 import threading
 import time
 from uuid import uuid4
@@ -247,9 +248,16 @@ def main() -> int:
         f"SmartCampus media owner ready ({preview.fps:g} fps, H.264 {preview.video_bitrate_kbps} kbps/camera)",
         flush=True,
     )
+    stop_event = threading.Event()
+
+    def _handle_stop(_signum: int, _frame: object) -> None:
+        stop_event.set()
+
+    signal.signal(signal.SIGTERM, _handle_stop)
+    signal.signal(signal.SIGINT, _handle_stop)
     try:
-        while True:
-            time.sleep(3600)
+        while not stop_event.is_set():
+            stop_event.wait(3600)
     except KeyboardInterrupt:
         pass
     finally:
