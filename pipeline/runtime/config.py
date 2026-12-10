@@ -79,7 +79,7 @@ class FaceConfig:
     hold_threshold: float = 0.42
     match_threshold: float = 0.62
     match_margin: float = 0.08
-    min_track_face_hits: int = 3
+    min_track_face_hits: int = 2
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
 

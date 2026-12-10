@@ -22,7 +22,7 @@
     "hold_threshold": 0.42,
     "match_threshold": 0.5,
     "match_margin": 0.06,
-    "min_track_face_hits": 3
+    "min_track_face_hits": 2
   },
   "recognition": {
     "pose_min_keypoint_confidence": 0.45,
@@ -221,7 +221,7 @@
   },
   "passage": {
     "enabled": true,
-    "model_path": "../passage/tri_passage_v6.pt"
+    "model_path": "../passage/tri_passage_v7.pt"
   },
   "resources": {
     "memory_warning_mib": 1024,
