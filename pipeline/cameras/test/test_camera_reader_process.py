@@ -269,3 +269,47 @@ def test_writer_never_reuses_published_or_pinned_camera_slot() -> None:
     assert camera_reader._next_write_slot(0, 0b01110) == 4
     assert camera_reader._next_write_slot(4, 0b00111) == 3
     assert camera_reader._next_write_slot(0, 0b11110) is None
+
+
+def test_start_unlinks_posix_shared_memory_immediately_after_attach(monkeypatch) -> None:
+    reader = CameraReaderProcess(0, {})
+    fake_region = _FakeSharedMemory()
+    fake_region.buf = bytearray(camera_reader._FRAME_SLOT_COUNT * 2 * 2 * 3)
+
+    class _FakeProcess:
+        def __init__(self) -> None:
+            self._alive = True
+
+        def start(self) -> None:
+            pass
+
+        def is_alive(self) -> bool:
+            return self._alive
+
+        def join(self, timeout: float | None = None) -> None:
+            self._alive = False
+
+    class _FakeReadyQueue:
+        def get(self, timeout: float | None = None):
+            return {
+                "shm_name": "psm_fake1234",
+                "frame_shape": [2, 2, 3],
+                "frame_dtype": "|u1",
+            }
+
+        def close(self) -> None:
+            pass
+
+        def join_thread(self) -> None:
+            pass
+
+    monkeypatch.setattr(camera_reader.os, "name", "posix")
+    monkeypatch.setattr(camera_reader.shared_memory, "SharedMemory", lambda **_kw: fake_region)
+    reader._process = _FakeProcess()
+    reader._ready_queue = _FakeReadyQueue()
+    try:
+        reader.start()
+        assert fake_region.unlinked
+        assert not fake_region.closed
+    finally:
+        reader.stop()

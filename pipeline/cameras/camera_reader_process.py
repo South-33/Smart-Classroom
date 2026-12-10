@@ -18,6 +18,7 @@ from dataclasses import asdict
 import logging
 import multiprocessing
 from multiprocessing import shared_memory
+import os
 import queue
 import sys
 import threading
@@ -315,6 +316,7 @@ def _camera_reader_child(
 
     capture = None
     region: shared_memory.SharedMemory | None = None
+    region_handed_off = False
     try:
         camera_cfg = load_config_payload(config_payload).camera
         opened = None
@@ -392,6 +394,7 @@ def _camera_reader_child(
                 "capture_info": negotiation_payload,
             }
         )
+        region_handed_off = True
         _put_latest(metrics_queue, {"camera_connection_state": "connected"})
         freshness_meter = _CaptureFreshnessMeter(started_at=first_captured_at)
         timing_window = _CaptureTimingWindow()
@@ -586,7 +589,16 @@ def _camera_reader_child(
             except Exception:
                 pass
         if region is not None:
-            region.close()
+            try:
+                region.close()
+            finally:
+                # If the child exited before handing shm_name to the parent, unlink
+                # it here so /dev/shm never retains an orphaned segment.
+                if not region_handed_off:
+                    try:
+                        region.unlink()
+                    except FileNotFoundError:
+                        pass
 
 
 class CameraReaderProcess:
@@ -673,6 +685,14 @@ class CameraReaderProcess:
                 f"{self.startup_timeout:.0f}s{detail}"
             )
         self._region = shared_memory.SharedMemory(name=str(payload["shm_name"]))
+        # On POSIX, once both child and parent have mapped the segment, unlink its
+        # /dev/shm directory entry immediately so SIGKILL/OOM crashes can never leave
+        # orphaned shared-memory files behind; the kernel reclaims it on last close.
+        if os.name == "posix":
+            try:
+                self._region.unlink()
+            except FileNotFoundError:
+                pass
         shape = tuple(int(value) for value in payload["frame_shape"])
         dtype = np.dtype(payload["frame_dtype"])
         self._slots = np.ndarray(
