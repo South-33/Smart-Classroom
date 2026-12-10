@@ -118,3 +118,51 @@ def test_status_is_atomic_versioned_and_age_checked(tmp_path):
 
     remove_ipc_files(ipc_dir=tmp_path)
     assert read_status(ipc_dir=tmp_path) is None
+
+
+def test_cached_label_badge_matches_direct_opencv_draw_pixels() -> None:
+    from types import SimpleNamespace
+    import cv2
+    from pipeline.preview.overlay_style import KNOWN_BOX_COLOR
+    from pipeline.preview.publish import annotate_preview, _measure_text_size
+
+    label = "Student 07"
+    text_w, text_h = _measure_text_size(label, 0.62, 2)
+    frame_h, frame_w = 200, 320
+    # Test both interior placement and right-edge clamped placement.
+    for x1, y1 in ((40, 60), (frame_w - 5, 60)):
+        snap = SimpleNamespace(
+            track_id=1,
+            bbox=(x1, y1, min(frame_w - 1, x1 + 40), y1 + 80),
+            confidence=0.9,
+            label=label,
+            is_known=True,
+            pad_status="live",
+            pose_keypoints=None,
+        )
+        cached = annotate_preview(
+            np.zeros((frame_h, frame_w, 3), dtype=np.uint8),
+            (snap,),
+            scale=1.0,
+            show_boxes=False,
+            show_pose=False,
+            show_labels=True,
+        )
+        bx1 = min(max(0, x1), frame_w - (text_w + 10))
+        by2 = min(max(text_h + 6, y1), frame_h)
+        by1 = by2 - (text_h + 6)
+        bx2 = bx1 + text_w + 10
+        direct = np.zeros((frame_h, frame_w, 3), dtype=np.uint8)
+        cv2.rectangle(direct, (bx1, by1), (bx2, by2), (10, 16, 24), -1)
+        cv2.rectangle(direct, (bx1, by1), (bx2, by2), KNOWN_BOX_COLOR, 1)
+        cv2.putText(
+            direct,
+            label,
+            (bx1 + 5, by1 + text_h + 3),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.62,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+        assert np.array_equal(cached, direct)

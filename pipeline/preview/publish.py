@@ -130,6 +130,33 @@ def _measure_text_size(text: str, font_scale: float, thickness: int) -> tuple[in
     return int(text_w), int(text_h)
 
 
+@lru_cache(maxsize=256)
+def _render_label_badge(
+    label_text: str,
+    color: tuple[int, int, int],
+    text_w: int,
+    text_h: int,
+    vertical_padding: int,
+) -> np.ndarray:
+    """Pre-render a static identity badge patch (bit-for-bit identical to direct draw)."""
+    badge_w = text_w + 10
+    badge_h = text_h + vertical_padding
+    patch = np.full((badge_h + 1, badge_w + 1, 3), (10, 16, 24), dtype=np.uint8)
+    cv2.rectangle(patch, (0, 0), (badge_w, badge_h), color, 1)
+    cv2.putText(
+        patch,
+        label_text,
+        (5, text_h + 3),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.62,
+        (255, 255, 255),
+        2,
+        cv2.LINE_AA,
+    )
+    patch.setflags(write=False)
+    return patch
+
+
 def _place_preview_badge(
     *,
     anchor_x: int,
@@ -340,33 +367,52 @@ def annotate_preview(
         if connector is not None:
             cv2.line(rendered, connector[0], connector[1], color, 1, cv2.LINE_AA)
 
-        cv2.rectangle(
-            rendered,
-            (badge_x1, badge_y1),
-            (badge_x2, badge_y2),
-            (10, 16, 24),
-            -1,
-        )
-        cv2.rectangle(
-            rendered,
-            (badge_x1, badge_y1),
-            (badge_x2, badge_y2),
-            color,
-            1,
-        )
-        cv2.putText(
-            rendered,
-            label_text,
-            (badge_x1 + 5, badge_y1 + text_h + 3),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.62,
-            (255, 255, 255),
-            2,
-            cv2.LINE_AA,
-        )
-        for index, line in enumerate(details, start=1):
-            cv2.putText(rendered, line, (badge_x1 + 5, badge_y1 + text_h + 3 + 15 * index),
-                        cv2.FONT_HERSHEY_SIMPLEX, .42, (230, 230, 230), 1, cv2.LINE_AA)
+        if (
+            not details
+            and (badge_x2 - badge_x1) == (text_w + 10)
+            and (badge_y2 - badge_y1) == (text_h + vertical_padding)
+        ):
+            patch = _render_label_badge(
+                label_text,
+                color,
+                text_w,
+                text_h,
+                vertical_padding,
+            )
+            dst_y2 = min(rendered.shape[0], badge_y1 + patch.shape[0])
+            dst_x2 = min(rendered.shape[1], badge_x1 + patch.shape[1])
+            rendered[badge_y1:dst_y2, badge_x1:dst_x2] = patch[
+                : dst_y2 - badge_y1,
+                : dst_x2 - badge_x1,
+            ]
+        else:
+            cv2.rectangle(
+                rendered,
+                (badge_x1, badge_y1),
+                (badge_x2, badge_y2),
+                (10, 16, 24),
+                -1,
+            )
+            cv2.rectangle(
+                rendered,
+                (badge_x1, badge_y1),
+                (badge_x2, badge_y2),
+                color,
+                1,
+            )
+            cv2.putText(
+                rendered,
+                label_text,
+                (badge_x1 + 5, badge_y1 + text_h + 3),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.62,
+                (255, 255, 255),
+                2,
+                cv2.LINE_AA,
+            )
+            for index, line in enumerate(details, start=1):
+                cv2.putText(rendered, line, (badge_x1 + 5, badge_y1 + text_h + 3 + 15 * index),
+                            cv2.FONT_HERSHEY_SIMPLEX, .42, (230, 230, 230), 1, cv2.LINE_AA)
     return rendered
 
 
