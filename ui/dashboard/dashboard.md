@@ -1,621 +1,87 @@
 # Dashboard
 
-The dashboard is the responsive React/Vite UI for both operator and shared access. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
-
-Service CPU needs two readable counters from the same sampling period. A missing
-counter clears its history; recovery starts with unknown CPU rather than a spike
-from an older interval. Unknown is not zero utilization.
-The remote owner samples host resources at most once per second on demand.
-Viewers share that read-only snapshot and its source timestamp, so another viewer
-does not repeat kernel reads or change the CPU sampling window. No extra worker
-or timer is needed.
+The dashboard is the responsive React/Vite UI for both operator and shared access. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning, and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
 
 ## What runs
 
-Naming a captured profile can also confirm an existing enabled, source-backed
-person. The exact included source snapshot supplies review evidence; existing
-enrollment vectors stay unchanged. The success message distinguishes confirming
-sightings from creating an enrollment. Pipeline owns publication and receipts.
-
-One React/Vite app runs in a browser engine. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
-API responses use streaming-safe gzip compression, bootstrap includes `initial_status`, attendance/calendar polls short-circuit on unchanged revisions, candidate face images support ETag `304`, and `RecordingLibrary` keeps a persistent disk-backed calendar cache plus per-slot decoder locks and an LRU frame cache. The Room page includes a manual door override (`manual_unlocked`) alongside automatic recognition/policy unlock.
-
-The installed `smartcampus` command opens that same URL in a thin Tauri window on the operator laptop. The shell owns only the native window and same-origin navigation boundary; dashboard state, camera streaming, APIs and assets remain owned by the Jetson-served web app.
-
-The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.attendance.store.read_attendance_day`; the attendance owner resolves journal and recovered recording evidence. Exact retained footage is located only when a viewer opens that moment, then the recording frame is fetched directly without waiting for the day catalog. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
-An attendance link with no valid source-relative recording offset uses this
-same exact-time lookup; a missing offset must not be treated as second zero.
-
-Saved-footage frame requests have a ten-second timeout. A stalled decode or
-connection releases playback's one pending request so its existing retry logic
-can recover instead of leaving the viewer waiting indefinitely. When neither
-requested camera has a saved frame, the viewer reports unavailable footage
-instead of advancing a blank frame as successful playback.
-
-The day catalog is paginated navigation data. Playback and ten-second skips
-resolve an unloaded timestamp through the recording owner's exact coverage
-lookup before fetching its catalog entry. An absent page entry is not a footage
-gap. A real gap stops playback with a visible explanation and retains the last
-image; it must not silently jump to a later recording.
-Loaded older pages keep the first-page revision for unchanged refreshes. When
-retention or another catalog change advances that revision, old page entries
-are discarded instead of presenting footage that no longer exists. A delayed
-older-page response cannot replace a newly selected day's catalog.
-
-Saved-footage review also accepts a portable exact-open URL of the form
-`/?page=recordings&session=<id>&at=<seconds>&wall=<unix-ms>`. The session and
-recording-local second select the retained frame through the existing recording
-viewer; source wall time only selects the correct campus day before that seek.
-All three coordinates must be valid or the dashboard follows its normal startup
-path. Half-lifecycle review emits this relative path from the same recording
-timing anchor used to resolve source evidence, so a reviewer can jump directly
-from a case to retained footage without another archive search. The URL carries
-navigation coordinates only; it does not supply identity or attendance truth.
-The recording calendar provides total retained day coverage; the paged catalog
-only counts sessions and passage events loaded so far. The review summary and
-play control must distinguish visible pages from whole-day totals.
-Selecting a recording-calendar day while Live is active enters saved-footage
-review and lets the loaded day catalog select a retained frame. It does not
-invent a near-midnight footage timestamp or reset the selected day to today.
-Saved playback stops at the selected campus-day boundary. A recording that
-spans midnight is clipped only in the review timeline: the footage and its
-source-relative timestamps remain unchanged for both days.
-Passage events from an overlapping recording appear only on the campus day
-where their source timestamp occurred; midnight belongs to the new day.
-
-The private header's issue count is reserved for faults that need operator
-action, such as a lost status connection. Expected low-light camera states do
-not increment it. Their notices remain visible on the affected camera and in
-the header details, with a link to Health. Profiles owns reviewed source cards
-and naming; the shared dashboard has no profile controls.
-
-Attendance and recording dates and event/footage clocks use campus `Asia/Phnom_Penh` time, not the browser's local timezone. A remote viewer therefore sees the same day boundary and evidence time as the Jetson.
-Attendance's month cells count students with a confirmed named Passage crossing,
-not generic face sightings and not scheduled classes. The dashboard shows the
-selected campus weekday explicitly and rejects
-an attendance response whose returned day differs from the requested day. A
-formal Friday/Monday class distinction needs a real timetable owner; it must not
-be inferred from sightings.
-Moving to an earlier attendance month selects its latest day with student
-evidence from that month's compact index, or its latest saved-activity day if
-no enrolled students appear. Empty calendar entries do not count as activity.
-A day explicitly selected during the calendar load takes priority.
+- **Stack**: one React + TypeScript + Vite build (no UI kit, router, query/state library, CSS framework, or animation framework). On Jetson, Starlette + Uvicorn serve static files and APIs (no Node server). API responses use streaming-safe gzip, bootstrap includes `initial_status`, attendance/calendar/profile polls short-circuit on unchanged revisions, candidate face images support ETag `304`, and `RecordingLibrary` keeps a disk-backed calendar cache, per-slot decoder locks, and an LRU frame cache.
+- **Desktop wrapper**: `smartcampus` opens the Jetson URL in a thin Tauri window (window chrome and same-origin boundary only—no bundled dashboard build, API client, service worker, or PWA cache).
+- **Single media/model owner**: the engine owns cameras and models; the dashboard reads IPC and owner APIs (`pipeline.attendance.store.read_attendance_day`, `RecordingLibrary`). Never add another attendance ledger, video archive, or per-viewer model owner.
+- **Campus timezone**: all attendance/recording dates, event clocks, and day boundaries use `Asia/Phnom_Penh` (`UTC+07:00`), never browser local time. Midnight belongs to the new campus day; recordings spanning midnight are clipped only in the review timeline without altering source timestamps.
+- **Attendance semantics**: month cells count distinct students with confirmed named Passage crossings (not generic face sightings or inferred class schedules). Moving to an earlier month selects its latest day with student evidence (or latest saved-activity day). Unnamed attendance shows only anonymous confirmed Passage crossings deduplicated by stable Passage event ID across retained copies.
+- **Saved-footage playback & deep links**:
+  - Exact retained footage is located on demand (`/api/v1/recordings/locate?at=...`); a missing recording offset is never treated as second zero.
+  - Saved-frame requests time out after 10s so stalled decodes release the single in-flight slot for retry; missing frames report unavailable footage instead of advancing blank frames.
+  - Day catalogs are paginated navigation data—playback/10s skips resolve unloaded timestamps via exact coverage lookup before fetching catalog entries. Revision advances discard stale older pages.
+  - Portable exact-open URL: `/?page=recordings&session=<id>&at=<seconds>&wall=<unix-ms>` (all three must be valid; `wall` selects the campus day only; carries navigation coordinates, not identity truth).
+  - Playback supports 1x/2x/4x capped at **8 frame-pair requests/s** with 1 pair in flight (skips obsolete moments rather than exhausting Jetson CPU; 15 FPS review drove remote service CPU from ~54% to ~71% of one core).
+  - Live is the right edge of the single rail player—dragging left enters saved review; dragging back to the right edge on today returns to live. Retained coverage renders as one green band (no separate rate/rotation bands or height-changing gap banners).
+- **Room & header boundaries**:
+  - Private header issue count tracks operator-actionable faults only (expected low-light camera notices do not increment it).
+  - Room light commands keep the accepted target visible while Tuya relay readback catches up; AC/IR has no physical readback, so edits buffer locally until **Save** transmits the full IR state. AC and F3 light errors (`ac_error`, `lights_error`) stay independent (`available=false` only if both fail). Manual door override (`manual_unlocked`) sits alongside automatic policy unlock.
+- **Profiles**: defaults to current persisted `half:*` automatic profiles (`frozen-v5` lifecycle; stale derived state is read-only preview). Naming sends the exact displayed encounter/source IDs + `half:*` ID for server revalidation, and can either create an enrollment or confirm sightings on an existing enabled source-backed person without changing enrollment vectors. Review groups (Same person / Separate / delete) remain operator-only and never feed automatic routing. Both naming paths require >=2 distinct eligible source faces and publish <=5 images. Vectors and similarity scores stay server-side.
 
 ## Streaming
 
-The media service encodes one demand-driven H.264/fMP4 preview per requested camera.
-Operator and shared listeners deliver the same fragments to their viewers;
-additional viewers add transport work, not encoders or live models.
-Demand leases are **per camera** (A/B) and per listener, not per viewer.
-One-camera mobile views run only their selected H.264 encoder. A short
-2.5-second lease grace period prevents churn while switching views; when
-no camera remains requested, both encoders stop. A Jetson check served
-Camera A alone at 30 FPS with B at 0 FPS and about 24% of one CPU core
-in the media service, versus about 40% with both cameras active. A
-390x844 Chrome check switched A to B, decoded the selected camera and
-confirmed the unselected output stopped without interrupting recording.
-`pipeline/runtime/config.json:preview` owns the selected rate, bitrate and size.
-These settings do not change physical camera capture FPS. The access section
-below describes media ownership and the two authority listeners.
+- **Live cameras**: `smartcampus-media.service` encodes one demand-driven **640x360, 30 FPS, 1,800 kbps H.264 baseline/fMP4** stream per requested camera (`pipeline/runtime/config.json:preview`), converting BGR→YUV420 once before FFmpeg x264. Both listeners fan out the same fragments; demand leases are per camera and per listener with a 2.5s grace period (one-camera mobile views encode only the selected camera). Returning from 960x540 to 640x360 reused detector-prepared frames and reduced media CPU ([resolution comparison](../../jetson/receipts/dashboard-resolution-comparison-20261030.json)).
+- **Browser player**: Fetch/`ReadableStream` → `MediaSource` (or Safari `ManagedMediaSource` with remote playback disabled; still needs physical iPhone verification). Half-second keyframe fragments; keeps only the newest pending fragment; reconnects after 5s without a frame (10s stalled GET timeout) and clears ready state on MediaSource release. Both listeners must allow `media-src 'self' blob:` in CSP.
+- **Timing**: live A/B cameras arrive independently (not synchronized). Source age is computed on Jetson before sending; never subtract Jetson monotonic timestamps from browser clocks. Outside low-light firmware state is projected as one Boolean (no camera controls exposed to shared viewers).
+- **Physical LCD stream**: `smartcampus-media.service` captures the full X11 `:0` surface (native 600x1024 rotated, JPEG quality 85, 4 FPS) on demand via Pillow ([LCD evidence](../../jetson/receipts/lcd-stream-20261005.json), [popup probe](../../jetson/receipts/lcd-full-display-stream-20261020.json); [MSS/XShm rejected](../../jetson/receipts/lcd-xshm-rejected-20261018.json)). Drawn into one persistent canvas (no blank frame swaps). Verifies X11 scanout only, not post-scanout DP/cable/panel faults. LCD popup exposes one flat control row (`On/Off`, `Auto`, `Daytime`, close) via `/api/v1/display` and never wakes the screen on open.
+- **Bandwidth & fanout**: 1,800 kbps is an encoder ceiling (~3.6 Mbps per viewer for both cameras). Keep 30 FPS and one rendition unless measured public-viewer load justifies changing it. Note: Chrome's network-emulation toggle does not throttle already-open Fetch streams.
 
-Live video uses a shared 640x360, 30 FPS, 1,800 kbps H.264 baseline stream.
-The browser player accepts the same fMP4 fragments through standard MediaSource
-or, when that is absent, Safari's ManagedMediaSource. The latter disables
-remote playback so WebKit can open its source without adding an HLS/AirPlay
-transport. This fallback has a mocked API/lifecycle regression check, but
-still needs playback verification on a physical iPhone. The Windows Playwright
-WebKit build exposes neither API and cannot qualify live Safari video.
-The 640px detector-prepared image can feed live preview without another
-native-camera conversion. A matched [whole-device resolution comparison](../../jetson/receipts/dashboard-resolution-comparison-20261030.json)
-found that 960x540 preserved more daylight detail but consumed substantially
-more media CPU and reduced loaded frame coverage. Returning to 640x360 removes
-the extra camera lease/conversion path; H.264 level 3.0 and its advertised codec
-match. Saved playback instead retains clean 960x540 images, at 2 FPS in
-background or up to 15 FPS during events, with quality-based encoding. A
-noisy night sensor source does not gain missing detail from bitrate alone.
+## Live overlays & Health semantics
 
-The bitrate setting is an encoder target/ceiling, not a total upload budget:
-two live cameras cost about 3.6 Mbps of video **per viewer**, plus overhead.
-The media encoder receives the finished shared BGR preview, including its
-overlays, but converts once to planar YUV420 before its existing FFmpeg x264
-process. Compared with piping BGR24 into FFmpeg for conversion, this halves
-raw pipe bytes and reduced media-process CPU from 72.8% to 68.0% of one core
-in short, quiet four-viewer Jetson A/B checks at the earlier 960x540 setting.
-The recorder uses separately timed, unannotated
-frames; sharing the final overlaid preview with recordings would change their
-content and is not an appropriate optimization.
-Neither private-Tailscale test qualifies public Funnel bandwidth.
-Demand leases report which listener needs each camera, not viewer counts
-or client throughput; Funnel has separate, nonconfigurable bandwidth limits.
-Dividing an unknown uplink capacity by inferred viewer count and restarting
-the one encoder on every join/leave penalizes all viewers. Keep 30 FPS until
-a sustained measured constraint justifies 15 FPS. Multiple renditions or
-external relay/CDN fanout require evidence of a real scalability bottleneck.
-A byte-metered **local** proxy test, not a public-Funnel measurement, sent
-3.65 Mbps for both camera streams together under an 8 Mbps link cap; Chrome
-decoded each at 30 FPS. With an actual 2 Mbps aggregate cap, measured
-delivery was 1.99 Mbps and Chrome decoded about 18.7 FPS (A) and 14.7 FPS
-(B), with dropped frames. Restoring 8 Mbps let the players drain their
-backlog and return to live playback without stream errors. Chrome's
-network-emulation toggle did *not* constrain already-open Fetch streams;
-do not use that method as low-bandwidth evidence. A one-camera mobile view
-needs only one encoded stream. Global quality changes would penalize all
-viewers, while a lower-bitrate second rendition would add Jetson encoding
-work; neither tradeoff is justified without real public-viewer evidence.
-
-Browsers read framed video packets with Fetch/ReadableStream and append them to
-a MediaSource. Each half-second fragment starts with a keyframe; the player
-keeps only the newest pending fragment and bounds buffered playback. The player
-owns its blob URL and releases it on disconnect. Both listeners must permit
-blob media in their Content Security Policy. Status uses serial 1 Hz requests;
-hidden pages stop page-specific polling. LCD viewing uses the separate shared
-JPEG lane described below.
-
-Earlier JPEG-stream measurements and the rejected software-H.264 probe describe
-prior implementations, not the selected shared media service or its loaded
-capacity. Preserve those receipts as history; do not use their results to claim
-current throughput or remove the existing media owner.
-
-Live cameras display their latest frames independently; browser arrival does not
-make them a synchronized pair. The stream preserves device timestamps as integer
-strings. Source age is measured on the Jetson when sending, so it excludes later
-network and browser delay. Do not subtract a Jetson monotonic timestamp from a
-laptop or browser clock, or call stream duration frame latency.
-
-The outside preview labels firmware low-light exposure when the camera reports
-it, including on shared access through one projected Boolean. On October 30
-the B0497 reported gain 16000 and shutter 180 with firmware low-light active,
-while the retained native preview already contained heavy colored noise. This
-is a camera-light limit, not proof that the H.264 encoder alone is faulty.
-The notice exposes no camera controls or detailed exposure settings to shared
-viewers; it must not change acquisition or recognition policy.
-
-A stream reconnects after five seconds without a complete frame. A stalled GET expires after ten seconds. Camera video clears its ready state when the MediaSource is released on failure, so a blank decoder does not claim to show the last image. LCD JPEG keeps the last decoded image with a reconnecting indicator. Compare delivered gaps with engine frame counters before blaming inference.
-
-Physical-screen viewing reads the complete X11 `:0` display only while
-requested. That is the same desktop/output surface presented to the physical DP
-panel, not a SmartCampus terminal re-render: OS dialogs, updater windows, crash
-messages, another application covering the terminal, and any other X11-visible
-content are part of the captured pixels. One worker captures and encodes each
-image for all viewers. Closing the page ends demand after a short lease. It does
-not run inference or rebuild the terminal. [Device evidence](../../jetson/receipts/lcd-stream-20261005.json)
-records readability and simultaneous camera/screen delivery. A controlled
-[full-display popup probe](../../jetson/receipts/lcd-full-display-stream-20261020.json)
-also placed an ordinary X11 window over the terminal and confirmed that the
-window appeared in the remote stream.
-
-The physical terminal and the remote display preview have different jobs and
-cadences. The terminal continues to redraw at its configured 30 FPS while the
-remote whole-screen X11 capture is intentionally sampled at 4 FPS to bound
-screenshot/JPEG cost. The physical controller's preferred timing is 1024x600,
-rotated to a 600x1024 X11 surface; that surface is streamed at native resolution
-rather than downscaled. JPEG quality 85 keeps text and small UI details useful
-for comparing the X11 scanout source with the physical panel.
-The browser decodes each incoming JPEG and draws it into one persistent canvas.
-Existing pixels remain visible until the replacement is ready, so the viewer
-does not alternate or hide DOM image elements between frames. Remote 4 FPS
-therefore looks less fluid than the physical LCD without a blank frame-swap
-interval.
-
-Transport metrics expose the last successful LCD capture's native `source_size`.
-Fullscreen uses the actual screen geometry; launch width/height are requests and
-must not stand in for the measured render size. This X11 capture verifies the
-pixels presented to the display stack, but it cannot reveal corruption introduced
-after scanout by the DP/TMDS link, adapter/controller, cable, or LCD panel.
-
-Keep Pillow capture. The [MSS/XShm trial](../../jetson/receipts/lcd-xshm-rejected-20261018.json)
-matched tested pixels/JPEG bytes and saved about 7.34 ms of combined client/Xorg
-CPU per streamed frame, about 2.93% of one core at 4 FPS. This demand-only saving
-does not yet earn a dependency plus geometry/reconnect handling; it has no
-full-appliance throughput qualification.
-
-The private LCD panel controls screen power through `/api/v1/display` (GET,
-POST `{ "mode": "auto"|"daytime"|"on"|"off" }`). It polls only while visible.
-The UI has one manual Screen On/Off switch plus Auto and Daytime. Auto wakes only
-for outside-person activity. Daytime is unconditionally on from 07:00 to 19:00
-campus time and uses Auto outside that window. The API's `on` field is X11 DPMS
-state, not measured physical backlight power.
-
-The LCD popup is intentionally minimal: one flat control row containing the
-manual On/Off switch, Auto, Daytime and close, followed immediately by the real
-terminal stream. It has no title row, explanatory copy, nested card border or
-shadow.
-Remote viewing does not wake the screen. The [terminal owner](../terminal/terminal.md)
-owns rendering, saved power policy and sleep/wake behavior; the dashboard
-reuses that owner rather than keeping another timer or schedule.
-
-## Live overlays
-
-Live switches change the shared Jetson preview. Show immediate switch feedback and undo it if the request fails. Recording-viewer overlays are independent display choices.
-
-Diagnostics shows the source frame, admitted detector count, active/lost numeric IDs and two recent ID transitions for twelve seconds. Cyan corners mark detector candidates; one solid white box marks a physical track. Pose draws landmarks only. Track badges show `ID n | Name`, or identity state when names are hidden.
-
-An admitted count of zero means no candidate survived confidence and overlap filtering. It does not prove that the model emitted no rows. A positive count requires inspecting which bodies the rows describe. Transition messages describe published previews; a short change between previews can be missed.
-
-The badge separates detector confidence, the latest face similarity/margin/source frame, PAD result/source frame and queue stage. Crop rejection describes the current attempt, even when an earlier crop is queued. A poor later attempt does not erase a confirmed name on the same track. Its score is not confidence in the retained name.
-
-Missing old association details mean the tracker did not expose them. Do not turn missing evidence into confidence. Diagnostics reruns no models and creates no separate frame log.
-
-State stays bounded: one queued preview per camera, two transition messages per camera and the latest active/lost IDs. Drawing caches expire retired IDs after 15 source frames. Turning Diagnostics off clears history; closing the renderer releases images and caches. Diagnostics is off after engine restart and can be enabled through `preview.overlay.set` or the UI switch.
-
-## Changes and checks
-
-Health shows camera work separately from face-ID batches serviced between camera
-dispatches. Full cycle includes both and fresh-frame waits. Face-ID batch time
-is model-call wall time, including CPU preparation and transfers; it is not a
-CUDA kernel timer. Each card averages its own calls over two seconds. Do not
-add these averages as if they came from one camera cycle. Percentiles remain
-in the card details.
-
-Pose counts only real model calls. Idle camera updates do not lower its mean or
-percentiles. The card shows call count over two seconds, mean images per call,
-and Idle when no call occurred. A brief person detection or an enrollment image
-can trigger Pose even when the displayed preview looks empty. Timing variation
-alone does not prove a pose or detection error. Overlay switches change drawing,
-not model execution.
-
-Camera resize/pad is CPU image work per frame, before dispatch. YOLO tensor
-setup/upload is a separate batch step; queued GPU conversions can finish in
-the model-execution interval. Pose reuses that tensor where possible. Keep these
-boundaries visible instead of calling both steps input prep. Recording target is
-the configured rate; preview output is encoded on-device rate, not client delivery.
-
-Camera-card hover details also show all-thread and calling-thread CPU per
-delivered frame from the independent capture child. Camera read is wall time,
-including the wait for the next sensor frame, not CPU utilization. GStreamer
-decoder/converter work can run on other native threads; parent resize/pad runs
-in a different process. Do not add these per-call and per-frame averages to
-manufacture a processing cycle.
-
-Use normal package tools for frontend work. Check shared transport changes with the client/server behavior tests. Measure streaming under the complete Jetson workload before selecting rate, size, quality or codec changes.
+- **Overlays**: live switches mutate the shared Jetson preview (show optimistic feedback, revert on failure); recording-viewer overlays are local per viewer. Diagnostics (off after engine restart) shows admitted detector count, active/lost IDs, and 2 recent transitions (12s, bounded caches expire after 15 frames) without rerunning models. Operator diagnostics and shared live viewing are mutually exclusive so debug IDs never leak to shared viewers. Saved review boxes use the same 2px non-antialiased stroke as live preview.
+- **Health metrics**:
+  - Host resources are sampled at most once per second on demand and shared across viewers; CPU requires two consecutive readable counters from the same interval (missing counter clears history → unknown, never zero).
+  - No observations means `count=0, duration=null` (distinct from a measured zero).
+  - Pose counts only real model calls (idle camera updates do not dilute mean/percentiles).
+  - Camera resize/pad (CPU), YOLO tensor upload/conversion (GPU), and camera `read_ms` (includes sensor wait) are separate overlapping lanes—never sum them as one cycle.
+  - Large Health GPU gauge displays a 5-sample recent mean (instantaneous sysfs swings); detail keeps the raw sample. Numbers render directly from React state (CSS transitions rings/bars only).
+  - Health service count covers all 7 core units (`memory`/`pids` cgroup stats; unreadable counters stay unknown).
 
 ## Data available to clients
 
-The existing owners supply the data below. Internal availability does not imply
-that every field has a dashboard endpoint or exists in every older recording.
-Do not add another attendance ledger, video archive or per-viewer model owner.
-
-| Data | Owner and current read | Meaning and limits |
+| Data | Owner and endpoint | Meaning and limits |
 | --- | --- | --- |
-| Live camera pixels | Shared H.264/fMP4 packets at `/api/v1/stream/{slot}` | Source identity/freshness; independent camera arrival is not synchronization. |
-| Camera/model state | `/api/v1/status` | Capture and processed rates, tracks, recognition decisions/quality/PAD, exposure, model and queue health; latest state, not complete history. |
-| Current presence | `status.presence` from usable inside tracks | Availability, named/anonymous counts; not an entry-minus-exit ledger. Unavailable is not empty. |
-| Named attendance | Journal plus recording recovery through `/api/v1/attendance?date=...`; exact moment lookup through `/api/v1/recordings/locate?at=...` | Confirmed named Passage crossings are attendance truth. Accepted inside/outside face sightings remain browseable supporting evidence, so a sighting-only student can still be opened without being counted as attended. |
-| Month calendar | `/api/v1/attendance/calendar?month=...` | Distinct student labels with confirmed named Passage crossings per day; no formal schedule or historical roster. |
-| Unnamed attendance | `/api/v1/attendance/unnamed?date=...` | Confirmed Passage crossings whose identity remains unresolved, deduplicated by stable Passage event ID across retained recording copies and linked to the best saved footage. Generic unknown-track activity is not attendance. |
-| Saved footage coverage | `/api/v1/recordings?date=...&include_days=false`; optional `view=review` | Sessions, source coverage, gaps, video availability, acquisition reasons and predictions. Compact view reduces payload after full catalog construction. |
-| Recording calendar | `/api/v1/recordings/calendar` | Revisioned per-day unioned saved coverage seconds from the manifest index. Overlapping retention classes are not double-counted; the selected-day evidence request is independent so a cold calendar scan does not block review. |
-| Saved moment | `/api/v1/recordings/{session}/frame/{slot}?at=...` | Jetson MP4 decode/overlay/JPEG; source-indexed timing and skew headers. Current output is at most 640 pixels wide, JPEG 70. |
-| Saved frame evidence | Recording owner's `samples.jsonl` and `timing.jsonl` | Detector rows, tracker membership/association, pose, identity/candidate/quality/PAD facts and availability for saved frames; no generic raw-observation endpoint. |
-| Passage and review | Runtime/recording predictions; canonical Passage review state | Predicted crossings, operator identity corrections and visually reviewed truth remain separate. `needs_review` is unconfirmed recorded crossings, not unknown people. |
-| Enrollment | Local registry, hosted sessions/source media; current status identity list | Labels, enabled state, roles, template/sample provenance and source integrity. Desktop list exposes embedding count, not bucket progress or per-person update time. |
-| Profiles | `/api/v1/face-gallery/review`, exact capture images and explicit corrections behind the existing dashboard access boundary | The payload keeps correction-safe review groups and the separate frozen-v4 full+half lifecycle. Current persisted `half:*` profiles are the default naming view; stale derived lifecycle results are shown only as read-only previews. Naming an automatic profile sends its exact displayed encounter/source IDs plus the stable half-profile ID, and the backend revalidates that snapshot before enrollment. Review Same person/Separate actions stay operator-only and never route the automatic lifecycle. Vectors and similarity scores stay server-side. `RemoteClient` uses the same pipeline contract. |
-| Room | `/api/v1/room`, controller/automation/door owners | Relay readback, AC virtual state, policies/countdowns/action/error. IR has no physical readback; logical door state is not measured lock position. |
-| Health history and diagnostics | Bounded telemetry, service logs and explicit benchmark/trace runs | Sampled resources/exposure/camera health; telemetry excludes identities/pixels. Deep traces are explicit engineering evidence. |
-
-Source recording geometry and encoded video geometry differ. Preserve source
-frame indexes, run/dispatch IDs, timestamps, timing quality and availability.
-Most original 30 FPS/native-resolution frames are not retained. Retention can
-remove footage without removing the independent attendance journal. Protected
-review/source data is not disposable UI cache.
-
-The current student list comes from enrollment roles/state, not a dated class
-roster. Track IDs are not unique people across cameras/restarts. A late sighting
-does not establish arrival; no observation does not prove absence. Missing raw
-face crops, embeddings, sensor exposures or physical device readback cannot be
-reconstructed by rearranging existing metadata.
-
-Profiles default to the persisted automatic half identities when that state is
-current. Each automatic card is read-only except for naming: the administrator
-inspects its exact source encounters and eligible faces, then the server validates
-that same `half:*` snapshot before publication. **Review groups** switches to the
-older operator correction view; **Show excluded profiles**, Same person, Separate
-and delete remain there and do not feed automatic routing. Both naming paths
-require at least two distinct eligible source faces and can publish at most five
-representative enrollment images. A stale lifecycle is preview-only until the
-writer persists the current gallery/registry/candidate revision. Attendance stays
-named-only. The remaining population-accuracy evidence gap is tracked in
-[current-plan.md](../../current-plan.md).
+| Live cameras | `/api/v1/stream/{slot}` (H.264/fMP4) | Source identity/freshness; independent arrival is not synchronization. |
+| Live state | `/api/v1/status` | Rates, tracks, recognition/PAD, exposure, model/queue health; latest state only. |
+| Current presence | `status.presence` | Usable inside tracks (named/anonymous); unavailable is not empty. |
+| Named attendance | `/api/v1/attendance?date=...`, `/api/v1/recordings/locate?at=...` | Confirmed named Passage crossings (journal + recording recovery); sightings remain openable supporting evidence. |
+| Month calendars | `/api/v1/attendance/calendar?month=...`, `/api/v1/recordings/calendar` | Distinct named-crossing students per day; unioned saved coverage seconds (no double-counting overlapping classes). |
+| Unnamed attendance | `/api/v1/attendance/unnamed?date=...` | Unresolved confirmed Passage crossings deduplicated by event ID (not generic unknown tracks). |
+| Saved footage | `/api/v1/recordings?date=...&include_days=false`, `/api/v1/recordings/{session}/frame/{slot}?at=...` | Paginated 24-session catalog + on-demand MP4 decode/overlay/JPEG (<=640px, JPEG 70, source-indexed timing). |
+| Profiles | `/api/v1/face-gallery/review` | `frozen-v5` persisted `half:*` naming + operator review groups (private listener only; revision-short-circuited). |
+| Room | `/api/v1/room` | Relay readback, AC virtual state, door/automation policy. |
+| Health & telemetry | Bounded telemetry + service stats | Excludes identities/pixels; shared listener uses strict allowlist. |
 
 ## Query costs
 
-Current-day attendance and recording queries share the recording owner's manifest
-cache. A live current-day revision does not invalidate unchanged manifests.
-One-minute fingerprint rechecks bound external backfill staleness; operator
-corrections invalidate caches immediately. The [Jetson measurement](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json)
-over about 2,859 manifests reduced warm catalog refresh from 1.27 to 0.48 seconds
-and attendance fallback from 0.95 to 0.36 seconds, with unchanged payloads.
-The earlier [slow-query trace](../../jetson/receipts/whole-jetson-agent-harness-20261013.json)
-identified repeated manifest work; it does not establish the separate preview
-reconnect cause or the current query baseline. Diagnose query scope and repeated
-work before adding longer timeouts or retries.
+- Current-day attendance and recording queries share `RecordingLibrary`'s manifest cache ([manifest reuse receipt](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json): warm catalog 1.27s→0.48s). Live revisions do not invalidate unchanged manifests; 1-minute fingerprint rechecks bound external backfill staleness, and operator corrections invalidate immediately.
+- Attendance and unnamed profiles use the same serial non-overlapping query hook; unnamed-profile polling passes the candidate DB/WAL revision and returns a ~75-byte `unchanged` payload when current.
+- Shared API enforces GET/HEAD-only (except PIN unlock), safe projections, finite numeric telemetry, short coalescing caches, a 2-read historical-I/O budget, 24-session pages, and a bounded 1-worker saved-frame lane (max 8 queued jobs, HTTP 429 on overflow, deduplicated identical requests).
 
-Attendance and unnamed profiles use the same serial query hook. Polls do not
-overlap; mutation refreshes start a fresh read and ignore older responses. Each
-connection owns its cache, and a profile's selected review snapshot remains fixed
-while new captures arrive. Attendance Unnamed history is owner-derived from
-recording summary intervals; do not scan all samples on each poll or treat track
-fragments as distinct people. A longer client timeout does not remove query work.
-
-Unnamed-profile polling also carries the last candidate DB/WAL revision. A
-matching revision returns only `available`, `revision` and `unchanged`
-before the server copies or serializes the full review report. On the October 19
-live Jetson, the full report was about 497 KB; five unchanged responses were 75
-bytes and returned in about 54-66 ms. Keep this narrow owner-revision path rather
-than adding a dashboard-wide push/cache system.
-
-## State boundaries to preserve
-
-- No metric observations means count zero and null duration; a measured zero has a positive sample count. Missing/stale is different. Some bookkeeping metrics sample zero per cycle; those counts are not model calls.
-- The Health service count covers seven core units, including the media owner and shared listener. Its details expose cgroup CPU (percent of one core) and memory from the same shared sample. It reports nonempty task groups, not full systemd/runtime health; unreadable counters are unknown rather than passing. CPU is unknown until consecutive readable counters establish a sampling interval; never substitute zero.
-- AC/IR status and F3 light status are independent. A Tuya error on one path is
-  returned as `ac_error` or `lights_error` without clearing the other path;
-  `available=false` requires both room-control paths to fail. Automation/door
-  snapshots remain separate.
-- `room.updated_at` is query completion time, not device transition time or physical AC confirmation. Failed queries may omit it.
-- Saved playback currently offers 1x/2x/4x with at most eight frame-pair requests per second and one pair in flight. It skips obsolete display moments to preserve playback speed; that is not exhaustive frame review.
-- Keep that eight-pair review ceiling. An October 19 loopback probe on a real
-  15 FPS event recording completed both 8 and 15 pair requests/s without misses,
-  but the remote service rose from about 24% of one core with live viewers to
-  about 54% at 8 FPS and about 71% at 15 FPS. The smoother 15 FPS review does
-  not earn the additional Jetson cost. Background recordings are normally 2 FPS,
-  so this ceiling only constrains denser event review.
-- Indexed A/B playback shares sample/index/time while retaining individual camera times/skew. October 5 skew was p50 8.82 ms, p95 22.86 ms, max 57.548 ms across 42,691 pairs; no universal bound is established.
-- One active-session check read a pair 0.56 seconds old successfully. Catalog discovery can lag playable source data. This is not a guaranteed live edge.
-- The reported preview reconnect cause remains unproved. Slow queries exceed their own deadline; they do not alone establish why a separate preview stream stalled.
-
-## Final dashboard architecture
-
-The approved HTML reference owns the visual language. Production keeps React +
-TypeScript + Vite because the real dashboard has shared asynchronous state,
-mutations and persistent media ownership; no UI kit, router, query/state
-library, CSS framework or animation framework is needed.
-
-The application shell owns navigation, live cameras, one persistent rail player,
-shared recording overlays, theme, connection, display and service controls.
-Attendance and Recordings command that same player and recorded-media owner.
-Room manual controls also keep device latency out of the interaction path: an
-accepted light command remains the displayed target while Tuya relay readback
-catches up. AC control is deliberately remote-like because the infrared unit
-has no physical readback: power, temperature, mode and fan are editable as one
-pending command, and nothing is transmitted until Save sends that complete IR
-state. The displayed previous state is therefore only the last accepted command,
-not measured AC state.
-Live is the player's right edge, not a second player or UI mode: dragging left
-selects a campus-day timestamp and hands it to the indexed recording reviewer;
-dragging a current-day review back to the right edge returns to the fresh
-processed preview. Coverage, Passage markers and recording gaps stay on that one
-timeline and come from the recording catalog rather than being inferred from
-live availability. The horizontal rail band means only retained footage
-availability; background/event capture-rate transitions and physical file
-rotations are deliberately not rendered as separate bands. The compact rail timeline keeps its time scale above the
-track, playback controls on the left, then one previous/date/next control
-immediately to the left of the single Live control. Gaps stay visible as missing coverage rather than a
-banner that changes rail height; nearest-frame scrubbing semantics are
-unchanged. Retained coverage uses the stronger green band so it remains legible
-without adding another legend or status surface.
-
-The production DOM drives the approved reference's motion hooks directly:
-startup camera wipe, staggered screen/calendar entry, live Health number/ring
-updates, timeline band/tick/tooltip motion, Attendance selection/connectors,
-deferred Apply/Save swaps, skeleton loading and animated pickers. Prototype-only
-mock chrome, fake camera drawings and fake enrollment-session progress stay out
-of production. Saved review boxes use the same two-pixel, non-antialiased stroke
-as live preview boxes so changing the media source does not change the visual weight.
-
-Host GPU utilization is an instantaneous one-second sysfs sample and can swing
-sharply with scheduler timing even while camera throughput is steady. The large
-Health GPU gauge therefore shows a five-sample recent mean; its small detail
-keeps the current raw sample and clock. Health numbers render directly from
-React state; only the ring/bar geometry transitions in CSS. There is no separate
-numeric tween state that can overshoot, restart from zero, or chase an obsolete
-one-second sample.
-
-Attendance Unnamed mode means anonymous confirmed Passage crossings, not unknown
-tracks or inferred people. Generic per-camera unknown-track intervals can remain
-in recording summaries for diagnostics, but this page does not consume them.
-The recording library deduplicates stable Passage event IDs across retained
-copies and returns the best saved-footage link. The recording month calendar
-uses unioned saved coverage seconds from the existing manifest pass, so
-overlapping retention classes are not double-counted.
-
-## Access, browser security and distribution
+## Access, security, and Vercel distribution
 
 ### Two Vercel projects
 
-Use two Vercel projects linked to the **same Git repository**. The enrollment
-website and the live dashboard use different hosting models:
+Use two Vercel projects linked to the same Git repo (both pin Node 24 + pnpm via npm, keep **Include source files outside of the Root Directory in the Build Step** enabled for shared `backend/` workspace lockfile, and leave console Install/Build overrides disabled):
 
-| Project | Root Directory in Vercel | Deployment |
+| Project | Root Directory | Behavior |
 | --- | --- | --- |
-| Enrollment | `ui/enrollment` | `ui/enrollment/vercel.json` builds the React + Convex frontend. |
-| Public dashboard | `ui/dashboard` | `ui/dashboard/vercel.json` redirects to the existing Jetson HTTPS shared viewer. |
+| Enrollment | `ui/enrollment` | Builds React + Convex frontend (`dist`). Set public `VITE_CONVEX_URL` only—never secrets. Building Vercel does not deploy Convex functions. |
+| Public dashboard | `ui/dashboard` | Sends **307 redirects** to `https://jetsonorinnanosuper.tail8497ad.ts.net/` so streams, seeks, and SameSite cookies stay on one origin. Never proxy streams or pass `/share/<token>` URLs through Vercel. |
 
-For **Enrollment**, import the repository with Root Directory `ui/enrollment`.
-Its `vercel.json` owns its pinned build and output (`dist`). Under
-Vercel Project Settings → Build and Deployment → Root Directory, leave
-**Include source files outside of the Root Directory in the Build Step**
-enabled so pnpm can import the shared `backend/` workspace. Do not duplicate
-backend code in the UI app. Set `VITE_CONVEX_URL` to the authorized
-public Convex deployment URL in this Vercel project's environment settings.
-Never put an API secret or deployment-admin key in a `VITE_` variable.
-Keep the existing Convex deployment workflow: building Vercel frontend files
-does not deploy Convex backend functions.
+### Two Jetson authority listeners
 
-For **Public dashboard**, import the same repository as a second project.
-Choose Root Directory `ui/dashboard`, framework Vite, and keep the build
-and output from its `vercel.json` (output `dist`). Both projects pin
-Node 24 and execute the pinned pnpm through npm for the install/build steps.
-Keep those pins aligned with the root `packageManager`. Leave the
-Install Command and Build Command console overrides disabled. Keep
-**Include source files outside of the Root Directory in the Build Step**
-enabled for both projects, so they can use the shared workspace lockfile.
-The dashboard project needs no Convex or camera credentials. Assign domains such as
-`enroll.example.com` and `dashboard.example.com`, in Vercel settings; these
-are placeholders, not actual DNS records.
+- **Operator** (`smartcampus-remote.service`, Tailscale `:8765`): full routes; optional bearer token lives in browser `sessionStorage` only. Never expose `:8765` publicly.
+- **Shared** (`smartcampus-shared.service`, `127.0.0.1:8766`): serves the same Vite build with `/api/v1/bootstrap` hiding unavailable tabs, enforced by omitting admin/control routes from the server route table. Point replaceable public HTTPS ingress (e.g., Tailscale Funnel) at `127.0.0.1:8766` only.
+- **Shared auth**: unauthenticated visitors see only the PIN form (`/api/v1/status` returns 401). `smartcampus-share set-pin` stores a salted scrypt digest on Jetson; `/api/v1/share/unlock` issues a 12-hour `Secure, HttpOnly, SameSite=Strict` signed cookie (rate-limited: 5 attempts / 5 min per client + global cap). Rotating/revoking credentials closes already-open long-running streams on fragment revalidation. Legacy `smartcampus-share issue` links remain supported if enabled, but a 4-digit PIN is convenience access, not strong authentication.
+- **Headers**: CSP (including `media-src 'self' blob:`), frame, referrer, content-type, CORP, and permissions headers; hashed Vite assets immutable, HTML revalidated, APIs/media `no-store`/`private`.
 
-The dashboard project sends **temporary 307 redirects** for `/` and nested
-paths to `https://jetsonorinnanosuper.tail8497ad.ts.net/`. The visible URL
-changes to the Jetson's public HTTPS host. Live H.264 Fetch streams, saved
-recording seeks and Secure SameSite viewer cookies stay on **one origin**.
-Vercel does not proxy long-running camera streams or store recordings. Share
-issued `/share/<token>` URLs **directly using the Jetson HTTPS origin**, not
-through Vercel: a viewing token must not be passed through another service.
-The Vercel domain is a public entry URL, not a replacement media host; when
-the Jetson/Funnel is offline, the viewer is unavailable.
+## Qualification receipts
 
-Do not serve the dashboard bundle directly from Vercel without a tested
-same-origin API, stream and authentication design. Direct browser requests
-to a private Tailscale host cannot serve general public visitors. A Vercel
-reverse proxy would require separate continuous-video and cookie testing
-before replacing the redirect. Neither Vercel project issues shared tokens;
-the private operator listener on port 8765 is never published.
-
-After deployment, confirm Enrollment opens and uses the intended Convex
-deployment; follow the dashboard Vercel URL and check the redirected shared
-viewer shows Health / Attendance / Recordings. Without an approved viewer
-cookie, `/api/v1/status` must return 401. Authenticated playback and actual
-phone decoding remain separate checks requiring an approved link and device.
-Vercel can skip unchanged workspace projects automatically for GitHub
-monorepos; use that setting instead of writing an extra ignore script.
-
-The Jetson has one dashboard build and two fixed authority listeners. The private
-`operator` listener normally binds to the Jetson Tailscale address on port 8765.
-The `shared` listener always binds to `127.0.0.1:8766`. Both serve the same Vite
-build. A small `/api/v1/bootstrap` profile removes unavailable tabs and controls
-from the common React tree. The security boundary is still the server route
-table: admin and control routes are not registered by the shared process.
-The authenticated shared profile includes **Health**, Attendance and Recordings.
-Health reuses the same dashboard card layout with a strict server-side allowlist
-of read-only rates, model timings, temperatures, memory, power, services,
-recorder state and storage headroom. It never forwards raw engine status,
-process IDs, sensitive paths, model/registry identifiers or full resource
-diagnostics. The sampler is bounded to one read per second per listener; shared
-requests cannot start engine or recording work. Without a valid viewer cookie,
-the public site shows a viewing-code form rather than even an empty Health panel.
-The existing Recordings player is identical for both profiles: timeline scrub,
-back/forward ten seconds, speed, play/pause, day selection and saved footage
-remain enabled for authenticated viewers. Identity edits and storage-detail
-administration remain unavailable from shared access.
-
-The optional operator bearer token is a service credential, not a public user
-session. The browser keeps it only in session storage. Static and API responses
-set CSP, frame, referrer, content-type, same-origin resource and permissions
-headers. Hashed Vite assets are immutable-cacheable; the HTML shell revalidates;
-APIs and media remain no-store/private as appropriate.
-
-Public sharing uses the same dashboard build and a single public HTTPS landing
-URL. An unauthenticated visitor sees a code form and no live/status/history
-data. The Jetson owner can configure a four-digit viewer PIN using
-`smartcampus-share set-pin` in an interactive shell (or `set-pin --stdin` for
-scripted setup). The PIN is **not** committed or passed to Vercel; the Jetson
-stores only a salted scrypt digest. Correct PIN entry submits a same-origin
-JSON POST to `/api/v1/share/unlock` and receives a 12-hour Secure, HttpOnly,
-SameSite=Strict signed session cookie. The cookie is independently verified
-on every protected request; it never contains the PIN. Wrong codes are limited
-to five attempts per client per five-minute window (with a global limit).
-Rotating the PIN invalidates existing sessions. Shared routes remain strictly
-read-only **except** this one credential-exchange endpoint. The legacy
-`smartcampus-share issue` token-based link still works if deliberately enabled,
-but enabling a PIN replaces that credential. A four-digit code is convenient,
-not strong authentication: do not use this for highly sensitive footage or
-a large Internet audience. There are no accounts or separate public builds.
-Long-running shared camera streams also revalidate that same cookie while
-delivering fragments: revoking or replacing the link closes an already-open
-stream rather than merely blocking new requests. Isolated HTTP streaming
-regressions cover both cases without touching the production credential.
-
-Both listeners allow `media-src 'self' blob:` in their Content Security Policy;
-the shared H.264 player attaches its MediaSource through a blob URL.
-
-The [October 30 deployed browser check](../../jetson/receipts/dashboard-browser-qualification-20261030.json)
-confirmed exact attendance playback and ten-second skips, both live H.264
-decoders, the issue explanation, Profiles and the LCD preview in Chrome.
-An isolated shared-profile Jetson listener with a disposable viewer credential
-also decoded both cameras, played exact attendance footage, and rejected
-admin/write routes. With two shared viewers and one operator viewer, all six
-camera videos decoded near 30 FPS and the media owner still produced about two
-fragments per second per camera. Opening the LCD kept that camera cadence and
-started the separate 4 FPS screen lane. The real public Funnel served the shared
-build and denied unauthenticated access. A valid production-link browser session
-and matched loaded CPU/bandwidth cost remain unverified. Quiet cgroup samples
-showed media-owner CPU around 44%, 47% and 55% of one core across the one-viewer,
-three-viewer and three-viewer-plus-LCD phases. The temporary shared listener was
-outside the production shared-service cgroup, so those samples do not measure
-its viewer transport cost. No credential or encoder setting changed during the
-check. A small off-path night denoising screen found
-no justified improvement over the noisy raw source; do not promote a filter from
-that diagnostic alone.
-
-The shared API keeps the useful protections proven by the retired stakeholder
-access path: GET/HEAD-only handling, safe response projections, finite numeric
-telemetry, short request-coalescing caches, a two-read historical-I/O budget,
-newest-first 24-session recording pages, and a bounded one-worker saved-frame
-lane. At most eight distinct frame jobs are admitted; excess work gets HTTP 429
-instead of building an unbounded Python queue. Identical saved-frame requests
-share one decode and cached result.
-
-`smartcampus-media.service` is the one internal browser-media owner. The engine
-still publishes its raw latest preview for the physical terminal. The media owner
-watches short demand leases from both authority listeners, software-encodes one
-H.264/fMP4 camera representation per camera only while somebody is watching, and
-publishes the latest keyframe fragment through internal shared memory. Both
-listeners fan those same fragments to their viewers, so adding viewers does not
-add camera encoders. LCD capture stays low-rate JPEG in the same media owner but
-uses a separate demand lane.
-
-Operator diagnostics cannot be enabled while a shared live viewer is connected,
-and shared live refuses to start if diagnostics were already active. This keeps
-raw tracker/debug IDs out of the common pixels exposed to shared viewers without
-creating a second streaming implementation.
-
-Public ingress is replaceable plumbing. Application code knows only the loopback
-shared listener. Tailscale Funnel is the first low-setup option to test when an
-Internet link is needed; it is not a media or authentication dependency. If its
-relay limits are unsuitable and the site has direct public reachability, direct
-HTTPS can replace it without changing SmartCampus. Do not expose the operator
-listener on port 8765 through public ingress, and do not add WebRTC, HLS, an SFU
-or another relay stack unless measured viewer load requires it.
-
-Distribution keeps one web application and a thin Windows shell. The
-`smartcampus` command opens the configured Jetson URL in a standalone Tauri
-window because the operator UX requires an app window without normal browser
-chrome. The shell does not bundle a second dashboard build, API client, cache or
-updater. No service worker/PWA cache is used; one Jetson-served web release path
-avoids stale application/API/biometric state.
-
-## Final qualification
-
-The October 20 [redesign qualification](../../jetson/receipts/dashboard-redesign-qualification-20261020.json)
-is historical evidence for the earlier JPEG stream, not the selected H.264 path.
-Its whole-appliance run used three live viewers per camera during busy and
-overload phases. Busy viewer delivery stayed around 29.4 FPS with no preview,
-status or attendance client failures. Under overload, the engine itself
-saturated around 24.4 processed FPS and all six viewers followed that produced
-rate instead of building stale queues. The recorder wrote 1,384 pairs with zero
-writer drops; all eight sessions completed and sealed.
-
-The [October 30 matched H.264 comparison](../../jetson/receipts/dashboard-resolution-comparison-20261030.json)
-uses the unchanged full-device scenario at 960x540 and 640x360, with identical
-model, recording and transport settings. The selected 640px run delivered
-28.92 FPS busy and 23.25 FPS overload versus 27.89 and 21.73 at 960px;
-its media CPU was 51.1% versus 71.2% of one core during busy. Both runs
-delivered near their engine output with no measured-phase client failures,
-zero recorder drops and complete session sealing. Both **failed** strict
-30 FPS loaded capacity and camera-frame coverage; no result implies a
-guaranteed 30 FPS in extreme overload. Neither qualifies public Funnel
-throughput or overloaded browser decoding. Do not add another stream rendition
-or fixed 15 FPS fallback without evidence of a separate delivery bottleneck.
-
-A deployed Chrome run showed both live cameras at roughly 30 displayed FPS and
-first paired useful images in about 0.26 seconds on the operator laptop. Restarting
-only the remote service caused roughly 0.96/1.16 second maximum live-frame gaps
-without restarting engine or recorder. Restarting the engine caused roughly
-15.85 second live-frame gaps while TensorRT/runtime restarted; the same page
-resumed without reload and remote/recorder stayed alive. After recovery, the
-Jetson health check returned both cameras to about 30 FPS and all intended
-services active.
-
-These results do **not** establish 30 FPS under overload or physical-phone
-thermal/battery behavior. Phone qualification used a 390x844 Chrome layout/input
-check because no physical Android/iOS device was connected.
+- [Oct 30 deployed browser check](../../jetson/receipts/dashboard-browser-qualification-20261030.json): Chrome operator + isolated shared playback, 6 simultaneous camera decoders near 30 FPS + 4 FPS LCD, Funnel unauthenticated 401.
+- [Oct 30 H.264 resolution comparison](../../jetson/receipts/dashboard-resolution-comparison-20261030.json): 640x360 selected over 960x540 (28.92/23.25 vs 27.89/21.73 busy/overload FPS; 51.1% vs 71.2% media CPU).
+- [Oct 20 redesign qualification](../../jetson/receipts/dashboard-redesign-qualification-20261020.json): historical prior-JPEG stream reference.
+- Open limits: physical iPhone/Android playback and thermal/battery behavior remain unverified (phone checks used 390x844 Chrome).
