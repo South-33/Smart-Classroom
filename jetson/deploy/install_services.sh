@@ -82,13 +82,18 @@ JOURNAL
     bluetooth.service ModemManager.service \
     avahi-daemon.service avahi-daemon.socket \
     rsyslog.service \
-    power-profiles-daemon.service >/dev/null 2>&1 || true
+    power-profiles-daemon.service \
+    snapd.service snapd.socket snapd.seeded.service snapd.snap-repair.timer \
+    nvargus-daemon.service nvweston.service \
+    kerneloops.service switcheroo-control.service \
+    apt-daily.timer apt-daily-upgrade.timer \
+    update-notifier-download.timer motd-news.timer >/dev/null 2>&1 || true
   # PackageKit is permanently blocked so it cannot take the apt/dpkg lock behind
   # the appliance. Keep fwupd merely disabled: NVIDIA's signed JetPack
   # bootloader OTA invokes it on demand during explicit maintenance.
   sudo -n systemctl mask --now packagekit.service >/dev/null 2>&1 || true
   sudo -n systemctl unmask fwupd.service >/dev/null 2>&1 || true
-  sudo -n systemctl disable --now fwupd.service >/dev/null 2>&1 || true
+  sudo -n systemctl disable --now fwupd.service fwupd-refresh.timer >/dev/null 2>&1 || true
   # Keep the root-owned clock/power helper in lockstep with the synced source.
   # This also refreshes its narrow sudoers rule, which is required by recorded
   # power-mode experiments without granting the engine arbitrary root access.
@@ -312,8 +317,8 @@ Restart=always
 RestartSec=5
 KillMode=mixed
 TimeoutStopSec=10
-MemoryHigh=448M
-MemoryMax=512M
+MemoryHigh=576M
+MemoryMax=640M
 MemorySwapMax=0
 # FFmpeg has control threads in addition to its single codec thread; allow
 # old/new paired encoders to overlap without exhausting the service task budget.

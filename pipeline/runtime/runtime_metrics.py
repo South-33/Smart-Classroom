@@ -1,46 +1,114 @@
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass, field
 import math
 import threading
 import time
 
+import numpy as np
 
-def _percentile_from_sorted(ordered: list[float], fraction: float) -> float | None:
-    if not ordered:
-        return None
-    index = min(len(ordered) - 1, max(0, math.ceil(len(ordered) * fraction) - 1))
-    return round(ordered[index], 3)
+
+_INITIAL_CAPACITY = 1024
+
+
+def _percentiles_from_array(values: np.ndarray) -> tuple[float | None, float | None]:
+    count = int(values.size)
+    if count == 0:
+        return None, None
+    idx50 = min(count - 1, max(0, math.ceil(count * 0.50) - 1))
+    idx95 = min(count - 1, max(0, math.ceil(count * 0.95) - 1))
+    kth: tuple[int, ...] = (idx50,) if idx50 == idx95 else (idx50, idx95)
+    partitioned = np.partition(values, kth)
+    return round(float(partitioned[idx50]), 3), round(float(partitioned[idx95]), 3)
+
+
+def _copy_ring(buf: np.ndarray, head: int, count: int) -> np.ndarray:
+    if count == 0:
+        return np.empty(0, dtype=np.float64)
+    capacity = int(buf.size)
+    end = head + count
+    if end <= capacity:
+        return buf[head:end].copy()
+    first = capacity - head
+    out = np.empty(count, dtype=np.float64)
+    out[:first] = buf[head:]
+    out[first:] = buf[: count - first]
+    return out
 
 
 @dataclass(slots=True)
 class RollingMetric:
     window_seconds: float = 30.0
-    samples: deque[tuple[float, float]] = field(default_factory=deque)
     lifetime_count: int = 0
     lifetime_sum: float = 0.0
     lifetime_min: float | None = None
     lifetime_max: float | None = None
+    _timestamps: np.ndarray = field(
+        default_factory=lambda: np.empty(_INITIAL_CAPACITY, dtype=np.float64),
+        repr=False,
+    )
+    _values: np.ndarray = field(
+        default_factory=lambda: np.empty(_INITIAL_CAPACITY, dtype=np.float64),
+        repr=False,
+    )
+    _head: int = field(default=0, repr=False)
+    _count: int = field(default=0, repr=False)
     _cached_p50: float | None = field(default=None, repr=False)
     _cached_p95: float | None = field(default=None, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def _grow(self) -> None:
+        old_cap = int(self._timestamps.size)
+        new_cap = old_cap * 2
+        new_ts = np.empty(new_cap, dtype=np.float64)
+        new_vals = np.empty(new_cap, dtype=np.float64)
+        if self._count:
+            end = self._head + self._count
+            if end <= old_cap:
+                new_ts[: self._count] = self._timestamps[self._head : end]
+                new_vals[: self._count] = self._values[self._head : end]
+            else:
+                first = old_cap - self._head
+                rest = self._count - first
+                new_ts[:first] = self._timestamps[self._head :]
+                new_ts[first : self._count] = self._timestamps[:rest]
+                new_vals[:first] = self._values[self._head :]
+                new_vals[first : self._count] = self._values[:rest]
+        self._timestamps = new_ts
+        self._values = new_vals
+        self._head = 0
 
     def add(self, value: float, *, now: float | None = None) -> None:
         timestamp = time.monotonic() if now is None else float(now)
         number = float(value)
         with self._lock:
-            self.samples.append((timestamp, number))
+            self._prune(timestamp)
+            capacity = int(self._timestamps.size)
+            if self._count == capacity:
+                self._grow()
+                capacity = int(self._timestamps.size)
+            tail = (self._head + self._count) % capacity
+            self._timestamps[tail] = timestamp
+            self._values[tail] = number
+            self._count += 1
             self.lifetime_count += 1
             self.lifetime_sum += number
             self.lifetime_min = number if self.lifetime_min is None else min(self.lifetime_min, number)
             self.lifetime_max = number if self.lifetime_max is None else max(self.lifetime_max, number)
-            self._prune(timestamp)
 
     def _prune(self, now: float) -> None:
         cutoff = now - self.window_seconds
-        while self.samples and self.samples[0][0] < cutoff:
-            self.samples.popleft()
+        capacity = int(self._timestamps.size)
+        head = self._head
+        count = self._count
+        ts = self._timestamps
+        while count and ts[head] < cutoff:
+            head += 1
+            if head == capacity:
+                head = 0
+            count -= 1
+        self._head = head
+        self._count = count
 
     def snapshot(
         self,
@@ -51,21 +119,10 @@ class RollingMetric:
         timestamp = time.monotonic() if now is None else float(now)
         with self._lock:
             self._prune(timestamp)
-            recent_two_sum = 0.0
-            recent_two_count = 0
-            recent_two_cutoff = timestamp - 2.0
-            for sample_at, value in reversed(self.samples):
-                if sample_at < recent_two_cutoff:
-                    break
-                recent_two_sum += value
-                recent_two_count += 1
-            window_count = len(self.samples)
+            window_count = self._count
             recompute_percentiles = include_percentiles or self._cached_p50 is None or not window_count
-            recent = (
-                [value for _sample_at, value in self.samples]
-                if recompute_percentiles
-                else None
-            )
+            ts_copy = _copy_ring(self._timestamps, self._head, window_count)
+            val_copy = _copy_ring(self._values, self._head, window_count)
             cached_p50 = self._cached_p50
             cached_p95 = self._cached_p95
             lifetime_count = self.lifetime_count
@@ -73,11 +130,24 @@ class RollingMetric:
             lifetime_min = self.lifetime_min
             lifetime_max = self.lifetime_max
 
-        # Sort percentiles outside the lock so hot-path add() never blocks on telemetry.
-        if recent is not None:
-            ordered = sorted(recent)
-            cached_p50 = _percentile_from_sorted(ordered, 0.50)
-            cached_p95 = _percentile_from_sorted(ordered, 0.95)
+        # Compute 2s window and percentiles in C (GIL-released) outside the lock.
+        if window_count == 0:
+            recent_two_count = 0
+            recent_two_sum = 0.0
+        else:
+            recent_two_cutoff = timestamp - 2.0
+            start_idx = int(np.searchsorted(ts_copy, recent_two_cutoff, side="left"))
+            recent_two_count = window_count - start_idx
+            recent_two_sum = (
+                float(val_copy[start_idx:].sum()) if recent_two_count else 0.0
+            )
+
+        if recompute_percentiles:
+            if window_count == 0:
+                cached_p50 = None
+                cached_p95 = None
+            else:
+                cached_p50, cached_p95 = _percentiles_from_array(val_copy)
             with self._lock:
                 self._cached_p50 = cached_p50
                 self._cached_p95 = cached_p95
@@ -125,22 +195,56 @@ class MetricSet:
 @dataclass(slots=True)
 class RollingRate:
     window_seconds: float = 30.0
-    timestamps: deque[float] = field(default_factory=deque)
     started_at: float = field(default_factory=time.monotonic)
     lifetime_count: int = 0
+    _timestamps: np.ndarray = field(
+        default_factory=lambda: np.empty(_INITIAL_CAPACITY, dtype=np.float64),
+        repr=False,
+    )
+    _head: int = field(default=0, repr=False)
+    _count: int = field(default=0, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def _grow(self) -> None:
+        old_cap = int(self._timestamps.size)
+        new_ts = np.empty(old_cap * 2, dtype=np.float64)
+        if self._count:
+            end = self._head + self._count
+            if end <= old_cap:
+                new_ts[: self._count] = self._timestamps[self._head : end]
+            else:
+                first = old_cap - self._head
+                new_ts[:first] = self._timestamps[self._head :]
+                new_ts[first : self._count] = self._timestamps[: self._count - first]
+        self._timestamps = new_ts
+        self._head = 0
 
     def mark(self, *, now: float | None = None) -> None:
         timestamp = time.monotonic() if now is None else float(now)
         with self._lock:
-            self.timestamps.append(timestamp)
-            self.lifetime_count += 1
             self._prune(timestamp)
+            capacity = int(self._timestamps.size)
+            if self._count == capacity:
+                self._grow()
+                capacity = int(self._timestamps.size)
+            tail = (self._head + self._count) % capacity
+            self._timestamps[tail] = timestamp
+            self._count += 1
+            self.lifetime_count += 1
 
     def _prune(self, now: float) -> None:
         cutoff = now - self.window_seconds
-        while self.timestamps and self.timestamps[0] < cutoff:
-            self.timestamps.popleft()
+        capacity = int(self._timestamps.size)
+        head = self._head
+        count = self._count
+        ts = self._timestamps
+        while count and ts[head] < cutoff:
+            head += 1
+            if head == capacity:
+                head = 0
+            count -= 1
+        self._head = head
+        self._count = count
 
     def snapshot(self, *, now: float | None = None) -> dict[str, float | int]:
         timestamp = time.monotonic() if now is None else float(now)
@@ -149,15 +253,18 @@ class RollingRate:
             lifetime_seconds = max(0.001, timestamp - self.started_at)
             recent_seconds = min(2.0, lifetime_seconds)
             recent_cutoff = timestamp - recent_seconds
-            recent_count = 0
-            for marked_at in reversed(self.timestamps):
-                if marked_at < recent_cutoff:
-                    break
-                recent_count += 1
+            window_count = self._count
+            ts_copy = _copy_ring(self._timestamps, self._head, window_count)
             window_seconds = min(self.window_seconds, lifetime_seconds)
-            return {
-                "current_2s": round(recent_count / recent_seconds, 3),
-                "current_30s": round(len(self.timestamps) / window_seconds, 3),
-                "lifetime": round(self.lifetime_count / lifetime_seconds, 3),
-                "lifetime_count": self.lifetime_count,
-            }
+            lifetime_count = self.lifetime_count
+        recent_count = (
+            window_count - int(np.searchsorted(ts_copy, recent_cutoff, side="left"))
+            if window_count
+            else 0
+        )
+        return {
+            "current_2s": round(recent_count / recent_seconds, 3),
+            "current_30s": round(window_count / window_seconds, 3),
+            "lifetime": round(lifetime_count / lifetime_seconds, 3),
+            "lifetime_count": lifetime_count,
+        }

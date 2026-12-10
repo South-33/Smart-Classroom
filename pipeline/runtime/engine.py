@@ -4,6 +4,7 @@ from functools import partial
 
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
+import gc
 import json
 import logging
 import os
@@ -1013,6 +1014,10 @@ class ProductionEngine:
                 )
         if self.enrollment is not None:
             self.enrollment.start()
+        # Freeze permanent startup objects (PyTorch, TensorRT, OpenCV, stdlib)
+        # out of Gen-2 cyclic GC so live overload batches never hit ~110ms pauses.
+        gc.collect()
+        gc.freeze()
         self._request_status("starting")
 
     def _start_status_publisher(self) -> None:
@@ -2485,6 +2490,7 @@ class ProductionEngine:
                 self._publish_status("stopped", error=self.last_error)
             except OSError:
                 logger.exception("Could not publish final engine status")
+        gc.unfreeze()
 
 
 def _camera_role(role: str) -> str | None:
