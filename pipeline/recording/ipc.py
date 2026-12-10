@@ -250,7 +250,14 @@ class RecordingStreamReader:
             return None
         return values[3:]
 
-    def read(self, *, retries: int = 2, after_sequence: int | None = None) -> RecordingFrame | None:
+    def read(
+        self,
+        *,
+        retries: int = 2,
+        after_sequence: int | None = None,
+        buffer: bytearray | None = None,
+        allocate_reusable: bool = False,
+    ) -> RecordingFrame | None:
         try:
             stream = self._get_stream()
             if stream is None:
@@ -291,7 +298,20 @@ class RecordingStreamReader:
                     return None
                 slot_offset = HEADER_SIZE + active_slot * slot_bytes
                 stream.seek(slot_offset)
-                frame_payload = stream.read(frame_bytes)
+                if buffer is not None and len(buffer) == frame_bytes:
+                    if stream.readinto(buffer) != frame_bytes:
+                        continue
+                    frame_backing: bytearray | bytes = buffer
+                elif allocate_reusable:
+                    reusable = bytearray(frame_bytes)
+                    if stream.readinto(reusable) != frame_bytes:
+                        continue
+                    frame_backing = reusable
+                else:
+                    frame_payload = stream.read(frame_bytes)
+                    if len(frame_payload) != frame_bytes:
+                        continue
+                    frame_backing = frame_payload
                 metadata_offset = slot_offset + max_frame_capacity
                 stream.seek(metadata_offset)
                 metadata_payload = stream.read(metadata_bytes)
@@ -299,10 +319,13 @@ class RecordingStreamReader:
                 after = self._decode_header(stream.read(HEADER_SIZE))
                 if after != before:
                     continue
-                # read() already owns an immutable snapshot. NumPy retains its
-                # bytes owner across later publications, so a second full-frame
-                # copy adds traffic without improving writer/reader isolation.
-                frame = np.frombuffer(frame_payload, dtype=np.uint8).reshape(height, width, channels)
+                # Construct the HxWxC view directly on the backing buffer so
+                # frame.base is the bytes/bytearray owner (no intermediate 1D view).
+                frame = np.ndarray(
+                    (height, width, channels),
+                    dtype=np.uint8,
+                    buffer=frame_backing,
+                )
                 metadata = _decode_metadata(metadata_payload)
                 return RecordingFrame(
                     slot_id=self.slot_id,

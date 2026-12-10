@@ -13,7 +13,7 @@ import threading
 import subprocess
 import sys
 import time
-from typing import Any, Iterator, Mapping
+from typing import Any, Callable, Iterator, Mapping
 from uuid import uuid4
 
 import cv2
@@ -966,6 +966,7 @@ class DualPreviewRecorder:
         queue_size: int = 8,
         source: str = "shared_memory_recording",
         output_size: tuple[int, int] | None = None,
+        on_pair_done: Callable[[RecordableFrame, RecordableFrame], None] | None = None,
     ) -> None:
         self.root = Path(root)
         self.fps = float(fps)
@@ -978,6 +979,7 @@ class DualPreviewRecorder:
         else:
             self.output_size = None
         self._queue_size = max(1, int(queue_size))
+        self._on_pair_done = on_pair_done
         self._queue: queue.Queue[
             tuple[RecordableFrame, RecordableFrame, dict[str, Any]]
         ] | None = None
@@ -1183,141 +1185,145 @@ class DualPreviewRecorder:
                         continue
                     durability.check()
                     camera_a, camera_b, tracks = pair
-                    frames = (camera_a, camera_b)
-                    if not writers:
-                        for item in frames:
-                            writer, path = self._open_writer(item)
-                            writers[item.slot_id] = writer
-                            video_paths[item.slot_id] = path
-                            if self._manifest is not None:
-                                self._manifest["source_frame_sizes"][item.slot_id] = list(
-                                    self._source_frame_size(item)
-                                )
-                        self._manifest["videos"] = {slot: path.name for slot, path in video_paths.items()}
-                        self._manifest["video_encoding"] = "fragmented_mp4"
-                        _write_json(self._session_dir / "manifest.json", self._manifest)
-                    sample_index = self.written_pairs
-                    captured_at_ns = max(camera_a.captured_at_ns, camera_b.captured_at_ns)
-                    recorded_at_monotonic_ns = time.monotonic_ns()
-                    recorded_at_wall_ns = time.time_ns()
-                    if self._clock_anchor is None:
-                        raise RuntimeError("recording timing anchor is missing")
-                    saved_timing = timing_row(
-                        sample_index=sample_index,
-                        video_index=sample_index,
-                        fps=self.fps,
-                        anchor=self._clock_anchor,
-                        recorded_wall_ns=recorded_at_wall_ns,
-                        recorded_monotonic_ns=recorded_at_monotonic_ns,
-                        camera_a=camera_a,
-                        camera_b=camera_b,
-                    )
-                    source_offset_ms = float(saved_timing["pair_source_offset_ms"])
-                    if timing_origin_ms is None:
-                        timing_origin_ms = source_offset_ms
-                    sample_at_seconds = max(0.0, (source_offset_ms - timing_origin_ms) / 1000.0)
-                    saved_tracks = _compact_sample_tracks(
-                        tracks,
-                        sample_at_seconds=sample_at_seconds,
-                        captured_at_ns=captured_at_ns,
-                        emitted_passages=emitted_passages,
-                        stale_passages=stale_passages,
-                    )
-                    self._review_summary.observe(
-                        sample_index,
-                        saved_tracks,
-                        captured_at_ns=captured_at_ns,
-                        at_seconds=sample_at_seconds,
-                    )
-                    for item in frames:
-                        writers[item.slot_id].write(self._saved_video_frame(item.frame))
-                    samples.write(
-                        json.dumps(
-                            {
-                                "sample_index": sample_index,
-                                "recorded_at_monotonic_ns": recorded_at_monotonic_ns,
-                                "A": self._frame_metadata(camera_a),
-                                "B": self._frame_metadata(camera_b),
-                                "capture_skew_ms": abs(
-                                    camera_a.captured_at_ns - camera_b.captured_at_ns
-                                )
-                                / 1_000_000.0,
-                                "tracks": saved_tracks,
-                            },
-                            separators=(",", ":"),
+                    try:
+                        frames = (camera_a, camera_b)
+                        if not writers:
+                            for item in frames:
+                                writer, path = self._open_writer(item)
+                                writers[item.slot_id] = writer
+                                video_paths[item.slot_id] = path
+                                if self._manifest is not None:
+                                    self._manifest["source_frame_sizes"][item.slot_id] = list(
+                                        self._source_frame_size(item)
+                                    )
+                            self._manifest["videos"] = {slot: path.name for slot, path in video_paths.items()}
+                            self._manifest["video_encoding"] = "fragmented_mp4"
+                            _write_json(self._session_dir / "manifest.json", self._manifest)
+                        sample_index = self.written_pairs
+                        captured_at_ns = max(camera_a.captured_at_ns, camera_b.captured_at_ns)
+                        recorded_at_monotonic_ns = time.monotonic_ns()
+                        recorded_at_wall_ns = time.time_ns()
+                        if self._clock_anchor is None:
+                            raise RuntimeError("recording timing anchor is missing")
+                        saved_timing = timing_row(
+                            sample_index=sample_index,
+                            video_index=sample_index,
+                            fps=self.fps,
+                            anchor=self._clock_anchor,
+                            recorded_wall_ns=recorded_at_wall_ns,
+                            recorded_monotonic_ns=recorded_at_monotonic_ns,
+                            camera_a=camera_a,
+                            camera_b=camera_b,
                         )
-                        + "\n"
-                    )
-                    timing.write(json.dumps(saved_timing, separators=(",", ":")) + "\n")
-                    if tracks_30fps_handle is not None:
-                        for sub_a, sub_b in _pair_subframes(camera_a, camera_b):
-                            sub_ns = max(
-                                int((sub_a or {}).get("captured_at_ns") or 0),
-                                int((sub_b or {}).get("captured_at_ns") or 0),
+                        source_offset_ms = float(saved_timing["pair_source_offset_ms"])
+                        if timing_origin_ms is None:
+                            timing_origin_ms = source_offset_ms
+                        sample_at_seconds = max(0.0, (source_offset_ms - timing_origin_ms) / 1000.0)
+                        saved_tracks = _compact_sample_tracks(
+                            tracks,
+                            sample_at_seconds=sample_at_seconds,
+                            captured_at_ns=captured_at_ns,
+                            emitted_passages=emitted_passages,
+                            stale_passages=stale_passages,
+                        )
+                        self._review_summary.observe(
+                            sample_index,
+                            saved_tracks,
+                            captured_at_ns=captured_at_ns,
+                            at_seconds=sample_at_seconds,
+                        )
+                        for item in frames:
+                            writers[item.slot_id].write(self._saved_video_frame(item.frame))
+                        samples.write(
+                            json.dumps(
+                                {
+                                    "sample_index": sample_index,
+                                    "recorded_at_monotonic_ns": recorded_at_monotonic_ns,
+                                    "A": self._frame_metadata(camera_a),
+                                    "B": self._frame_metadata(camera_b),
+                                    "capture_skew_ms": abs(
+                                        camera_a.captured_at_ns - camera_b.captured_at_ns
+                                    )
+                                    / 1_000_000.0,
+                                    "tracks": saved_tracks,
+                                },
+                                separators=(",", ":"),
                             )
-                            sub_at = (
-                                round(max(0.0, sample_at_seconds + (sub_ns - captured_at_ns) / 1_000_000_000.0), 4)
-                                if sub_ns > 0 and captured_at_ns > 0
-                                else round(sample_at_seconds, 4)
+                            + "\n"
+                        )
+                        timing.write(json.dumps(saved_timing, separators=(",", ":")) + "\n")
+                        if tracks_30fps_handle is not None:
+                            for sub_a, sub_b in _pair_subframes(camera_a, camera_b):
+                                sub_ns = max(
+                                    int((sub_a or {}).get("captured_at_ns") or 0),
+                                    int((sub_b or {}).get("captured_at_ns") or 0),
+                                )
+                                sub_at = (
+                                    round(max(0.0, sample_at_seconds + (sub_ns - captured_at_ns) / 1_000_000_000.0), 4)
+                                    if sub_ns > 0 and captured_at_ns > 0
+                                    else round(sample_at_seconds, 4)
+                                )
+                                tracks_30fps_handle.write(
+                                    json.dumps(
+                                        {
+                                            "sample_index": sample_index,
+                                            "subframe": True,
+                                            "captured_at_ns": sub_ns,
+                                            "at_seconds": sub_at,
+                                            "A": sub_a,
+                                            "B": sub_b,
+                                        },
+                                        separators=(",", ":"),
+                                    )
+                                    + "\n"
+                                )
+                                tracks_30fps_rows += 1
+                            main_a_tracks = _compact_tracks_30fps_list(
+                                (saved_tracks.get("A") or {}).get("tracks") if isinstance(saved_tracks, Mapping) else []
+                            )
+                            main_b_tracks = _compact_tracks_30fps_list(
+                                (saved_tracks.get("B") or {}).get("tracks") if isinstance(saved_tracks, Mapping) else []
                             )
                             tracks_30fps_handle.write(
                                 json.dumps(
                                     {
                                         "sample_index": sample_index,
-                                        "subframe": True,
-                                        "captured_at_ns": sub_ns,
-                                        "at_seconds": sub_at,
-                                        "A": sub_a,
-                                        "B": sub_b,
+                                        "subframe": False,
+                                        "captured_at_ns": captured_at_ns,
+                                        "at_seconds": round(sample_at_seconds, 4),
+                                        "A": {
+                                            "frame_index": camera_a.frame_index,
+                                            "captured_at_ns": camera_a.captured_at_ns,
+                                            "tracks": main_a_tracks,
+                                        },
+                                        "B": {
+                                            "frame_index": camera_b.frame_index,
+                                            "captured_at_ns": camera_b.captured_at_ns,
+                                            "tracks": main_b_tracks,
+                                        },
                                     },
                                     separators=(",", ":"),
                                 )
                                 + "\n"
                             )
                             tracks_30fps_rows += 1
-                        main_a_tracks = _compact_tracks_30fps_list(
-                            (saved_tracks.get("A") or {}).get("tracks") if isinstance(saved_tracks, Mapping) else []
-                        )
-                        main_b_tracks = _compact_tracks_30fps_list(
-                            (saved_tracks.get("B") or {}).get("tracks") if isinstance(saved_tracks, Mapping) else []
-                        )
-                        tracks_30fps_handle.write(
-                            json.dumps(
-                                {
-                                    "sample_index": sample_index,
-                                    "subframe": False,
-                                    "captured_at_ns": captured_at_ns,
-                                    "at_seconds": round(sample_at_seconds, 4),
-                                    "A": {
-                                        "frame_index": camera_a.frame_index,
-                                        "captured_at_ns": camera_a.captured_at_ns,
-                                        "tracks": main_a_tracks,
-                                    },
-                                    "B": {
-                                        "frame_index": camera_b.frame_index,
-                                        "captured_at_ns": camera_b.captured_at_ns,
-                                        "tracks": main_b_tracks,
-                                    },
-                                },
-                                separators=(",", ":"),
+                        if time.monotonic() - last_flush >= 1:
+                            flush_handles = [samples, timing]
+                            if tracks_30fps_handle is not None:
+                                flush_handles.append(tracks_30fps_handle)
+                            for handle in flush_handles:
+                                handle.flush()
+                            durability.request(
+                                tuple(handle.fileno() for handle in flush_handles),
+                                tuple(video_paths.values()),
                             )
-                            + "\n"
-                        )
-                        tracks_30fps_rows += 1
-                    if time.monotonic() - last_flush >= 1:
-                        flush_handles = [samples, timing]
-                        if tracks_30fps_handle is not None:
-                            flush_handles.append(tracks_30fps_handle)
-                        for handle in flush_handles:
-                            handle.flush()
-                        durability.request(
-                            tuple(handle.fileno() for handle in flush_handles),
-                            tuple(video_paths.values()),
-                        )
-                        last_flush = time.monotonic()
-                    self._timing_rows.append(saved_timing)
-                    with self._lock:
-                        self._written_pairs += 1
+                            last_flush = time.monotonic()
+                        self._timing_rows.append(saved_timing)
+                        with self._lock:
+                            self._written_pairs += 1
+                    finally:
+                        if self._on_pair_done is not None:
+                            self._on_pair_done(camera_a, camera_b)
                 durability.finish()
         except Exception as exc:
             with self._lock:

@@ -894,6 +894,10 @@ class AutomaticRecorder:
         self._passage_events_seeded = False
         self._pending_pairs: deque[tuple[float, RecordingFrame, RecordingFrame, dict[str, Any], bool, float]] = deque()
         self._buffer_limit = math.ceil(RECORDING_LOOKBACK_SECONDS * min(30.0, self.policy.event_fps)) + 2
+        # Reuse 960x540x3 frame buffers instead of allocating/freeing 46 MB/s on the
+        # glibc brk heap, which fragments RSS across long-running 24/7 recorder sessions.
+        self._frame_pool: deque[bytearray] = deque(maxlen=self._buffer_limit * 2 + 24)
+        self._latest_enqueued: dict[str, bool] = {"A": False, "B": False}
         self._buffer_dropped_pairs = 0
         self._next_write_at = 0.0
         self.event_reasons: set[str] = set()
@@ -916,6 +920,38 @@ class AutomaticRecorder:
         self._pending_compress: deque[Path] = deque(maxlen=64)
         self._last_source_pair_at = 0.0
         self.engine_run_id: str | None = None
+
+    def _acquire_frame_buffer(self) -> bytearray | None:
+        try:
+            return self._frame_pool.popleft()
+        except IndexError:
+            return None
+
+    def _recycle_frame(self, item: RecordingFrame | None) -> None:
+        if item is None:
+            return
+        backing = getattr(item.frame, "base", None)
+        if isinstance(backing, bytearray):
+            self._frame_pool.append(backing)
+
+    def _recycle_pair(self, camera_a: RecordingFrame, camera_b: RecordingFrame) -> None:
+        self._recycle_frame(camera_a)
+        self._recycle_frame(camera_b)
+
+    def _release_dequeued_frame(
+        self, item: RecordingFrame, current_previews: Mapping[str, RecordingFrame],
+    ) -> None:
+        if item is current_previews.get(item.slot_id):
+            self._latest_enqueued[item.slot_id] = False
+        else:
+            self._recycle_frame(item)
+
+    def _clear_latest_previews(self) -> None:
+        for slot_id, item in self.latest_previews.items():
+            if not self._latest_enqueued.get(slot_id, False):
+                self._recycle_frame(item)
+        self.latest_previews.clear()
+        self._latest_enqueued = {"A": False, "B": False}
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
@@ -1141,7 +1177,7 @@ class AutomaticRecorder:
                 except (OSError, ValueError, TypeError):
                     pass
             self.mode = "idle"
-            self.latest_previews.clear()
+            self._clear_latest_previews()
             self.sequences = {"A": None, "B": None}
             self._source_request_token = None
             self.event_until = 0.0
@@ -1827,6 +1863,7 @@ class AutomaticRecorder:
                 if validation_audit and self.policy.validation_audit_output_width > 0
                 else None
             ),
+            on_pair_done=self._recycle_pair,
         )
         metadata = {
             AUTOMATIC_METADATA_KEY: True,
@@ -1940,8 +1977,11 @@ class AutomaticRecorder:
     def _flush_pending(self, now: float, *, drain: bool = False) -> None:
         if not self._last_health.allowed:
             self._buffer_dropped_pairs += len(self._pending_pairs)
-            self._pending_pairs.clear()
-            self.latest_previews.clear()
+            while self._pending_pairs:
+                _, dropped_a, dropped_b, _, _, _ = self._pending_pairs.popleft()
+                self._release_dequeued_frame(dropped_a, self.latest_previews)
+                self._release_dequeued_frame(dropped_b, self.latest_previews)
+            self._clear_latest_previews()
             self._source_request_token = None
             self._service_mode(now, validation_audit_active=False)
             return
@@ -1954,13 +1994,21 @@ class AutomaticRecorder:
                 self.latest_previews = {"A": camera_a, "B": camera_b}
                 self._service_mode(captured_at, validation_audit_active=audit)
                 if self.recorder is None or self._effective_fps <= 0.0:
+                    self._release_dequeued_frame(camera_a, current_previews)
+                    self._release_dequeued_frame(camera_b, current_previews)
                     continue
                 if self._effective_fps < acquisition_fps and captured_at + 1e-6 < self._next_write_at:
+                    self._release_dequeued_frame(camera_a, current_previews)
+                    self._release_dequeued_frame(camera_b, current_previews)
                     continue
-                self.recorder.submit(
+                submitted = self.recorder.submit(
                     camera_a, camera_b, tracks=self._track_metadata(status),
                     timeout=0.1 if drain else 0.0,
                 )
+                if not submitted:
+                    self._release_dequeued_frame(camera_a, current_previews)
+                    self._release_dequeued_frame(camera_b, current_previews)
+                    continue
                 self._next_write_at = _next_periodic_deadline(
                     self._next_write_at, captured_at, 1.0 / self._effective_fps,
                 )
@@ -1983,10 +2031,23 @@ class AutomaticRecorder:
         if now < self.next_sample_at:
             return
         for slot_id, reader in self.readers.items():
-            item = reader.read(after_sequence=self.sequences[slot_id])
+            if isinstance(reader, RecordingStreamReader):
+                buf = self._acquire_frame_buffer()
+                item = reader.read(
+                    after_sequence=self.sequences[slot_id],
+                    buffer=buf,
+                    allocate_reusable=True,
+                )
+                if item is None and buf is not None:
+                    self._frame_pool.append(buf)
+            else:
+                item = reader.read(after_sequence=self.sequences[slot_id])
             if item is None:
                 continue
+            if not self._latest_enqueued.get(slot_id, False):
+                self._recycle_frame(self.latest_previews.get(slot_id))
             self.latest_previews[slot_id] = item
+            self._latest_enqueued[slot_id] = False
         if not all(slot_id in self.latest_previews for slot_id in ("A", "B")):
             return
         if any(
@@ -2019,11 +2080,15 @@ class AutomaticRecorder:
             return
         self._last_source_pair_at = now
         if len(self._pending_pairs) >= self._buffer_limit:
-            self._pending_pairs.popleft()
+            _, dropped_a, dropped_b, _, _, _ = self._pending_pairs.popleft()
+            self._release_dequeued_frame(dropped_a, self.latest_previews)
+            self._release_dequeued_frame(dropped_b, self.latest_previews)
             self._buffer_dropped_pairs += 1
         self._pending_pairs.append((
             now, self.latest_previews["A"], self.latest_previews["B"], self.latest_status or {}, audit, fps,
         ))
+        self._latest_enqueued["A"] = True
+        self._latest_enqueued["B"] = True
         for slot_id in ("A", "B"):
             self.sequences[slot_id] = self.latest_previews[slot_id].sequence
         self.next_sample_at = _next_periodic_deadline(self.next_sample_at, now, interval)

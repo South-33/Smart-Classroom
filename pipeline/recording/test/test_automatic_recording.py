@@ -2873,3 +2873,58 @@ def test_30fps_tracks_sidecar_written_and_compressed_for_high_fps_only(tmp_path)
     low_rec.submit(fa, fb, tracks={"A": {"tracks": []}, "B": {"tracks": []}}, timeout=1.0)
     low_rec.stop()
     assert not (low_dir / TRACKS_30FPS_JSONL).exists()
+
+
+def test_automatic_recorder_reuses_frame_buffers_without_aliasing(tmp_path) -> None:
+    from pipeline.recording.ipc import RecordingStreamWriter
+
+    ipc_dir = tmp_path / "ipc"
+    data_dir = tmp_path / "data"
+    status_path = tmp_path / "recorder_status.json"
+    ipc_dir.mkdir()
+    data_dir.mkdir()
+    writer_a = RecordingStreamWriter("A", ipc_dir=ipc_dir, max_width=64, max_height=48)
+    writer_b = RecordingStreamWriter("B", ipc_dir=ipc_dir, max_width=64, max_height=48)
+    policy = AutomaticRecordingPolicy(
+        root=data_dir,
+        background_fps=2.0,
+        event_fps=15.0,
+        background_chunk_seconds=60.0,
+        event_chunk_seconds=60.0,
+    )
+    recorder = AutomaticRecorder(policy, ipc_dir=ipc_dir, status_path=status_path)
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder.latest_status = {
+        "engine_run_id": "pool-test",
+        "streams": {"A": {"fps": 30.0}, "B": {"fps": 30.0}},
+        "health": {"recording_evidence": {}},
+    }
+    try:
+        seen_buffers: set[int] = set()
+        now = 1000.0
+        for i in range(1, 300):
+            frame_a = np.full((48, 64, 3), i % 251, dtype=np.uint8)
+            frame_b = np.full((48, 64, 3), (i * 3) % 251, dtype=np.uint8)
+            meta = {"request_token": i, "dispatch_id": f"d{i}", "engine_run_id": "pool-test"}
+            writer_a.publish(frame_a, frame_index=i, captured_at_ns=i * 66_666_666, metadata=meta)
+            writer_b.publish(frame_b, frame_index=i, captured_at_ns=i * 66_666_666, metadata=meta)
+            recorder._source_request_token = i
+            recorder.next_sample_at = now
+            recorder._sample_if_due(now)
+            for slot in ("A", "B"):
+                backing = getattr(recorder.latest_previews[slot].frame, "base", None)
+                assert isinstance(backing, bytearray)
+                seen_buffers.add(id(backing))
+            recorder._flush_pending(now)
+            now += 1.0 / 15.0
+        # 299 pairs = 598 frames read, but distinct backing buffers must stay bounded
+        # near the lookback window + writer queue instead of growing linearly.
+        assert len(seen_buffers) <= recorder._buffer_limit * 2 + 24
+        assert len(recorder._frame_pool) > 0
+    finally:
+        recorder._flush_pending(now + 100.0, drain=True)
+        recorder._close_session()
+        for reader in recorder.readers.values():
+            reader.close()
+        writer_a.close(unlink=True)
+        writer_b.close(unlink=True)
