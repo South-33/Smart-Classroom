@@ -103,13 +103,13 @@ routing. Ask the reviewer only for missing evidence that changes a decision.
 
 ## Current state
 
-Frozen v4 now persists stable anonymous half identities, competes them with full
+Frozen v5 now persists stable anonymous half identities, competes them with full
 enrollments in one identity space, protects state-defining evidence from
 retention, and supports source-exact admin naming into the existing full-enrollment
 owner. A registry change invalidates and rebuilds anonymous state, so the named
 full identity supersedes its old half profile. Half IDs are not written to
 attendance or projected onto live tracks as a second recognition result; tracker
-continuity remains tracker-local while v4 identity remains encounter-evidence
+continuity remains tracker-local while v5 identity remains encounter-evidence
 derived. Engineering acceptance remains complete for persistence, source-exact
 naming, supersession, recovery boundaries and loaded-system integration, but the
 November 5 native review invalidates the earlier >=90% clear-return conclusion.

@@ -113,16 +113,16 @@ Summarized in `benchmark/receipts/physical-time-mixed-cadence-v17-to-v42-summary
 ## 7. Codebase Map
 
 - `pipeline/passage/scene_crossing.py` -- Streaming causal model (`v46` P065 and `v60` physical-time), feature buffering, and `SceneCrossingRuntime`.
-- `pipeline/passage/track_pair.py` â€” Track-centric continuous-time `TrackPairCrossingModel` (`track-pair-v1`, 86k params) and `TrackPairRuntime` (bipartite one-to-one matching, dispatched via `SceneCrossingRuntime`).
-- `pipeline/passage/doorway_flow.py` â€” Zero-cap (`MAX_SLOTS=24`) strictly causal 15 Hz `DoorwayFlowModel` and `O(1)` streaming `DoorwayFlowRuntime` (`doorway-flow-v1`).
-- `pipeline/passage/dual_passage.py` â€” 2-stream / 3-stream causal fusion runtime (`dual-passage-v1`) combining `TrackPair` + `SceneCrossing(v60)` + optional `DoorwayFlow`.
-- `pipeline/passage/training/train_track_pair.py` â€” Synthetic-only pair extraction, domain randomization, GPU training, and streaming dev calibration for `TrackPair`.
-- `pipeline/passage/training/train_doorway_flow.py` â€” Synthetic-only trainer for `DoorwayFlowModel`.
-- `pipeline/passage/training/calibrate_dual_passage.py` â€” Synthetic-dev-only threshold calibrator for 2-stream / 3-stream `DualPassageRuntime`.
+- `pipeline/passage/track_pair.py` -- Track-centric continuous-time `TrackPairCrossingModel` (`track-pair-v1`, 86k params) and `TrackPairRuntime` (bipartite one-to-one matching, dispatched via `SceneCrossingRuntime`).
+- `pipeline/passage/doorway_flow.py` -- Zero-cap (`MAX_SLOTS=24`) strictly causal 15 Hz `DoorwayFlowModel` and `O(1)` streaming `DoorwayFlowRuntime` (`doorway-flow-v1`).
+- `pipeline/passage/dual_passage.py` -- 2-stream / 3-stream causal fusion runtime (`dual-passage-v1`) combining `TrackPair` + `SceneCrossing(v60)` + optional `DoorwayFlow`.
+- `pipeline/passage/training/train_track_pair.py` -- Synthetic-only pair extraction, domain randomization, GPU training, and streaming dev calibration for `TrackPair`.
+- `pipeline/passage/training/train_doorway_flow.py` -- Synthetic-only trainer for `DoorwayFlowModel`.
+- `pipeline/passage/training/calibrate_dual_passage.py` -- Synthetic-dev-only threshold calibrator for 2-stream / 3-stream `DualPassageRuntime`.
 - `pipeline/passage/settlement.py` -- Bounded event settlement and downstream endpoint-track support (identity attaches after settlement).
 - `pipeline/passage/features.py`, `track_sequence.py` -- Person/camera feature extraction and track sequence utilities.
 - `pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt` -- Production P065 checkpoint (do not modify).
-- `pipeline/passage/tri_passage_v6.pt` â€” Selected TriPassage v6 checkpoint; installation unverified while Jetson is offline (`TrackPair v12` + `SceneCrossing v60` + `DoorwayFlow v2`, 100% synthetic-trained/calibrated; Jetson Orin Nano Super off-path benchmark: `5.37 ms` mean / `4.26 ms` p50 / `8.75 ms` p95 via JIT-frozen kernels, endpoint embedding cache, active-token slicing, and exact steady-state idle gating; `95.92% prec / 94.00% rec` on 82 fresh Nov 26â€“30 sessions vs P065 `73.33% / 88.00%`).
+- `pipeline/passage/tri_passage_v6.pt` -- Prior TriPassage v6 checkpoint preserved for receipt provenance (`TrackPair v12` + `SceneCrossing v60` + `DoorwayFlow v2`; superseded in production by `tri_passage_v7.pt`).
 - `pipeline/passage/training/` -- 3D classroom simulator, procedural worlds, Blender renderer, motion assets, and training utilities.
 - `pipeline/passage/tri_passage_v7.pt` -- Active production TriPassage v7 (`v11_tiered`) checkpoint: frozen `v6` short-gap weights/fusion + Two-Pass Tiered Settlement with Pass 2 short-gap deferral + synthetic-calibrated 5.2 s long-gap tier (`long_gap_threshold_ms=2400.0` entry/exit). Combined 642-session benchmark: `426 TP / 23 FP (dup=6, wd=0) / 36 FN` (`94.88% P / 92.21% R / 93.52% F1`) vs `v6` `423 / 22 / 39` (`95.06% P / 91.56% R / 93.27% F1`); `100%` recall invariance across paired 10/15/30 FPS; `0.875 ms/step` warmed CPU.
 - `pipeline/passage/benchmark/` -- Real/synthetic benchmark runners, replay/audit tools, and experiment receipts.
