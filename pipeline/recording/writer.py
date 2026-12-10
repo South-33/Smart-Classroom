@@ -1186,9 +1186,9 @@ class DualPreviewRecorder:
                         if self._stopping.is_set():
                             break
                         continue
-                    durability.check()
                     camera_a, camera_b, tracks = pair
                     try:
+                        durability.check()
                         frames = (camera_a, camera_b)
                         if not writers:
                             for item in frames:
@@ -1337,6 +1337,13 @@ class DualPreviewRecorder:
             except Exception as exc:
                 with self._lock:
                     self._error = self._error or str(exc)
+            if self._on_pair_done is not None:
+                while True:
+                    try:
+                        rem_a, rem_b, _ = self._queue.get_nowait()
+                    except queue.Empty:
+                        break
+                    self._on_pair_done(rem_a, rem_b)
             if tracks_30fps_handle is not None:
                 try:
                     tracks_30fps_handle.close()

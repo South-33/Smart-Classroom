@@ -2928,3 +2928,62 @@ def test_automatic_recorder_reuses_frame_buffers_without_aliasing(tmp_path) -> N
             reader.close()
         writer_a.close(unlink=True)
         writer_b.close(unlink=True)
+
+
+def test_drain_does_not_recycle_buffer_while_latest_previews_still_holds_it(tmp_path) -> None:
+    from pipeline.recording.ipc import RecordingStreamWriter
+
+    ipc_dir = tmp_path / "ipc"
+    data_dir = tmp_path / "data"
+    status_path = tmp_path / "recorder_status.json"
+    ipc_dir.mkdir()
+    data_dir.mkdir()
+    writer_a = RecordingStreamWriter("A", ipc_dir=ipc_dir, max_width=64, max_height=48)
+    writer_b = RecordingStreamWriter("B", ipc_dir=ipc_dir, max_width=64, max_height=48)
+    policy = AutomaticRecordingPolicy(
+        root=data_dir,
+        background_fps=2.0,
+        event_fps=15.0,
+        background_chunk_seconds=60.0,
+        event_chunk_seconds=60.0,
+    )
+    recorder = AutomaticRecorder(policy, ipc_dir=ipc_dir, status_path=status_path)
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder.latest_status = {
+        "engine_run_id": "drain-owner-test",
+        "streams": {"A": {"fps": 30.0}, "B": {"fps": 30.0}},
+        "health": {"recording_evidence": {}},
+    }
+    try:
+        frame_a = np.full((48, 64, 3), 77, dtype=np.uint8)
+        frame_b = np.full((48, 64, 3), 88, dtype=np.uint8)
+        meta = {"request_token": 1, "dispatch_id": "d1", "engine_run_id": "drain-owner-test"}
+        writer_a.publish(frame_a, frame_index=1, captured_at_ns=66_666_666, metadata=meta)
+        writer_b.publish(frame_b, frame_index=1, captured_at_ns=66_666_666, metadata=meta)
+        recorder._source_request_token = 1
+        recorder.next_sample_at = 1000.0
+        recorder._sample_if_due(1000.0)
+        held_a = recorder.latest_previews["A"].frame.base
+        held_b = recorder.latest_previews["B"].frame.base
+        assert isinstance(held_a, bytearray) and isinstance(held_b, bytearray)
+
+        # Drain immediately while latest_previews still holds the same frames, then wait
+        # for the writer thread to finish and fire on_pair_done.
+        recorder._flush_pending(1000.0, drain=True)
+        recorder._close_session()
+
+        # Neither backing may be in the pool while latest_previews still references them.
+        pooled_ids = {id(buf) for buf in recorder._frame_pool}
+        assert id(held_a) not in pooled_ids
+        assert id(held_b) not in pooled_ids
+
+        # Clearing latest_previews releases both backings into the pool exactly once.
+        recorder._clear_latest_previews()
+        pooled_list = [id(buf) for buf in recorder._frame_pool]
+        assert pooled_list.count(id(held_a)) == 1
+        assert pooled_list.count(id(held_b)) == 1
+    finally:
+        for reader in recorder.readers.values():
+            reader.close()
+        writer_a.close(unlink=True)
+        writer_b.close(unlink=True)
