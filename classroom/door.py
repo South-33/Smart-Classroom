@@ -254,10 +254,13 @@ class DoorAccess:
 
     def _save_policy(self, policy: DoorPolicy) -> None:
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.config_path.with_suffix(self.config_path.suffix + ".tmp")
+        temporary = self.config_path.with_suffix(self.config_path.suffix + f".{os.getpid()}.tmp")
         payload = {**asdict(policy), "allowed_roles": list(policy.allowed_roles)}
-        temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(self.config_path)
+        try:
+            temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            temporary.replace(self.config_path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def _validated_policy(payload: dict[str, Any]) -> DoorPolicy:

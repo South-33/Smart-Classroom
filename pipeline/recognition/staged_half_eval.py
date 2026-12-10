@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -49,7 +50,7 @@ def load_person_truth(path: Path) -> dict[str, str]:
 
 def load_gallery_rows(path: Path) -> list[sqlite3.Row]:
     """Read every retained capture. Truth never selects routing inputs."""
-    with sqlite3.connect(path) as database:
+    with closing(sqlite3.connect(path)) as database:
         database.row_factory = sqlite3.Row
         database.execute("BEGIN")
         return list(_capture_rows(database))

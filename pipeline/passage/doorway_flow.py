@@ -730,7 +730,6 @@ class DoorwayFlowRuntime:
         self.thresholds = ((self.entry_threshold, self.exit_threshold), (self.entry_threshold, self.exit_threshold))
         self.peak_prominence = 0.0
         self.builder = DoorwayFlowFeatureBuilder()
-        self._buf_len = int(self.model.receptive_ticks) + 2
         self._members: list[DoorwayFlowModel] = (
             list(self.model.members)
             if isinstance(self.model, DoorwayFlowEnsembleModel)

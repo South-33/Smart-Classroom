@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from bisect import bisect_left
 from collections import Counter, defaultdict
+from contextlib import closing
 import datetime as dt
 import hashlib
 import io
@@ -139,7 +140,7 @@ def _sha256(path: Path) -> str:
 
 
 def _rows(path: Path) -> list[sqlite3.Row]:
-    with sqlite3.connect(path) as database:
+    with closing(sqlite3.connect(path)) as database:
         database.row_factory = sqlite3.Row
         database.execute("BEGIN")
         return list(_capture_rows(database))
@@ -1380,7 +1381,7 @@ def prepare_packet(
     window_return_paths: list[Path] = []
     window_event_paths: dict[str, Path] = {}
     profiles_by_id = {row["profile_id"]: row for row in plan["profiles"]}
-    with sqlite3.connect(gallery) as database:
+    with closing(sqlite3.connect(gallery)) as database:
         if window is None:
             for profile in plan["profiles"]:
                 _sheet(

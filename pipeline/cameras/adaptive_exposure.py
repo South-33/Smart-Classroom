@@ -153,7 +153,6 @@ class AdaptiveExposureController:
         self._last_firmware_probe_at = float("-inf")
         self._last_firmware_low_light_transition_at = float("-inf")
         self._firmware_low_light_candidate_since: float | None = None
-        self._last_manual_exposure_write_at = float("-inf")
         self._last_write_completed_at = float("-inf")
         self._write_in_flight = False
         self._stale_frames = 0
@@ -894,7 +893,6 @@ class AdaptiveExposureController:
             return
         if normalized_name == self._shutter_control_name:
             self._shutter_exposure = int(round(float(value)))
-            self._last_manual_exposure_write_at = self._clock()
             return
         if normalized_name == self.config.firmware_low_light_auto_control:
             self._auto_exposure_control_value = int(round(float(value)))
@@ -1352,7 +1350,6 @@ class AdaptiveExposureController:
                 if wrote_control:
                     completed_at = self._clock()
                     self._last_write_completed_at = completed_at
-                    self._last_manual_exposure_write_at = completed_at
                 with self._lock:
                     pending = not self._commands.empty()
                     self._write_in_flight = pending
@@ -1360,13 +1357,11 @@ class AdaptiveExposureController:
             self._maybe_probe_firmware_exposure()
 
     def _record_successful_control(self, name: str, value: int) -> None:
-        write_time = self._clock()
         if name in {self.config.control_name, self._shutter_control_name}:
             if name == self.config.control_name:
                 self._exposure = value
             elif name == self._shutter_control_name:
                 self._shutter_exposure = value
-            self._last_manual_exposure_write_at = write_time
         if name == self.config.firmware_low_light_backlight_control:
             self._backlight_control_value = value
         transitioned = False

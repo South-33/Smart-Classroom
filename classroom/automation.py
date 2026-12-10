@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 import json
+import os
 from pathlib import Path
 import threading
 import time
@@ -400,11 +401,18 @@ class RoomAutomation:
         except Exception:
             return AutomationPolicy()
 
+    @staticmethod
+    def _write_json(path: Path, payload: dict[str, Any]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+        try:
+            temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
     def _save_policy(self, policy: AutomationPolicy) -> None:
-        self.config_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.config_path.with_suffix(self.config_path.suffix + ".tmp")
-        temporary.write_text(json.dumps(asdict(policy), indent=2) + "\n", encoding="utf-8")
-        temporary.replace(self.config_path)
+        self._write_json(self.config_path, asdict(policy))
 
     def _load_room_state(self) -> dict[str, Any] | None:
         try:
@@ -415,10 +423,7 @@ class RoomAutomation:
             return None
 
     def _save_room_state(self, state: dict[str, Any]) -> None:
-        self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.state_path.with_suffix(self.state_path.suffix + ".tmp")
-        temporary.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(self.state_path)
+        self._write_json(self.state_path, state)
 
     def _load_hosted_session_state(self) -> bool:
         if self.policy.access_mode != "hosted_guests":
@@ -430,13 +435,7 @@ class RoomAutomation:
             return False
 
     def _save_hosted_session_state(self, active: bool) -> None:
-        self.session_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.session_path.with_suffix(self.session_path.suffix + ".tmp")
-        temporary.write_text(
-            json.dumps({"active": bool(active)}, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        temporary.replace(self.session_path)
+        self._write_json(self.session_path, {"active": bool(active)})
 
 
 def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
