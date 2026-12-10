@@ -160,7 +160,6 @@ def _example_cache_binding(
     split: str,
     counts: CurriculumCounts,
     seed: int,
-    retain_retired_tracklets: bool = False,
     source_fps_values: Sequence[float] = (),
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
@@ -182,8 +181,6 @@ def _example_cache_binding(
             for relative in _EXAMPLE_CACHE_SOURCE_PATHS
         },
     }
-    if retain_retired_tracklets:
-        binding["feature_stream"] = {"retain_retired_tracklets": True}
     if source_fps_values:
         binding["source_fps_domain_randomization"] = [
             float(value) for value in source_fps_values
@@ -296,11 +293,8 @@ class _FeatureCollector:
 
     settle_ms = 0.0
 
-    def __init__(self, *, retain_retired_tracklets: bool = False) -> None:
-        self.features = SceneCrossingFeatureStream(
-            retain_retired_tracklets=retain_retired_tracklets,
-            capture_endpoint_lifecycle=True,
-        )
+    def __init__(self) -> None:
+        self.features = SceneCrossingFeatureStream(capture_endpoint_lifecycle=True)
         self.frames = []
         self.endpoint_edges = []
         self._pending_edges = []
@@ -509,7 +503,6 @@ def _example_for_item(
     item,
     *,
     supervision_policy: str = DEFAULT_SUPERVISION_POLICY,
-    retain_retired_tracklets: bool = False,
 ) -> SceneCrossingExample:
     build = samples_for_world(item, start_observe_seconds=1.0)
     if build.tape is None:
@@ -551,9 +544,7 @@ def _example_for_item(
                 "multiple production TrackTrack inside-camera IDs: "
                 f"world={item.world.world_id} seed={item.world.seed} actor={actor_id}"
             )
-    collector = _FeatureCollector(
-        retain_retired_tracklets=retain_retired_tracklets,
-    )
+    collector = _FeatureCollector()
     replay_runtime_tape(collector, build.tape, flush_ms=0.0)
     if not collector.frames:
         raise RuntimeError("scene crossing feature clock emitted no frames")
@@ -619,7 +610,6 @@ def build_examples(
     local_multiplicity: int,
     handoff_robustness: int,
     dataset_workers: int,
-    retain_retired_tracklets: bool = False,
     dense_crowd: int = 0,
     tangential_edge_transfer: int = 0,
     source_fps_values: Sequence[float] = (),
@@ -662,7 +652,6 @@ def build_examples(
         split=split,
         counts=counts,
         seed=seed,
-        retain_retired_tracklets=retain_retired_tracklets,
         source_fps_values=resolved_source_fps_values,
         family_specs=family_specs,
         family_count=family_count,
@@ -712,7 +701,6 @@ def build_examples(
     build_example = partial(
         _example_for_item,
         supervision_policy=supervision_policy,
-        retain_retired_tracklets=retain_retired_tracklets,
     )
 
     def build_items(items: Sequence[Any]) -> list[SceneCrossingExample]:
@@ -750,7 +738,6 @@ def build_examples(
             local_multiplicity=local_multiplicity,
             handoff_robustness=handoff_robustness,
             dataset_workers=dataset_workers,
-            retain_retired_tracklets=retain_retired_tracklets,
             dense_crowd=dense_crowd,
             tangential_edge_transfer=tangential_edge_transfer,
             source_fps_values=resolved_source_fps_values,
@@ -772,7 +759,6 @@ def build_examples(
         split=split,
         counts=counts,
         seed=seed,
-        retain_retired_tracklets=retain_retired_tracklets,
         source_fps_values=resolved_source_fps_values,
         family_specs=family_specs,
         family_count=family_count,
