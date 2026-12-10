@@ -448,6 +448,17 @@ def _directory_size(path: Path) -> int:
     return total
 
 
+def _session_size_bytes(session_dir: Path, manifest: Mapping[str, Any]) -> int:
+    cached_bytes = manifest.get("payload_bytes")
+    if (
+        manifest.get("state") != "recording"
+        and isinstance(cached_bytes, int)
+        and cached_bytes > 0
+    ):
+        return cached_bytes
+    return _directory_size(session_dir)
+
+
 class RecordingRetention:
     def __init__(self, policy: AutomaticRecordingPolicy) -> None:
         self.policy = policy
@@ -467,7 +478,7 @@ class RecordingRetention:
                 if retention_class is None:
                     continue
                 day_segments.extend(RecordingLibrary._manifest_day_segments(manifest))
-                session_bytes = _directory_size(session_dir)
+                session_bytes = _session_size_bytes(session_dir, manifest)
                 usage[retention_class] += session_bytes
                 counts[retention_class] += 1
                 if retention_class == RETENTION_BACKGROUND:
@@ -521,7 +532,6 @@ class RecordingRetention:
             retention_class = _retention_class(manifest)
             if retention_class is None:
                 continue
-            cached_bytes = manifest.get("payload_bytes")
             all_sessions.append(
                 {
                     "path": session_dir,
@@ -537,11 +547,7 @@ class RecordingRetention:
                     "attendance_evidence": manifest_has_attendance_evidence(manifest),
                     "started_at": str(manifest.get("started_at") or ""),
                     "day_segments": RecordingLibrary._manifest_day_segments(manifest),
-                    "bytes": (
-                        int(cached_bytes)
-                        if isinstance(cached_bytes, int) and cached_bytes >= 0
-                        else _directory_size(session_dir)
-                    ),
+                    "bytes": _session_size_bytes(session_dir, manifest),
                     "active": manifest.get("state") == "recording",
                     "saved_review": recording_has_saved_review(session_dir.name),
                     "validation_audit": (session_dir / VALIDATION_AUDIT_MARKER).is_file(),
@@ -1152,6 +1158,8 @@ class AutomaticRecorder:
         capture_epochs = useful_face_capture_epochs(status)
         new_capture_epochs = capture_epochs - self._face_evidence_epochs
         self._face_evidence_epochs.update(capture_epochs)
+        if len(self._face_evidence_epochs) > 512:
+            self._face_evidence_epochs = set(capture_epochs)
         all_passage_ids, fresh_passage_ids = passage_event_ids_from_status(status)
         if not self._passage_events_seeded:
             self._passage_events_seeded = True

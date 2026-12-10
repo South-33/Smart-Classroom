@@ -183,6 +183,20 @@ class PassageWorker(_PassageWorkerBase):
                 return
 
 
+def _events_signature(snapshot: Mapping[str, Any]) -> tuple[Any, ...] | None:
+    """Return a cheap fingerprint for whether snapshot['events'] changed."""
+    events = snapshot.get("events")
+    if not isinstance(events, list):
+        return None
+    last_id: Any = None
+    if events:
+        last = events[-1]
+        if not isinstance(last, Mapping):
+            return None
+        last_id = last.get("event_id")
+    return (snapshot.get("event_history_total"), len(events), last_id)
+
+
 def _process_passage_main(
     connection: Any,
     runtime_factory: Callable[..., Any],
@@ -204,7 +218,9 @@ def _process_passage_main(
         except Exception:
             pass
         runtime = runtime_factory(*runtime_args, **runtime_kwargs)
-        connection.send(("ready", runtime.snapshot()))
+        initial_snapshot = runtime.snapshot()
+        last_events_sig = _events_signature(initial_snapshot)
+        connection.send(("ready", initial_snapshot))
         while True:
             batch = connection.recv()
             if batch is None:
@@ -212,12 +228,22 @@ def _process_passage_main(
             started = time.monotonic()
             snapshot = batch.apply(runtime)
             compute_ms = (time.monotonic() - started) * 1_000.0
+            events_sig = _events_signature(snapshot)
+            events_unchanged = (
+                events_sig is not None and events_sig == last_events_sig
+            )
+            if events_unchanged:
+                snapshot = dict(snapshot)
+                snapshot.pop("events", None)
+            else:
+                last_events_sig = events_sig
             connection.send(
                 (
                     "result",
                     snapshot,
                     compute_ms,
                     float(batch.advance_timestamp_ms),
+                    events_unchanged,
                 )
             )
     except EOFError:
@@ -322,7 +348,12 @@ class PassageProcessWorker(_PassageWorkerBase):
                 detail = message[1] if message and len(message) > 1 else "worker stopped"
                 self._fail(str(detail))
                 return
-            _kind, snapshot, compute_ms, advance_timestamp_ms = message
+            _kind, snapshot, compute_ms, advance_timestamp_ms, events_unchanged = message
+            if events_unchanged and isinstance(snapshot, dict) and "events" not in snapshot:
+                with self._snapshot_lock:
+                    previous_events = self._snapshot.get("events")
+                if previous_events is not None:
+                    snapshot["events"] = previous_events
             if self._record_result(
                 snapshot=snapshot,
                 compute_ms=compute_ms,

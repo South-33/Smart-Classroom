@@ -165,3 +165,40 @@ def test_worker_failure_is_reported_without_blocking_camera_submitter() -> None:
         assert snapshot["worker"]["processed_batches"] == 0
     finally:
         worker.close()
+
+
+class _EventEmittingRuntime(_Runtime):
+    def __init__(self) -> None:
+        super().__init__()
+        self._events: list[dict[str, object]] = []
+
+    def advance(self, timestamp_ms: float) -> None:
+        super().advance(timestamp_ms)
+        if len(self.advances) in {1, 3}:
+            self._events.append({"event_id": f"ev:{len(self._events) + 1}", "ts": timestamp_ms})
+
+    def snapshot(self) -> dict[str, object]:
+        base = super().snapshot()
+        base["events"] = list(self._events)
+        base["event_history_total"] = len(self._events)
+        return base
+
+
+def test_process_worker_reuses_unchanged_events_and_delivers_updates() -> None:
+    worker = PassageProcessWorker(_EventEmittingRuntime, startup_timeout=10.0)
+    worker.start()
+    try:
+        assert worker.snapshot()["events"] == []
+        worker.submit(_batch(1))
+        _wait_until(lambda: worker.snapshot()["worker"]["processed_batches"] == 1)
+        assert [e["event_id"] for e in worker.snapshot()["events"]] == ["ev:1"]
+        # Frame 2 emits no new event: events list must stay intact via unchanged path.
+        worker.submit(_batch(2))
+        _wait_until(lambda: worker.snapshot()["worker"]["processed_batches"] == 2)
+        assert [e["event_id"] for e in worker.snapshot()["events"]] == ["ev:1"]
+        # Frame 3 emits a second event: update must arrive immediately.
+        worker.submit(_batch(3))
+        _wait_until(lambda: worker.snapshot()["worker"]["processed_batches"] == 3)
+        assert [e["event_id"] for e in worker.snapshot()["events"]] == ["ev:1", "ev:2"]
+    finally:
+        worker.close()
