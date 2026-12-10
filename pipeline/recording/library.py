@@ -37,11 +37,11 @@ SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 MAX_THUMBNAIL_WIDTH = 640
 JPEG_QUALITY = 70
 MAX_SAMPLE_OFFSETS = 20_000
-CATALOG_CACHE_SIZE = 4
+CATALOG_CACHE_SIZE = 2
 ATTENDANCE_CACHE_SIZE = 14
-DAY_SNAPSHOT_CACHE_SIZE = 2
+DAY_SNAPSHOT_CACHE_SIZE = 1
 TIMING_CACHE_SIZE = 8
-SESSION_CACHE_SIZE = 512
+SESSION_CACHE_SIZE = 256
 CATALOG_SEMANTICS_VERSION = 4
 
 
@@ -558,6 +558,9 @@ class RecordingLibrary:
                 self._day_cache.move_to_end(day)
                 return refreshed
             previous = cached
+            if previous is None:
+                while len(self._day_cache) >= DAY_SNAPSHOT_CACHE_SIZE:
+                    self._day_cache.popitem(last=False)
 
         manifests: list[tuple[Path, dict[str, Any]]] = []
         previous_manifests = (

@@ -2003,5 +2003,11 @@ def test_recording_library_prunes_inference_and_excludes_non_overlapping_previou
         assert prev_daytime.name not in library._session_cache
         for _session_dir, manifest in snapshot.manifests:
             assert "inference" not in (manifest.get("metadata") or {})
+        prev = library.list_day("2026-08-24", include_days=False)
+        assert {item["session_id"] for item in prev["recordings"]} == {
+            prev_daytime.name,
+            prev_midnight.name,
+        }
+        assert list(library._day_cache) == ["2026-08-24"]
     finally:
         library.close()
