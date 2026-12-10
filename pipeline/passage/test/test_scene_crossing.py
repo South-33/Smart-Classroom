@@ -854,32 +854,6 @@ def test_scene_crossing_live_packing_does_not_overwrite_lost_pose() -> None:
     assert torch.equal(first.people[0, 0, :BASE_PERSON_DIM], expected)
 
 
-def test_scene_crossing_feature_stream_legacy_mode_drops_lost_tracklet() -> None:
-    stream = SceneCrossingFeatureStream(retain_lost_tracklets=False)
-    track = PersonTrack(track_id=3, bbox=(100, 100, 300, 500), confidence=0.8)
-    stream.observe_stream(
-        slot_id="A",
-        camera_role="inside",
-        timestamp_ms=0.0,
-        frame_size=(1000, 1000),
-        person_tracks=(track,),
-        tracker_lifecycle={"active_track_ids": [3], "lost_track_ids": []},
-    )
-    stream.advance(0.0)
-    stream.observe_stream(
-        slot_id="A",
-        camera_role="inside",
-        timestamp_ms=250.0,
-        frame_size=(1000, 1000),
-        person_tracks=(),
-        tracker_lifecycle={"active_track_ids": [], "lost_track_ids": [3]},
-    )
-    frame = stream.advance(250.0)
-
-    assert frame is not None
-    assert not frame.people_mask[0].any()
-
-
 def test_scene_crossing_checkpoint_binds_synthetic_contract(tmp_path: Path) -> None:
     path = _checkpoint(tmp_path / "scene-crossing.pt")
     model, metadata, sha256 = load_scene_crossing_checkpoint(path)
@@ -899,7 +873,6 @@ def test_scene_crossing_checkpoint_binds_synthetic_contract(tmp_path: Path) -> N
     assert snapshot["run_id"] == "test"
     assert snapshot["model_sha256"] == sha256
     assert snapshot["thresholds"] == [[0.8, 0.8], [0.8, 0.8]]
-    assert runtime.features.retain_lost_tracklets is True
     assert (
         snapshot["event_support_policy"]
         == "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow"

@@ -70,7 +70,6 @@ EVENT_SUPPORT_POLICY = (
 EVENT_LANE_REUSE_MS = 600.0
 PEAK_REFRACTORY_MS = 150.0
 PEAK_PROMINENCE = 0.20
-LEGACY_CHECKPOINT_VERSION = "scene-crossing-continuous-v44"
 V46_CHECKPOINT_VERSION = "scene-crossing-continuous-v46"
 PHYSICAL_TIME_CHECKPOINT_VERSION = "scene-crossing-continuous-v60"
 PHYSICAL_TIME_TEMPORAL_INDEXING = "physical_time_linear_v1"
@@ -1104,11 +1103,9 @@ class SceneCrossingFeatureStream:
     def __init__(
         self,
         *,
-        retain_lost_tracklets: bool = True,
         capture_endpoint_lifecycle: bool = False,
         lost_tracklet_max_age_ms: float = LOST_TRACKLET_MAX_AGE_MS,
     ) -> None:
-        self.retain_lost_tracklets = bool(retain_lost_tracklets)
         self.capture_endpoint_lifecycle = bool(capture_endpoint_lifecycle)
         self.lost_tracklet_max_age_ms = float(lost_tracklet_max_age_ms)
         self._latest: dict[str, _LatestCamera] = {}
@@ -1567,7 +1564,7 @@ class SceneCrossingFeatureStream:
                 self._track_last_raw.pop(key, None)
             people_mask[:active_people] = True
 
-        if self.retain_lost_tracklets and len(ranked) < MAX_PEOPLE and lost_ids:
+        if len(ranked) < MAX_PEOPLE and lost_ids:
             lost_candidates: list[tuple[float, tuple[str, int]]] = []
             for track_id in lost_ids:
                 key = (str(slot_id), int(track_id))
@@ -1898,15 +1895,9 @@ def load_scene_crossing_checkpoint(
         "max_track_states_per_slot": MAX_TRACK_STATES_PER_SLOT,
         "peak_refractory_ms": PEAK_REFRACTORY_MS,
         "dilations": list(SceneCrossingModel.DILATIONS),
+        "lost_tracklet_policy": V46_LOST_TRACKLET_POLICY,
+        "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
     }
-    if checkpoint_version in {
-        V46_CHECKPOINT_VERSION,
-        PHYSICAL_TIME_CHECKPOINT_VERSION,
-    }:
-        expected.update({
-            "lost_tracklet_policy": V46_LOST_TRACKLET_POLICY,
-            "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
-        })
     mismatches = {
         key: {"expected": value, "actual": architecture.get(key)}
         for key, value in expected.items()
@@ -1925,11 +1916,9 @@ def load_scene_crossing_checkpoint(
     if checkpoint_version not in {
         V46_CHECKPOINT_VERSION,
         PHYSICAL_TIME_CHECKPOINT_VERSION,
-        LEGACY_CHECKPOINT_VERSION,
     }:
         mismatches["checkpoint_version"] = {
             "expected": [
-                LEGACY_CHECKPOINT_VERSION,
                 V46_CHECKPOINT_VERSION,
                 PHYSICAL_TIME_CHECKPOINT_VERSION,
             ],
@@ -2808,13 +2797,8 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
             for row in self.metadata["thresholds"]
         )
         self.peak_prominence = float(self.metadata["architecture"]["peak_prominence"])
-        checkpoint_version = self.metadata["checkpoint_version"]
         architecture = self.metadata["architecture"]
         self.features = SceneCrossingFeatureStream(
-            retain_lost_tracklets=checkpoint_version in {
-                V46_CHECKPOINT_VERSION,
-                PHYSICAL_TIME_CHECKPOINT_VERSION,
-            },
             lost_tracklet_max_age_ms=float(
                 architecture.get("lost_tracklet_max_age_ms", LOST_TRACKLET_MAX_AGE_MS)
             ),
