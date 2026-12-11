@@ -49,25 +49,50 @@ function FrameFlow({ input, output }: { input: number; output: number }) {
   );
 }
 
+type Sample = { at: number; cpu?: number; gpu?: number };
+// Sample timestamps are from the Jetson. Repeated HTTP responses carry the same timestamp.
+export function loadWindow(previous: Sample[], status: Status) {
+  const host = status?.host_resources;
+  const at = host?.sampled_at_monotonic_ns;
+  if (typeof at !== "number") return [];
+  if (previous.at(-1)?.at === at) return previous;
+  const cpu = record(host?.cpu).overall_percent,
+    gpu = record(host?.gpu).util_percent;
+  return [
+    ...previous.filter((p) => p.at < at && at - p.at < 12e9),
+    { at, cpu: typeof cpu === "number" ? cpu : undefined, gpu: typeof gpu === "number" ? gpu : undefined },
+  ];
+}
+
+function average(samples: Sample[], metric: "cpu" | "gpu", current: unknown) {
+  if (typeof current !== "number" || !samples.length) return current;
+  const values = samples.flatMap((sample) => sample[metric] ?? []);
+  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : current;
+}
+
 function Dial({ value }: { value: number }) {
   return (
     <svg viewBox="0 0 100 100" className="dial" aria-hidden="true">
+      <circle
+        className="rim"
+        cx="50"
+        cy="50"
+        r="36"
+        pathLength="100"
+        transform="rotate(125 50 50)"
+        strokeDasharray={Math.max(0, Math.min(100, value)) * 0.805 + " 100"}
+      />
       {Array.from({ length: 50 }, (_, i) => (
         <path
           key={i}
           transform={"rotate(" + (-145 + (i * 290) / 49) + " 50 50)"}
           d={i % 7 === 0 ? "M50 1v13" : "M50 2v9"}
           className={i < Math.round(value / 2) ? "lit" : ""}
-          style={{ animationDelay: i * 11 + "ms" }}
+          style={{ animationDelay: i * 11 + "ms", transitionDelay: i * 4 + "ms" }}
         />
       ))}
     </svg>
   );
-}
-function uptime(seconds: unknown) {
-  if (typeof seconds !== "number") return "—";
-  const minutes = Math.floor(seconds / 60);
-  return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
 }
 
 function Capacity({ status }: { status: Status }) {
@@ -100,13 +125,21 @@ function Capacity({ status }: { status: Status }) {
     </section>
   );
 }
-export function Health({ status }: { status: Status }) {
+export function Health({ status, samples }: { status: Status; samples: Sample[] }) {
   const host = status?.host_resources;
   const board = status?.health;
   const recorder = status?.recorder;
   const resources = [
-    { name: "CPU", load: record(host?.cpu).overall_percent, detail: reading(board?.cpu_temp_c, " °C") },
-    { name: "GPU", load: record(host?.gpu).util_percent, detail: reading(board?.gpu_temp_c, " °C") },
+    {
+      name: "CPU",
+      load: average(samples, "cpu", record(host?.cpu).overall_percent),
+      detail: reading(board?.cpu_temp_c, " °C"),
+    },
+    {
+      name: "GPU",
+      load: average(samples, "gpu", record(host?.gpu).util_percent),
+      detail: reading(board?.gpu_temp_c, " °C"),
+    },
     {
       name: "Memory",
       load:
@@ -119,7 +152,7 @@ export function Health({ status }: { status: Status }) {
     },
   ];
   const settings = record(recorder?.settings);
-  const services = Object.values(record(host?.services));
+  const down = Object.values(record(host?.services)).filter((s) => record(s).active === false).length;
   const state = recorder?.last_error
     ? "Recording error"
     : recorder?.health_allowed === false
@@ -174,19 +207,18 @@ export function Health({ status }: { status: Status }) {
                 <Dial value={typeof item.load === "number" ? item.load : 0} />
                 <b>{reading(item.load, "%")}</b>
               </div>
-              <span>{item.name}</span>
+              <span title={item.name === "Memory" ? undefined : "Average load over the last 12 seconds"}>
+                {item.name}
+              </span>
               <small>{item.detail}</small>
             </div>
           ))}
         </div>
-        <footer>
-          {services.length > 0 && (
-            <span>
-              {services.filter((s) => record(s).active === true).length} of {services.length} services active
-            </span>
-          )}
-          <span>{uptime(board?.uptime_seconds)} uptime</span>
-        </footer>
+        {down > 0 && (
+          <p role="alert">
+            {down} {down === 1 ? "service" : "services"} offline
+          </p>
+        )}
       </section>
     </div>
   );

@@ -21,7 +21,7 @@ export function timeWindow({ start, end, position }: Bounds, minutes: number, li
 }
 
 function tickTimes(left: number, width: number, pixels: number) {
-  const maxLabels = Math.max(2, Math.floor(pixels / 85));
+  const maxLabels = Math.max(2, Math.floor(pixels / 145));
   const ticks = [1 / 60, 1 / 12, 1 / 6, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720];
   const step = (ticks.find((t) => t * minute * maxLabels >= width) ?? 720) * minute;
   const result = [];
@@ -35,6 +35,7 @@ function tickTimes(left: number, width: number, pixels: number) {
 
 interface Player {
   live: boolean;
+  browse: () => void;
   onDay: (date: string) => void;
   activity?: Moment[];
   open: (m: Moment) => void;
@@ -69,7 +70,7 @@ export function Timeline({ host, ...player }: { host: HTMLElement | null } & Pla
   return createPortal(<Scale slider={slider} {...player} />, slider.parentElement);
 }
 
-function Scale({ slider, live, activity, open, onDay }: { slider: HTMLElement } & Player) {
+function Scale({ slider, live, activity, open, onDay, browse }: { slider: HTMLElement } & Player) {
   const read = () => ({
     start: Number(slider.getAttribute("aria-valuemin")),
     end: Number(slider.getAttribute("aria-valuemax")),
@@ -164,6 +165,7 @@ function Scale({ slider, live, activity, open, onDay }: { slider: HTMLElement } 
   const offset = x - Math.max(0, Math.min(x - 42, pixels - 84));
   // Loaded recording pages only cover part of the day. Use the daily crossing index for the entire ruler.
   const clusters = markers(activity ?? [], left, width, pixels);
+  const dateBar = rail.querySelector(".tl-day");
   const before = activity?.filter((m) => m.at * 1000 < bounds.position - 500).at(-1);
   const after = activity?.find((m) => m.at * 1000 > bounds.position + 500);
   return (
@@ -217,6 +219,21 @@ function Scale({ slider, live, activity, open, onDay }: { slider: HTMLElement } 
         ))}
         <span>{clock.format(left + width - 1).slice(0, 5)}</span>
       </div>
+      {dateBar &&
+        createPortal(
+          <>
+            <button
+              className="archive-open"
+              aria-label="Browse recordings"
+              title="Browse recordings by date"
+              onClick={browse}
+            >
+              <Icon name="calendar" size={18} />
+            </button>
+            {!live && <time>{clock.format(drag && preview != null ? preview : bounds.position)}</time>}
+          </>,
+          dateBar,
+        )}
       <div className="play-clock">
         {activity?.length ? (
           <button
@@ -228,7 +245,7 @@ function Scale({ slider, live, activity, open, onDay }: { slider: HTMLElement } 
             <Icon name="previous" />
           </button>
         ) : null}
-        <time>{clock.format(drag && preview != null ? preview : bounds.position)}</time>
+        <time hidden={live}>{clock.format(drag && preview != null ? preview : bounds.position)}</time>
         {activity?.length ? (
           <button
             disabled={!after}

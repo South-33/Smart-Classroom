@@ -7,7 +7,7 @@
   --space:clamp(22px,2.7vw,58px); --gap:clamp(12px,1.8vh,26px);
   --pad:clamp(14px,1.45vw,32px); --ease:cubic-bezier(.19,.84,.24,1);
   --bar:clamp(56px,7dvh,84px);
-  --gutter:clamp(10px,.85vw,18px); --caption:clamp(28px,3.4dvh,40px);
+  --gutter:clamp(10px,.85vw,18px); --caption:0px;
   --feed:calc((100dvh - var(--foot) - var(--caption)*2 - var(--gutter)*1.5)*8/9);
 }
 body { font-size:clamp(13px,.92vw,17px); font-variant-numeric:tabular-nums; letter-spacing:-.012em }
@@ -27,10 +27,10 @@ p { color:var(--ink-3); line-height:1.55 }
 :where(input:not([type]),input[type=search],select) { height:var(--ctl); border:0; background:var(--raised); min-width:0; padding:0 10px; color:inherit }
 [role=alert] { color:var(--bad) }
 #root,.workspace { height:100%; min-height:0 }
-.workspace { display:grid; grid-template-columns:min(44%,var(--feed) + 2*var(--gutter)) minmax(0,1fr);
+.workspace { display:grid; grid-template-columns:min(47%,var(--feed) + 2*var(--gutter)) minmax(0,1fr);
   grid-template-rows:var(--bar) minmax(0,1fr) var(--foot); position:relative; isolation:isolate }
 .topbar,.brand,.utilities,.utilities button,.feed-tools,.choice,.choice button,.cam-label b,.cam-label span,
-.line,.jump,.facts>*,.device,.date-summary,.attendance-tools,.profiles header,.channel header,.channel header b,footer {
+.line,.jump,.device,.date-summary,.attendance-tools,.profiles header,.channel header,.channel header b,footer {
   display:flex; align-items:center; gap:.65em;
 }
 .topbar { grid-area:1/2; padding:0 var(--space); justify-content:space-between; container-type:inline-size;
@@ -42,7 +42,7 @@ p { color:var(--ink-3); line-height:1.55 }
   width:var(--tab-w); transform:translateX(var(--tab-x)); transition:transform .42s var(--ease),width .36s var(--ease) }
 .topbar nav button { white-space:nowrap; font-weight:550; color:var(--ink-3); height:42px; font-size:1em }
 .topbar nav button:focus-visible { outline-offset:4px }
-.more { display:flex; align-items:center; gap:.45em }
+.more { width:7.25em;display:flex; align-items:center; gap:.45em }
 .more svg { transition:transform .28s var(--ease) }
 .more[aria-expanded=true] svg { transform:rotate(180deg) }
 .more-list { position:absolute; right:-12px; top:100%; min-width:13em; display:grid; padding:6px; background:var(--raised);
@@ -53,7 +53,7 @@ p { color:var(--ink-3); line-height:1.55 }
 .topbar nav button:hover,.topbar nav button[aria-current] { color:var(--ink) }
 .utilities { gap:1.4em; font-size:.93em; font-weight:500 }
 .utilities button { height:36px }
-.utilities button:hover,.facts button:hover { color:var(--accent) }
+.utilities button:hover { color:var(--accent) }
 .utilities .mobile-nav { display:none }
 .engine-state i,.feed-tools b i,.metric i { width:.63em; height:.63em; border-radius:50%; background:#9b9e95; flex:none }
 i.ok,.metric i.ok,.feed-tools i.ok { background:#377252; box-shadow:0 0 0 4px #397c5217 }
@@ -66,28 +66,24 @@ i.warn,.metric i.warn { background:var(--warn) }
 .choice button:hover,.choice button[aria-expanded=true] { background:#ffffff8a }
 .choice button[aria-pressed=true] { background:var(--raised); color:var(--accent) }
 .choice button[aria-busy=true] { opacity:.6 }
-.extras { position:absolute; right:0; top:calc(100% + 4px); z-index:4; padding:6px; background:var(--sunk); display:flex; gap:4px }
 .monitor .cams { flex:1; min-height:0; justify-content:center; gap:calc(var(--gutter)*.5) }
 .monitor .cam-wrap { flex:0 1 auto; min-height:0; width:100% }
-.monitor .cam-frame { width:100%; max-height:calc(100% - var(--caption)); border-radius:0 }
+.monitor .cam-frame { width:100%; max-height:100%; border-radius:0 }
 .cam-frame .camera-image-wrap { border-radius:0 }
 .cam-frame .camera-image-wrap :is(video,img) { object-fit:contain }
-.monitor .cam-label { height:var(--caption); font-size:.91em; padding-top:3px }
-.cam-label b strong,.channel strong { display:grid; place-items:center; background:var(--ink); color:var(--bg); width:1.56em; height:1.56em; font:600 .9em var(--font-mono) }
-.cam-label span { font: .92em var(--font-mono); gap:1.1em }
-.cam-label em { color:#85540e; font:500 1.07em var(--font-ui) }
+.monitor .cam-label { display:none }
+.channel strong { display:grid; place-items:center; background:var(--ink); color:var(--bg); width:1.56em; height:1.56em; font:600 .9em var(--font-mono) }
+.feed-notice { position:absolute; bottom:10px; left:10px; color:#f6f5ed; padding:5px 9px; font-size:.86em; background:#101810a6; pointer-events:none }
 .zoom { position:absolute; top:10px; right:10px; display:grid; place-items:center; width:32px; height:32px; background:#1119; color:white; opacity:0 }
 .cam-frame:hover .zoom,.zoom:focus-visible,.monitor:not([data-zoom=""]) .zoom { opacity:1 }
 .monitor[data-zoom=A] [data-cam=A] .cam-frame,.monitor[data-zoom=B] [data-cam=B] .cam-frame {
   position:absolute; inset:0 0 var(--foot); height:auto; max-height:none; aspect-ratio:auto; z-index:8 }
 .player,.player .recording-rail-preview { display:contents }
-.desk { grid-area:2/2; min-width:0; min-height:0; overflow:auto; scrollbar-width:thin; container-type:inline-size }
-.sheet,.home { padding:var(--space); display:flex; flex-direction:column; gap:var(--gap); min-height:100%; animation:enter .42s var(--ease) both }
+.desk { grid-area:2/2; min-width:0; min-height:0; overflow:auto; scrollbar-width:none; container-type:inline-size }
+.sheet,.home { padding:var(--space); display:flex; flex-direction:column; gap:var(--gap); min-height:100%; animation:fade-in .22s var(--ease) both }
+@keyframes fade-in { from { opacity:0 } }
 .sheet { padding-block:clamp(18px,3.1dvh,44px) }
 .sheet>h1 { margin-bottom:.28em }
-.sheet>.card,.sheet>section,.home>*,.trail>.lane { animation:enter .47s var(--ease) backwards }
-.sheet>section:nth-child(2),.home>*:nth-child(2),.trail>.lane:nth-child(2) { animation-delay:50ms }
-.sheet>section:nth-child(3),.home>*:nth-child(3),.trail>.lane:nth-child(3) { animation-delay:95ms }
 @keyframes enter { from { opacity:0; transform:translateY(9px) } }
 @keyframes unfold { from { opacity:0; transform:translateX(-10px) } }
 .system-dialog { background:var(--bg); color:inherit; padding:0; border:0; width:min(390px,90vw) }
@@ -189,6 +185,51 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .layers .extras { top:calc(100% + 2px) }
   .monitor .feed-tools>button { flex:none }
   .monitor .cam-label b { display:none }
-  .monitor .cam-label { justify-content:center; height:26px; margin-bottom:0 }
-  .monitor .cam-label:not(:has(em)) { display:none }
+
+
 }
+.layers button { justify-content:center; padding:0; width:clamp(34px,3dvh + 10px,46px); height:clamp(34px,3dvh + 10px,46px) }
+.layers button[aria-pressed=true] { background:var(--accent-3); color:#173c2c }
+.monitor[data-zoom=A] [data-cam=B] .zoom,.monitor[data-zoom=B] [data-cam=A] .zoom { visibility:hidden }
+.monitor:not([data-zoom=""]) .feed-tools { z-index:9 }
+@media (min-width:900px) {
+  .monitor { padding-bottom:var(--gutter) }
+  .monitor .cams { gap:var(--gutter) }
+  :root { --feed:calc((100dvh - var(--foot) - var(--gutter)*3)*8/9) }
+  .layers>button:not([aria-pressed=true]):hover { background:#ffffff35 }
+  .layers button[aria-pressed=true]:hover { background:white }
+}
+@media (max-width:380px) {
+  .monitor .layers>button { width:27px }
+  .feed-tools .choice:not(.layers) button { padding:0 .35em }
+}
+/* The same physical switch has one footprint throughout the dashboard. */
+.switch input { z-index:1 }
+.switch i,.lcd-power-switch i { pointer-events:none; width:38px; height:22px; border-radius:0; background:var(--sunk); transition:background .22s }
+.switch i:after,.lcd-power-switch i:after { top:3px; left:3px; width:16px; height:16px; background:#777f74; border-radius:0; transition:transform .23s var(--ease),background .23s }
+.switch input:checked+i,.lcd-power-switch input:checked+i { background:var(--accent) }
+.switch input:checked+i:after,.lcd-power-switch input:checked+i:after { left:3px; transform:translateX(16px); background:white }
+.lcd-modal { width:min(90vw,calc((92dvh - 56px)*600/1024)); height:auto; max-height:92dvh; color:var(--ink); background:#101610 }
+.lcd-modal-body { flex:0 1 auto; width:100%; aspect-ratio:600/1024 }
+.lcd-modal .lcd-controls { background:#15211c; padding:8px; min-height:56px; gap:6px; color:white }
+.lcd-modal .lcd-power-switch { color:#fff; justify-content:center; padding-inline:5px; font-size:13px }
+.lcd-power-switch i { background:#424e46 }
+.lcd-power-switch i:after { background:#d7dcd8 }
+.lcd-power-switch input:checked+i { background:#4a8864 }
+.lcd-modal .lcd-mode-button,.lcd-modal .lcd-close-button { color:#dbe1db; min-height:36px; font-weight:500 }
+.lcd-modal .lcd-mode-button { font-size:13px }
+.lcd-modal .lcd-mode-button[aria-pressed=true],.lcd-modal .lcd-mode-button:enabled:hover,.lcd-modal .lcd-close-button:hover { color:#fff; background:#365841 }
+/* Only the workspace panel changes pages. The two decoders and transport stay live. */
+@supports (view-transition-name:panel) {
+  @media (min-width:900px) and (prefers-reduced-motion:no-preference) {
+    :root { view-transition-name:none }
+    .desk { view-transition-name:panel }
+    .desk>.sheet,.desk>.home { animation:none }
+    ::view-transition { pointer-events:none }
+    ::view-transition-group(panel) { animation-duration:.22s }
+    ::view-transition-old(panel) { animation:panel-out .15s ease-in both }
+    ::view-transition-new(panel) { animation:panel-in .25s var(--ease) both }
+  }
+}
+@keyframes panel-out { to {opacity:0} }
+@keyframes panel-in { from {opacity:0;clip-path:inset(0 0 12%)} to {opacity:1;clip-path:inset(0)} }

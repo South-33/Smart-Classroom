@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { sendControl } from "../src/api";
 import { CameraPreview } from "../src/components/CameraPreview";
 import { record } from "../src/lib/data";
-import { cameraState, Icon, message, reading, type Page, type Status } from "./common";
+import { cameraState, Icon, message, type Page, type Status } from "./common";
 
 type Saved = { boxes: boolean; labels: boolean; pose: boolean };
 type Layer = keyof Saved | "diagnostics";
@@ -14,6 +15,7 @@ export function Video({
   overlays,
   saved,
   setSaved,
+  host,
   setHost,
   notify,
   page,
@@ -27,13 +29,36 @@ export function Video({
   overlays: boolean;
   saved: Saved;
   setSaved: (state: Saved) => void;
+  host: HTMLDivElement | null;
   setHost: (node: HTMLDivElement | null) => void;
   notify: (s: string) => void;
 }) {
   const [mobile, setMobile] = useState(matchMedia("(max-width: 899px)").matches);
   const [slot, choose] = useState("A");
   const [collapsed, collapse] = useState(false);
-  const [extra, expand] = useState(false);
+  const [frames, setFrames] = useState<HTMLElement[]>([]);
+  useLayoutEffect(() => {
+    if (!host || !review || mobile) {
+      setFrames([]);
+      return;
+    }
+    const find = () => {
+      const next = Array.from(host.querySelectorAll<HTMLElement>(".cam-frame"));
+      setFrames((old) => (old.length === next.length && old.every((node, i) => node === next[i]) ? old : next));
+    };
+    find();
+    const observer = new MutationObserver(find);
+    observer.observe(host, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [review, mobile, host]);
+  function enlarge(id: string) {
+    const label = zoom ? "Close enlarged camera" : "Enlarge " + (id === "A" ? "Inside" : "Outside");
+    return (
+      <button title={label} aria-label={label} className="zoom" onClick={() => setZoom(zoom ? "" : id)}>
+        <Icon name={zoom ? "close" : "expand"} />
+      </button>
+    );
+  }
   const [pending, setPending] = useState<Layer>();
   const [zoom, setZoom] = useState("");
   useEffect(() => {
@@ -48,7 +73,6 @@ export function Video({
   useEffect(() => {
     collapse(!["home", "cameras", "recordings"].includes(page));
     setZoom("");
-    expand(false);
   }, [page]);
   useEffect(() => {
     if (review) collapse(false);
@@ -56,7 +80,6 @@ export function Video({
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        expand(false);
         setZoom("");
       }
     };
@@ -84,13 +107,14 @@ export function Video({
     return (
       <button
         key={name}
+        aria-label={label}
+        title={label + (review ? " · Playback" : " · Live feed")}
         disabled={!review && (!!pending || status?.state !== "running")}
         onClick={() => toggle(name)}
         aria-pressed={enabled(name)}
         aria-busy={name === pending}
       >
-        {name === "boxes" ? <Icon name="box" /> : name === "labels" ? <Icon name="names" /> : null}
-        {label}
+        <Icon name={name === "boxes" ? "box" : name === "labels" ? "names" : name} size={18} />
       </button>
     );
   }
@@ -103,7 +127,11 @@ export function Video({
       aria-label="Camera viewer"
     >
       <div className="feed-tools">
-        {review && <b>Playback</b>}
+        {review &&
+          frames.map((frame) => {
+            const id = frame.parentElement?.dataset.cam ?? "A";
+            return createPortal(enlarge(id), frame, id);
+          })}
         {mobile && (
           <div className="choice">
             {["A", "B"].map((v, i) => (
@@ -127,15 +155,8 @@ export function Video({
           >
             {option("boxes", "Boxes")}
             {option("labels", "Names")}
-            <button aria-label="More overlays" aria-expanded={extra} onClick={() => expand(!extra)}>
-              <Icon name="sliders" />
-            </button>
-            {extra && (
-              <div className="extras">
-                {option("pose", "Pose")}
-                {!review && option("diagnostics", "Diagnostics")}
-              </div>
-            )}
+            {option("pose", "Pose")}
+            {!review && option("diagnostics", "Diagnostics")}
           </div>
         )}
         {mobile && (
@@ -151,7 +172,7 @@ export function Video({
       {!review && (
         <div className="cams">
           {(["A", "B"] as const).map((id) => {
-            const { live, fps, dark, label } = cameraState(status, id);
+            const { live, dark, label } = cameraState(status, id);
             const title = id === "A" ? "Inside" : "Outside";
             return (
               <div className="cam-wrap" key={id} data-cam={id}>
@@ -162,25 +183,12 @@ export function Video({
                     role={title}
                     showCaption={false}
                   />
-                  {!mobile && (
-                    <button
-                      aria-label={zoom ? "Close enlarged camera" : "Enlarge " + title}
-                      className="zoom"
-                      onClick={() => setZoom(zoom ? "" : id)}
-                    >
-                      <Icon name={zoom ? "close" : "expand"} />
-                    </button>
+                  {!mobile && enlarge(id)}
+                  {(!live || dark) && (
+                    <span className="feed-notice">
+                      {dark && id === "A" ? "Low light · Inside footage skipped" : label}
+                    </span>
                   )}
-                </div>
-                <div className="cam-label">
-                  <b>
-                    <strong>{id}</strong>
-                    {title}
-                  </b>
-                  <span>
-                    {(!live || dark) && <em>{dark && id === "A" ? "Low light · Footage skipped" : label}</em>}
-                    {live && page === "cameras" && reading(fps, " FPS")}
-                  </span>
                 </div>
               </div>
             );

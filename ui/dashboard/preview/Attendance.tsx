@@ -83,66 +83,119 @@ export function useDay(date: string, active: boolean, status: Status, interval =
 type Day = ReturnType<typeof useDay>;
 type Row = { id: string; label: string; detail: string; play?: Moment; count?: number; seen?: boolean };
 
-// Link only visible rows. Scrolling either list moves the endpoints with its contents.
+type Branch = { x: number; right: number; y: number; ends: number[] };
+
+// A single stem follows the selection. Fold its branches before unfolding the next set.
+function branchPath({ x, right, y, ends }: Branch, progress: number) {
+  const middle = (right + x) / 2;
+  const length = Math.min(1, progress * 3);
+  let d = `M${x} ${y}H${x + (middle - x) * length}`;
+  if (length < 1) return d;
+  const spread = Math.min(1, (progress - 1 / 3) * 2);
+  const last = Math.max(0, (progress - 5 / 6) * 6);
+  const low = Math.min(y, ...ends),
+    high = Math.max(y, ...ends);
+  d += `M${middle} ${y + (low - y) * spread}V${y + (high - y) * spread}`;
+  if (last > 0) for (const end of ends) d += `M${middle} ${end}H${middle + (right - middle) * last}`;
+  return d;
+}
+
 function Connections({ first, second }: { first: string; second: string }) {
   const svg = useRef<SVGSVGElement>(null);
-  const [lines, draw] = useState<string[][]>([]);
+  const previous = useRef<{ key: string; shape: Branch; progress: number }[]>([]);
   useLayoutEffect(() => {
     const parent = svg.current!.parentElement!;
     const lists = Array.from(parent.querySelectorAll<HTMLElement>(".lane-list"));
-    function update() {
+    const frames = [0, 0];
+    function update(animate = false) {
       const bounds = parent.getBoundingClientRect();
-      const paths = lists.slice(1).map((target, index) => {
-        const source = lists[index];
-        const selected = source.querySelector('[aria-pressed="true"]');
-        if (!selected) return [];
-        const start = source.getBoundingClientRect();
-        const end = target.getBoundingClientRect();
-        if (end.left <= start.right) return [];
-        const row = selected.getBoundingClientRect();
-        // Use layout offsets on the animated axis so the links land at the final column edges.
-        const origin = source.parentElement!;
-        const x = origin.offsetLeft + origin.offsetWidth,
-          y = row.top + row.height / 2 - bounds.top;
-        const right = target.parentElement!.offsetLeft,
-          middle = (x + right) / 2;
-        if (y + bounds.top < start.top || y + bounds.top > start.bottom) return [];
-        const height = target.querySelector("button")?.getBoundingClientRect().height;
-        if (!height) return [];
-        const visible: string[] = [];
-        for (let offset = height / 2 - (target.scrollTop % height); offset < end.height; offset += height) {
-          if (offset < 0) continue;
-          const to = end.top - bounds.top + offset;
-          visible.push(`M${x},${y} C${middle},${y} ${middle},${to} ${right},${to}`);
+      [first, second].forEach((key, index) => {
+        const path = svg.current!.children[index];
+        const source = lists[index],
+          target = lists[index + 1];
+        const selected = source?.querySelector<HTMLElement>("[aria-pressed=true]");
+        const old = previous.current[index];
+        const measure = (): Branch | undefined => {
+          if (!selected || !target) return;
+          const start = source.getBoundingClientRect(),
+            end = target.getBoundingClientRect();
+          const row = selected.getBoundingClientRect();
+          const y = row.top + row.height / 2;
+          if (end.left <= start.right || y < start.top || y > start.bottom) return;
+          const height = target.querySelector("button")?.getBoundingClientRect().height;
+          if (!height) return;
+          const ends: number[] = [];
+          for (let n = height / 2 - (target.scrollTop % height); n < end.height; n += height)
+            if (n >= 0) ends.push(end.top - bounds.top + n);
+          if (ends.length)
+            return {
+              x: source.parentElement!.offsetLeft + source.parentElement!.offsetWidth,
+              right: target.parentElement!.offsetLeft,
+              y: y - bounds.top,
+              ends,
+            };
+        };
+        const next = measure();
+        if (!animate && frames[index]) return;
+        const render = (shape: Branch | undefined, progress: number) => {
+          if (!shape || progress <= 0) {
+            path.removeAttribute("d");
+            delete previous.current[index];
+            return;
+          }
+          previous.current[index] = { key, shape, progress };
+          path.setAttribute("d", branchPath(shape, progress));
+        };
+        if (
+          !animate ||
+          (!old && !next) ||
+          (old?.key === key && old.progress === 1 && next) ||
+          matchMedia("(prefers-reduced-motion:reduce)").matches
+        ) {
+          render(next, 1);
+          return;
         }
-        return visible;
+        const start = performance.now();
+        const fold = old ? 150 * old.progress : 0;
+        const delay = index && next && !old ? 95 : 0;
+        const tick = (now: number) => {
+          const elapsed = now - start - delay;
+          if (old && elapsed < fold) render(old.shape, old.progress * (1 - elapsed / fold));
+          else if (next) {
+            const t = Math.max(0, Math.min(1, (elapsed - fold) / 310));
+            render(next, 1 - (1 - t) ** 2);
+          } else render(undefined, 0);
+          if (elapsed < fold + (next ? 310 : 0)) frames[index] = requestAnimationFrame(tick);
+          else {
+            frames[index] = 0;
+            render(measure(), 1);
+          }
+        };
+        frames[index] = requestAnimationFrame(tick);
       });
-      draw(paths);
     }
-    update();
-    const resize = new ResizeObserver(update);
+    update(true);
+    const refresh = () => update();
+    const resize = new ResizeObserver(refresh);
     resize.observe(parent);
     for (const list of lists) {
       resize.observe(list);
-      list.addEventListener("scroll", update);
+      list.addEventListener("scroll", refresh);
     }
     return () => {
+      frames.forEach(cancelAnimationFrame);
       resize.disconnect();
-      for (const list of lists) list.removeEventListener("scroll", update);
+      for (const list of lists) list.removeEventListener("scroll", refresh);
     };
   }, [first, second]);
   return (
     <svg ref={svg} className="connections" aria-hidden="true">
-      {lines.map((group, i) => (
-        <g key={i}>
-          {group.map((d, j) => (
-            <path key={j} pathLength="1" d={d} />
-          ))}
-        </g>
-      ))}
+      <path />
+      <path />
     </svg>
   );
 }
+
 function Column({
   title,
   items,
@@ -299,6 +352,7 @@ function Trail({
       }));
   return (
     <div className="trail">
+      <Connections first={focus?.id ?? ""} second={middle?.id ?? ""} />
       <Column
         title={unnamed ? "Hour" : "Students"}
         items={roots}
@@ -342,7 +396,6 @@ function Trail({
             }}
             empty="No moments to review"
           />
-          <Connections first={focus.id} second={middle.id} />
         </>
       ) : (
         focus && (
@@ -446,7 +499,6 @@ export function Attendance({
       <div className="date-summary">
         <div ref={calendarRef}>
           <button className="date-picker" aria-expanded={expanded} onClick={() => expand(!expanded)}>
-            <Icon name="calendar" />
             {formatDayValue(selected)}
             <Icon name="down" size={14} />
           </button>
@@ -467,6 +519,19 @@ export function Attendance({
             />
           )}
         </div>
+        <div className="week-arrows">
+          {" "}
+          <button aria-label="Previous week" onClick={() => choose(shift(-7))}>
+            ‹
+          </button>
+          <button
+            aria-label="Next week"
+            disabled={week[6] >= today}
+            onClick={() => choose(shift(7) > today ? today : shift(7))}
+          >
+            ›
+          </button>
+        </div>
         {today !== selected && (
           <button className="today-link" onClick={() => choose(today)}>
             Today
@@ -477,9 +542,6 @@ export function Attendance({
         </span>
       </div>
       <div className="week">
-        <button aria-label="Previous week" onClick={() => choose(shift(-7))}>
-          ‹
-        </button>
         {week.map((date, i) => {
           const mark = cell(date);
           return (
@@ -496,13 +558,6 @@ export function Attendance({
             </button>
           );
         })}
-        <button
-          aria-label="Next week"
-          disabled={week[6] >= today}
-          onClick={() => choose(shift(7) > today ? today : shift(7))}
-        >
-          ›
-        </button>
       </div>
       {(day.notice || calendar.error) && <div role="alert">{day.notice || calendar.error}</div>}
       <div className="attendance-tools">

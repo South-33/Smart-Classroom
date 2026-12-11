@@ -30,8 +30,21 @@ interface RoomReading {
   ac?: Air;
   ac_error?: string;
   ac_online?: boolean;
-  door?: { hardware_configured?: boolean; unlocked?: boolean; error?: string; policy?: Access; reason?: string };
-  automation?: { state?: string; policy?: Rules; error?: string };
+  door?: {
+    hardware_configured?: boolean;
+    unlocked?: boolean;
+    error?: string;
+    policy?: Access;
+    reason?: string;
+    relock_seconds_remaining?: number;
+  };
+  automation?: {
+    state?: string;
+    light_empty_seconds_remaining?: number;
+    ac_empty_seconds_remaining?: number;
+    policy?: Rules;
+    error?: string;
+  };
 }
 const readRoom = () => apiGet<RoomReading>("/api/v1/room");
 export function useRoom(active: boolean) {
@@ -64,7 +77,7 @@ function Options({
   );
 }
 const delays = Object.fromEntries(
-  [0, 1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => [n, n ? n + " min" : "Immediately"]),
+  [0, 1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => [n, n ? n + " min" : "3 seconds"]),
 );
 function Save({ reset, save, title = "Save" }: { reset: () => void; save: () => void; title?: string }) {
   return (
@@ -89,6 +102,9 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
   const door = data?.door;
   const policy = access ?? door?.policy;
   const auto = rules ?? data?.automation?.policy;
+  const canOverride = door?.hardware_configured && !door.error && typeof door.unlocked === "boolean";
+  const heldOpen = door?.policy?.enabled && !door.policy.allowed_roles.length;
+  const paused = data?.automation?.state?.includes("paused");
   const offline = data?.ac_online === false;
   const unavailable = offline || !!data?.ac_error || !data?.ac;
   async function apply(write: () => Promise<unknown>, reset?: () => void) {
@@ -106,7 +122,15 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
     }
   }
   function override(unlock: boolean) {
-    if (unlock && !window.confirm("Manually unlock the classroom door?")) return;
+    if (
+      unlock &&
+      !window.confirm(
+        door?.policy?.enabled
+          ? "Unlock the door until automatic relocking resumes?"
+          : "Unlock the door? It will stay unlocked until you lock it manually.",
+      )
+    )
+      return;
     void apply(() => setDoorAccess({ manual_unlocked: unlock }));
   }
   function saveAccess() {
@@ -122,169 +146,184 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
     <div className="sheet room-settings">
       {error && <p role="alert">{error}</p>}
       <div className="settings-grid">
-        <fieldset disabled={busy || !!error || unavailable}>
-          <h2>
-            <Icon name="ac" size={22} />
-            Air conditioner
-          </h2>
-          {unavailable && (
-            <p className="notice" title={data?.ac_error}>
-              {room.loading
-                ? "Checking the remote…"
-                : offline
-                  ? "IR hub offline"
-                  : data?.ac_error?.includes("1106")
-                    ? "Remote unavailable. Tuya denied access."
-                    : "AC remote unavailable."}
-            </p>
-          )}
-          {ac && !unavailable && (
-            <>
-              <div className="setting">
-                <span>{air ? "Pending command" : "Last IR command"}</span>
-                <Switch
-                  checked={ac.power}
-                  label={ac.power ? "On" : "Off"}
-                  ariaLabel="AC power"
-                  onChange={(power) => editAir({ ...ac, power })}
-                />
-              </div>
-              <div className="temperature">
-                <button
-                  aria-label="Cooler"
-                  disabled={ac.temperature <= 16}
-                  onClick={() => editAir({ ...ac, temperature: ac.temperature - 1 })}
-                >
-                  −
-                </button>
-                <b>{ac.temperature}°C</b>
-                <button
-                  aria-label="Warmer"
-                  disabled={ac.temperature >= 30}
-                  onClick={() => editAir({ ...ac, temperature: ac.temperature + 1 })}
-                >
-                  +
-                </button>
-              </div>
-              <Options
-                label="Mode"
-                value={ac.mode}
-                choices={{ cool: "Cool", dry: "Dry", fan: "Fan", auto: "Auto", heat: "Heat" }}
-                onChange={(mode) => editAir({ ...ac, mode })}
-              />
-              <Options
-                label="Fan"
-                value={ac.fan}
-                choices={{ auto: "Auto", low: "Low", medium: "Medium", high: "High" }}
-                onChange={(fan) => editAir({ ...ac, fan })}
-              />
-              {air && (
-                <Save
-                  title="Send command"
-                  reset={() => editAir(undefined)}
-                  save={() =>
-                    apply(
-                      () =>
-                        roomControl({
-                          target: "ac",
-                          power: air.power,
-                          mode: air.mode,
-                          temperature: air.temperature,
-                          fan: air.fan,
-                        }),
-                      () => editAir(undefined),
-                    )
-                  }
-                />
-              )}
-            </>
-          )}
-        </fieldset>
-        <fieldset disabled={busy || !!error || !policy}>
-          <h2>
-            <Icon name="lock" size={21} />
-            Door access
-          </h2>
-          {door?.error && <p role="alert">{door.error}</p>}
-          {policy && (
-            <>
-              <div className="setting">
-                {door?.hardware_configured && !door.error && door.unlocked != null
-                  ? door.unlocked
-                    ? "Unlocked"
-                    : "Locked"
-                  : "State unknown"}
-                <div className="seg">
-                  <button disabled={!door?.hardware_configured} onClick={() => override(false)}>
-                    Lock
+        <div className="room-column">
+          <fieldset disabled={busy || !!error || !policy}>
+            <h2>
+              <Icon name={door?.unlocked ? "unlock" : "lock"} size={21} />
+              Door access
+            </h2>
+            {door?.error && <p role="alert">{door.error}</p>}
+            {policy && (
+              <>
+                <div className="lock-state" data-available={!!canOverride}>
+                  <div>
+                    <b>{!canOverride ? "Unavailable" : door?.unlocked ? "Unlocked" : "Locked"}</b>
+                    {heldOpen ? (
+                      <small>Open to everyone</small>
+                    ) : door?.unlocked && door.relock_seconds_remaining && door.relock_seconds_remaining > 0 ? (
+                      <small>Relocks in {Math.ceil(door.relock_seconds_remaining)} s</small>
+                    ) : null}
+                  </div>
+                  {canOverride && !heldOpen && (
+                    <button type="button" onClick={() => override(!door?.unlocked)}>
+                      <Icon name={door?.unlocked ? "lock" : "unlock"} />
+                      {door?.unlocked ? "Lock" : "Unlock"}
+                    </button>
+                  )}
+                </div>
+                <div className="setting">
+                  <b>Automatic access</b>
+                  <Switch
+                    ariaLabel="Automatic access"
+                    checked={policy.enabled}
+                    onChange={(enabled) => editAccess({ ...policy, enabled })}
+                  />
+                </div>
+                {policy.enabled && (
+                  <>
+                    <div className="role-options" role="group" aria-label="Who can enter">
+                      <button
+                        aria-pressed={!policy.allowed_roles.length}
+                        onClick={() => editAccess({ ...policy, allowed_roles: [] })}
+                      >
+                        Everyone
+                      </button>
+                      {IDENTITY_ROLES.map((role) => {
+                        const selected = policy.allowed_roles.includes(role);
+                        return (
+                          <button
+                            key={role}
+                            aria-pressed={selected}
+                            onClick={() => {
+                              if (selected && policy.allowed_roles.length === 1) {
+                                notify("Choose Everyone to leave the door unlocked.");
+                                return;
+                              }
+                              editAccess({
+                                ...policy,
+                                allowed_roles: selected
+                                  ? policy.allowed_roles.filter((v) => v !== role)
+                                  : [...policy.allowed_roles, role],
+                              });
+                            }}
+                          >
+                            {identityRoleGroupLabels[role]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {!policy.allowed_roles.length ? (
+                      <p className="open-warning">
+                        <Icon name="unlock" />
+                        Door stays unlocked for everyone
+                      </p>
+                    ) : (
+                      <Options
+                        label="Relock after"
+                        value={String(policy.relock_seconds)}
+                        choices={Object.fromEntries(
+                          [1, 5, 10, 30, 60, 300, policy.relock_seconds].map((seconds) => {
+                            const unit = seconds % 60 === 0 ? "minute" : "second";
+                            const n = unit === "minute" ? seconds / 60 : seconds;
+                            return [seconds, n + " " + unit + (n === 1 ? "" : "s")];
+                          }),
+                        )}
+                        onChange={(v) => editAccess({ ...policy, relock_seconds: Number(v) })}
+                      />
+                    )}
+                  </>
+                )}
+                {access && <Save title="Save access" reset={() => editAccess(undefined)} save={saveAccess} />}
+              </>
+            )}
+          </fieldset>
+          <fieldset disabled={busy || !!error || unavailable}>
+            <h2>
+              <Icon name="ac" size={22} />
+              Air conditioner
+            </h2>
+            {unavailable && (
+              <p className="notice" title={data?.ac_error}>
+                {room.loading
+                  ? "Checking the remote…"
+                  : offline
+                    ? "IR hub offline"
+                    : data?.ac_error?.includes("1106")
+                      ? "Remote unavailable. Tuya denied access."
+                      : "AC remote unavailable."}
+              </p>
+            )}
+            {ac && !unavailable && (
+              <>
+                <div className="setting">
+                  <span>{air ? "Pending command" : "Last IR command"}</span>
+                  <Switch
+                    checked={ac.power}
+                    label={ac.power ? "On" : "Off"}
+                    ariaLabel="AC power"
+                    onChange={(power) => editAir({ ...ac, power })}
+                  />
+                </div>
+                <div className="temperature">
+                  <button
+                    aria-label="Cooler"
+                    disabled={ac.temperature <= 16}
+                    onClick={() => editAir({ ...ac, temperature: ac.temperature - 1 })}
+                  >
+                    −
                   </button>
-                  <button disabled={!door?.hardware_configured} onClick={() => override(true)}>
-                    Unlock
+                  <b>{ac.temperature}°C</b>
+                  <button
+                    aria-label="Warmer"
+                    disabled={ac.temperature >= 30}
+                    onClick={() => editAir({ ...ac, temperature: ac.temperature + 1 })}
+                  >
+                    +
                   </button>
                 </div>
-              </div>
-              <div className="setting">
-                Automatic access
-                <Switch
-                  ariaLabel="Automatic access"
-                  checked={policy.enabled}
-                  onChange={(enabled) => editAccess({ ...policy, enabled })}
+                <Options
+                  label="Mode"
+                  value={ac.mode}
+                  choices={{ cool: "Cool", dry: "Dry", fan: "Fan", auto: "Auto", heat: "Heat" }}
+                  onChange={(mode) => editAir({ ...ac, mode })}
                 />
-              </div>
-              {policy.enabled && (
-                <>
-                  <p>
-                    {policy.allowed_roles.length ? "Allow entry for" : "No roles selected. Everyone can enter."}
-                  </p>
-                  <div className="role-options">
-                    {IDENTITY_ROLES.map((role) => {
-                      const selected = policy.allowed_roles.includes(role);
-                      return (
-                        <button
-                          key={role}
-                          aria-pressed={selected}
-                          onClick={() =>
-                            editAccess({
-                              ...policy,
-                              allowed_roles: selected
-                                ? policy.allowed_roles.filter((v) => v !== role)
-                                : [...policy.allowed_roles, role],
-                            })
-                          }
-                        >
-                          {identityRoleGroupLabels[role]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {!!policy.allowed_roles.length && (
-                    <Options
-                      label="Relock after"
-                      value={String(policy.relock_seconds)}
-                      choices={{
-                        1: "1 second",
-                        5: "5 seconds",
-                        10: "10 seconds",
-                        30: "30 seconds",
-                        60: "1 minute",
-                        300: "5 minutes",
-                      }}
-                      onChange={(v) => editAccess({ ...policy, relock_seconds: Number(v) })}
-                    />
-                  )}
-                </>
-              )}
-              {access && <Save reset={() => editAccess(undefined)} save={saveAccess} />}
-            </>
-          )}
-        </fieldset>
+                <Options
+                  label="Fan"
+                  value={ac.fan}
+                  choices={{ auto: "Auto", low: "Low", medium: "Medium", high: "High" }}
+                  onChange={(fan) => editAir({ ...ac, fan })}
+                />
+                {air && (
+                  <Save
+                    title="Send command"
+                    reset={() => editAir(undefined)}
+                    save={() =>
+                      apply(
+                        () =>
+                          roomControl({
+                            target: "ac",
+                            power: air.power,
+                            mode: air.mode,
+                            temperature: air.temperature,
+                            fan: air.fan,
+                          }),
+                        () => editAir(undefined),
+                      )
+                    }
+                  />
+                )}
+              </>
+            )}
+          </fieldset>
+        </div>
         <fieldset className="rules" disabled={busy || !!error || !auto}>
           <h2>
+            <Icon name="automation" size={21} />
             Automation
             {auto && (
               <Switch
                 checked={auto.enabled}
-                label={auto.enabled ? "On" : "Off"}
+                label={auto.enabled ? (paused ? "Paused" : "On") : "Off"}
                 ariaLabel="Automation"
                 onChange={(enabled) => editRules({ ...auto, enabled })}
               />
@@ -293,7 +332,10 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
           {data?.automation?.error && <p role="alert">{data.automation.error}</p>}
           {auto && (
             <>
-              <h3>On arrival</h3>
+              <h3>
+                <Icon name="entry" />
+                On arrival
+              </h3>
               <Options
                 label="Activate for"
                 value={auto.access_mode}
@@ -311,13 +353,37 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
                 onChange={(arrival_action) => editRules({ ...auto, arrival_action })}
               />
               {auto.arrival_action === "preset" && auto.arrival_setup && (
-                <p>
-                  Front {auto.arrival_setup.front_light ? "on" : "off"} · Back{" "}
-                  {auto.arrival_setup.back_light ? "on" : "off"} · AC{" "}
-                  {auto.arrival_setup.ac_power ? auto.arrival_setup.ac_temperature + "°C" : "off"}
-                </p>
+                <div className="preset">
+                  {(["front_light", "back_light", "ac_power"] as const).map((key, i) => (
+                    <button
+                      key={key}
+                      aria-pressed={auto.arrival_setup[key]}
+                      onClick={() =>
+                        editRules({
+                          ...auto,
+                          arrival_setup: { ...auto.arrival_setup, [key]: !auto.arrival_setup[key] },
+                        })
+                      }
+                    >
+                      {["Front", "Back", "AC"][i]} · {auto.arrival_setup[key] ? "On" : "Off"}
+                    </button>
+                  ))}
+                  {auto.arrival_setup.ac_power && (
+                    <Options
+                      label="Temperature"
+                      value={String(auto.arrival_setup.ac_temperature)}
+                      choices={Object.fromEntries(Array.from({ length: 15 }, (_, i) => [16 + i, 16 + i + "°C"]))}
+                      onChange={(v) =>
+                        editRules({ ...auto, arrival_setup: { ...auto.arrival_setup, ac_temperature: Number(v) } })
+                      }
+                    />
+                  )}
+                </div>
               )}
-              <h3>When the room empties</h3>
+              <h3>
+                <Icon name="exit" />
+                After the last eligible person leaves
+              </h3>
               <Options
                 label="Lights off"
                 value={String(auto.empty_minutes)}
@@ -341,7 +407,7 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
                   }
                 />
               ) : (
-                auto.enabled && <p>{data?.automation?.state}</p>
+                auto.enabled && <p>{paused ? "Waiting for a reliable inside count" : data?.automation?.state}</p>
               )}
             </>
           )}

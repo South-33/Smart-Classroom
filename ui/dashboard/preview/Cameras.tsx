@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { sendControl } from "../src/api";
+import { Switch } from "../src/components/Controls";
 import type { CameraControl } from "../src/types";
-import { text } from "../src/lib/data";
 import { cameraState, message, reading, type Status } from "./common";
 
 interface Props {
@@ -9,43 +9,148 @@ interface Props {
   notify: (s: string) => void;
 }
 type Setting = "exposure_time_absolute" | "gain";
-function Channel({ status, notify, slot }: Props & { slot: "A" | "B" }) {
-  const { live, label } = cameraState(status, slot);
-  const exposure = status?.streams?.[slot]?.exposure;
-  const firmware = exposure?.adaptive_exposure_firmware_low_light_active;
-  const auto = exposure?.adaptive_exposure_enabled;
-  const [pending, request] = useState<boolean>();
-  const [controls, setControls] = useState<CameraControl[]>();
-  const [failure, fail] = useState("");
-  const [reload, retry] = useState(0);
-  const [draft, edit] = useState<Partial<Record<Setting, number>>>({});
-  const [saving, save] = useState(false);
-  const adaptive = pending ?? auto;
-  const slot_id = slot;
-  const title = slot === "A" ? "Inside" : "Outside";
+type Range = { min: number; max: number; step: number };
 
+export function bounds(control: CameraControl, cap: unknown, current: number) {
+  const { minimum, maximum } = control;
+  if (minimum == null || maximum == null || maximum <= minimum) return;
+  const step = control.step || 1;
+  // Preserve the fine adjustment range used by the adaptive controller.
+  // The numeric field still accepts the entire native driver range.
+  const top = typeof cap === "number" && cap > minimum ? Math.max(cap, current) : maximum;
+  return { min: minimum, max: Math.min(top, maximum), step };
+}
+
+function Meter({
+  label,
+  channel,
+  range,
+  value,
+  maximum,
+  shutter,
+  disabled,
+  write,
+}: {
+  label: string;
+  channel: string;
+  range: Range;
+  value: number;
+  maximum: number;
+  shutter: boolean;
+  disabled: boolean;
+  write: (n: number) => void;
+}) {
+  const [preview, set] = useState<number>();
+  const [draft, edit] = useState<string>();
+  const { min, max, step } = range;
+  const divisor = shutter ? 10 : 1;
+  const display = preview ?? value;
+  const format = (n: number) => (shutter ? (n / 10).toFixed(1) : String(n));
+  function commit() {
+    if (preview != null && !disabled) write(preview);
+    set(undefined);
+  }
+  return (
+    <div className="adjustment">
+      <span>{label}</span>
+      <div className="scale">
+        <div className="meter" data-dragging={preview != null}>
+          <i style={{ width: Math.max(0, Math.min(100, (100 * (display - min)) / (max - min))) + "%" }} />
+        </div>
+        <input
+          type="range"
+          aria-label={channel + " " + label}
+          min={min}
+          max={max}
+          step={step}
+          value={display}
+          disabled={disabled}
+          aria-valuetext={format(display) + (shutter ? " ms" : "")}
+          onChange={(e) => set(e.currentTarget.valueAsNumber)}
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerCancel={() => set(undefined)}
+          onPointerUp={(e) => {
+            if (!disabled) write(e.currentTarget.valueAsNumber);
+            set(undefined);
+          }}
+          onBlur={commit}
+          onKeyUp={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") set(undefined);
+          }}
+        />
+      </div>
+      <label className="precise">
+        <input
+          type="number"
+          min={min / divisor}
+          max={maximum / divisor}
+          step={step / divisor}
+          disabled={disabled}
+          aria-label={channel + " " + (shutter ? "exposure in milliseconds" : "gain value")}
+          value={draft ?? format(display)}
+          onFocus={(e) => {
+            edit(e.target.value);
+            e.target.select();
+          }}
+          onChange={(e) => edit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              if (e.currentTarget.reportValidity()) e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              edit(undefined);
+              e.currentTarget.value = format(value);
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={(e) => {
+            const input = e.currentTarget;
+            edit(undefined);
+            if (input.value && input.validity.valid && !disabled) {
+              const n = Math.round(input.valueAsNumber * divisor);
+              if (n !== value) write(n);
+            }
+          }}
+        />
+        {shutter && "ms"}
+      </label>
+    </div>
+  );
+}
+
+function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
+  const { live, label } = cameraState(status, slot);
+  const exp = status?.streams?.[slot]?.exposure;
+  const firmware = exp?.adaptive_exposure_firmware_low_light_active === true;
+  const auto = exp?.adaptive_exposure_enabled;
+  const [pending, request] = useState<boolean>();
+  const [busy, save] = useState(false);
+  const [controls, load] = useState<CameraControl[]>([]);
+  const [failure, fail] = useState("");
+  const [revision, retry] = useState(0);
+  const mounted = useRef(false);
+  const title = slot === "A" ? "Inside" : "Outside";
+  const adaptive = pending ?? auto;
+  const read = useCallback(
+    async () =>
+      (await sendControl<{ controls: CameraControl[] }>("camera.controls.get", { slot_id: slot })).controls,
+    [slot],
+  );
   useEffect(() => {
-    if (pending == null) return;
-    if (auto === pending) {
-      request(undefined);
-      return;
-    }
-    const timeout = setTimeout(() => {
-      request(undefined);
-      notify("Exposure change could not be verified.");
-    }, 8000);
-    return () => clearTimeout(timeout);
-  }, [auto, pending, notify]);
-  // Leaving firmware low-light mode changes which driver controls are writable.
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
-    setControls(undefined);
-    edit({});
-    fail("");
-    if (!live || auto !== false) return;
+    if (!live || busy) return;
     let current = true;
-    sendControl<{ controls: CameraControl[] }>("camera.controls.get", { slot_id })
-      .then((result) => {
-        if (current) setControls(result.controls);
+    read()
+      .then((next) => {
+        if (current) {
+          load(next);
+          fail("");
+        }
       })
       .catch((e) => {
         if (current) fail(message(e));
@@ -53,161 +158,128 @@ function Channel({ status, notify, slot }: Props & { slot: "A" | "B" }) {
     return () => {
       current = false;
     };
-  }, [auto, live, slot_id, reload]);
+  }, [auto, live, read, revision, busy]);
+  useEffect(() => {
+    if (pending == null || busy) return;
+    if (auto === pending) {
+      request(undefined);
+      return;
+    }
+    const timeout = setTimeout(() => {
+      request(undefined);
+      notify(title + " exposure change could not be verified.");
+    }, 8000);
+    return () => clearTimeout(timeout);
+  }, [pending, auto, busy, notify, title]);
 
-  async function change(enabled: boolean) {
-    if (enabled === auto) return;
+  async function change(enabled: boolean, setting?: { name: Setting; value: number }) {
+    if (busy || !live || pending != null) return;
+    save(true);
     request(enabled);
     try {
-      await sendControl("camera.exposure.set_enabled", { slot_id, enabled });
-    } catch (error) {
-      request(undefined);
-      notify(message(error));
-    }
-  }
-  async function apply() {
-    if (saving || !live || auto !== false) return;
-    save(true);
-    try {
-      for (const [name, value] of Object.entries(draft)) {
+      // A direct write already disables adaptive exposure. Camera B can also
+      // be in firmware auto mode, whose asynchronous release must finish first.
+      if (!setting || firmware) {
+        await sendControl("camera.exposure.set_enabled", { slot_id: slot, enabled });
+      }
+      if (setting) {
+        if (firmware) {
+          let ready = false;
+          for (let i = 0; i < 10 && mounted.current; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 120));
+            const result = await read();
+            const shutter = result.find((c) => c.name === "exposure_time_absolute");
+            if (shutter && !shutter.inactive) {
+              ready = true;
+              break;
+            }
+          }
+          if (!mounted.current) return;
+          if (!ready) throw new Error("Camera still adjusting. Try again.");
+        }
         const { readback } = await sendControl<{ readback: number }>("camera.controls.set", {
-          slot_id,
-          name,
-          value,
+          slot_id: slot,
+          ...setting,
         });
-        if (readback !== value)
-          notify(title + " adjusted " + (name === "gain" ? "gain" : "exposure") + " to its supported value.");
+        load((old) => old.map((c) => (c.name === setting.name ? { ...c, value: readback } : c)));
+        if (readback !== setting.value) notify(title + " adjusted to the nearest supported value.");
       }
     } catch (e) {
+      request(undefined);
       notify(message(e));
     } finally {
       save(false);
-      retry((n) => n + 1);
     }
   }
-  const dirty = Object.keys(draft).length > 0;
-  function adjust(name: Setting, n: number, control: CameraControl) {
-    const changes = { ...draft, [name]: n };
-    if (n === control.value) delete changes[name];
-    edit(changes);
-  }
-  const values = {
-    exposure_time_absolute: firmware
-      ? exposure?.adaptive_exposure_firmware_shutter_exposure
-      : exposure?.adaptive_exposure_shutter_exposure,
-    gain: firmware ? exposure?.adaptive_exposure_firmware_exposure : exposure?.adaptive_exposure_exposure,
-  };
+
   return (
     <section className="channel" aria-label={title}>
       <header>
-        <b>
-          <strong>{slot}</strong>
-          {title}
-        </b>
+        <b>{title}</b>
         <span>{label}</span>
-        <div className="modes" role="group" aria-label={title + " exposure"}>
-          {[true, false].map((mode) => (
-            <button
-              key={String(mode)}
-              aria-pressed={adaptive === mode}
-              disabled={!live || typeof auto !== "boolean" || pending != null || saving}
-              onClick={() => change(mode)}
-            >
-              {mode ? "Adaptive" : "Manual"}
-            </button>
-          ))}
-        </div>
+        <Switch
+          label="Adaptive"
+          ariaLabel={title + " adaptive exposure"}
+          checked={adaptive === true}
+          disabled={!live || busy || pending != null || typeof auto !== "boolean"}
+          onChange={(v) => change(v)}
+        />
       </header>
       {(["exposure_time_absolute", "gain"] as const).map((name) => {
         const shutter = name === "exposure_time_absolute";
         const label = shutter ? "Exposure" : "Gain";
-        const control = controls?.find((c) => c.name === name);
-        const value = adaptive ? values[name] : (draft[name] ?? control?.value);
-        const min = control?.minimum,
-          max = control?.maximum;
-        const writable = !adaptive && !saving && !control?.inactive && !control?.read_only;
-        const scale = shutter ? 10 : 1;
-        const fmt = (v: number) => (shutter ? (v / 10).toFixed(1) + " ms" : reading(v));
-        const cap = shutter
-          ? exposure?.adaptive_exposure_max_shutter_exposure
-          : exposure?.adaptive_exposure_max_exposure;
+        const control = controls.find((c) => c.name === name);
+        const measured = shutter
+          ? firmware
+            ? exp?.adaptive_exposure_firmware_shutter_exposure
+            : exp?.adaptive_exposure_shutter_exposure
+          : firmware
+            ? exp?.adaptive_exposure_firmware_exposure
+            : exp?.adaptive_exposure_exposure;
+        const value = auto === false ? control?.value : (measured ?? control?.value);
+        const cap = shutter ? exp?.adaptive_exposure_max_shutter_exposure : exp?.adaptive_exposure_max_exposure;
+        const range = control && typeof value === "number" ? bounds(control, cap, value) : undefined;
+        if (!range || !control || typeof value !== "number" || !live)
+          return (
+            <div key={name} className="adjustment">
+              <span>{label}</span>
+              <div className="meter" />
+              <output>
+                {live && typeof value === "number" ? (shutter ? (value / 10).toFixed(1) + " ms" : value) : "—"}
+              </output>
+            </div>
+          );
         return (
-          <div className="adjustment" key={name}>
-            <span>{label}</span>
-            {adaptive ? (
-              <div className="meter">
-                {typeof value === "number" && typeof cap === "number" && cap > 0 && (
-                  <i style={{ width: Math.min(value / cap, 1) * 100 + "%" }} />
-                )}
-              </div>
-            ) : typeof value === "number" && control && min != null && max != null ? (
-              <input
-                aria-label={title + " " + label}
-                type="range"
-                disabled={!writable}
-                aria-valuetext={fmt(value)}
-                min={min}
-                max={max}
-                step={control.step || 1}
-                value={value}
-                style={{ backgroundSize: (100 * (value - min)) / Math.max(1, max - min) + "% 6px,100% 6px" }}
-                onChange={(e) => adjust(name, e.currentTarget.valueAsNumber, control)}
-              />
-            ) : (
-              <span />
-            )}
-            {writable && control && typeof value === "number" && min != null && max != null ? (
-              <label className="precise">
-                <input
-                  type="number"
-                  aria-label={title + " " + (shutter ? "exposure in milliseconds" : "gain value")}
-                  min={min / scale}
-                  max={max / scale}
-                  step={(control.step || 1) / scale}
-                  key={value}
-                  defaultValue={value / scale}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur();
-                  }}
-                  onBlur={(event) => {
-                    const input = event.currentTarget;
-                    if (!input.validity.valid || !input.value) {
-                      input.value = String(value / scale);
-                      notify("Use a value from " + fmt(min) + " to " + fmt(max));
-                      return;
-                    }
-                    adjust(name, Math.round(input.valueAsNumber * scale), control);
-                  }}
-                />
-                {shutter && "ms"}
-              </label>
-            ) : (
-              <output>{live && typeof value === "number" ? fmt(value) : "—"}</output>
-            )}
-          </div>
+          <Meter
+            key={name}
+            label={label}
+            channel={title}
+            range={range}
+            maximum={control.maximum!}
+            value={value}
+            shutter={shutter}
+            disabled={
+              busy ||
+              pending != null ||
+              !!failure ||
+              typeof auto !== "boolean" ||
+              !!control.read_only ||
+              (!!control.inactive && !firmware)
+            }
+            write={(value) => change(false, { name, value })}
+          />
         );
       })}
       <footer>
         <span>
-          Scene luma <b>{live ? reading(exposure?.adaptive_exposure_scene_luma) : "—"}</b>
+          Scene luma <b>{live ? reading(exp?.adaptive_exposure_scene_luma) : "—"}</b>
         </span>
-        {dirty && (
-          <>
-            <button className="btn btn--ghost" disabled={saving} onClick={() => edit({})}>
-              Reset
-            </button>
-            <button className="btn" disabled={saving || !live} onClick={apply}>
-              {saving ? "Applying…" : "Apply"}
-            </button>
-          </>
-        )}
         {failure && (
-          <button className="btn" title={failure} onClick={() => retry((n) => n + 1)}>
+          <button title={failure} onClick={() => retry((n) => n + 1)}>
             Retry controls
           </button>
         )}
       </footer>
-      {text(exposure?.adaptive_exposure_error) && <p role="alert">{text(exposure?.adaptive_exposure_error)}</p>}
     </section>
   );
 }

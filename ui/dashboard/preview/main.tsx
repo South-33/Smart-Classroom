@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { apiGet, serviceAction, setConnection, unlockSharedViewer, type DashboardBootstrap } from "../src/api";
@@ -10,13 +11,14 @@ import { siteDayValue } from "../src/lib/siteTime";
 import { record, text } from "../src/lib/data";
 import { RecordingsPage } from "../src/pages/Recordings";
 import { Room, useRoom } from "./Room";
-import { EnrollmentPage } from "../src/pages/Enrollment";
+import { Enrollment } from "./Enrollment";
 import type { RecordingOpenRequest, SmartCampusStatus } from "../src/types";
 import { Icon, message, pages, reading, type Page, type Status } from "./common";
 import { Video } from "./Video";
+import { FindFootage } from "./FindFootage";
 import { Timeline } from "./Timeline";
 import { Home } from "./Home";
-import { Health } from "./Health";
+import { Health, loadWindow } from "./Health";
 import { Attendance, type Moment, useDay } from "./Attendance";
 import { Cameras } from "./Cameras";
 import { Profiles } from "./Profiles";
@@ -205,6 +207,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const link = recordingDeepLink(location.search);
   const [page, setPage] = useState<Page>(link && allowed.includes("recordings") ? "recordings" : allowed[0]);
   const [status, setStatus] = useState<Status>(profile.initial_status ?? null);
+  const [loads, setLoads] = useState(() => loadWindow([], profile.initial_status ?? null));
   const [offline, setOffline] = useState(false);
   const [visible, setVisible] = useState(!document.hidden);
   const [menu, setMenu] = useState(false);
@@ -217,12 +220,13 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     "home",
     "health",
     "attendance",
-    "recordings",
     "cameras",
     "room",
     "enrollment",
     "profiles",
+    "recordings",
   ].slice(0, limit);
+  if (!admin && !primary.includes("recordings")) primary.push("recordings");
   const overflow = allowed.filter((p) => !primary.includes(p));
   const nav = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
@@ -261,6 +265,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         const fresh = await apiGet<SmartCampusStatus>("/api/v1/status");
         if (current()) {
           setStatus(fresh);
+          setLoads((previous) => loadWindow(previous, fresh));
           setOffline(false);
         }
       } catch (e) {
@@ -284,7 +289,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     const observer = new ResizeObserver(([entry]) => {
       const width = entry.contentRect.width;
       const em = width / parseFloat(getComputedStyle(root.parentElement!).fontSize);
-      setLimit(matchMedia("(max-width:899px)").matches || em >= 64 ? 8 : em >= 53 ? 6 : 4);
+      setLimit(matchMedia("(max-width:899px)").matches || em >= 64 ? 7 : em >= 52 ? 5 : 3);
     });
     observer.observe(root.parentElement!);
     function close(e: Event) {
@@ -327,13 +332,22 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
 
   function go(target: Page) {
     if (!allowed.includes(target)) return;
-    setPage(target);
     showMore(false);
-    document.querySelector(".desk")?.scrollTo(0, 0);
     setMenu(false);
-    workspace.current?.scrollTo(0, 0);
+    const activate = () => {
+      setPage(target);
+      document.querySelector(".desk")?.scrollTo(0, 0);
+      workspace.current?.scrollTo(0, 0);
+    };
+    if (
+      target === page ||
+      !document.startViewTransition ||
+      !matchMedia("(min-width:900px) and (prefers-reduced-motion:no-preference)").matches
+    )
+      activate();
+    else document.startViewTransition(() => flushSync(activate));
   }
-  async function open(moment: Moment) {
+  async function open(moment: Moment, autoplay = false) {
     const id = ++seq.current;
     const { at, person } = moment;
     if (!(at > 0)) return;
@@ -355,7 +369,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         sessionId: session,
         atSeconds: seconds,
         exact: true,
-        autoplay: false,
+        autoplay,
       });
       setReview(true);
       workspace.current?.scrollTo(0, 0);
@@ -379,6 +393,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
             <>
               <button
                 className="more"
+                title={overflow.includes(page) ? pages[page] : "More pages"}
                 aria-label="More pages"
                 aria-current={overflow.includes(page) ? "page" : undefined}
                 aria-expanded={more}
@@ -415,6 +430,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         status={status}
         visible={visible && can.live}
         review={review}
+        host={host}
         setHost={setHost}
         page={page}
         requestId={request?.id}
@@ -426,18 +442,19 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
       <Timeline
         host={host}
         live={!review}
+        browse={() => go("recordings")}
         onDay={syncPlayerDay}
         open={open}
         activity={playerDate === date ? day.activity : otherDay.activity}
       />
       <main className="desk" aria-label={pages[page]}>
-        {page === "health" && admin && <Health status={status} />}
+        {page === "health" && admin && <Health status={status} samples={loads} />}
         {page === "home" && (
           <Home
             {...{ status, admin, day, go, room, notify }}
-            attendance={(unknown) => {
+            attendance={() => {
               select(today);
-              setUnnamed(unknown);
+              setUnnamed(false);
               go("attendance");
             }}
           />
@@ -447,14 +464,18 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         )}
         {admin && page === "cameras" && <Cameras status={status} notify={notify} />}
         {admin && page === "room" && <Room room={room} notify={notify} />}
-        {admin && page === "enrollment" && (
-          <div className="sheet">
-            <EnrollmentPage status={status} />
-          </div>
-        )}
+        {admin && page === "enrollment" && <Enrollment status={status} notify={notify} />}
         {admin && page === "profiles" && <Profiles {...{ status, visible, notify }} />}
         {allowed.includes("recordings") && (
           <div className="sheet archive" hidden={page !== "recordings"}>
+            {page === "recordings" && (
+              <FindFootage
+                key={playerDate}
+                date={playerDate}
+                activity={day.activity}
+                open={(moment) => open(moment, true)}
+              />
+            )}
             <RecordingsPage
               status={status}
               active={visible}
@@ -466,7 +487,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               live={!review}
               openRequest={request}
               canEditIdentity={admin && can.recording_identity_edit}
-              showStorageDetails={admin && can.storage_details}
+              showStorageDetails={false}
               onRequestReview={(atMs, autoplay = true) => {
                 setRequest({ id: ++seq.current, atMs, exact: false, autoplay });
                 setReview(true);

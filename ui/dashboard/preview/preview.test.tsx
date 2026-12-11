@@ -3,11 +3,14 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { markers, timeWindow } from "./Timeline";
-import { cameraRate, storage } from "./Health";
+import { footageTime } from "./FindFootage";
+import { bounds as cameraBounds } from "./Cameras";
+import { cameraRate, storage, loadWindow } from "./Health";
 import { useDay } from "./Attendance";
-import { apiGet } from "../src/api";
+import { Enrollment } from "./Enrollment";
+import { apiGet, sendControl } from "../src/api";
 
-vi.mock("../src/api", () => ({ apiGet: vi.fn() }));
+vi.mock("../src/api", () => ({ apiGet: vi.fn(), sendControl: vi.fn() }));
 
 const hour = 3600000;
 const bounds = { start: 9 * hour, end: 17 * hour, position: 11 * hour };
@@ -98,5 +101,64 @@ it("counts unique named students separately from sightings, staff and unnamed cr
     expect(host.textContent).toBe("1/2 students, 2 unnamed crossings");
   } finally {
     await act(async () => root.unmount());
+  }
+});
+
+it("seeks to a local clock time without offsetting for the viewer's time zone", () => {
+  expect(footageTime("2026-12-11", "09:29:03")).toBe(Date.parse("2026-12-11T09:29:03+07:00") / 1000);
+  expect(footageTime("2026-12-11", "24:01:11")).toBeUndefined();
+  expect(footageTime("2026-12-11", "09:29")).toBeUndefined();
+});
+
+it("keeps manual values reachable above the adaptive cap and below the device maximum", () => {
+  const gain = { name: "gain", minimum: 100, maximum: 20000, step: 1 };
+  expect(cameraBounds(gain, 16000, 14100)?.max).toBe(16000);
+  expect(cameraBounds(gain, 16000, 18000)?.max).toBe(18000);
+  expect(cameraBounds(gain, 22000, 18000)?.max).toBe(20000);
+  expect(cameraBounds({ name: "gain" }, 16000, 100)).toBeUndefined();
+});
+
+it("weights each Jetson sample once, including true zeroes, and forgets stale readings", () => {
+  const sample = (seconds: number, util_percent: number) => ({
+    host_resources: { sampled_at_monotonic_ns: seconds * 1e9, gpu: { util_percent } },
+  });
+  const first = loadWindow([], sample(1, 20));
+  expect(loadWindow(first, sample(1, 20))).toBe(first);
+  const next = loadWindow(first, sample(4, 0));
+  expect(next.map((p) => p.gpu)).toEqual([20, 0]);
+  expect(loadWindow(next, sample(13, 25)).map((p) => p.gpu)).toEqual([0, 25]);
+  expect(loadWindow(next, sample(0, 18)).map((p) => p.gpu)).toEqual([18]);
+  expect(loadWindow(next, null)).toEqual([]);
+});
+
+it("cancels inline rename on blur and rolls back a rejected role edit", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const notify = vi.fn();
+  const status = { enrollment: { identity_states: [{ label: "Example", roles: ["student"], enabled: true }] } };
+  const control = vi.mocked(sendControl);
+  control.mockReset();
+  try {
+    await act(async () => root.render(<Enrollment status={status} notify={notify} />));
+    await act(async () => host.querySelector<HTMLButtonElement>(".person-name")!.click());
+    expect(host.querySelector(".rename")).toBeTruthy();
+    await act(async () => host.querySelector<HTMLInputElement>(".rename")!.blur());
+    expect(host.querySelector(".rename")).toBeNull();
+    expect(control).not.toHaveBeenCalled();
+    control.mockRejectedValueOnce(new Error("Role change failed"));
+    const teacher = Array.from(host.querySelectorAll<HTMLButtonElement>(".role-menu button")).find(
+      (b) => b.textContent === "Teacher",
+    )!;
+    await act(async () => teacher.click());
+    expect(control).toHaveBeenCalledWith("identity.set_roles", {
+      label: "Example",
+      roles: ["student", "teacher"],
+    });
+    expect(teacher.getAttribute("aria-pressed")).toBe("false");
+    expect(notify).toHaveBeenCalledWith("Role change failed");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
   }
 });

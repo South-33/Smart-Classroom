@@ -1,8 +1,8 @@
 /* The native seek input spans the full day. The clipped viewport follows the current scale. */
 :root {
   --foot:clamp(124px,15.6dvh,172px);
-  --lane-height:clamp(42px,5.5dvh,62px);
-  --transport:clamp(34px,4.3dvh,46px);
+  --lane-height:clamp(39px,4.9dvh,55px);
+  --transport:clamp(36px,4.4dvh,48px);
   --timeline-pad:calc((var(--foot) - var(--transport) - var(--lane-height) - 24px)/3);
 }
 .workspace::after {
@@ -27,7 +27,7 @@
 .monitor .tl-track:focus-visible { outline-offset:-2px }
 .monitor .tl-track:after {
   content:""; position:absolute; inset:0; pointer-events:none;
-  background:repeating-linear-gradient(90deg,#354c3b26 0 1px,transparent 1px 10px) top / auto 17% no-repeat;
+  background:repeating-linear-gradient(90deg,#354c3b26 0 1px,transparent 1px 22px) top / auto 17% no-repeat;
 }
 .monitor .tl-range,.switch input { min-height:0; padding:0; border:none }
 .monitor .tl-range { appearance:none; touch-action:none; cursor:crosshair }
@@ -57,32 +57,46 @@
 .monitor .tl-bar { left:0; right:0; display:flex; justify-content:center; align-items:stretch; gap:5px }
 .monitor .tl-bar button,.span-picker button { font-size:clamp(13px,.95vw,18px); height:100%; font-weight:550 }
 .monitor .tl-btn,.monitor .tl-speed { width:calc(var(--transport)*1.25); margin:0; padding:0 }
-.monitor .tl-bar .tl-btn { font-size:0; color:var(--ink); position:relative; background:#fcfcf9; transition:transform .22s var(--ease),background .2s }
-.monitor .tl-btn:not(.tl-btn--play):before { content:""; width:26px; height:26px; background:currentColor;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M11 1 7 5l4 4M7 5h8a10 10 0 1 1-10 9' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat; transition:rotate .3s var(--ease) }
-.monitor .tl-btn:not(.tl-btn--play):after { content:"10"; position:absolute; top:50%; left:50%; transform:translate(-50%,-40%); font:700 10px/1 var(--font-ui); letter-spacing:-.04em }
+.monitor .tl-bar .tl-btn { font-size:0; display:flex; justify-content:center; align-items:center; color:var(--ink); position:relative; background:transparent; transition:transform .22s var(--ease),background .2s }
+.monitor .tl-btn:not(.tl-btn--play):before { content:""; width:25px; height:25px; background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M12 1 8 5l4 4M8 5h6a10 10 0 1 1-10 10' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat; transition:rotate .3s var(--ease) }
 .monitor .tl-btn--play+.tl-btn:before { transform:scaleX(-1) }
 .monitor .tl-bar .tl-btn:hover:enabled,.monitor .tl-speed:hover { background:var(--accent-3) }
 .monitor .tl-btn:first-child:hover:before { rotate:-24deg }
 .monitor .tl-btn--play+.tl-btn:hover:enabled:before { rotate:24deg }
 .monitor .tl-bar .tl-btn--play,.monitor .tl-bar .tl-btn--play:hover:enabled { background:var(--accent); color:white }
 .monitor .tl-btn--play:active:enabled { transform:scale(.92) }
-.monitor .tl-btn--play:before { content:""; width:11px; height:14px; background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%) }
+.monitor .tl-btn--play:before { content:""; width:11px; height:14px; display:block; background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%) }
 .monitor .tl-btn--play[aria-label=Pause]:before { clip-path:none; background:linear-gradient(90deg,currentColor 37%,transparent 37% 63%,currentColor 63%) }
-.monitor .tl-speed { color:var(--ink-2); background:var(--raised); margin-right:11em; font-family:var(--font-ui) }
+.monitor .tl-speed { color:var(--ink-2); background:transparent; margin-right:0; font-family:var(--font-ui) }
 
 .monitor .tl-day { position:absolute; left:0; height:100%; margin:0; gap:.35em; color:var(--ink); font-size:1em }
 .monitor .tl-day button { font-size:1.5em; width:var(--transport); line-height:1 }
-.monitor .tl-day b { font-weight:600 }
+.monitor .tl-day b { font-weight:550; display:inline-block; width:7.2em; text-align:center }
+.monitor .tl-day .archive-open { order:-1; display:grid; place-items:center; color:var(--accent) }
+.monitor .tl-day time { font:550 1em var(--font-mono); padding-left:1em; border-left:1px solid var(--hair) }
 .monitor .tl-live { position:absolute; right:0; width:6em; justify-content:center; gap:.5em }
 .monitor .tl-live .dot { margin:0; animation:none }
 .span-picker { display:flex; right:calc(7em + 6px); gap:1px; align-items:stretch }
 .span-picker button { min-width:4em; padding:0 .65em; color:var(--ink-3) }
 .span-picker button:hover { background:var(--sunk) }
 .span-picker button[aria-pressed=true] { color:var(--accent); background:var(--accent-3) }
-.play-clock { display:flex; justify-content:space-between; align-items:center; left:calc(50% + var(--transport)*2.5 - 4.2em); font:600 1em var(--font-mono); width:10.5em }
-.play-clock time { margin:auto }
-.play-clock button { display:grid; place-items:center; height:100%; width:2.7em }
+.play-clock { display:flex; align-items:center; left:50%; transform:translateX(-50%); font:600 1em var(--font-mono); width:calc(var(--transport)*8 + 30px); pointer-events:none; justify-content:space-between }
+.play-clock button { display:grid; place-items:center; height:100%; width:var(--transport); pointer-events:auto }
+@media (min-width:900px) {
+  .play-clock time { display:none }
+  .monitor .tl-day { gap:.15em }
+  .monitor .tl-speed { position:absolute; left:calc(50% + var(--transport)*3.2 + 14px); font-variant-numeric:tabular-nums }
+  .play-clock { width:calc(var(--transport)*5.75 + 20px) }
+  .monitor .tl:not(:has(.play-clock button)) .tl-speed { left:calc(50% + var(--transport)*1.875 + 10px) }
+  .monitor .tl-day button:not(.archive-open) { font-size:1.38em; width:2em }
+}
+@media (min-width:900px) and (max-width:1130px) {
+  .monitor .tl-day button:not(.archive-open) { width:26px }
+  .monitor .tl-day time { padding-left:6px }
+  .monitor .tl-day { font-size:12px }
+  .monitor .tl-speed { left:calc(50% + var(--transport)*2.95 + 8px) }
+}
 .play-clock button:hover:enabled { background:var(--accent-3) }
 .play-clock button svg { fill:currentColor }
 @media (max-width:1100px) {
@@ -102,13 +116,14 @@
   .monitor .tl { position:fixed; z-index:6; left:12px; right:12px }
   .monitor .tl-bar { bottom:calc(6px + env(safe-area-inset-bottom)); gap:4px; justify-content:flex-start }
   .monitor .tl-day,.span-picker { height:30px; position:absolute; font-size:12px }
+  .monitor .tl-day time { display:none }
   .monitor .tl-day { bottom:calc(var(--transport) + 3px); gap:0 }
-  .monitor .tl-day button { width:25px }
+  .monitor .tl-day button { width:22px }
   .span-picker { bottom:calc(45px + env(safe-area-inset-bottom)); right:0 }
   .span-picker button { font-size:12px; min-width:3.6em }
   .monitor .tl-btn,.monitor .tl-speed { width:40px; margin:0 }
   .monitor .tl-live { width:5em }
-  .play-clock { bottom:calc(6px + env(safe-area-inset-bottom)); left:calc(50% + 51px); transform:translateX(-50%); width:auto; font-size:13px }
+  .play-clock { pointer-events:auto; bottom:calc(6px + env(safe-area-inset-bottom)); left:calc(50% + 51px); transform:translateX(-50%); width:auto; font-size:13px }
   .play-clock button { width:2.1em }
   .monitor .tl:has(.play-clock button) .tl-speed { width:34px }
   .monitor .tl:has(.play-clock button) .tl-btn { width:35px }

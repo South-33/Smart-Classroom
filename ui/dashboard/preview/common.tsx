@@ -28,14 +28,16 @@ export const reading = (n: unknown, suffix = "") =>
   typeof n === "number" && Number.isFinite(n) ? Math.round(n).toLocaleString("en-US") + suffix : "—";
 export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function roster(status: Status) {
+export function roster(status: Status, includeInactive = false) {
   const states = status?.enrollment?.identity_states;
   if (!Array.isArray(states)) return [];
   return states
     .map(record)
-    .filter((s) => s.enabled !== false && text(s.label).trim())
+    .filter((s) => (includeInactive || s.enabled !== false) && text(s.label).trim())
     .map((s) => ({
       label: text(s.label).trim(),
+      enabled: s.enabled !== false,
+      templates: reading(s.embedding_count),
       roles: (Array.isArray(s.roles) ? s.roles : [s.role]).filter(Boolean).map(String),
       enrolled: typeof s.embedding_count === "number" && s.embedding_count > 0,
     }));
@@ -73,7 +75,11 @@ const paths = {
     "M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M5 6a4 4 0 1 0 8 0 4 4 0 1 0-8 0M17 3a4 4 0 0 1 0 7m1 3q4 1 4 6",
   box: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
   names: "M3 5h18v14H3zM7 9h10M7 13h5",
-  sliders: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+  pose: "M10 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 7l8 3 8-3M12 10v4l-6 7M12 14l6 7",
+  diagnostics: "M2 12h5l3-8 4 16 3-8h5",
+  automation: "M13 2 4 14h7l-1 8 10-13h-8z",
+  unlock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0m-4 7v3",
+  trash: "M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7",
   menu: "M2 6h20M2 12h20M2 18h20",
   close: "M5 5l14 14M5 19 19 5",
   down: "M5 9l7 7 7-7",
@@ -83,7 +89,7 @@ const paths = {
   previous: "M5 4v16 M19 5 9 12l10 7z",
   next: "M19 4v16 M5 5l10 7-10 7z",
   play: "M6 4v16l13-8z",
-  expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M3 3l6 6m6 6 6 6",
+  expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
 };
 export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: number }) {
   return (

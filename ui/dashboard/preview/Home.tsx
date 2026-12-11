@@ -1,26 +1,69 @@
 import { useEffect, useState } from "react";
 import { roomControl } from "../src/api";
-import { text } from "../src/lib/data";
 import { storage } from "./Health";
 import { liveRoomPresence } from "../src/lib/presence";
 import type { RoomQuery } from "./Room";
 import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "./common";
 import type { useDay } from "./Attendance";
 
-function Digits({ value }: { value: string }) {
+// Project parallel square panes along a common axis. Their angle responds to
+// measured brightness. The two halves track the front and back light circuits.
+function LightField({ front, back, luma }: { front?: boolean; back?: boolean; luma: unknown }) {
+  const light = typeof luma === "number" ? Math.min(1, luma / 255) : 0;
   return (
-    <>
-      {[...value].map((v, i) =>
-        v === ":" ? (
-          <span key={i}>:</span>
-        ) : (
-          <span key={i} className="digit">
-            <span key={v}>{v}</span>
-          </span>
-        ),
-      )}
-    </>
+    <svg className="light-field" aria-hidden="true" viewBox="0 0 380 230">
+      <defs>
+        <linearGradient id="glass" x2=".78" y2="1">
+          <stop stopColor="#eaffd6" stopOpacity=".47" />
+          <stop offset=".3" stopColor="#7ff7c4" stopOpacity=".21" />
+          <stop offset=".67" stopColor="#043932" stopOpacity=".37" />
+          <stop offset="1" stopColor="#63d9b4" stopOpacity=".44" />
+        </linearGradient>
+        <linearGradient id="rim" x1=".25" x2=".55" y2="1">
+          <stop stopColor="#edffdf" />
+          <stop offset=".35" stopColor="#96f6cc" />
+          <stop offset=".6" stopColor="#548c84" />
+          <stop offset="1" stopColor="#acffca" />
+        </linearGradient>
+        <linearGradient id="lit" x2=".28" y2="1">
+          <stop stopColor="#fffbd0" stopOpacity=".88" />
+          <stop offset=".48" stopColor="#ffc658" stopOpacity=".26" />
+          <stop offset="1" stopColor="#faec8c" stopOpacity=".46" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: 34 }, (_, i) => {
+        const t = i / 33,
+          zone = i < 17 ? "front" : "back",
+          on = i < 17 ? front : back;
+        const angle = (t - 0.5) * 2.65 + light * 0.55 + (on ? 0.42 : 0);
+        const radius = 80 - 29 * Math.sin(Math.PI * t) + 8 * light;
+        const points = [0, 1, 2, 3].map((n) => {
+          const a = angle + Math.PI * (0.25 + n * 0.5);
+          const z = radius * Math.sin(a);
+          return [190 + (t - 0.5) * 270 + z * 0.46, 115 + (0.5 - t) * 54 + Math.cos(a) * radius + z * 0.2]
+            .map((v) => v.toFixed(2))
+            .join(" ");
+        });
+        return (
+          <g key={i} data-zone={zone} data-lit={!!on} style={{ animationDelay: 12 * i + "ms" }}>
+            <path
+              d={"M" + points.join("L") + "Z"}
+              fill={on ? "url(#lit)" : "url(#glass)"}
+              stroke={on ? "#ffef97" : "url(#rim)"}
+            />
+          </g>
+        );
+      })}
+    </svg>
   );
+}
+
+function lastDetection(status: Status) {
+  const last = status?.streams?.A?.last_person_detected_at_ns;
+  const now = status?.published_at_monotonic_ns;
+  if (typeof last !== "number" || last <= 0 || typeof now !== "number" || last > now) return;
+  const mins = Math.floor((now - last) / 6e10);
+  return mins < 1 ? "< 1 min ago" : mins >= 60 ? Math.floor(mins / 60) + " h ago" : mins + " min ago";
 }
 
 type Zone = "front" | "back";
@@ -96,7 +139,7 @@ export function Home({
   room: RoomQuery;
   go: (p: Page) => void;
   day: ReturnType<typeof useDay>;
-  attendance: (unknown: boolean) => void;
+  attendance: () => void;
   notify: (s: string) => void;
 }) {
   const current = room.error ? undefined : room.data;
@@ -106,51 +149,83 @@ export function Home({
   const live = liveRoomPresence(status);
   const now = new Date();
   const rec = status?.recorder;
-  const { available, pressure } = storage(status);
-  const problem = !!rec?.last_error || rec?.health_allowed === false || pressure;
-  const mode = text(rec?.mode);
-  const writing = mode === "event" || mode === "background";
+  const problem =
+    !!rec?.last_error || rec?.health_allowed === false || storage(status).pressure || rec?.mode === "idle";
+  const doorKnown = door?.hardware_configured && !door.error && typeof door.unlocked === "boolean";
+  const last = lastDetection(status);
   const inside = cameraState(status, "A");
   return (
     <div className="home">
-      <div className="room-overview">
-        <div className="overview">
-          <div className="date">{dateline.format(now)}</div>
-          <h1 aria-label={clock.format(now)}>
-            <Digits value={clock.format(now).slice(0, 5)} />
-            <small>
-              <Digits value={clock.format(now).slice(5)} />
-            </small>
-          </h1>
-        </div>
-        {admin ? (
-          <div className="facts">
-            <div>
-              <Icon name="people" />
-              {live.available ? live.total + " inside" : inside.dark ? "Too dark to count" : "Count unavailable"}
-            </div>
-            <button onClick={() => go("room")}>
-              <Icon name="lock" />
-              {door?.hardware_configured && !door.error && typeof door.unlocked === "boolean"
-                ? door.unlocked
-                  ? "Door unlocked"
-                  : "Door locked"
-                : "Door state unknown"}
+      <section className="room-overview">
+        <header>
+          <div className="date">
+            {dateline.format(now)} <time>{clock.format(now).slice(0, 5)}</time>
+          </div>
+          {admin && (
+            <button className="door-link" onClick={() => go("room")} title="Door access">
+              <Icon name={doorKnown && door?.unlocked ? "unlock" : "lock"} />
+              Door {doorKnown ? (door?.unlocked ? "unlocked" : "locked") : "unavailable"}
             </button>
+          )}
+        </header>
+        <div className="overview">
+          <h1>
+            {live.available ? (
+              <>
+                <strong key={live.total}>{live.total}</strong> inside
+              </>
+            ) : admin ? (
+              inside.dark ? (
+                "Low light"
+              ) : (
+                "Count unavailable"
+              )
+            ) : (
+              "Room activity"
+            )}
+          </h1>
+          <div className="room-detail">
+            {problem ? (
+              <button className="fault" onClick={() => go(admin ? "health" : "recordings")}>
+                Check recording
+              </button>
+            ) : live.available ? (
+              admin && live.labels.length ? (
+                <button onClick={() => attendance()} title={live.labels.join(", ")}>
+                  {live.labels.join(", ")}
+                  {live.anonymous ? " + " + live.anonymous : ""}
+                </button>
+              ) : live.total ? (
+                admin ? (
+                  live.anonymous + " unidentified"
+                ) : null
+              ) : (
+                "Room empty"
+              )
+            ) : admin ? (
+              "Live count unavailable"
+            ) : null}
           </div>
-        ) : (
-          <div className="facts">
-            <div>
-              <Icon name="entry" />
-              {day.movement?.entries ?? "—"} entries today
-            </div>
-            <div>
-              <Icon name="exit" />
-              {day.movement?.exits ?? "—"} exits today
-            </div>
+          {admin && inside.live && (!live.available || live.total === 0) && last && (
+            <div className="last-seen">Last person detected · {last}</div>
+          )}
+        </div>
+        <LightField
+          front={lights?.front}
+          back={lights?.back}
+          luma={status?.streams?.A?.exposure?.adaptive_exposure_scene_luma}
+        />
+        <footer className="room-totals">
+          <div>
+            <Icon name="entry" />
+            <b>{day.movement?.entries ?? "—"}</b> {day.movement?.entries === 1 ? "entry" : "entries"}
           </div>
-        )}
-      </div>
+          <div>
+            <Icon name="exit" />
+            <b>{day.movement?.exits ?? "—"}</b> {day.movement?.exits === 1 ? "exit" : "exits"}
+          </div>
+        </footer>
+      </section>
       {admin ? (
         <div className="devices">
           {(["front", "back"] as const).map((zone) => (
@@ -187,48 +262,19 @@ export function Home({
           })}
         </div>
       )}
-      <div className="summaries">
-        <section>
-          <button className="jump" onClick={() => attendance(false)}>
-            Attendance today
-            <span className="metric">
-              {day.count ?? "—"}
-              <small>/ {status ? day.students.size : "—"}</small>
-              <span>students</span>
-            </span>
-          </button>
-          <div className="line">
-            Entries / exits
-            <b>
-              {day.movement?.entries ?? "—"} / {day.movement?.exits ?? "—"}
-            </b>
-          </div>
-          <button className="line" onClick={() => attendance(true)}>
-            Unnamed crossings<b>{day.crossings?.length ?? "—"}</b>
-          </button>
-        </section>
-        <section>
-          <button className="jump" onClick={() => go("recordings")}>
-            Recording
-            <span className="metric">
-              <i className={problem ? "warn" : writing ? "ok" : ""} />
-              {problem ? "Check" : writing ? "Active" : mode === "idle" ? "Idle" : "—"}
-            </span>
-          </button>
-          <div className="line">
-            Capture rate<b>{reading(rec?.effective_fps, " FPS")}</b>
-          </div>
-          {admin ? (
-            <button className="line" onClick={() => go("health")}>
-              Available for recording<b>{available == null ? "—" : (available / 2 ** 30).toFixed(1) + " GiB"}</b>
-            </button>
-          ) : (
-            <div className="line">
-              Dropped frames<b>{reading(rec?.writer_drops)}</b>
-            </div>
-          )}
-        </section>
-      </div>
+      <button className="roll" onClick={() => attendance()}>
+        <Icon name="people" size={22} />
+        Attendance today
+        <span className="seats" aria-hidden="true">
+          {day.rows.slice(0, 40).map((row, i) => (
+            <i key={row.id} data-seen={row.seen} style={{ animationDelay: i * 20 + "ms" }} />
+          ))}
+        </span>
+        <b>
+          {day.count ?? "—"} <span>/ {day.students.size}</span>
+        </b>
+        <Icon name="down" size={18} />
+      </button>
     </div>
   );
 }
