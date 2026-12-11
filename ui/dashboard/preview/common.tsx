@@ -1,0 +1,116 @@
+import { useCallback, useRef } from "react";
+import { apiGet } from "../src/api";
+import { record, text } from "../src/lib/data";
+import { SITE_TIME_ZONE } from "../src/lib/siteTime";
+import { useRemoteQuery } from "../src/lib/useRemoteQuery";
+import type { SmartCampusStatus } from "../src/types";
+
+export const pages = {
+  home: "Home",
+  health: "Health",
+  cameras: "Cameras",
+  room: "Room",
+  attendance: "Attendance",
+  recordings: "Recordings",
+  enrollment: "Enrollment",
+  profiles: "Profiles",
+};
+export type Page = keyof typeof pages;
+export type Status = SmartCampusStatus | null;
+export const clock = new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TIME_ZONE, timeStyle: "medium" });
+export const dateline = new Intl.DateTimeFormat("en-GB", {
+  timeZone: SITE_TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+export const reading = (n: unknown, suffix = "") =>
+  typeof n === "number" && Number.isFinite(n) ? Math.round(n).toLocaleString("en-US") + suffix : "—";
+export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function roster(status: Status) {
+  const states = status?.enrollment?.identity_states;
+  if (!Array.isArray(states)) return [];
+  return states
+    .map(record)
+    .filter((s) => s.enabled !== false && text(s.label).trim())
+    .map((s) => ({
+      label: text(s.label).trim(),
+      roles: (Array.isArray(s.roles) ? s.roles : [s.role]).filter(Boolean).map(String),
+      enrolled: typeof s.embedding_count === "number" && s.embedding_count > 0,
+    }));
+}
+
+interface Snapshot {
+  revision?: string;
+  unchanged?: boolean;
+  available?: boolean;
+  error?: string;
+}
+export function useSnapshot<T extends Snapshot>(path: string, active: boolean, intervalMs = 15000) {
+  const previous = useRef(new Map<string, T>());
+  const read = useCallback(async (key: string) => {
+    const saved = previous.current.get(key);
+    const url = new URL(key, location.origin);
+    if (saved?.revision) url.searchParams.set("revision", saved.revision);
+    const next = await apiGet<T>(url.pathname + url.search);
+    if (next.error || next.available === false) throw new Error(next.error || "Data unavailable");
+    if (next.unchanged && saved) return saved;
+    previous.current.set(key, next);
+    if (previous.current.size > 10) previous.current.delete(previous.current.keys().next().value!);
+    return next;
+  }, []);
+  return useRemoteQuery(path, read, { active, intervalMs, cacheSize: 10 });
+}
+
+const paths = {
+  calendar: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4",
+  screen: "M3 4h18v13H3z M8 21h8m-4 0v-4",
+  bulb: "M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM10 21h4",
+  ac: "M12 2v20m-3-17 3 3 3-3m-6 14 3-3 3 3M3 7l18 10M4 11l4-1-1-4m10 12-1-4 4-1M3 17 21 7M4 13l4 1-1 4M17 6l-1 4 4 1",
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
+  people:
+    "M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M5 6a4 4 0 1 0 8 0 4 4 0 1 0-8 0M17 3a4 4 0 0 1 0 7m1 3q4 1 4 6",
+  box: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+  names: "M3 5h18v14H3zM7 9h10M7 13h5",
+  sliders: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+  menu: "M2 6h20M2 12h20M2 18h20",
+  close: "M5 5l14 14M5 19 19 5",
+  down: "M5 9l7 7 7-7",
+  camera: "M3 6h13v12H3zM16 10l6-3v10l-6-3",
+  entry: "M3 12h13m-5-5 5 5-5 5M15 3h6v18h-6",
+  exit: "M10 12h12m-5-5 5 5-5 5M9 3H3v18h6",
+  previous: "M5 4v16 M19 5 9 12l10 7z",
+  next: "M19 4v16 M5 5l10 7-10 7z",
+  play: "M6 4v16l13-8z",
+  expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M3 3l6 6m6 6 6 6",
+};
+export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+
+export function cameraState(status: Status, slot: "A" | "B") {
+  const stream = status?.streams?.[slot];
+  const fps = stream?.processed?.current_2s;
+  const signal = record(stream?.detector_signal);
+  const dark =
+    slot === "A"
+      ? signal.enabled === true && signal.usable === false
+      : stream?.exposure?.adaptive_exposure_firmware_low_light_active === true;
+  const live = status?.state === "running" && typeof fps === "number" && fps > 0;
+  return { fps, live, dark: live && dark, label: !live ? "No signal" : dark ? "Low light" : "Online" };
+}

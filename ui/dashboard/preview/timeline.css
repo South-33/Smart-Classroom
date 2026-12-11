@@ -1,0 +1,142 @@
+/* The native seek input spans the full day. The clipped viewport follows the current scale. */
+:root {
+  --foot:clamp(124px,15.6dvh,172px);
+  --lane-height:clamp(42px,5.5dvh,62px);
+  --transport:clamp(34px,4.3dvh,46px);
+  --timeline-pad:calc((var(--foot) - var(--transport) - var(--lane-height) - 24px)/3);
+}
+.workspace::after {
+  content:""; position:absolute; bottom:0; left:0; width:100%; height:var(--foot);
+  background:#eeefe8; border-top:1px solid var(--hair); z-index:3; pointer-events:none;
+}
+.monitor .tl {
+  position:absolute; bottom:0; left:var(--gutter); right:var(--gutter); height:var(--foot);
+  display:block; background:none; overflow:hidden; z-index:4; padding:0;
+}
+.monitor .tl-hours,.monitor .tl-hour,.monitor .tl-tip,.monitor .tl-flag { display:none }
+.ruler { display:flex; justify-content:space-between; position:relative; height:24px; padding-top:2px;
+  margin-top:var(--timeline-pad); color:var(--ink-2); font:500 clamp(11px,.8vw,14px) var(--font-mono);
+  animation:scale-in .3s var(--ease) }
+.ruler span:not(:first-child,:last-child) { position:absolute; transform:translateX(-50%) }
+.ruler span:after { content:""; position:absolute; top:17px; left:50%; height:8px; border-left:1px solid #819483 }
+.ruler span:is(:first-child,:last-child):after { display:none }
+.monitor .tl-track {
+  position:absolute; top:calc(var(--timeline-pad) + 24px); height:var(--lane-height);
+  background:#e0e3db; touch-action:none; cursor:crosshair;
+}
+.monitor .tl-track:focus-visible { outline-offset:-2px }
+.monitor .tl-track:after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(90deg,#354c3b26 0 1px,transparent 1px 10px) top / auto 17% no-repeat;
+}
+.monitor .tl-range,.switch input { min-height:0; padding:0; border:none }
+.monitor .tl-range { appearance:none; touch-action:none; cursor:crosshair }
+.monitor .tl-range::-webkit-slider-thumb { appearance:none; height:100%; width:1px }
+.monitor .tl-range::-moz-range-thumb { height:100%; width:1px; border:none }
+.monitor .tl-cov { top:auto; bottom:0; height:17%; background:#89ab91; animation:none }
+.monitor .tl-tick { background:#567666; height:34%; width:2px; animation:none }
+.monitor .tl:has(.crossings button) .tl-tick { display:none }
+.crossings { position:absolute; top:calc(var(--timeline-pad) + 24px); width:100%; height:var(--lane-height); pointer-events:none; z-index:3 }
+.crossings button { position:absolute; min-height:25px; bottom:0; width:24px; margin-left:-12px; pointer-events:auto; display:flex; justify-content:center; align-items:flex-end; touch-action:manipulation }
+.crossings button i { width:6px; height:100%; background:#23563d; transform-origin:bottom; animation:grow .42s var(--ease); transition:transform .2s var(--ease) }
+.crossings i[data-direction=exit] { background:#99613b }
+.crossings button:is(:hover,:focus-visible) i { transform:scaleX(1.6) }
+.crossings button span { display:none; position:absolute; left:50%; bottom:100%; width:170px; font:550 12px/22px var(--font-ui); color:white; background:var(--ink); pointer-events:none }
+.crossings button:is(:hover,:focus-visible) { z-index:3 }
+.crossings button:is(:hover,:focus-visible) span { display:block }
+.monitor .tl:has(.crossings button:is(:hover,:focus-visible)) .ruler { opacity:.3 }
+.monitor .tl-head { top:-4px; bottom:-3px; width:3px; margin-left:-2px; transition:none }
+.monitor .tl-head.is-live { margin-left:-3px }
+.monitor .tl-head:before { content:""; position:absolute; left:50%; top:0; transform:translateX(-50%); background:inherit; width:13px; height:10px }
+.monitor .tl-head.is-live:before { left:auto; right:0; transform:none }
+.monitor .tl.is-drag .tl-head { opacity:0 }
+.probe { position:absolute; top:calc(var(--timeline-pad) + 22px); width:2px; background:var(--ink);
+  height:calc(var(--lane-height) + 4px); z-index:5; pointer-events:none }
+.probe b { position:absolute; top:-22px; background:var(--ink); color:#fff; width:84px; text-align:center; font:600 13px/24px var(--font-mono) }
+.monitor .tl-bar,.span-picker,.play-clock {  position:absolute; bottom:var(--timeline-pad); height:var(--transport) }
+.monitor .tl-bar { left:0; right:0; display:flex; justify-content:center; align-items:stretch; gap:5px }
+.monitor .tl-bar button,.span-picker button { font-size:clamp(13px,.95vw,18px); height:100%; font-weight:550 }
+.monitor .tl-btn,.monitor .tl-speed { width:calc(var(--transport)*1.25); margin:0; padding:0 }
+.monitor .tl-bar .tl-btn { font-size:0; color:var(--ink); position:relative; background:#fcfcf9; transition:transform .22s var(--ease),background .2s }
+.monitor .tl-btn:not(.tl-btn--play):before { content:""; width:26px; height:26px; background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M11 1 7 5l4 4M7 5h8a10 10 0 1 1-10 9' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat; transition:rotate .3s var(--ease) }
+.monitor .tl-btn:not(.tl-btn--play):after { content:"10"; position:absolute; top:50%; left:50%; transform:translate(-50%,-40%); font:700 10px/1 var(--font-ui); letter-spacing:-.04em }
+.monitor .tl-btn--play+.tl-btn:before { transform:scaleX(-1) }
+.monitor .tl-bar .tl-btn:hover:enabled,.monitor .tl-speed:hover { background:var(--accent-3) }
+.monitor .tl-btn:first-child:hover:before { rotate:-24deg }
+.monitor .tl-btn--play+.tl-btn:hover:enabled:before { rotate:24deg }
+.monitor .tl-bar .tl-btn--play,.monitor .tl-bar .tl-btn--play:hover:enabled { background:var(--accent); color:white }
+.monitor .tl-btn--play:active:enabled { transform:scale(.92) }
+.monitor .tl-btn--play:before { content:""; width:11px; height:14px; background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%) }
+.monitor .tl-btn--play[aria-label=Pause]:before { clip-path:none; background:linear-gradient(90deg,currentColor 37%,transparent 37% 63%,currentColor 63%) }
+.monitor .tl-speed { color:var(--ink-2); background:var(--raised); margin-right:11em; font-family:var(--font-ui) }
+
+.monitor .tl-day { position:absolute; left:0; height:100%; margin:0; gap:.35em; color:var(--ink); font-size:1em }
+.monitor .tl-day button { font-size:1.5em; width:var(--transport); line-height:1 }
+.monitor .tl-day b { font-weight:600 }
+.monitor .tl-live { position:absolute; right:0; width:6em; justify-content:center; gap:.5em }
+.monitor .tl-live .dot { margin:0; animation:none }
+.span-picker { display:flex; right:calc(7em + 6px); gap:1px; align-items:stretch }
+.span-picker button { min-width:4em; padding:0 .65em; color:var(--ink-3) }
+.span-picker button:hover { background:var(--sunk) }
+.span-picker button[aria-pressed=true] { color:var(--accent); background:var(--accent-3) }
+.play-clock { display:flex; justify-content:space-between; align-items:center; left:calc(50% + var(--transport)*2.5 - 4.2em); font:600 1em var(--font-mono); width:10.5em }
+.play-clock time { margin:auto }
+.play-clock button { display:grid; place-items:center; height:100%; width:2.7em }
+.play-clock button:hover:enabled { background:var(--accent-3) }
+.play-clock button svg { fill:currentColor }
+@media (max-width:1100px) {
+  .span-picker { right:6.8em }
+  .span-picker button { min-width:3.35em; padding:0 .35em }
+}
+@keyframes scale-in { from { opacity:.25; transform:translateY(3px) } }
+@media (min-width:900px) and (max-height:780px) {
+  .home { min-height:480px; padding-block:18px; gap:18px }
+  .sheet { padding-block:16px }
+  .settings-grid { --pad:15px }
+  .settings-grid :is(.setting,.temperature) { min-height:40px; padding-block:4px }
+}
+@media (max-width:899px) {
+  :root { --foot:calc(149px + env(safe-area-inset-bottom)); --transport:36px; --timeline-pad:5px; --lane-height:40px }
+  .workspace::after { position:fixed; z-index:5 }
+  .monitor .tl { position:fixed; z-index:6; left:12px; right:12px }
+  .monitor .tl-bar { bottom:calc(6px + env(safe-area-inset-bottom)); gap:4px; justify-content:flex-start }
+  .monitor .tl-day,.span-picker { height:30px; position:absolute; font-size:12px }
+  .monitor .tl-day { bottom:calc(var(--transport) + 3px); gap:0 }
+  .monitor .tl-day button { width:25px }
+  .span-picker { bottom:calc(45px + env(safe-area-inset-bottom)); right:0 }
+  .span-picker button { font-size:12px; min-width:3.6em }
+  .monitor .tl-btn,.monitor .tl-speed { width:40px; margin:0 }
+  .monitor .tl-live { width:5em }
+  .play-clock { bottom:calc(6px + env(safe-area-inset-bottom)); left:calc(50% + 51px); transform:translateX(-50%); width:auto; font-size:13px }
+  .play-clock button { width:2.1em }
+  .monitor .tl:has(.play-clock button) .tl-speed { width:34px }
+  .monitor .tl:has(.play-clock button) .tl-btn { width:35px }
+  .monitor .tl:has(.play-clock button) .play-clock { left:calc(50% + 43px) }
+}
+@media (max-width:378px) {
+  .monitor .tl-btn,.monitor .tl-speed { width:32px }
+  .play-clock { left:calc(50% + 38px); font-size:12px }
+  .monitor .tl:has(.play-clock button) .tl-speed { width:31px }
+  .monitor .tl:has(.play-clock button) .tl-btn { width:31px }
+  .monitor .tl:has(.play-clock button) .play-clock { left:calc(50% + 38px) }
+  .monitor .tl:has(.play-clock button) .play-clock button { width:22px }
+  .monitor .tl-live { width:4.6em }
+  .span-picker button { padding:0 4px; min-width:3em }
+}
+@media (max-width:350px) {
+  .monitor .tl:has(.play-clock button) .play-clock time { display:none }
+  .monitor .tl-day { font-size:11px }
+  .monitor .tl-day button { width:20px }
+}
+@media (max-width:899px) { .monitor .layers { opacity:1 } }
+
+.monitor .tl:has(.probe) .ruler { opacity:.45 }
+@media (max-width:899px) {
+  .monitor[data-folded=true] .tl, .workspace:has(.monitor[data-folded=true])::after { display:none }
+  .workspace:has(.monitor[data-folded=true]) .desk { padding-bottom:env(safe-area-inset-bottom) }
+  .monitor .tl:has(.probe) .ruler { opacity:0 }
+}
+@media (max-width:380px) {
+  .cam-label span { gap:6px; font-size:10px }
+}

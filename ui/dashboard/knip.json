@@ -1,0 +1,3 @@
+{
+  "entry": ["preview/main.tsx", "preview/vite.config.mjs"]
+}

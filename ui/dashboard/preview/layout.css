@@ -1,0 +1,194 @@
+/* Preview entry point only. The live and saved players share one grid cell. */
+:root {
+  --bg:#f7f7f2; --rail:#e6e7df; --surface:#eeefe8; --raised:#fcfcf9;
+  --sunk:#d9dcd3; --accent:#25563f; --accent-2:#b2cdb8; --accent-3:#dae8db;
+  --ink:#18201b; --ink-2:#455148; --ink-3:#626b62; --hair:#17281820;
+  --font-ui:Inter,"Segoe UI",Arial,sans-serif; --font-mono:"Cascadia Mono",Consolas,monospace;
+  --space:clamp(22px,2.7vw,58px); --gap:clamp(12px,1.8vh,26px);
+  --pad:clamp(14px,1.45vw,32px); --ease:cubic-bezier(.19,.84,.24,1);
+  --bar:clamp(56px,7dvh,84px);
+  --gutter:clamp(10px,.85vw,18px); --caption:clamp(28px,3.4dvh,40px);
+  --feed:calc((100dvh - var(--foot) - var(--caption)*2 - var(--gutter)*1.5)*8/9);
+}
+body { font-size:clamp(13px,.92vw,17px); font-variant-numeric:tabular-nums; letter-spacing:-.012em }
+button,input,select { border-radius:0 }
+button { transition:color .2s,background-color .2s,opacity .2s,transform .23s var(--ease) }
+button:active:not(:disabled) { transform:scale(.975) }
+button:disabled { cursor:default }
+:where(button,select,input):disabled:not([aria-busy=true]) { opacity:.48; filter:grayscale(1) }
+button:focus:not(:focus-visible) { outline:none }
+button svg,.device svg { flex:none }
+h1,h2,h3,p { margin:0 }
+h1,h2,h3 { line-height:1.15; letter-spacing:-.035em; font-weight:600 }
+h1 { font-size:clamp(26px,2.15vw,44px) }
+h2 { font-size:1.38em }
+h3 { font-size:1em }
+p { color:var(--ink-3); line-height:1.55 }
+:where(input:not([type]),input[type=search],select) { height:var(--ctl); border:0; background:var(--raised); min-width:0; padding:0 10px; color:inherit }
+[role=alert] { color:var(--bad) }
+#root,.workspace { height:100%; min-height:0 }
+.workspace { display:grid; grid-template-columns:min(44%,var(--feed) + 2*var(--gutter)) minmax(0,1fr);
+  grid-template-rows:var(--bar) minmax(0,1fr) var(--foot); position:relative; isolation:isolate }
+.topbar,.brand,.utilities,.utilities button,.feed-tools,.choice,.choice button,.cam-label b,.cam-label span,
+.line,.jump,.facts>*,.device,.date-summary,.attendance-tools,.profiles header,.channel header,.channel header b,footer {
+  display:flex; align-items:center; gap:.65em;
+}
+.topbar { grid-area:1/2; padding:0 var(--space); justify-content:space-between; container-type:inline-size;
+  border-bottom:1px solid var(--hair); background:var(--bg); z-index:6 }
+.brand { font-size:1.34em; letter-spacing:-.051em; font-weight:700; gap:.45em; white-space:nowrap }
+.brand svg { color:var(--accent); width:1.55em; height:1.55em }
+.topbar nav { position:relative; display:flex; height:100%; gap:clamp(24px,4.2cqw,52px); align-items:center }
+.topbar nav:after { content:""; pointer-events:none; position:absolute; bottom:-1px; left:0; height:3px; background:var(--accent);
+  width:var(--tab-w); transform:translateX(var(--tab-x)); transition:transform .42s var(--ease),width .36s var(--ease) }
+.topbar nav button { white-space:nowrap; font-weight:550; color:var(--ink-3); height:42px; font-size:1em }
+.topbar nav button:focus-visible { outline-offset:4px }
+.more { display:flex; align-items:center; gap:.45em }
+.more svg { transition:transform .28s var(--ease) }
+.more[aria-expanded=true] svg { transform:rotate(180deg) }
+.more-list { position:absolute; right:-12px; top:100%; min-width:13em; display:grid; padding:6px; background:var(--raised);
+  box-shadow:0 7px 28px #112f191c,0 0 0 1px var(--hair); animation:enter .25s var(--ease) }
+.more-list button { text-align:left; padding:0 16px }
+.more-list button:hover { background:var(--surface) }
+.more-list button[aria-current] { background:var(--accent-3) }
+.topbar nav button:hover,.topbar nav button[aria-current] { color:var(--ink) }
+.utilities { gap:1.4em; font-size:.93em; font-weight:500 }
+.utilities button { height:36px }
+.utilities button:hover,.facts button:hover { color:var(--accent) }
+.utilities .mobile-nav { display:none }
+.engine-state i,.feed-tools b i,.metric i { width:.63em; height:.63em; border-radius:50%; background:#9b9e95; flex:none }
+i.ok,.metric i.ok,.feed-tools i.ok { background:#377252; box-shadow:0 0 0 4px #397c5217 }
+i.warn,.metric i.warn { background:var(--warn) }
+.monitor { grid-area:1/1/3/2; display:flex; flex-direction:column; background:var(--rail); padding:var(--gutter) var(--gutter) 0; min-height:0; min-width:0 }
+.feed-tools { flex:none; justify-content:space-between }
+.feed-tools b { display:flex; align-items:center; gap:.8em; font-weight:600 }
+.choice { gap:4px; position:relative }
+.choice button { padding:0 .85em; height:clamp(30px,3.7dvh,40px); font-weight:500; font-size:.9em; color:var(--ink-2); gap:.55em }
+.choice button:hover,.choice button[aria-expanded=true] { background:#ffffff8a }
+.choice button[aria-pressed=true] { background:var(--raised); color:var(--accent) }
+.choice button[aria-busy=true] { opacity:.6 }
+.extras { position:absolute; right:0; top:calc(100% + 4px); z-index:4; padding:6px; background:var(--sunk); display:flex; gap:4px }
+.monitor .cams { flex:1; min-height:0; justify-content:center; gap:calc(var(--gutter)*.5) }
+.monitor .cam-wrap { flex:0 1 auto; min-height:0; width:100% }
+.monitor .cam-frame { width:100%; max-height:calc(100% - var(--caption)); border-radius:0 }
+.cam-frame .camera-image-wrap { border-radius:0 }
+.cam-frame .camera-image-wrap :is(video,img) { object-fit:contain }
+.monitor .cam-label { height:var(--caption); font-size:.91em; padding-top:3px }
+.cam-label b strong,.channel strong { display:grid; place-items:center; background:var(--ink); color:var(--bg); width:1.56em; height:1.56em; font:600 .9em var(--font-mono) }
+.cam-label span { font: .92em var(--font-mono); gap:1.1em }
+.cam-label em { color:#85540e; font:500 1.07em var(--font-ui) }
+.zoom { position:absolute; top:10px; right:10px; display:grid; place-items:center; width:32px; height:32px; background:#1119; color:white; opacity:0 }
+.cam-frame:hover .zoom,.zoom:focus-visible,.monitor:not([data-zoom=""]) .zoom { opacity:1 }
+.monitor[data-zoom=A] [data-cam=A] .cam-frame,.monitor[data-zoom=B] [data-cam=B] .cam-frame {
+  position:absolute; inset:0 0 var(--foot); height:auto; max-height:none; aspect-ratio:auto; z-index:8 }
+.player,.player .recording-rail-preview { display:contents }
+.desk { grid-area:2/2; min-width:0; min-height:0; overflow:auto; scrollbar-width:thin; container-type:inline-size }
+.sheet,.home { padding:var(--space); display:flex; flex-direction:column; gap:var(--gap); min-height:100%; animation:enter .42s var(--ease) both }
+.sheet { padding-block:clamp(18px,3.1dvh,44px) }
+.sheet>h1 { margin-bottom:.28em }
+.sheet>.card,.sheet>section,.home>*,.trail>.lane { animation:enter .47s var(--ease) backwards }
+.sheet>section:nth-child(2),.home>*:nth-child(2),.trail>.lane:nth-child(2) { animation-delay:50ms }
+.sheet>section:nth-child(3),.home>*:nth-child(3),.trail>.lane:nth-child(3) { animation-delay:95ms }
+@keyframes enter { from { opacity:0; transform:translateY(9px) } }
+@keyframes unfold { from { opacity:0; transform:translateX(-10px) } }
+.system-dialog { background:var(--bg); color:inherit; padding:0; border:0; width:min(390px,90vw) }
+dialog[open] { animation:enter .3s var(--ease) }
+dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:blur(5px) }
+.dismiss { position:absolute; right:15px; top:15px; padding:8px }
+.system-panel { padding:26px }
+.system-panel h2 { margin-bottom:18px }
+.system-panel .line { height:40px }
+.system-panel footer { margin-top:20px; text-transform:capitalize }
+.lcd-modal .lcd-controls { background:var(--bg); color:var(--ink); border:0 }
+.access { height:100%; display:grid; place-content:center; justify-items:center; gap:22px }
+.access .viewer-gate { min-height:0; background:none; padding:0 }
+.access .brand { font-size:24px }
+@media (min-width:900px) and (max-width:1140px) {
+  :root { --space:18px; --pad:14px; --gap:12px }
+  .utilities { gap:10px }
+  .topbar nav { gap:4cqw }
+  .topbar .brand { font-size:1.12em }
+  .workspace { grid-template-columns:min(41%,var(--feed) + 2*var(--gutter)) minmax(0,1fr) }
+}
+@media (min-width:900px) and (max-height:600px) {
+  .workspace { grid-template-columns:32% 1fr }
+  .feed-tools b { display:none }
+}
+@media (max-width:899px) {
+  :root { --space:16px; --pad:14px; --gap:12px; --bar:54px; --ctl:38px }
+  body { font-size:14px }
+  .workspace { display:flex; flex-direction:column; overflow:auto; scroll-padding-top:var(--bar) }
+  .topbar { position:sticky; top:0; min-height:var(--bar); flex:none }
+  .topbar .brand { font-size:1.1em }
+  .topbar nav { position:absolute; left:0; top:100%; width:100%; height:auto; padding:10px var(--space); background:var(--bg);
+    display:none; grid-template-columns:1fr 1fr; gap:2px; box-shadow:0 10px 18px #142e1317 }
+  .topbar nav[data-open=true] { display:grid; animation:enter .24s var(--ease) }
+  .topbar nav:after { display:none }
+  .topbar nav button { height:42px; text-align:left; padding-left:12px }
+  .topbar nav button[aria-current] { background:var(--accent-3) }
+  .utilities { gap:12px }
+  .utilities .mobile-nav { display:flex }
+  .utilities .engine-state { font-size:0; padding:0 4px }
+  .engine-state svg { display:none }
+  .engine-state i { width:8px; height:8px }
+  .monitor { flex:none; padding:0 var(--space) }
+  .feed-tools { height:46px; padding:0; position:relative }
+  .feed-tools>b { font-size:.86em }
+  .feed-tools>button { width:28px; height:38px }
+  .choice button { height:34px }
+  .layers { position:absolute; bottom:-42px; right:6px; z-index:3; padding:2px; background:#0a120c99; opacity:0; transition:opacity .25s }
+  .layers>button { padding:0 .5em; font-size:0; width:34px; justify-content:center; color:white }
+  .layers .extras { font-size:14px }
+  .monitor:hover .layers,.monitor:focus-within .layers,.layers:has(.extras) { opacity:1 }
+  .monitor[data-folded=true] :is(.cams,.layers,.recording-rail-empty) { display:none }
+  .monitor[data-folded=true] .feed-tools>button svg { transform:rotate(180deg) }
+  .monitor .cams>.cam-wrap { display:none; flex:none }
+  .monitor[data-slot=A] [data-cam=A],.monitor[data-slot=B] [data-cam=B] { display:block }
+  .monitor .cam-frame { max-height:36dvh }
+  .cam-label { margin-bottom:5px }
+  .desk { flex:1 0 auto; overflow:visible; padding-bottom:var(--foot) }
+  .sheet,.home { min-height:0; padding:var(--space) }
+}
+@media (pointer:coarse) { .layers,.zoom { opacity:1 } }
+@media (max-width:380px) {
+  .utilities { gap:6px; font-size:12px }
+  .topbar .brand { font-size:1em }
+  .brand svg { width:20px }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none!important; animation:none!important; scroll-behavior:auto!important }
+}
+.screen-link { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:50px; background:var(--surface); font-weight:600 }
+.screen-link:hover { background:var(--accent-3) }
+@media (min-width:900px) {
+  .feed-tools { position:absolute; top:calc(var(--gutter) + 10px); left:calc(var(--gutter) + 10px); z-index:3; gap:6px }
+  .feed-tools b { padding:5px 10px; background:#151815d9; color:white }
+  .layers { padding:3px; background:#172018b8; opacity:0; transform:translateY(-5px);
+    transition:opacity .22s,transform .35s var(--ease) }
+  .layers>button:not([aria-pressed=true]) { color:white }
+  .monitor:hover .layers,.layers:focus-within,.layers:has(.extras) { opacity:1; transform:none }
+  @media (hover:none) { .layers { opacity:1; transform:none } }
+  @container (max-width:760px) {
+    .utilities { font-size:12px }
+  }
+  @container (max-width:630px) {
+    .engine-state { font-size:0; padding:0 6px; gap:6px!important }
+    .engine-state i { width:8px; height:8px }
+  }
+}
+@media (max-width:899px) {
+  .topbar .utilities { width:100%; justify-content:space-between }
+  .topbar .utilities .mobile-nav { order:-1; flex-direction:row-reverse; font-size:17px; font-weight:600; gap:12px }
+  .topbar .utilities .engine-state { font-size:13px }
+  .topbar .engine-state svg { display:inline-block }
+  .feed-tools { padding-left:0 }
+  .monitor .feed-tools:has(>b) .choice:not(.layers) { margin-left:auto }
+  .feed-tools>.choice:not(.layers) { flex:1 }
+  .feed-tools>.choice:not(.layers) button { flex:1; justify-content:center }
+  .monitor .layers { position:relative; bottom:auto; right:auto; padding:0; opacity:1; background:none }
+  .monitor .layers>button { color:var(--ink-2) }
+  .layers .extras { top:calc(100% + 2px) }
+  .monitor .feed-tools>button { flex:none }
+  .monitor .cam-label b { display:none }
+  .monitor .cam-label { justify-content:center; height:26px; margin-bottom:0 }
+  .monitor .cam-label:not(:has(em)) { display:none }
+}
