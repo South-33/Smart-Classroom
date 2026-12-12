@@ -30,7 +30,7 @@ from pipeline.recording.writer import (
     load_manifest,
 )
 from pipeline.recording.sidecars import open_jsonl_binary, open_jsonl_text
-from pipeline.recording.timing import TimingIndex
+from pipeline.recording.timing import TimingIndex, sample_capture_ns
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -2378,7 +2378,7 @@ class RecordingLibrary:
                         else max(0.0, sample_index / fps)
                     )
                     event_monotonic_ms = _optional_number(matched.get("timestamp_ms"))
-                    captured_monotonic_ns = _sample_capture_ns(sample)
+                    captured_monotonic_ns = sample_capture_ns(sample)
                     if event_monotonic_ms is not None and captured_monotonic_ns is not None:
                         return sample_wall + (
                             event_monotonic_ms - (captured_monotonic_ns / 1_000_000.0)
@@ -2824,16 +2824,3 @@ def _optional_number(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
-
-
-def _sample_capture_ns(sample: Mapping[str, Any]) -> float | None:
-    captured: list[float] = []
-    for slot in ("A", "B"):
-        frame = sample.get(slot)
-        frame = frame if isinstance(frame, Mapping) else {}
-        value = _optional_number(frame.get("captured_at_ns"))
-        if value is not None:
-            captured.append(value)
-    if captured:
-        return max(captured)
-    return _optional_number(sample.get("recorded_at_monotonic_ns"))

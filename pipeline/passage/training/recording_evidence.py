@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from pipeline.recording.sidecars import open_jsonl_text
+from pipeline.recording.timing import sample_capture_ns
 
 from pipeline.passage.training.runtime_tape import lifecycle_windows, recorded_runtime_tape
 
@@ -316,11 +317,15 @@ def inspect_session(session: Path) -> dict[str, Any]:
         for row in samples
         if isinstance(row.get("recorded_at_monotonic_ns"), int)
     ]
-    sample_gaps_ms = [
-        (right - left) / 1_000_000.0
-        for left, right in zip(sample_times_ns, sample_times_ns[1:])
-        if right > left
-    ]
+    source_times_ns = [sample_capture_ns(row, legacy_fallback=False) for row in samples]
+    has_capture = any(value is not None for value in source_times_ns)
+    duration_clock = source_times_ns if has_capture else sample_times_ns
+
+    def gaps(values):
+        return _quantiles([
+            (right - left) / 1_000_000.0 for left, right in zip(values, values[1:])
+            if left is not None and right is not None and right > left
+        ])
 
     tape = recorded_runtime_tape(samples, camera_roles=CAMERA_ROLES)
     windows, counters = lifecycle_windows(
@@ -335,11 +340,13 @@ def inspect_session(session: Path) -> dict[str, Any]:
         "samples_file": samples_path.name,
         "sample_rows": len(samples),
         "duration_seconds": (
-            round((sample_times_ns[-1] - sample_times_ns[0]) / 1e9, 6)
-            if len(sample_times_ns) >= 2
-            else 0.0
+            round((duration_clock[-1] - duration_clock[0]) / 1e9, 6)
+            if duration_clock and duration_clock[0] is not None and duration_clock[-1] is not None
+            else None
         ),
-        "recorder_sample_gap_ms": _quantiles(sample_gaps_ms),
+        "duration_basis": "pair_capture" if has_capture else "recorder_legacy",
+        "pair_source_gap_ms": gaps(source_times_ns),
+        "recorder_sample_gap_ms": gaps(sample_times_ns),
         "capture_skew_ms": _quantiles(capture_skews),
         "cameras": {
             slot_id: _camera_report(samples, slot_id) for slot_id in CAMERA_ROLES

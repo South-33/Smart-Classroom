@@ -28,7 +28,7 @@ import sys
 import time
 import tarfile
 import tempfile
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 import cv2
 import numpy as np
@@ -48,7 +48,7 @@ from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 from pipeline.recording.sidecars import open_jsonl_text
 from pipeline.recording.timing import (
     MAX_AUDIT_SOURCE_GAP_MS, audit_source_gap_eligible, load_timing_rows, measured_camera_rates,
-    measured_source_cadence, verified_audit_source_fps,
+    measured_source_cadence, sample_capture_ns, verified_audit_source_fps,
 )
 from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.writer import (
@@ -64,7 +64,7 @@ VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_BATCH_SOURCE_BYTES = 96 * 1024 * 1024
 CANDIDATE_BLIND_BATCH_SOURCE_BYTES = 384 * 1024 * 1024
 DEFAULT_SIGNALS = ("pose", "event", "id", "track")
-REVIEW_VERSION = 11
+REVIEW_VERSION = 12
 CANONICAL_REVIEW_SESSION_RE = re.compile(r"^\d{8}_\d{6}_[0-9A-Fa-f]{8}$")
 
 
@@ -1368,7 +1368,7 @@ def day_plan(
         if (selection_integrity == "candidate_blind_navigation"
                 and row.get("review_windows") == []
                 and not session_row.get("candidate_blind_skip_reason")):
-            session_row["candidate_blind_skip_reason"] = "no two-camera bottom contact within two source seconds"
+            session_row["candidate_blind_skip_reason"] = f"no two-camera bottom contact within {PASSAGE_CONTACT_PAIR_SECONDS:g} source seconds"
         duration = float(row.get("duration_seconds") or 0.0)
         event_windows: list[dict[str, Any]] = []
         for event in sorted(events, key=lambda item: float(item["at_seconds"])):
@@ -1806,7 +1806,7 @@ def day_plan(
         ),
         "policy": (
             (
-                "Candidate-blind navigation uses person-stack metadata, never Passage output. Two-camera bounding-box bottom contact within two source seconds selects doorway windows. File edges are checked against neighboring metadata before pixels; unmatched edges are filtered. Unknown metadata stays reviewable. Filtering never establishes truth or absence. "
+                f"Candidate-blind navigation uses person-stack metadata, never Passage output. Two-camera bounding-box bottom contact within {PASSAGE_CONTACT_PAIR_SECONDS:g} source seconds selects doorway windows. File edges are checked against neighboring metadata before pixels; unmatched edges are filtered. Unknown metadata stays reviewable. Filtering never establishes truth or absence. "
                 if blind_navigation
                 else "Passage output is used only to find low-hanging review windows. "
             )
@@ -2119,11 +2119,35 @@ def _pose_ids(tracks: Sequence[Mapping[str, Any]]) -> set[int]:
     return {int(track["track_id"]) for track in tracks if isinstance(track.get("track_id"), int) and track.get("pose_keypoints")}
 
 
-def _sample_time(row: Mapping[str, Any], first_ns: int) -> float:
-    ns = row.get("recorded_at_monotonic_ns")
-    if not isinstance(ns, int):
-        raise RuntimeError("samples.jsonl row missing recorded_at_monotonic_ns")
-    return max(0.0, (ns - first_ns) / 1e9)
+def _timed_samples(
+    lines: Iterable[str], *, blind: bool, media_fps: float | None,
+) -> Iterator[tuple[dict[str, Any], float, float, float, bool]]:
+    """Select frames in video time; measure proximity on the paired capture clock."""
+    decode = _loads_blind_safe_sample if blind else json.loads
+    origin_ns = None
+    use_capture = False
+    previous_ns = None
+    for index, line in enumerate(line for line in lines if line.strip()):
+        row = decode(line)
+        ns = sample_capture_ns(row, legacy_fallback=False)
+        if origin_ns is None:
+            use_capture = ns is not None
+        if not use_capture:
+            ns = row.get("recorded_at_monotonic_ns")
+        if not isinstance(ns, (int, float)) or not math.isfinite(ns):
+            previous_ns = None
+            continue
+        # Never bridge a missing, stale or discontinuous capture with a
+        # writer timestamp. Old recorder-only rows have no source cadence.
+        cut = use_capture and origin_ns is not None and (
+            previous_ns is None or not 0 < ns - previous_ns <= MAX_AUDIT_SOURCE_GAP_MS * 1e6
+        )
+        previous_ns = ns
+        if origin_ns is None:
+            origin_ns = ns
+        elapsed = max(0.0, (ns - origin_ns) / 1e9)
+        playback = float(row.get("sample_index", index)) / media_fps if media_fps else elapsed
+        yield row, playback, elapsed, origin_ns / 1e6, cut
 
 
 def plan_from_samples(
@@ -2150,8 +2174,6 @@ def plan_from_samples(
         raise ValueError("invalid temporal planning parameters")
 
     cues: list[Cue] = []
-    first_ns: int | None = None
-    first_ms: float | None = None
     previous_tracks = {"A": set(), "B": set()}
     previous_pose = {"A": set(), "B": set()}
     lifecycle_suspended = {"A": False, "B": False}
@@ -2163,20 +2185,15 @@ def plan_from_samples(
     media_times: list[float] = []
 
     with open_jsonl_text(samples_path) as handle:
-        for line in handle:
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            ns = row.get("recorded_at_monotonic_ns")
-            if not isinstance(ns, int):
-                continue
-            if first_ns is None:
-                first_ns = ns
-                first_ms = ns / 1e6
-            source_t = _sample_time(row, first_ns)
-            t = float(row.get("sample_index", sample_count)) / media_fps if media_fps else source_t
-            source_times.append(source_t)
-            media_times.append(t)
+        for row, t, source_t, first_ms, cut in _timed_samples(handle, blind=False, media_fps=media_fps):
+            if cut:
+                lifecycle_suspended = {"A": True, "B": True}
+            if media_fps and "event" in wanted:
+                if source_times and source_t <= source_times[-1]:
+                    source_times.clear()
+                    media_times.clear()
+                source_times.append(source_t)
+                media_times.append(t)
             last_time = t
             sample_count += 1
             tracks_root = row.get("tracks") or {}
@@ -2213,7 +2230,7 @@ def plan_from_samples(
                     cues.append(Cue(t, "identity:resolved", 60, label))
                 previous_labels = labels
 
-            if "event" in wanted and first_ms is not None:
+            if "event" in wanted:
                 passage = tracks_root.get("passage") if isinstance(tracks_root, Mapping) else None
                 if isinstance(passage, Mapping):
                     for event in passage.get("events") or []:
@@ -2235,7 +2252,7 @@ def plan_from_samples(
                             direction = str(event.get("direction") or "unknown")
                             cues.append(Cue(max(0.0, event_t), f"passage:{status}", 100, f"{direction} {event_id}"))
 
-    if first_ns is None:
+    if not sample_count:
         raise RuntimeError(f"samples file is empty: {samples_path}")
 
     chosen = cues
@@ -2483,7 +2500,7 @@ def _contrast_review_candidates(
         density = a + b
         if density <= 0:
             continue
-        if any(abs(center - float(t)) <= guard_seconds for t in transfer_times):
+        if any(start - guard_seconds <= float(t) <= end + guard_seconds for t in transfer_times):
             continue
         unavailable = sum(
             int(
@@ -2494,7 +2511,7 @@ def _contrast_review_candidates(
             )
             for side in ("A", "B")
         )
-        if unavailable > 0:
+        if unavailable or row.get("source_discontinuities"):
             continue
         churn = sum(
             int(row.get(key) or 0)
@@ -2539,7 +2556,7 @@ def _contrast_review_candidates(
     for row in eligible:
         if (
             not groups
-            or float(row["start_seconds"]) - float(groups[-1][-1]["end_seconds"]) > 0.25
+            or row["start_seconds"] > groups[-1][-1]["end_seconds"]
             or float(row["end_seconds"]) - float(groups[-1][0]["start_seconds"]) > max_window_seconds
         ):
             groups.append([row])
@@ -2612,7 +2629,6 @@ def plan_from_safe_samples(
 
     cues: list[Cue] = []
     timeline: dict[int, dict[str, Any]] = {}
-    first_ns: int | None = None
     previous_ids = {"A": set(), "B": set()}
     previous_ambiguous = {"A": 0, "B": 0}
     previous_centers: dict[str, dict[int, tuple[float, float]]] = {"A": {}, "B": {}}
@@ -2621,7 +2637,7 @@ def plan_from_safe_samples(
     last_bottom_touch_run_at: dict[str, float | None] = {"A": None, "B": None}
     track_endpoints: dict[str, dict[int, dict[str, Any]]] = {"A": {}, "B": {}}
     recent_changes: list[tuple[float, str, str, int]] = []
-    transfer_candidates: list[dict[str, Any]] = []
+    best_transfer: dict[tuple[str, int, str, int], tuple[float, float]] = {}
     last_cue_at: dict[str, float] = {}
     sample_count = 0
     last_time = 0.0
@@ -2637,17 +2653,7 @@ def plan_from_safe_samples(
         cues.append(Cue(time_seconds, reason, priority, detail))
 
     with open_jsonl_text(samples_path) as handle:
-        for line in handle:
-            if not line.strip():
-                continue
-            row = _loads_blind_safe_sample(line)
-            ns = row.get("recorded_at_monotonic_ns")
-            if not isinstance(ns, int):
-                continue
-            if first_ns is None:
-                first_ns = ns
-            source_t = _sample_time(row, first_ns)
-            t = float(row.get("sample_index", sample_count)) / media_fps if media_fps else source_t
+        for row, t, source_t, _, cut in _timed_samples(handle, blind=True, media_fps=media_fps):
             sample_count += 1
             last_time = t
             capture_skew = abs(float(row.get("capture_skew_ms") or 0.0))
@@ -2690,7 +2696,19 @@ def plan_from_safe_samples(
             bucket["samples"] += 1
             bucket["max_capture_skew_ms"] = round(max(float(bucket["max_capture_skew_ms"]), capture_skew), 3)
 
+            # A missing capture interval is a break in evidence, not a pair
+            # of simultaneous births and losses on the next encoded frame.
+            if cut:
+                bucket["source_discontinuities"] = bucket.get("source_discontinuities", 0) + 1
+                recent_changes.clear()
+                for side in ("A", "B"):
+                    previous_centers[side].clear()
+                    previous_ambiguous[side] = 0
+                    bottom_touch_runs[side] = 0
+                    last_bottom_touch_run_at[side] = None
+                    lifecycle_suspended[side] = True
             sample_changes: list[tuple[str, str, int]] = []
+            new_touch = False
             for side in ("A", "B"):
                 side_root = row.get(side) if isinstance(row.get(side), Mapping) else {}
                 signal = _safe_detector_signal(row, side)
@@ -2777,8 +2795,10 @@ def plan_from_safe_samples(
                         int(bucket[f"{side}_max_bottom_touch_run"]),
                         bottom_touch_runs[side],
                     )
+                    if bottom_touch_runs[side] >= 2:
+                        last_bottom_touch_run_at[side] = source_t
                     if bottom_touch_runs[side] == 2:
-                        last_bottom_touch_run_at[side] = t
+                        new_touch = True
                         add_cue(
                             t,
                             f"safe_bottom_proximity:{side}",
@@ -2835,7 +2855,7 @@ def plan_from_safe_samples(
 
             a_touch = last_bottom_touch_run_at["A"]
             b_touch = last_bottom_touch_run_at["B"]
-            if a_touch is not None and b_touch is not None and abs(a_touch - b_touch) <= 2.5:
+            if new_touch and a_touch is not None and b_touch is not None and abs(a_touch - b_touch) <= 2.5:
                 add_cue(
                     t,
                     "safe_bottom_proximity:both",
@@ -2844,64 +2864,32 @@ def plan_from_safe_samples(
                     min_gap=1.5,
                 )
 
-            recent_changes = [item for item in recent_changes if t - item[0] <= 2.0]
+            recent_changes = [item for item in recent_changes if 0.0 <= source_t - item[0] <= 2.0]
             for side, kind, track_id in sample_changes:
                 for prior_t, prior_side, prior_kind, prior_track_id in recent_changes:
                     if side == prior_side or kind == prior_kind:
                         continue
-                    loss_side: str | None = None
-                    loss_track_id: int | None = None
-                    loss_t: float | None = None
-                    birth_side: str | None = None
-                    birth_track_id: int | None = None
-                    birth_t: float | None = None
-                    if prior_kind == "loss" and kind == "birth":
-                        loss_side, loss_track_id, loss_t = prior_side, prior_track_id, prior_t
-                        birth_side, birth_track_id, birth_t = side, track_id, t
-                    elif prior_kind == "birth" and kind == "loss" and t - prior_t <= 0.25:
-                        loss_side, loss_track_id, loss_t = side, track_id, t
-                        birth_side, birth_track_id, birth_t = prior_side, prior_track_id, prior_t
-                    if loss_side is None or birth_side is None:
+                    delta = source_t - prior_t
+                    if prior_kind == "loss":
+                        key = (prior_side, prior_track_id, side, track_id)
+                    elif delta <= 0.25:
+                        key = (side, track_id, prior_side, prior_track_id)
+                        delta = -delta
+                    else:
                         continue
-                    reason = f"safe_transfer_like:{loss_side}_loss_{birth_side}_birth"
-                    transfer_candidates.append({
-                        "time_seconds": max(float(loss_t), float(birth_t)),
-                        "reason": reason,
-                        "loss_side": loss_side,
-                        "loss_track_id": int(loss_track_id),
-                        "loss_seconds": float(loss_t),
-                        "birth_side": birth_side,
-                        "birth_track_id": int(birth_track_id),
-                        "birth_seconds": float(birth_t),
-                    })
-                recent_changes.append((t, side, kind, track_id))
+                    prior = best_transfer.get(key)
+                    if prior is None or abs(delta) < abs(prior[1]):
+                        best_transfer[key] = (t, delta)
+                recent_changes.append((source_t, side, kind, track_id))
 
-    if first_ns is None:
+    if not sample_count:
         raise RuntimeError(f"samples file is empty: {samples_path}")
 
-    best_transfer: dict[tuple[str, int, str, int], dict[str, Any]] = {}
-    for candidate in transfer_candidates:
-        key = (
-            str(candidate["loss_side"]), int(candidate["loss_track_id"]),
-            str(candidate["birth_side"]), int(candidate["birth_track_id"]),
-        )
-        delta = float(candidate["birth_seconds"]) - float(candidate["loss_seconds"])
-        prior = best_transfer.get(key)
-        if prior is None or abs(delta) < abs(float(prior["birth_seconds"]) - float(prior["loss_seconds"])):
-            best_transfer[key] = candidate
-    for candidate in sorted(best_transfer.values(), key=lambda row: float(row["time_seconds"])):
-        loss_side = str(candidate["loss_side"])
-        birth_side = str(candidate["birth_side"])
-        loss_endpoint = track_endpoints[loss_side].get(int(candidate["loss_track_id"]))
-        birth_endpoint = track_endpoints[birth_side].get(int(candidate["birth_track_id"]))
-        if not loss_endpoint or not birth_endpoint:
-            continue
-        loss_samples = int(loss_endpoint.get("sample_count") or 0)
-        birth_samples = int(birth_endpoint.get("sample_count") or 0)
+    for key, (playback, delta) in sorted(best_transfer.items(), key=lambda item: item[1][0]):
+        loss_side, loss_id, birth_side, birth_id = key
+        loss_samples = track_endpoints[loss_side][loss_id]["sample_count"]
+        birth_samples = track_endpoints[birth_side][birth_id]["sample_count"]
         if loss_samples < 3 or birth_samples < 3:
-            continue
-        delta = float(candidate["birth_seconds"]) - float(candidate["loss_seconds"])
-        if delta < -0.25 or delta > 2.0:
             continue
         if delta <= 0.8:
             priority = 98
@@ -2910,12 +2898,12 @@ def plan_from_safe_samples(
         else:
             priority = 82
         add_cue(
-            float(candidate["time_seconds"]),
-            str(candidate["reason"]),
+            playback,
+            f"safe_transfer_like:{loss_side}_loss_{birth_side}_birth",
             priority,
             (
-                f"ordered lifecycle {loss_side}:{int(candidate['loss_track_id'])} loss -> "
-                f"{birth_side}:{int(candidate['birth_track_id'])} birth; delta={delta:+.3f}s; "
+                f"ordered lifecycle {loss_side}:{loss_id} loss -> "
+                f"{birth_side}:{birth_id} birth; delta={delta:+.3f}s; "
                 f"support={loss_samples}/{birth_samples} samples"
             ),
             min_gap=0.5,
@@ -3089,6 +3077,7 @@ def plan_from_safe_samples(
             "timeline_bin_seconds": timeline_bin_seconds,
             "duration_seconds": round(last_time, 3),
             "max_capture_skew_ms": round(max_capture_skew_ms, 3),
+            "source_discontinuities": sum(row.get("source_discontinuities", 0) for row in timeline_rows),
             "evidence_unavailable_samples": unavailable_samples,
             "evidence_unavailable_fraction": {
                 side: round(count / max(1, sample_count), 6)
@@ -3148,23 +3137,13 @@ def metadata_inspect(
             )
 
         if start_seconds is not None:
-            first_ns: int | None = None
             allowed_track_fields = (
                 "track_id", "bbox", "confidence", "timestamp_ms",
                 "pose_keypoints", "pose_confidence", "pose_timestamp_ms",
                 "age", "hits", "missed_frames", "lost_frames", "state",
             )
             with open_jsonl_text(samples) as handle:
-                for line in handle:
-                    if not line.strip():
-                        continue
-                    row = _loads_blind_safe_sample(line) if mode == "blind" else json.loads(line)
-                    ns = row.get("recorded_at_monotonic_ns")
-                    if not isinstance(ns, int):
-                        continue
-                    if first_ns is None:
-                        first_ns = ns
-                    seconds = max(0.0, (ns - first_ns) / 1e9)
+                for row, seconds, source_t, _, cut in _timed_samples(handle, blind=mode == "blind", media_fps=source_fps):
                     if seconds < float(start_seconds):
                         continue
                     if seconds > float(end_seconds):
@@ -3172,6 +3151,8 @@ def metadata_inspect(
                     sample: dict[str, Any] = {
                         "sample_index": row.get("sample_index"),
                         "time_seconds": round(seconds, 6),
+                        "source_time_seconds": round(source_t, 6),
+                        "source_discontinuity": cut,
                         "capture_skew_ms": row.get("capture_skew_ms"),
                         "cameras": {},
                     }

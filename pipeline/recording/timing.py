@@ -15,6 +15,20 @@ WALL_CLOCK_STEP_THRESHOLD_MS = 250.0
 MAX_AUDIT_SOURCE_GAP_MS = 500.0
 
 
+def sample_capture_ns(sample: Mapping[str, Any], *, legacy_fallback: bool = True) -> float | None:
+    """Pair time is the later camera capture, not the buffered writer's clock."""
+    captured = []
+    for slot in ("A", "B"):
+        camera = sample.get(slot)
+        if isinstance(camera, Mapping):
+            value = _number(camera.get("captured_at_ns"))
+            if value is not None and math.isfinite(value):
+                captured.append(value)
+    if captured:
+        return max(captured)
+    return _number(sample.get("recorded_at_monotonic_ns")) if legacy_fallback else None
+
+
 def measured_source_cadence(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Measure distinct frames on the shared capture clock, including stale tails.
 

@@ -100,3 +100,15 @@ def test_recording_evidence_uses_sampled_tracker_retirement_without_identity(tmp
     assert report["cameras"]["A"]["tracker_lifecycle_sample_fraction"] == 1.0
     assert report["runtime_tape"]["terminal_boundary_kinds"] == {"retired": 1}
     assert report["runtime_tape"]["lifecycle_window_boundaries"] == {"end": 1}
+
+
+def test_evidence_reports_capture_duration_not_write_burst(tmp_path: Path) -> None:
+    rows = [_sample(i, 1000 + i * 100) for i in range(4)]
+    for index, row in enumerate(rows):
+        row["recorded_at_monotonic_ns"] = 9_000_000_000 + index * 5_000_000
+    samples = tmp_path / "samples.jsonl"
+    samples.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    report = inspect_session(tmp_path)
+    assert report["duration_seconds"] == 0.3
+    assert report["recorder_sample_gap_ms"]["p50"] == 5.0
+    assert report["pair_source_gap_ms"]["p50"] == 100.0

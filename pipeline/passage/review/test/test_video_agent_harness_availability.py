@@ -216,3 +216,119 @@ def test_safe_plan_cache_invalidates_pre_availability_contract(tmp_path: Path) -
     assert "stale" not in plan
     rewritten = json.loads(cache_path.read_text(encoding="utf-8"))
     assert rewritten["parameters"]["availability_contract"] == 2
+
+
+def _buffered_row(index: int, *, capture_ms: int | None = None, **kwargs):
+    row = _row(index, **kwargs)
+    # Eight seconds of lookback are encoded in a burst, 5ms apart.
+    row["recorded_at_monotonic_ns"] = 18_000_000_000 + index * 5_000_000
+    source = 10_000_000_000 + (index * 100 if capture_ms is None else capture_ms) * 1_000_000
+    row["A"]["captured_at_ns"] = source - 4_000_000
+    row["B"]["captured_at_ns"] = source
+    return row
+
+
+def test_buffered_metadata_inspects_the_selected_video_frames(tmp_path: Path) -> None:
+    for camera in "ab":
+        _write_video(tmp_path / f"camera_{camera}.mp4")
+    (tmp_path / "manifest.json").write_text('{"target_fps":10.0}', encoding="utf-8")
+    rows = [_buffered_row(i, capture_ms=i * 120) for i in range(12)]
+    _write_samples(tmp_path / "samples.jsonl", rows)
+    report = metadata_inspect(tmp_path, mode="blind", start_seconds=0.3, end_seconds=0.5)
+    selected = report["raw_samples"]
+    assert [s["sample_index"] for s in selected] == [3, 4, 5]
+    assert [s["time_seconds"] for s in selected] == [0.3, 0.4, 0.5]
+    assert [s["source_time_seconds"] for s in selected] == [0.36, 0.48, 0.6]
+
+
+def test_buffered_event_is_projected_from_capture_time_to_playback(tmp_path: Path) -> None:
+    rows = [_buffered_row(i, capture_ms=i * 120) for i in range(30)]
+    rows[20]["tracks"]["passage"] = {"events": [{
+        "event_id": "diagnostic", "timestamp_ms": 11_200, "status": "confirmed",
+    }]}
+    samples = tmp_path / "samples.jsonl"
+    _write_samples(samples, rows)
+    plan = plan_from_samples(samples, signals=("event",), media_fps=10, context_seconds=0.2)
+    assert len(plan["windows"]) == 1
+    window = plan["windows"][0]
+    assert (window["start_seconds"], window["end_seconds"]) == (0.8, 1.2)
+    assert plan_from_safe_samples(samples)["summary"]["duration_seconds"] == 3.48
+
+
+def test_sustained_contact_does_not_keep_triggering_on_an_empty_doorway(tmp_path: Path) -> None:
+    near = dict(_track(1), bbox=[20, 10, 50, 99])
+    samples = tmp_path / "samples.jsonl"
+    _write_samples(samples, [
+        _row(i, a_tracks=[near] if i < 4 else [], b_tracks=[near] if i < 4 else [])
+        for i in range(100)
+    ])
+    plan = plan_from_safe_samples(samples, media_fps=10.0)
+    hints = [hint["time_seconds"] for window in plan["windows"] for hint in window["cue_hints"]
+             if hint["reason"] == "safe_bottom_proximity:both"]
+    assert hints == [0.1]
+
+
+def test_contact_and_transfer_cannot_jump_a_hidden_capture_gap(tmp_path: Path) -> None:
+    near = dict(_track(1), bbox=[20, 10, 50, 99])
+    rows = [
+        _buffered_row(i, capture_ms=i * 100 + (4000 if i >= 4 else 0),
+                      a_tracks=[near] if i < 3 else [], b_tracks=[near] if i >= 4 else [])
+        for i in range(10)
+    ]
+    samples = tmp_path / "samples.jsonl"
+    _write_samples(samples, rows)
+    plan = plan_from_safe_samples(samples, media_fps=10.0)
+    reasons = {r for w in plan["windows"] for r in w["reasons"]}
+    assert "safe_bottom_proximity:both" not in reasons
+    assert not any(reason.startswith("safe_transfer_like:") for reason in reasons)
+
+
+def test_new_contact_pairs_with_person_still_at_door_not_just_their_first_frame(tmp_path: Path) -> None:
+    near = dict(_track(1), bbox=[20, 10, 50, 99])
+    samples = tmp_path / "samples.jsonl"
+    _write_samples(samples, [
+        _buffered_row(i, a_tracks=[near], b_tracks=[near] if i >= 36 else [])
+        for i in range(42)
+    ])
+    plan = plan_from_safe_samples(samples, media_fps=10)
+    assert [hint["time_seconds"] for win in plan["windows"] for hint in win["cue_hints"]
+            if hint["reason"] == "safe_bottom_proximity:both"] == [3.7]
+
+
+def test_short_unavailable_bins_split_contrast_review_windows(tmp_path: Path) -> None:
+    samples = tmp_path / "samples.jsonl"
+    _write_samples(samples, [_row(i, b_tracks=[_track(8)], a_available=i != 8) for i in range(24)])
+    plan = plan_from_safe_samples(samples, media_fps=10.0, timeline_bin_seconds=0.1)
+    candidates = plan["contrast_candidates"]
+    assert candidates
+    assert all(w["end_seconds"] <= 0.8 or w["start_seconds"] >= 0.9 for w in candidates)
+
+
+def test_missing_capture_time_breaks_run_before_lifecycle_changes(tmp_path: Path) -> None:
+    samples = tmp_path / "samples.jsonl"
+    near = dict(_track(3), bbox=[20, 10, 50, 99])
+    _write_samples(samples, [
+        _buffered_row(i, capture_ms=i * 100 + (2000 if i >= 3 else 0),
+                      a_tracks=[near] if i < 3 else [], b_tracks=[near] if i >= 3 else [])
+        for i in range(8)
+    ])
+    plan = plan_from_safe_samples(samples, media_fps=10.0)
+    assert not any(r.startswith("safe_transfer_like:") for w in plan["windows"] for r in w["reasons"])
+    assert plan["summary"]["source_discontinuities"] == 1
+    assert not plan["contrast_candidates"]
+
+
+def test_missing_clock_rows_cannot_bridge_a_transfer_in_either_mode(tmp_path: Path) -> None:
+    rows = [
+        _buffered_row(i, a_tracks=[_track(8)] if i < 3 else [], b_tracks=[_track(7)] if i >= 4 else [])
+        for i in range(8)
+    ]
+    for side in "AB":
+        del rows[3][side]["captured_at_ns"]
+    samples = tmp_path / "samples.jsonl"
+    _write_samples(samples, rows)
+    safe = plan_from_safe_samples(samples, media_fps=10.0)
+    assert safe["summary"]["source_discontinuities"] == 1
+    assert not any(r.startswith("safe_transfer_like:") for w in safe["windows"] for r in w["reasons"])
+    discovery = plan_from_samples(samples, media_fps=10.0, signals=("pose",))
+    assert [r for w in discovery["windows"] for r in w["reasons"]] == ["pose:A:appeared"]
