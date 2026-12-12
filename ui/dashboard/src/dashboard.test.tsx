@@ -2,16 +2,16 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { markers, timeWindow } from "./Timeline";
-import { footageTime } from "./FindFootage";
-import { bounds as cameraBounds, Cameras } from "./Cameras";
-import { cameraRate, storage, loadWindow } from "./Health";
-import { useDay } from "./Attendance";
-import { Enrollment } from "./Enrollment";
-import { Home } from "./Home";
-import { apiGet, sendControl, setDoorAccess } from "../src/api";
+import { markers, timeWindow } from "./components/Timeline";
+import { footageTime } from "./pages/FindFootage";
+import { bounds as cameraBounds, Cameras } from "./pages/Cameras";
+import { cameraRate, storage, loadWindow } from "./pages/Health";
+import { useDay } from "./pages/Attendance";
+import { Enrollment } from "./pages/Enrollment";
+import { Home } from "./pages/Home";
+import { apiGet, sendControl, setDoorAccess } from "./api";
 
-vi.mock("../src/api", () => ({ apiGet: vi.fn(), sendControl: vi.fn(), setDoorAccess: vi.fn() }));
+vi.mock("./api", () => ({ apiGet: vi.fn(), sendControl: vi.fn(), setDoorAccess: vi.fn() }));
 
 const hour = 3600000;
 const bounds = { start: 9 * hour, end: 17 * hour, position: 11 * hour };

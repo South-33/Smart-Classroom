@@ -254,7 +254,7 @@ it("keeps the full saved-footage scrub, skip and speed controls in the shared re
   document.body.appendChild(previewHost);
   await act(async () => root.render(
     <RecordingsPage active live={false} status={null} showBoxes showLabels showPose={false}
-      canEditIdentity={false} showStorageDetails={false} previewHost={previewHost}
+      canEditIdentity={false} previewHost={previewHost}
       openRequest={{ id: 1, atMs: startedAt + 15000, sessionId: "saved-session", atSeconds: 15 }} />,
   ));
   expect(previewHost.querySelector<HTMLInputElement>('input[aria-label="Timeline time"]')?.disabled).toBe(false);
@@ -485,13 +485,9 @@ it.each([12 * 3600, null])("does not misreport one recording page as the full da
     cameraA: null, cameraB: null, atSeconds: 359, durationSeconds: 360, sampleIndex: null,
   });
   await act(async () => root.render(<RecordingsPage active status={null} showBoxes showLabels showPose={false} />));
-  const stats = [...host.querySelectorAll(".grid-2 .stats .stat")].map((item) => item.textContent);
-  expect(stats[0]).toContain("sessions shown");
-  expect(stats[1]).toBe(dayCoverage === null ? "0.1 hshown" : "12.0 hcovered");
-  expect(stats[2]).toContain("events shown");
-  expect(stats[3]).toContain("review shown");
-  expect(host.textContent).toContain("Play shown footage");
-  expect(host.textContent).not.toContain("Play day");
+  const selected = host.querySelector('.cal-day[aria-pressed="true"]');
+  expect(selected?.getAttribute("aria-label")).toContain(dayCoverage === null ? "6m shown" : "12h saved");
+  expect(host.textContent).toContain("Older");
 });
 
 it("keeps the first-page revision after loading older footage and drops removed sessions on revision change", async () => {
@@ -527,16 +523,16 @@ it("keeps the first-page revision after loading older footage and drops removed 
     .find((button) => button.textContent?.includes("Load older footage"));
   expect(loadOlder).toBeDefined();
   await act(async () => loadOlder!.click());
-  expect(host.textContent).toContain("2sessions");
+  expect(host.querySelectorAll(".recordings-review-grid .item")).toHaveLength(2);
 
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   expect(catalogRequests.at(-1)?.searchParams.get("revision")).toBe("catalog-1");
-  expect(host.textContent).toContain("2sessions");
+  expect(host.querySelectorAll(".recordings-review-grid .item")).toHaveLength(2);
 
   revision = "catalog-2"; // Retention removed both sessions while this day was open.
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   expect(host.textContent).toContain("No saved footage on this day.");
-  expect(host.textContent).not.toContain("2sessions");
+  expect(host.querySelectorAll(".recordings-review-grid .item")).toHaveLength(0);
 });
 
 it("ignores an older-footage page that finishes after a day change", async () => {
@@ -567,14 +563,19 @@ it("ignores an older-footage page that finishes after a day change", async () =>
     .find((button) => button.textContent?.includes("Load older footage"))!;
   await act(async () => loadOlder.click());
   await act(async () => previewHost.querySelector<HTMLButtonElement>('[aria-label="Previous day"]')!.click());
-  expect(host.textContent).toContain("Oct 28");
+  expect(host.querySelector('.cal-day[aria-pressed="true"]')?.getAttribute("aria-label")).toContain("Oct 28");
+  expect(previewHost.querySelector(".tl-day b")?.textContent).toContain("Oct 28");
   finishOlder({
     available: true, date: today, revision: "older-revision",
     recordings: [{ session_id: "late-older", started_at: `${today}T07:00:00+07:00`, duration_seconds: 60, playable: true }],
   });
   await act(async () => Promise.resolve());
-  expect(host.textContent).toContain("Oct 28");
-  expect(host.textContent).not.toContain("late-older");
+  expect(host.querySelector('.cal-day[aria-pressed="true"]')?.getAttribute("aria-label")).toContain("Oct 28");
+  expect(previewHost.querySelector(".tl-day b")?.textContent).toContain("Oct 28");
+  const periods = host.querySelectorAll(".recordings-review-grid .item");
+  expect(periods).toHaveLength(1);
+  expect(periods[0].textContent).toContain("8:00");
+  expect(periods[0].textContent).not.toContain("7:00");
   expect(host.textContent).not.toContain("Loading footage");
   previewHost.remove();
 });

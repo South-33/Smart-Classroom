@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { getFaceGalleryCaptureImage, sendControl } from "../src/api";
-import { IDENTITY_ROLES, identityRoleLabels } from "../src/lib/identityRoles";
-import { siteDayKey } from "../src/lib/siteTime";
-import { formatDayValue } from "../src/components/MonthNavigator";
-import type { FaceGalleryReviewPayload } from "../src/types";
-import { clock, message, roster, useSnapshot, type Status } from "./common";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { getFaceGalleryCaptureImage, sendControl } from "../api";
+import { IDENTITY_ROLES, identityRoleLabels } from "../lib/identityRoles";
+import { siteDayKey } from "../lib/siteTime";
+import { formatDayValue } from "../components/MonthNavigator";
+import type { FaceGalleryReviewPayload } from "../types";
+import { clock, message, roster, useSnapshot, type Status } from "../common";
+
+const ReviewGroups = lazy(async () => ({default:(await import("./CandidateProfiles")).CandidateProfilesPage}));
 
 type Profile = NonNullable<FaceGalleryReviewPayload["lifecycle_profiles"]>[number];
 type Encounter = NonNullable<FaceGalleryReviewPayload["encounters"]>[number];
@@ -203,15 +205,22 @@ function Naming({
   );
 }
 
-export function Profiles({
-  status,
-  visible,
-  notify,
-}: {
+interface ProfileProps {
   status: Status;
   visible: boolean;
-  notify: (s: string) => void;
-}) {
+  notify: (s:string)=>void;
+}
+
+export function Profiles(props:ProfileProps) {
+  const [manage, setManage] = useState(false);
+  if(manage) return <div className="sheet">
+    <button className="btn btn--ghost" style={{alignSelf:"flex-start"}} onClick={()=>setManage(false)}>← Back to profiles</button>
+    <Suspense fallback={<p>Loading review groups…</p>}><ReviewGroups initialSource="review" active={props.visible} status={props.status} /></Suspense>
+  </div>;
+  return <CaptureGroups {...props} manage={()=>setManage(true)}/>;
+}
+
+function CaptureGroups({status,visible,notify,manage}: ProfileProps & {manage:()=>void}) {
   const { data, loading, error, retry } = useSnapshot<FaceGalleryReviewPayload>(
     "/api/v1/face-gallery/review",
     visible,
@@ -253,6 +262,7 @@ export function Profiles({
             </button>
           ))}
         </div>
+        <button className="btn btn--ghost" disabled={busy} onClick={manage}>Review groups</button>
       </header>
       {notice && <div role="status">{notice}</div>}
       {error ? (

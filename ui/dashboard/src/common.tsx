@@ -1,9 +1,9 @@
 import { useCallback, useRef } from "react";
-import { apiGet } from "../src/api";
-import { record, text } from "../src/lib/data";
-import { SITE_TIME_ZONE } from "../src/lib/siteTime";
-import { useRemoteQuery } from "../src/lib/useRemoteQuery";
-import type { SmartCampusStatus } from "../src/types";
+import { apiGet } from "./api";
+import { record, text } from "./lib/data";
+import { SITE_TIME_ZONE } from "./lib/siteTime";
+import { useRemoteQuery } from "./lib/useRemoteQuery";
+import type { SmartCampusStatus } from "./types";
 
 export const pages = {
   home: "Home",

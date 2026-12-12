@@ -1,9 +1,9 @@
 import { memo, useEffect, useState } from "react";
-import { roomControl } from "../src/api";
+import { roomControl } from "../api";
 import { storage } from "./Health";
-import { liveRoomPresence } from "../src/lib/presence";
+import { liveRoomPresence } from "../lib/presence";
 import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
-import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "./common";
+import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "../common";
 import type { useDay } from "./Attendance";
 
 // Each pane turns in its own plane before projecting onto the shared diagonal.
@@ -224,7 +224,7 @@ export function Home({
             </div>
           )}
           {problem && (
-            <button className="fault" onClick={() => go(admin ? "health" : "recordings")}>
+            <button className="fault" onClick={() => go("health")}>
               Check recording
             </button>
           )}

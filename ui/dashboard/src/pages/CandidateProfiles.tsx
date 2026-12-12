@@ -32,7 +32,7 @@ function lifecycleStateLabel(state: string | undefined): string {
   return "Provisional half identity";
 }
 
-export function CandidateProfilesPage({ active, status }: { active: boolean; status?: SmartCampusStatus | null }) {
+export function CandidateProfilesPage({ active, status, initialSource = "lifecycle" }: { active: boolean; status?: SmartCampusStatus | null; initialSource?: "review" | "lifecycle" }) {
   const reportCache = useRef<FaceGalleryReviewPayload | null>(null);
   const fetchProfiles = useCallback(async () => {
     const cached = reportCache.current;
@@ -62,7 +62,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
   const [working, setWorking] = useState(false);
   const [page, setPage] = useState(0);
   const [showExcluded, setShowExcluded] = useState(false);
-  const [profileSource, setProfileSource] = useState<"lifecycle" | "review">("lifecycle");
+  const [profileSource, setProfileSource] = useState<"lifecycle" | "review">(initialSource);
   const [lifecycleFilter, setLifecycleFilter] = useState<"all" | "locked" | "provisional">("all");
 
   const lifecycle = record(report?.lifecycle);

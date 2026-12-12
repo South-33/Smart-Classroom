@@ -1,4 +1,4 @@
-/* Preview entry point only. The live and saved players share one grid cell. */
+/* The live and saved players share one grid cell. */
 :root {
   --bg:#f7f7f2; --rail:#e6e7df; --surface:#eeefe8; --raised:#fcfcf9;
   --sunk:#d9dcd3; --accent:#25563f; --accent-2:#b2cdb8; --accent-3:#dae8db;

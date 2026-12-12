@@ -50,7 +50,7 @@ export function SiteCalendar({
     <section className="card" aria-label={ariaLabel}>
       <header className="card-h cal-h">
         <div className="cal-nav"><MonthNavigator value={month} onChange={onMonthChange} ariaLabel={`${ariaLabel} month`} /></div>
-        <span className="card-m">{meta}</span>
+        {meta && <span className="card-m">{meta}</span>}
       </header>
       <div className="cal-body">
         <div className="cal-week" aria-hidden="true">

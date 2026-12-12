@@ -16,7 +16,7 @@ export function formatDayValue(value: string): string {
   }).format(date);
 }
 
-export function monthValue(value = siteDayValue()): string {
+function monthValue(value = siteDayValue()): string {
   return value.slice(0, 7);
 }
 

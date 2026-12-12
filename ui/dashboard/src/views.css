@@ -202,7 +202,6 @@ button.line:hover { color:var(--accent) }
 /* Recorder library: a calendar and daily coverage above the footage list. */
 .sheet.archive { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-rows:minmax(0,1.16fr) minmax(156px,1fr); gap:var(--gap) }
 .archive .recordings-view { display:contents }
-.archive .grid-2,.archive .cal-h .card-m { display:none }
 .archive .recordings-view>section:first-child { grid-area:1/1; display:flex; flex-direction:column; min-height:0 }
 .archive .cal-body { display:flex; flex-direction:column; flex:1; min-height:0; padding-inline:clamp(8px,1vw,18px) }
 .archive .cal-grid { flex:1; grid-auto-rows:minmax(0,1fr) }
@@ -292,6 +291,9 @@ button.line:hover { color:var(--accent) }
 .enrollment-view .retry-panel .field { flex:1; background:var(--raised) }
 .enrollment-view .retry-panel .btn { height:var(--control) }
 .profiles header,.profiles footer { justify-content:space-between }
+.profiles header { flex-wrap:wrap }
+.profiles header .btn { height:var(--ctl); font-size:.95em }
+.profiles header .seg { margin-left:auto }
 .review-grid { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.06fr); gap:var(--gap) }
 .review-grid>section { display:flex; flex-direction:column; min-height:0; gap:10px }
 .contacts,.evidence { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; overflow-y:auto; scrollbar-width:thin }

@@ -1,20 +1,14 @@
-import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { prefetchGet } from "./api";
 import "./styles.css";
 import "./design.css";
+import "./layout.css";
+import "./views.css";
+import "./timeline.css";
 
 prefetchGet("/api/v1/bootstrap");
-
-const fontStylesheet = document.createElement("link");
-fontStylesheet.rel = "stylesheet";
-fontStylesheet.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap";
-document.head.appendChild(fontStylesheet);
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
-
+// Vite can reevaluate this entry when a view also exports a data helper.
+const root = import.meta.hot?.data.root ?? createRoot(document.getElementById("root")!);
+if (import.meta.hot) import.meta.hot.data.root = root;
+root.render(<App />);

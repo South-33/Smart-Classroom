@@ -1,9 +1,9 @@
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { sendControl } from "../src/api";
-import { CameraPreview } from "../src/components/CameraPreview";
-import { record } from "../src/lib/data";
-import { cameraState, Icon, message, type Page, type Status } from "./common";
+import { sendControl } from "../api";
+import { CameraPreview } from "./CameraPreview";
+import { record } from "../lib/data";
+import { cameraState, Icon, message, type Page, type Status } from "../common";
 
 type Saved = { boxes: boolean; labels: boolean; pose: boolean };
 type Layer = keyof Saved | "diagnostics";

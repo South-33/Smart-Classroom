@@ -2,6 +2,16 @@
 
 The dashboard is the responsive React/Vite UI for both operator and shared access. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning, and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
 
+## Navigation and local checks
+
+The approved dashboard runs at `/`. Both listeners serve the same build. Home shares Health's read access; the server remains the authority for data and available actions.
+
+- **Shared:** Home, Health, Attendance, and Recordings, with no overflow menu. The timeline calendar opens Recordings. The viewer can change local playback overlays, not live overlays, room devices, identities, or services.
+- **Operator:** also includes Cameras, Room, Enrollment, and Profiles. The header offers engine status, controls, and LCD access. Home shows current occupancy separately from daily crossings and the attendance roster.
+- **Timeline:** Day, 1 hr, and 10 min scales share the same player. Crossings are grouped by space on the ruler. Attendance opens exact footage when available; missing footage is not silently replaced by a nearby event.
+
+For local development from the repository root, `./ui/dashboard/start.ps1` opens the operator development server on port 1431; `./ui/dashboard/start.ps1 -Shared` selects the shared listener on port 1432. Both bind to loopback and proxy **real** APIs, so operator actions can affect the classroom. Use the mocked tests for control checks. Run `pnpm --dir ui/dashboard test` and `pnpm --dir ui/dashboard build` for the dashboard, or `./dev.ps1 verify` for all local checks.
+
 ## What runs
 
 - **Stack**: one React + TypeScript + Vite build (no UI kit, router, query/state library, CSS framework, or animation framework). On Jetson, Starlette + Uvicorn serve static files and APIs (no Node server). API responses use streaming-safe gzip, bootstrap includes `initial_status`, attendance/calendar/profile polls short-circuit on unchanged revisions, candidate face images support ETag `304`, and `RecordingLibrary` keeps a disk-backed calendar cache, per-slot decoder locks, and an LRU frame cache.
@@ -17,7 +27,7 @@ The dashboard is the responsive React/Vite UI for both operator and shared acces
   - Playback supports 1x/2x/4x capped at **8 frame-pair requests/s** with 1 pair in flight (skips obsolete moments rather than exhausting Jetson CPU; 15 FPS review drove remote service CPU from ~54% to ~71% of one core).
   - Live is the right edge of the single rail player—dragging left enters saved review; dragging back to the right edge on today returns to live. Retained coverage renders as one green band (no separate rate/rotation bands or height-changing gap banners).
 - **Room & header boundaries**:
-  - Private header issue count tracks operator-actionable faults only (expected low-light camera notices do not increment it).
+  - The private header shows the engine state. Health distinguishes low light from signal loss, and unavailable service status from an offline service.
   - Room light commands keep the accepted target visible while Tuya relay readback catches up; AC/IR has no physical readback, so edits buffer locally until **Save** transmits the full IR state. AC and F3 light errors (`ac_error`, `lights_error`) stay independent (`available=false` only if both fail). Manual door override (`manual_unlocked`) sits alongside automatic policy unlock.
 - **Profiles**: defaults to current persisted `half:*` automatic profiles (`frozen-v5` lifecycle; stale derived state is read-only preview). Naming sends the exact displayed encounter/source IDs + `half:*` ID for server revalidation, and can either create an enrollment or confirm sightings on an existing enabled source-backed person without changing enrollment vectors. Review groups (Same person / Separate / delete) remain operator-only and never feed automatic routing. Both naming paths require >=2 distinct eligible source faces and publish <=5 images. Vectors and similarity scores stay server-side.
 
@@ -31,14 +41,14 @@ The dashboard is the responsive React/Vite UI for both operator and shared acces
 
 ## Live overlays & Health semantics
 
-- **Overlays**: live switches mutate the shared Jetson preview (show optimistic feedback, revert on failure); recording-viewer overlays are local per viewer. Diagnostics (off after engine restart) shows admitted detector count, active/lost IDs, and 2 recent transitions (12s, bounded caches expire after 15 frames) without rerunning models. Operator diagnostics and shared live viewing are mutually exclusive so debug IDs never leak to shared viewers. Saved review boxes use the same 2px non-antialiased stroke as live preview.
+- **Overlays**: operator live switches change the Jetson preview for all viewers (buttons wait for acknowledgement and display the reported state); recording-viewer overlays are local per viewer. Diagnostics (off after engine restart) shows admitted detector count, active/lost IDs, and 2 recent transitions (12s, bounded caches expire after 15 frames) without rerunning models. Operator diagnostics and shared live viewing are mutually exclusive so debug IDs never leak to shared viewers. Saved review boxes use the same 2px non-antialiased stroke as live preview.
 - **Health metrics**:
   - Host resources are sampled at most once per second on demand and shared across viewers; CPU requires two consecutive readable counters from the same interval (missing counter clears history → unknown, never zero).
   - No observations means `count=0, duration=null` (distinct from a measured zero).
   - Pose counts only real model calls (idle camera updates do not dilute mean/percentiles).
   - Camera resize/pad (CPU), YOLO tensor upload/conversion (GPU), and camera `read_ms` (includes sensor wait) are separate overlapping lanes—never sum them as one cycle.
-  - Large Health GPU gauge displays a 5-sample recent mean (instantaneous sysfs swings); detail keeps the raw sample. Numbers render directly from React state (CSS transitions rings/bars only).
-  - Health service count covers all 7 core units (`memory`/`pids` cgroup stats; unreadable counters stay unknown).
+  - CPU and GPU dials average available samples over the last 12 seconds when host timestamps are provided. Duplicate samples are ignored. Without timestamps, the current readings are shown. Missing values are not counted as zero.
+  - The operator panel counts active services; Health flags unknown and offline services separately. Where total storage is withheld, the shared panel reports free space and the recording reserve instead of estimating disk use.
 
 ## Data available to clients
 

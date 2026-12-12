@@ -54,39 +54,6 @@ p { margin-top: 0; }
 }
 .camera-preview figcaption span:first-child { color: var(--ink); font-weight: 650; }
 .camera-error { color: var(--danger); font-size: 11px; padding: 5px 2px 0; }
-.engine-menu > summary {
-  list-style: none;
-  border: 0;
-  background: transparent;
-  height: 34px;
-  min-width: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 10px;
-  cursor: pointer;
-  color: #555550;
-  font-size: 11px;
-}
-.engine-menu > summary::-webkit-details-marker { display: none; }
-.engine-menu > summary:hover { color: var(--ink); background: var(--soft); }
-.engine-menu { position: relative; height: 34px; }
-.popover-menu {
-  position: absolute;
-  top: 37px;
-  right: 0;
-  width: 145px;
-  padding: 5px;
-  background: var(--white);
-  border: 1px solid var(--rule);
-  box-shadow: 0 12px 28px rgba(20,20,18,.10);
-  z-index: 80;
-}
-.popover-menu button { width: 100%; border: 0; background: transparent; text-align: left; padding: 9px; cursor: pointer; font-size: 11px; }
-.popover-menu button:hover { background: var(--soft); }
-.popover-menu button.danger { color: var(--danger); }
-.page-pane { height: 100%; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
-
 /* Controls */
 .primary-button,
 .secondary-button,
@@ -160,17 +127,6 @@ input::placeholder { color: #a1a19b; }
 @media (max-width: 900px) { .candidate-profile-workspace { grid-template-columns: 1fr; } .candidate-profile-detail { padding: 14px; } }
 
 
-/* Connection modal + toast */
-
-.modal-backdrop { position: fixed; z-index: 200; inset: 0; background: rgba(30,30,27,.28); display: grid; place-items: center; padding: 30px; }
-.connection-modal { width: min(500px, 100%); background: var(--white); border: 1px solid var(--rule); padding: 25px 27px; box-shadow: 0 28px 70px rgba(20,20,18,.18); }
-.connection-modal h2 { font-size: 24px; font-weight: 560; letter-spacing: -.03em; margin-bottom: 22px; }
-.connection-modal label { display: block; margin-top: 14px; }
-.connection-modal label > span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
-.connection-modal label small { text-transform: none; letter-spacing: 0; }
-.connection-modal input { width: 100%; }
-.connection-error { color: var(--danger); background: var(--danger-soft); padding: 8px 9px; font-size: 11px; margin-top: 14px; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 22px; }
 .toast { right: 20px; font-size: 11px; max-width: 400px; box-shadow: 0 10px 25px rgba(20,20,18,.15); }
 
 

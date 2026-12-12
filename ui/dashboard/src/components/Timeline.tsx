@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { siteDayValue } from "../src/lib/siteTime";
-import type { Moment } from "./Attendance";
-import { clock, Icon } from "./common";
+import { siteDayValue } from "../lib/siteTime";
+import type { Moment } from "../pages/Attendance";
+import { clock, Icon } from "../common";
 
 const minute = 60000;
 const spans = [
@@ -33,8 +33,7 @@ function tickTimes(left: number, width: number, pixels: number) {
   return result;
 }
 
-interface Player {
-  live: boolean;
+export interface TimelineActions {
   browse: () => void;
   onDay: (date: string) => void;
   activity?: Moment[];
@@ -54,29 +53,11 @@ export function markers(activity: Moment[], left: number, width: number, pixels:
   return groups;
 }
 
-// Keep seeking, playback, coverage and event markers on the original player.
-// Its accessible slider publishes the day bounds and the displayed frame time.
-export function Timeline({ host, ...player }: { host: HTMLElement | null } & Player) {
-  const [slider, attach] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (!host) return;
-    const find = () => attach(host.querySelector('[role="slider"]'));
-    find();
-    const observer = new MutationObserver(find);
-    observer.observe(host, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [host]);
-  if (!slider?.parentElement) return null;
-  return createPortal(<Scale slider={slider} {...player} />, slider.parentElement);
-}
-
-function Scale({ slider, live, activity, open, onDay, browse }: { slider: HTMLElement } & Player) {
-  const read = () => ({
-    start: Number(slider.getAttribute("aria-valuemin")),
-    end: Number(slider.getAttribute("aria-valuemax")),
-    position: Number(slider.getAttribute("aria-valuenow")),
-  });
-  const [bounds, set] = useState(read);
+export function Timeline({ slider, live, bounds, activity, open, onDay, browse }: TimelineActions & {
+  slider: HTMLElement;
+  live: boolean;
+  bounds: Bounds;
+}) {
   const [pixels, measure] = useState(slider.parentElement!.clientWidth);
   const [minutes, zoom] = useState(0);
   const [pointer, hover] = useState<number>();
@@ -91,18 +72,6 @@ function Scale({ slider, live, activity, open, onDay, browse }: { slider: HTMLEl
     onDay(siteDayValue(new Date(bounds.start)));
   }, [bounds.start, onDay]);
   useLayoutEffect(() => {
-    const buttons = rail.querySelectorAll<HTMLButtonElement>(".tl-btn");
-    const speed = rail.querySelector<HTMLButtonElement>(".tl-speed");
-    if (speed) speed.title = "Change playback speed";
-    for (const button of buttons) button.title = button.getAttribute("aria-label") ?? "";
-    if (buttons[2]) buttons[2].disabled = live;
-  }, [rail, live, bounds.position]);
-  useLayoutEffect(() => {
-    const readPosition = new MutationObserver(() => set(read()));
-    readPosition.observe(slider, {
-      attributes: true,
-      attributeFilter: ["aria-valuemin", "aria-valuemax", "aria-valuenow"],
-    });
     const resize = new ResizeObserver(() => measure(rail.clientWidth));
     resize.observe(rail);
     const move = (e: PointerEvent) => {
@@ -126,7 +95,6 @@ function Scale({ slider, live, activity, open, onDay, browse }: { slider: HTMLEl
     slider.addEventListener("pointercancel", stop);
     slider.addEventListener("pointerup", stop);
     return () => {
-      readPosition.disconnect();
       resize.disconnect();
       slider.removeEventListener("pointermove", move);
       slider.removeEventListener("pointerdown", startDrag);

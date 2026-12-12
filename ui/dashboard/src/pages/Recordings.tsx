@@ -6,6 +6,7 @@ import {
   setRecordingPassageIdentity,
   type RecordingFramePairPacket,
 } from "../api";
+import { Timeline, type TimelineActions } from "../components/Timeline";
 import { CameraPreview } from "../components/CameraPreview";
 import { Picker, Segmented } from "../components/Controls";
 import { formatDayValue } from "../components/MonthNavigator";
@@ -47,23 +48,14 @@ const FOOTAGE_GAP = "No retained footage at this time.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LIVE_EDGE_SNAP_MS = 1500;
 
-function formatTimelineHour(value?: string | number): string {
-  if (value === undefined || value === null || value === "") return "--";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
-  return new Intl.DateTimeFormat(undefined, { timeZone: SITE_TIME_ZONE, hour: "numeric" }).format(date);
-}
+const recordingClock = new Intl.DateTimeFormat(undefined, {
+  timeZone: SITE_TIME_ZONE, hour: "numeric", minute: "2-digit", second: "2-digit",
+});
 
 function formatClockPrecise(value?: string | number): string {
   if (value === undefined || value === null || value === "") return "--";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone: SITE_TIME_ZONE,
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(date);
+  return Number.isNaN(date.getTime()) ? "--" : recordingClock.format(date);
 }
 
 function formatSavedDuration(value?: number): string {
@@ -75,13 +67,6 @@ function formatSavedDuration(value?: number): string {
   if (hours && remainder) return `${hours}h ${String(remainder).padStart(2, "0")}m`;
   if (hours) return `${hours}h`;
   return `${minutes}m`;
-}
-
-function formatBytes(value: unknown): string {
-  const amount = typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-  if (amount == null) return "--";
-  if (amount >= 1024 ** 3) return `${(amount / 1024 ** 3).toFixed(1)} GiB`;
-  return `${(amount / 1024 ** 2).toFixed(0)} MiB`;
 }
 
 function formatCoverageGap(milliseconds: number): string {
@@ -112,10 +97,6 @@ function recordingError(error: unknown): string {
 function isSupersededRecordingRequest(error: unknown): boolean {
   const raw = error instanceof Error ? error.message : String(error);
   return raw.toLowerCase().includes("recording request superseded");
-}
-
-function eventPeriodLabel(valueMs: number): string {
-  return new Intl.DateTimeFormat(undefined, { timeZone: SITE_TIME_ZONE, hour: "numeric" }).format(new Date(valueMs));
 }
 
 function eventPrimaryLabel(event: TimelineEvent): string {
@@ -150,23 +131,6 @@ function eventLocationLabel(event: TimelineEvent): string {
   if (direction === "entry") return "Outside to inside";
   if (direction === "exit") return "Inside to outside";
   return "Crossing not confirmed";
-}
-
-function recorderHealthReason(reason?: string): string | null {
-  switch (reason) {
-    case "engine_throughput_low":
-      return "AI throughput is low";
-    case "camera_ring_backpressure":
-      return "camera capture is under pressure";
-    case "memory_critical":
-      return "memory pressure is critical";
-    case "temperature_high":
-      return "the Jetson is too hot";
-    case "engine_not_running":
-      return "the engine is not running";
-    default:
-      return reason ? reason.replaceAll("_", " ") : null;
-  }
 }
 
 function cachedCatalog(
@@ -235,6 +199,7 @@ function rememberFrame(
 export function RecordingsPage({
   active,
   pageActive,
+  showArchive = true,
   status,
   showBoxes,
   showPose,
@@ -242,14 +207,15 @@ export function RecordingsPage({
   live = false,
   openRequest,
   previewHost,
+  timeline,
   onRequestReview,
   onReviewDay,
   onReturnLive,
   canEditIdentity = true,
-  showStorageDetails = true,
 }: {
   active: boolean;
   pageActive?: boolean;
+  showArchive?: boolean;
   status: SmartCampusStatus | null;
   showBoxes: boolean;
   showPose: boolean;
@@ -257,13 +223,13 @@ export function RecordingsPage({
   live?: boolean;
   openRequest?: RecordingOpenRequest | null;
   previewHost?: HTMLElement | null;
+  timeline?: TimelineActions;
   onRequestReview?: (atMs: number, autoplay: boolean) => void;
   onReviewDay?: () => void;
   onReturnLive?: () => void;
   canEditIdentity?: boolean;
-  showStorageDetails?: boolean;
 }) {
-  const catalogActive = live || (pageActive ?? active);
+  const catalogActive = active && (live || (pageActive ?? true));
   const [date, setDate] = useState(siteDayValue);
   const [mode, setMode] = useState<RecordingMode>("all");
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("crossings");
@@ -279,7 +245,7 @@ export function RecordingsPage({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [frameLoading, setFrameLoading] = useState(false);
   const [viewerError, setViewerError] = useState<string | null>(null);
-  const [timelineTip, setTimelineTip] = useState<{ left: number; text: string } | null>(null);
+  const [track, setTrack] = useState<HTMLDivElement | null>(null);
   const [identityDraft, setIdentityDraft] = useState("");
   const [identitySaving, setIdentitySaving] = useState(false);
   const [identityError, setIdentityError] = useState<string | null>(null);
@@ -315,7 +281,7 @@ export function RecordingsPage({
   const recordingCalendar = useRemoteQuery(
     "/api/v1/recordings/calendar",
     fetchCalendar,
-    { active: catalogActive, intervalMs: 30000, cacheSize: 1 },
+    { active: active && showArchive, intervalMs: 30000, cacheSize: 1 },
   );
 
   const recordings = useMemo(
@@ -336,13 +302,14 @@ export function RecordingsPage({
   const timelineCoveragePeriods = live && date !== today ? [] : coveragePeriods;
 
   const enrolledPeople = useMemo(() => {
+    if (!canEditIdentity || !showArchive || mode !== "events") return [];
     const enrollment = record(status?.enrollment);
     const states = Array.isArray(enrollment.identity_states) ? enrollment.identity_states : [];
     const labels = states.length
       ? states.map((item) => text(record(item).label).trim())
       : (Array.isArray(enrollment.identities) ? enrollment.identities.map((item) => text(item).trim()) : []);
     return Array.from(new Set(labels.filter(Boolean))).sort((a, b) => a.localeCompare(b));
-  }, [status]);
+  }, [canEditIdentity, showArchive, mode, status]);
 
   const eventResults = useMemo(() => {
     return passageEvents.filter((event) => {
@@ -362,29 +329,11 @@ export function RecordingsPage({
   );
   const markerEvents = mode === "all" ? confirmedMovementEvents : visibleEvents;
   const timelineMarkerEvents = live && date !== today ? [] : markerEvents;
-  const groupedVisibleEvents = useMemo(() => {
-    const groups: Array<{ label: string; events: TimelineEvent[] }> = [];
-    for (const event of visibleEvents) {
-      const label = eventPeriodLabel(event.markerMs);
-      const current = groups[groups.length - 1];
-      if (current?.label === label) current.events.push(event);
-      else groups.push({ label, events: [event] });
-    }
-    return groups;
-  }, [visibleEvents]);
-
   const currentSegment = useMemo(
     () => containingTimelineSegment(segments, positionMs),
     [positionMs, segments],
   );
   const coverageSeconds = useMemo(() => mergedCoverageSeconds(segments), [segments]);
-  const doorStats = useMemo(() => passageEvents.reduce((totals, event) => {
-    totals.entries += event.entries;
-    totals.exits += event.exits;
-    totals.needsReview += event.unconfirmedPassages;
-    return totals;
-  }, { entries: 0, exits: 0, needsReview: 0 }), [passageEvents]);
-
   const focusedSession = openRequest?.sessionId
     && siteDayValue(new Date(openRequest.atMs)) === date
     ? openRequest.sessionId
@@ -884,7 +833,6 @@ export function RecordingsPage({
     seekRequest.current += 1;
     frameRequest.current += 1;
     setViewerError(null);
-    setTimelineTip(null);
     const now = Date.now();
     positionRef.current = now;
     setPositionMs(now);
@@ -1024,13 +972,11 @@ export function RecordingsPage({
     const targetMs = positionRef.current;
     if (playing && playerDate === today && targetMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
       setSeeking(false);
-      setTimelineTip(null);
       onReturnLive?.();
       return;
     }
     if (live) {
       setSeeking(false);
-      setTimelineTip(null);
       onRequestReview?.(targetMs, true);
       return;
     }
@@ -1043,7 +989,6 @@ export function RecordingsPage({
     event?.currentTarget?.closest(".tl")?.classList.remove("is-drag");
     seekingRef.current = false;
     setSeeking(false);
-    setTimelineTip(null);
     if (!live) return;
     const now = Date.now();
     positionRef.current = now;
@@ -1116,18 +1061,7 @@ export function RecordingsPage({
     0,
     Math.min(100, ((railPositionMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100),
   );
-  const timelineGuides = Array.from({ length: 7 }, (_, index) => playerDayStartMs + index * 4 * 60 * 60 * 1000)
-    .filter((value) => value <= timelineEndMs);
   const currentRecorder = date === siteDayValue() && payload?.date === date ? payload.recorder ?? null : null;
-  const recorderReason = recorderHealthReason(currentRecorder?.health_reasons?.[0]);
-  const recorderStatus = currentRecorder?.recording
-    ? currentRecorder.mode === "event" ? "Recording event now" : "Recording now"
-    : currentRecorder?.last_error
-      ? "Recorder problem"
-      : currentRecorder?.health_allowed === false
-        ? recorderReason ? `Recording paused: ${recorderReason}` : "Recording paused"
-        : null;
-  const recorderTone = currentRecorder?.recording ? "live" : currentRecorder?.last_error || currentRecorder?.health_allowed === false ? "warning" : "";
   const selectedEvent = selectedEventId
     ? visibleEvents.find((event) => event.id === selectedEventId)
       ?? markerEvents.find((event) => event.id === selectedEventId)
@@ -1144,41 +1078,12 @@ export function RecordingsPage({
     ? (["A", "B"] as const).filter((camera) => currentSegment.item.videos?.[camera] !== false)
     : [];
   const selectedMonth = date.slice(0, 7);
-  const knownDays = new Set((recordingCalendar.data?.days ?? []).map((summary) => summary.date));
-  const dayCoverage = new Map(
+  const dayCoverage = useMemo(() => new Map(
     (recordingCalendar.data?.days ?? []).map((summary) => [summary.date, summary.coverage_seconds]),
-  );
-  const totalCoverageSeconds = dayCoverage.get(date);
-  const hasMoreSessions = Boolean(payload?.next_before);
-  const shownCoverageSeconds = totalCoverageSeconds ?? coverageSeconds;
-  const recorderRetention = record(record(status?.recorder).retention);
-  const retentionBytes = record(recorderRetention.bytes);
-  const diskFree = typeof recorderRetention.disk_free_bytes === "number" ? recorderRetention.disk_free_bytes : null;
-  const diskReserve = typeof recorderRetention.reserve_bytes === "number" ? recorderRetention.reserve_bytes : null;
-  const storageHeadroom = diskFree != null && diskReserve != null ? Math.max(0, diskFree - diskReserve) : null;
-  const storageClasses = [
-    ["Background", typeof recorderRetention.background_bytes === "number" ? recorderRetention.background_bytes : retentionBytes.background, "var(--accent)"],
-    ["Events", retentionBytes.event, "var(--accent-2)"],
-    ["Context", retentionBytes.context, "var(--ink)"],
-  ] as const;
-  const storageTotal = storageClasses.reduce((sum, [, value]) => sum + (typeof value === "number" ? value : 0), 0);
-  const hourBuckets = Array.from({ length: 10 }, (_, index) => {
-    const hour = 8 + index;
-    const events = passageEvents.filter((event) => {
-      const parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: SITE_TIME_ZONE,
-        hour: "2-digit",
-        hourCycle: "h23",
-      }).formatToParts(new Date(event.markerMs));
-      return Number(parts.find((part) => part.type === "hour")?.value) === hour;
-    });
-    return { hour, events };
-  });
-  const maxHourEvents = Math.max(1, ...hourBuckets.map((bucket) => bucket.events.length));
-
+  ), [recordingCalendar.data]);
   const changeMonth = (month: string) => {
     if (date.startsWith(month)) return;
-    const available = [...knownDays].filter((day) => day.startsWith(month)).sort().reverse();
+    const available = [...dayCoverage.keys()].filter((day) => day.startsWith(month)).sort().reverse();
     const target = available[0] ?? `${month}-01`;
     changeDate(target > siteDayValue() ? siteDayValue() : target);
   };
@@ -1230,7 +1135,6 @@ export function RecordingsPage({
                     className="design-camera"
                   />
                 </div>
-                <div className="cam-label"><b>Camera {slot}</b><span>{slot === "A" ? "Inside" : "Outside"}</span></div>
               </div>
             );
           })}
@@ -1245,14 +1149,8 @@ export function RecordingsPage({
       ) : null}
 
       <div className={`tl ${seeking ? "is-drag" : ""}`} aria-label="Camera timeline">
-        <div className="tl-hours" aria-hidden="true">
-          {timelineGuides.map((atMs, index) => {
-            const left = ((atMs - timelineStartMs) / (timelineEndMs - timelineStartMs)) * 100;
-            const edgeStyle = index === 0 ? "translateX(0)" : index === timelineGuides.length - 1 && left > 96 ? "translateX(-100%)" : undefined;
-            return <span key={atMs} style={{ left: `${left}%`, transform: edgeStyle }}>{formatTimelineHour(atMs)}</span>;
-          })}
-        </div>
         <div
+          ref={setTrack}
           className="tl-track"
           role="slider"
           tabIndex={0}
@@ -1274,27 +1172,7 @@ export function RecordingsPage({
               else setPlaying((value) => !value);
             }
           }}
-          onPointerMove={(event) => {
-            if (seekingRef.current) return;
-            const rect = event.currentTarget.getBoundingClientRect();
-            if (!rect.width) return;
-            const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-            const atMs = timelineStartMs + ratio * (timelineEndMs - timelineStartMs);
-            const near = timelineMarkerEvents.reduce<TimelineEvent | null>((best, item) => (
-              !best || Math.abs(item.markerMs - atMs) < Math.abs(best.markerMs - atMs) ? item : best
-            ), null);
-            const thresholdMs = (timelineEndMs - timelineStartMs) / rect.width * 6;
-            setTimelineTip({
-              left: event.currentTarget.offsetLeft + ratio * rect.width,
-              text: formatClockPrecise(atMs) + (near && Math.abs(near.markerMs - atMs) <= thresholdMs ? ` · ${eventPrimaryLabel(near)}` : ""),
-            });
-          }}
-          onPointerLeave={() => { if (!seekingRef.current) setTimelineTip(null); }}
         >
-          {timelineGuides.map((atMs) => {
-            const left = ((atMs - timelineStartMs) / (timelineEndMs - timelineStartMs)) * 100;
-            return <i className="tl-hour" key={atMs} style={{ left: `${left}%` }} />;
-          })}
           {timelineCoveragePeriods.map((period) => {
             const left = ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
             const width = ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100;
@@ -1304,9 +1182,7 @@ export function RecordingsPage({
             const left = ((event.markerMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
             return <i className={`tl-tick ${selectedEventId === event.id ? "is-hot" : ""}`} key={event.id} style={{ left: `${Math.max(0, Math.min(100, left))}%`, "--j": index } as CSSProperties} />;
           })}
-          <i className={`tl-head ${live ? "is-live" : ""}`} style={{ left: `${railPositionPct}%` }}>
-            {!live ? <b className="tl-flag" style={{ transform: `translateX(${railPositionPct > 88 ? -100 : railPositionPct < 12 ? 0 : -50}%)` }}>{formatClockPrecise(railPositionMs)}</b> : null}
-          </i>
+          <i className={`tl-head ${live ? "is-live" : ""}`} style={{ left: `${railPositionPct}%` }} />
           <input
             className="tl-range"
             aria-label="Timeline time"
@@ -1327,11 +1203,12 @@ export function RecordingsPage({
           />
         </div>
         <div className="tl-bar">
-          <button className="tl-btn" type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">{"\u2212"}10</button>
+          <button className="tl-btn" type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds" title="Back 10 seconds">{"\u2212"}10</button>
           <button
             className="tl-btn tl-btn--play"
             type="button"
             aria-label={live || playing ? "Pause" : "Play"}
+            title={live || playing ? "Pause" : "Play"}
             onClick={() => {
               if (live) {
                 onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000), false);
@@ -1346,8 +1223,8 @@ export function RecordingsPage({
           >
             {live || playing ? "\u2161" : "\u25B6"}
           </button>
-          <button className="tl-btn" type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds">+10</button>
-          <button className="tl-speed mono" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
+          <button className="tl-btn" type="button" onClick={() => void jumpBy(10)} disabled={live} aria-label="Forward 10 seconds" title="Forward 10 seconds">+10</button>
+          <button className="tl-speed mono" title="Change playback speed" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
           <span className="tl-day">
             <button type="button" onClick={() => shiftPlayerDay(-1)} aria-label="Previous day" title="Previous day">‹</button>
             <b>{formatDayValue(playerDate)}</b>
@@ -1355,14 +1232,20 @@ export function RecordingsPage({
           </span>
           <button className="tl-live" type="button" aria-pressed={live} onClick={() => { setPlaying(false); onReturnLive?.(); }}><i className="dot" />Live</button>
         </div>
-        {timelineTip ? <div className="tl-tip" style={{ left: timelineTip.left }}>{timelineTip.text}</div> : null}
+        {timeline && track?.parentElement && (
+          <Timeline {...timeline} slider={track} live={live}
+            bounds={{ start: timelineStartMs, end: timelineEndMs, position: Math.round(railPositionMs) }} />
+        )}
       </div>
     </div>
   );
 
+  const player = active && previewHost ? createPortal(recordingRailPreview, previewHost) : null;
+  if (!showArchive) return player;
+
   return (
     <>
-      {active && previewHost ? createPortal(recordingRailPreview, previewHost) : null}
+      {player}
       <div className="att recordings-view">
         <SiteCalendar
           month={selectedMonth}
@@ -1371,71 +1254,21 @@ export function RecordingsPage({
           onDayChange={changeDate}
           loading={recordingCalendar.loading}
           ariaLabel="Recording calendar"
-          meta={<span>{formatDayValue(date)} Â· {catalogLoading ? "checkingâ€¦" : catalogError && !payload ? "unavailable" : `${formatSavedDuration(shownCoverageSeconds)} ${totalCoverageSeconds === undefined && hasMoreSessions ? "shown" : "saved"}`}</span>}
+          meta={null}
           cell={(dayValue) => {
-            const known = knownDays.has(dayValue);
-            const hours = (dayCoverage.get(dayValue) ?? (dayValue === date ? coverageSeconds : 0)) / 3600;
+            const total = dayCoverage.get(dayValue);
+            const seconds = total ?? (dayValue === date ? coverageSeconds : 0);
+            const hours = seconds / 3600;
+            const partial = dayValue === date && total == null && payload?.next_before;
+            const known = dayCoverage.has(dayValue) || seconds > 0;
             return {
               tone: known ? (hours >= 5 ? "tone-2" : "tone-1") : "",
-              aria: known ? "recordings saved" : "no saved recordings",
+              aria: seconds > 0 ? formatSavedDuration(seconds) + (partial ? " shown" : " saved")
+                : known ? "recordings saved" : "no saved recordings",
               content: <em className={hours ? "" : "is-zero"}>{hours ? hours.toFixed(1) : "0"}<small>h</small></em>,
             };
           }}
         />
-
-        <div className="grid-2" style={{ marginTop: 0 }}>
-          <section className="card">
-            <header className="card-h">
-              <b>{formatDayValue(date)}</b>
-              <span className="card-m">{recorderStatus ? <span className={recorderTone === "warning" ? "is-warn" : ""}>{recorderStatus}</span> : "Saved evidence"}</span>
-            </header>
-            <div className="hl-body">
-              <div className="stats">
-                <div className="stat"><b>{catalogLoading ? "â€¦" : recordings.length}</b><span>{hasMoreSessions ? "sessions shown" : "sessions"}</span></div>
-                <div className="stat"><b>{catalogLoading ? "â€¦" : (shownCoverageSeconds / 3600).toFixed(1) + " h"}</b><span>{totalCoverageSeconds === undefined && hasMoreSessions ? "shown" : "covered"}</span></div>
-                <div className="stat"><b>{catalogLoading ? "â€¦" : passageEvents.length}</b><span>{hasMoreSessions ? "events shown" : "events"}</span></div>
-                <div className="stat"><b>{catalogLoading ? "â€¦" : doorStats.needsReview}</b><span>{hasMoreSessions ? "review shown" : "review"}</span></div>
-              </div>
-              <div className="legend" style={{ marginTop: 6 }}>Passage events by hour Â· click to review</div>
-              <div className="hist">
-                {hourBuckets.map((bucket) => (
-                  <button
-                    type="button"
-                    key={bucket.hour}
-                    disabled={!bucket.events.length}
-                    aria-label={`${bucket.hour}:00, ${bucket.events.length} events`}
-                    title={`${bucket.hour}:00 Â· ${bucket.events.length} events`}
-                    onClick={() => bucket.events[0] && queueEventJump(bucket.events[0])}
-                  >
-                    <i style={{ height: `${Math.round(bucket.events.length / maxHourEvents * 100)}%` }} />
-                  </button>
-                ))}
-              </div>
-              <div className="hist-hours" aria-hidden="true">{hourBuckets.map((bucket) => <span key={bucket.hour}>{bucket.hour > 12 ? bucket.hour - 12 : bucket.hour}</span>)}</div>
-            </div>
-            <footer className="card-f">
-              <span className="muted" style={{ marginRight: "auto" }}>{catalogError ?? (coveragePeriods.length ? `${coveragePeriods.length} ${hasMoreSessions ? "shown " : ""}coverage period${coveragePeriods.length === 1 ? "" : "s"}` : "No saved footage")}</span>
-              {coveragePeriods.length ? <button className="btn" type="button" onClick={() => { void jumpToCoverage(coveragePeriods[0].startMs); setPlaying(true); }}>{hasMoreSessions ? "Play shown footage" : "Play day"}</button> : null}
-            </footer>
-          </section>
-
-          {showStorageDetails && <section className="card">
-            <header className="card-h"><b>Storage</b><span className="card-m">{recorderRetention.storage_pressure === true ? "pressure" : storageHeadroom == null ? "recorder" : `${formatBytes(storageHeadroom)} headroom`}</span></header>
-            <div className="hl-body">
-              <div className="stack" role="img" aria-label="Footage by retention class">
-                {storageClasses.map(([label, value, color]) => {
-                  const amount = typeof value === "number" ? value : 0;
-                  return <i key={label} style={{ width: `${storageTotal > 0 ? amount / storageTotal * 100 : 0}%`, background: color }} />;
-                })}
-              </div>
-              {storageClasses.map(([label, value, color]) => (
-                <div className="hl-line" key={label}><span><i className="swatch" style={{ background: color }} />{label}</span><b className="mono">{formatBytes(value)}</b></div>
-              ))}
-              <div className="hl-line"><span>Free</span><b className="mono">{formatBytes(diskFree)}</b></div>
-              <div className="hl-line"><span>Protected reserve</span><b className="mono">{formatBytes(diskReserve)}</b></div>
-            </div>
-          </section>}
-        </div>
 
         <section className="card recordings-review-card">
           <header className="card-h">
@@ -1464,7 +1297,7 @@ export function RecordingsPage({
           </header>
           <div className="recordings-review-grid">
             <div className="list">
-              {catalogLoading ? <div className="empty">Loading footageâ€¦</div> : catalogError && !payload ? <div className="empty">Recordings unavailable</div> : mode === "all" ? (
+              {catalogLoading ? <div className="empty">Loading footage…</div> : catalogError && !payload ? <div className="empty">Recordings unavailable</div> : mode === "all" ? (
                 coveragePeriods.length ? coveragePeriods.map((period, index) => (
                   <div key={period.startMs}>
                     {index > 0 ? <div className="row row--note"><span className="muted">{formatCoverageGap(period.startMs - coveragePeriods[index - 1].endMs)}</span></div> : null}
@@ -1477,7 +1310,7 @@ export function RecordingsPage({
                 )) : <div className="empty">{currentRecorder?.recording ? "Current segment is still being saved." : "No saved footage on this day."}</div>
               ) : (
                 <>
-                  {groupedVisibleEvents.flatMap((group) => group.events.map((event) => {
+                  {visibleEvents.map((event) => {
                     const passage = focusedPassageEvent(event);
                     const confidence = passageConfidenceLabel(passage);
                     return (
@@ -1487,7 +1320,7 @@ export function RecordingsPage({
                         <span className="muted">{confidence ?? eventLocationLabel(event)}</span>
                       </button>
                     );
-                  }))}
+                  })}
                   {!visibleEvents.length ? <div className="empty">{passageFilter === "unconfirmed" ? "Nothing needs review." : "No events match this view."}</div> : null}
                 </>
               )}
@@ -1505,7 +1338,7 @@ export function RecordingsPage({
                 <div className="row"><span className="label">Event</span><strong>{reviewTitle}</strong></div>
                 <div className="row"><span className="label">Time</span><span className="mono">{formatClockPrecise(selectedEvent.markerMs)}</span></div>
                 <div className="row"><span className="label">Movement</span><span>{eventLocationLabel(selectedEvent)}</span></div>
-                {selectedPassage ? <div className="row"><span className="label">Person</span><span>{selectedPassageIdentity ?? "Unknown"}{selectedPassageManual ? " Â· manual" : ""}</span></div> : null}
+                {selectedPassage ? <div className="row"><span className="label">Person</span><span>{selectedPassageIdentity ?? "Unknown"}{selectedPassageManual ? " · manual" : ""}</span></div> : null}
                 {selectedPassage ? <div className="row"><span className="label">Status</span><span className={!selectedPassageConfirmed ? "is-warn" : ""}>{selectedPassageConfirmed ? "Confirmed" : "Needs review"}</span></div> : null}
                 {selectedPassageConfidence ? <div className="row"><span className="label">Confidence</span><span>{selectedPassageConfidence}</span></div> : null}
                 {!selectedPassageConfirmed && selectedPassageReason ? <div className="row row--note"><span className="muted">{selectedPassageReason}</span></div> : null}
@@ -1525,14 +1358,14 @@ export function RecordingsPage({
                         ]}
                         onChange={setIdentityDraft}
                       />
-                      <button className="btn" type="button" disabled={identitySaving || !identityDraft || identityDraft === selectedPassageIdentity} onClick={() => void saveSelectedIdentity(identityDraft)}>{identitySaving ? "Savingâ€¦" : "Save"}</button>
+                      <button className="btn" type="button" disabled={identitySaving || !identityDraft || identityDraft === selectedPassageIdentity} onClick={() => void saveSelectedIdentity(identityDraft)}>{identitySaving ? "Saving…" : "Save"}</button>
                       {selectedPassageManual ? <button className="btn btn--ghost" type="button" disabled={identitySaving} onClick={() => void saveSelectedIdentity(null)}>Remove label</button> : null}
                     </span>
                   </div>
                 ) : null}
                 {identityError ? <div className="row row--note is-warn"><span>{identityError}</span></div> : null}
               </div>
-            ) : <div className="empty">Select an event to inspect or correct it.</div>}
+            ) : <div className="empty">Select an event to inspect it.</div>}
           </div>
         </section>
       </div>

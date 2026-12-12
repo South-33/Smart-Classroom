@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { formatDayValue } from "../src/components/MonthNavigator";
-import { siteDayStartMs, siteDayValue } from "../src/lib/siteTime";
-import { clock, Icon } from "./common";
+import { formatDayValue } from "../components/MonthNavigator";
+import { siteDayStartMs, siteDayValue } from "../lib/siteTime";
+import { clock, Icon } from "../common";
 import type { Moment } from "./Attendance";
 
 const pad = (n: number) => String(n).padStart(2, "0");

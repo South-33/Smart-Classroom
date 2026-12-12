@@ -1,6 +1,6 @@
 export type UnknownRecord = Record<string, unknown>;
 
-export interface MetricWindow {
+interface MetricWindow {
   count_2s?: number;
   count_30s?: number;
   current_2s?: number | null;
@@ -181,7 +181,7 @@ export interface AttendanceCalendarPayload {
   error?: string;
 }
 
-export interface AttendanceUnnamedEvent {
+interface AttendanceUnnamedEvent {
   event_id: string;
   session_id: string;
   occurred_at: number;

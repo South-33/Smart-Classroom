@@ -1,301 +1,268 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import { sendControl } from "../api";
 import { Switch } from "../components/Controls";
-import { number, record, text } from "../lib/data";
-import { IDENTITY_ROLES, identityRoleLabels, type IdentityRole } from "../lib/identityRoles";
-import type {
-  SmartCampusStatus,
-  UnknownRecord,
-} from "../types";
+import { IDENTITY_ROLES, identityRoleLabels } from "../lib/identityRoles";
+import { Icon, message, roster, type Status } from "../common";
 
-interface IdentityRow {
-  label: string;
-  enabled: boolean;
-  roles: IdentityRole[];
-  templates: number;
-}
+type Person = ReturnType<typeof roster>[number];
+type Command = (action: string, params: Record<string, unknown>) => Promise<boolean>;
 
-function identityRoles(value: unknown, legacyRole?: unknown): IdentityRole[] {
-  const raw = Array.isArray(value) ? value : legacyRole ? [legacyRole] : [];
-  return IDENTITY_ROLES.filter((role) => raw.includes(role));
-}
-
-function sameRoles(a: IdentityRole[], b: IdentityRole[]): boolean {
-  return a.length === b.length && a.every((role, index) => role === b[index]);
-}
-
-function identitiesFrom(status: SmartCampusStatus | null): IdentityRow[] {
-  const enrollment = record(status?.enrollment);
-  if (Array.isArray(enrollment.identity_states)) {
-    return enrollment.identity_states
-      .map((item) => record(item))
-      .map((item) => ({
-        label: text(item.label).trim(),
-        enabled: item.enabled !== false,
-        roles: identityRoles(item.roles, item.role),
-        templates: number(item.embedding_count),
-      }))
-      .filter((item) => item.label);
-  }
-  return (Array.isArray(enrollment.identities) ? enrollment.identities : [])
-    .map((item) => ({ label: text(item).trim(), enabled: true, roles: [], templates: 0 }))
-    .filter((item) => item.label);
-}
-
-export function EnrollmentPage({
-  status,
-}: {
-  status: SmartCampusStatus | null;
-}) {
-  const serverRows = useMemo(() => identitiesFrom(status), [status]);
-  const [rows, setRows] = useState<IdentityRow[]>(serverRows);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "active" | "inactive">("all");
-  const [search, setSearch] = useState("");
-  const [nameDraft, setNameDraft] = useState("");
-  const [recoveryId, setRecoveryId] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [working, setWorking] = useState(false);
-  const pendingIdentityState = useRef(new Map<string, boolean>());
-  const pendingIdentityRoles = useRef(new Map<string, IdentityRole[]>());
-
+function PersonRow({ row, busy, command }: { row: Person; busy: boolean; command: Command }) {
+  const { label, enabled, roles } = row;
+  const [draft, edit] = useState<string>();
+  const [deleting, confirm] = useState(false);
+  const [active, setActive] = useState(enabled);
+  const [selected, choose] = useState(roles);
+  const menu = useId();
+  const key = roles.join();
   useEffect(() => {
-    setRows((current) => serverRows.map((serverRow) => {
-      const expected = pendingIdentityState.current.get(serverRow.label);
-      const expectedRoles = pendingIdentityRoles.current.get(serverRow.label);
-      if (expected != null && serverRow.enabled === expected) {
-        pendingIdentityState.current.delete(serverRow.label);
-      }
-      if (expectedRoles != null && sameRoles(serverRow.roles, expectedRoles)) pendingIdentityRoles.current.delete(serverRow.label);
-      const local = current.find((row) => row.label === serverRow.label);
-      return {
-        ...serverRow,
-        enabled: expected == null || serverRow.enabled === expected ? serverRow.enabled : local?.enabled ?? expected,
-        roles: expectedRoles == null || sameRoles(serverRow.roles, expectedRoles) ? serverRow.roles : local?.roles ?? expectedRoles,
-      };
-    }));
-    if (selected && !serverRows.some((row) => row.label === selected)) setSelected(null);
-  }, [selected, serverRows]);
-
+    setActive(enabled);
+  }, [enabled]);
   useEffect(() => {
-    setNameDraft(selected ?? "");
-  }, [selected]);
-
+    choose(roles);
+  }, [key]);
   useEffect(() => {
-    if (!confirmDelete) return;
-    const timer = window.setTimeout(() => setConfirmDelete(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [confirmDelete]);
-
-  const enrollment = record(status?.enrollment);
-  const loading = status == null;
-  const count = number(enrollment.identity_count, rows.length);
-  const active = rows.filter((row) => row.enabled).length;
-  const inactive = Math.max(0, count - active);
-
-  const visible = rows
-    .filter((row) => {
-      if (filter === "active") return row.enabled;
-      if (filter === "inactive") return !row.enabled;
-      return true;
-    })
-    .filter((row) => row.label.toLowerCase().includes(search.toLowerCase()));
-
-  async function toggleIdentity(label: string, enabled: boolean) {
-    pendingIdentityState.current.set(label, enabled);
-    setRows((current) => current.map((row) => row.label === label ? { ...row, enabled } : row));
-    setWorking(true);
-    try {
-      await sendControl("identity.set_enabled", { label, enabled });
-    } catch (reason) {
-      pendingIdentityState.current.delete(label);
-      setRows((current) => current.map((row) => row.label === label ? { ...row, enabled: !enabled } : row));
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
+    if (!deleting) return;
+    const id = setTimeout(() => confirm(false), 4000);
+    return () => clearTimeout(id);
+  }, [deleting]);
+  async function toggle(enabled: boolean) {
+    setActive(enabled);
+    if (!(await command("identity.set_enabled", { label, enabled }))) setActive(!enabled);
   }
-
-  async function setRoles(label: string, roles: IdentityRole[]) {
-    const previous = rows.find((row) => row.label === label)?.roles ?? [];
-    pendingIdentityRoles.current.set(label, roles);
-    setRows((current) => current.map((row) => row.label === label ? { ...row, roles } : row));
-    setWorking(true);
-    try {
-      await sendControl("identity.set_roles", { label, roles });
-    } catch (reason) {
-      pendingIdentityRoles.current.delete(label);
-      setRows((current) => current.map((row) => row.label === label ? { ...row, roles: previous } : row));
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
+  async function role(value: string) {
+    const next = IDENTITY_ROLES.filter((r) => (r === value ? !selected.includes(r) : selected.includes(r)));
+    choose(next);
+    if (!(await command("identity.set_roles", { label, roles: next }))) choose(selected);
   }
-
-  function toggleRole(label: string, role: IdentityRole) {
-    const current = rows.find((row) => row.label === label)?.roles ?? [];
-    const next = current.includes(role)
-      ? current.filter((value) => value !== role)
-      : IDENTITY_ROLES.filter((value) => value === role || current.includes(value));
-    void setRoles(label, next);
-  }
-
-  async function rename() {
-    if (!selected || !nameDraft.trim() || nameDraft.trim() === selected) return;
-    setWorking(true);
-    try {
-      const next = nameDraft.trim();
-      await sendControl("identity.rename", { old_label: selected, new_label: next });
-      setRows((current) => current.map((row) => row.label === selected ? { ...row, label: next } : row));
-      setSelected(next);
-      setMessage(`Renamed ${selected} to ${next}.`);
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  async function remove(label = selected) {
-    if (!label) return;
-    setWorking(true);
-    try {
-      await sendControl("identity.delete", { label });
-      setRows((current) => current.filter((row) => row.label !== label));
-      setMessage(`${label} deleted.`);
-      setConfirmDelete(null);
-      setSelected(null);
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  async function retry() {
-    if (!recoveryId.trim()) return;
-    setWorking(true);
-    try {
-      const result = await sendControl<UnknownRecord>("enrollment.retry", { session_id: recoveryId.trim() });
-      setMessage(result.queued === false ? text(result.reason, "Enrollment retry was not queued.") : "Enrollment retry queued on the Jetson.");
-      if (result.queued !== false) setRecoveryId("");
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
-  }
-
   return (
-    <div className="roster enrollment-view">
-      {message ? <div className="row row--note" role="status"><span>{message}</span><button className="icon-btn" type="button" onClick={() => setMessage(null)} aria-label="Dismiss">×</button></div> : null}
-      <section className="card">
-        <header className="card-h">
-          <b>Enrolled · {count}</b>
-          <span className="card-m">
-            <span className="tools enrollment-tools">
-              <div className="seg enrollment-filter" role="group" aria-label="Enrollment filter">
-                <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
-                <button type="button" aria-pressed={filter === "active"} onClick={() => setFilter("active")}>Active {active}</button>
-                <button type="button" aria-pressed={filter === "inactive"} onClick={() => setFilter("inactive")}>Inactive {inactive}</button>
-              </div>
-              <input className="field" type="search" placeholder="Search" aria-label="Search enrolled people" value={search} onChange={(event) => setSearch(event.target.value)} />
-            </span>
+    <div className={"roster-row" + (active ? "" : " is-inactive")}>
+      <div className="person">
+        <span className="avatar" aria-hidden="true">
+          {label
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((s) => s[0])
+            .join("")
+            .toUpperCase()}
+        </span>
+        {draft == null ? (
+          <button
+            className="person-name"
+            title="Double-click or press Enter to rename"
+            onDoubleClick={() => edit(label)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === "F2") {
+                e.preventDefault();
+                edit(label);
+              }
+            }}
+            onClick={(e) => {
+              if (e.detail === 0 || matchMedia("(pointer:coarse)").matches) edit(label);
+            }}
+          >
+            {label}
+          </button>
+        ) : (
+          <form
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) edit(undefined);
+            }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const next = draft.trim();
+              if (
+                !busy &&
+                next &&
+                next !== label &&
+                (await command("identity.rename", { old_label: label, new_label: next }))
+              )
+                edit(undefined);
+            }}
+          >
+            <input
+              className="rename"
+              aria-label={"Rename " + label}
+              autoFocus
+              value={draft}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => edit(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") edit(undefined);
+              }}
+            />
+            <button
+              type="submit"
+              className="btn"
+              onMouseDown={(e) => e.preventDefault()}
+              disabled={busy || !draft.trim() || draft.trim() === label}
+            >
+              Save
+            </button>
+          </form>
+        )}
+      </div>
+      <div className="role-picker">
+        <button
+          type="button"
+          className="pick pick--roles"
+          popoverTarget={menu}
+          aria-label={"Roles for " + label}
+          onClick={(e) => {
+            if (CSS.supports("position-area:bottom") && CSS.supports("width:anchor-size(width)")) return;
+            const rect = e.currentTarget.parentElement!.getBoundingClientRect();
+            const options = document.getElementById(menu)!;
+            const above = rect.bottom + 196 > window.innerHeight && rect.top > 196;
+            Object.assign(options.style, {
+              top: above ? "auto" : rect.bottom + 4 + "px",
+              bottom: above ? window.innerHeight - rect.top + 4 + "px" : "auto",
+              left: Math.max(6, Math.min(rect.left, window.innerWidth - rect.width - 6)) + "px",
+              width: rect.width + "px",
+            });
+          }}
+        >
+          <span className="role-tags">
+            {IDENTITY_ROLES.filter((r) => selected.includes(r))
+              .map((r) => identityRoleLabels[r])
+              .join(", ") || "No roles"}
           </span>
-        </header>
-
-        <div className="roster-row roster-head legend">
-          <span>Name</span><span>Roles</span><span className="tmpl">Templates</span><span>Active</span><span />
+          <Icon name="down" size={14} />
+        </button>
+        <div id={menu} popover="auto" className="role-menu">
+          {IDENTITY_ROLES.map((r) => (
+            <button
+              key={r}
+              className="opt"
+              aria-pressed={selected.includes(r)}
+              disabled={busy}
+              onClick={() => role(r)}
+            >
+              {identityRoleLabels[r]}
+              <span>{selected.includes(r) ? "✓" : ""}</span>
+            </button>
+          ))}
         </div>
+      </div>
+      <span className="tmpl">{row.templates}</span>
+      <span className="r-active">
+        <Switch checked={active} disabled={busy} ariaLabel={label + " active"} onChange={toggle} />
+      </span>
+      <span className="r-del">
+        {deleting ? (
+          <button
+            className="btn btn--danger btn--sm"
+            disabled={busy}
+            onClick={() => command("identity.delete", { label })}
+          >
+            Delete?
+          </button>
+        ) : (
+          <button
+            className="icon-btn"
+            aria-label={"Delete " + label}
+            title="Delete"
+            disabled={busy}
+            onClick={() => confirm(true)}
+          >
+            <Icon name="trash" />
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
 
-        {loading ? [0, 1, 2, 3].map((index) => (
-          <div className="roster-row" key={`loading-${index}`}><i className="skel" /></div>
-        )) : visible.map((row) => {
-          const editing = selected === row.label;
-          return (
-            <div className={`roster-row ${row.enabled ? "" : "is-inactive"}`} key={row.label}>
-              <div className="person">
-                <span className="avatar">{row.label.slice(0, 1).toUpperCase()}</span>
-                {editing ? (
-                  <input
-                    className="rename"
-                    value={nameDraft}
-                    aria-label={`Rename ${row.label}`}
-                    autoFocus
-                    onChange={(event) => setNameDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") void rename();
-                      if (event.key === "Escape") setSelected(null);
-                    }}
-                  />
-                ) : (
-                  <>
-                    <button
-                      className="person-name"
-                      type="button"
-                      onDoubleClick={() => setSelected(row.label)}
-                      onKeyDown={(event) => { if (event.key === "Enter") setSelected(row.label); }}
-                      title="Double-click to rename"
-                    >
-                      {row.label}
-                    </button>
-                    <button className="icon-btn edit-btn" type="button" onClick={() => setSelected(row.label)} aria-label={`Rename ${row.label}`}>
-                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 11.5V13h1.5l7.2-7.2-1.5-1.5L3 11.5Zm8-8 1.2-1.2a1 1 0 0 1 1.4 0l.1.1a1 1 0 0 1 0 1.4L12.5 5" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
-                    </button>
-                  </>
-                )}
-                {editing ? <button className="btn btn--sm" type="button" disabled={working || !nameDraft.trim() || nameDraft.trim() === row.label} onClick={() => void rename()}>Save</button> : null}
-              </div>
-
-              <details className="role-picker">
-                <summary className="pick pick--roles" aria-label={`Roles for ${row.label}`}>
-                  <span className="role-tags">
-                    {row.roles.length ? row.roles.map((role) => <span className="role-tag" key={role}>{identityRoleLabels[role]}</span>) : <span className="muted">No roles</span>}
-                  </span>
-                  <span className="chev" aria-hidden="true">⌄</span>
-                </summary>
-                <div className="role-menu">
-                  {IDENTITY_ROLES.map((role) => (
-                    <button className="opt" type="button" key={role} disabled={working} aria-selected={row.roles.includes(role)} onClick={() => toggleRole(row.label, role)}>
-                      <span>{identityRoleLabels[role]}</span><span aria-hidden="true">{row.roles.includes(role) ? "✓" : ""}</span>
-                    </button>
-                  ))}
-                </div>
-              </details>
-
-              <span className="mono muted tmpl">{row.templates || "—"}</span>
-              <span className="r-active">
-                <Switch checked={row.enabled} onChange={(enabled) => void toggleIdentity(row.label, enabled)} disabled={working} ariaLabel={`${row.label} active`} />
-              </span>
-              <span className="r-del">
-                {confirmDelete === row.label ? (
-                  <button className="btn btn--danger btn--sm" type="button" disabled={working} onClick={() => void remove(row.label)}>Delete?</button>
-                ) : (
-                  <button className="icon-btn" type="button" disabled={working} aria-label={`Delete ${row.label}`} title="Delete" onClick={() => setConfirmDelete(row.label)}>
-                    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
-                  </button>
-                )}
-              </span>
-            </div>
-          );
-        })}
-        {!loading && !visible.length ? <div className="empty">No matching enrolled people.</div> : null}
+export function Enrollment({ status, notify }: { status: Status; notify: (message: string) => void }) {
+  const [busy, working] = useState(false);
+  const [filter, select] = useState("All");
+  const [query, search] = useState("");
+  const [session, set] = useState("");
+  const [expanded, expand] = useState(false);
+  const rows = roster(status, true);
+  const active = rows.filter((r) => r.enabled).length;
+  const visible = rows.filter(
+    (r) =>
+      (filter === "All" || r.enabled === (filter === "Active")) &&
+      r.label.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const command: Command = async (action, params) => {
+    if (busy) return false;
+    working(true);
+    try {
+      const result = await sendControl(action, params);
+      if (action === "enrollment.retry") {
+        if (result.queued === false) throw new Error(String(result.reason || "Unable to retry enrollment."));
+        notify("Retry queued");
+        set("");
+      }
+      return true;
+    } catch (e) {
+      notify(message(e));
+      return false;
+    } finally {
+      working(false);
+    }
+  };
+  return (
+    <div className="sheet enrollment-view">
+      <header className="tools enrollment-tools">
+        <div className="seg enrollment-filter" role="group" aria-label="Enrollment filter">
+          {["All", "Active", "Inactive"].map((label, i) => (
+            <button key={label} aria-pressed={filter === label} onClick={() => select(label)}>
+              {label} {[rows.length, active, rows.length - active][i]}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          className="field"
+          placeholder="Find a person"
+          aria-label="Search enrolled people"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      </header>
+      <section className="card">
+        <div className="roster-row roster-head">
+          <span>Name</span>
+          <span>Roles</span>
+          <span className="tmpl">Templates</span>
+          <span className="r-active">Active</span>
+          <span />
+        </div>
+        {visible.map((row) => (
+          <PersonRow key={row.label} row={row} busy={busy} command={command} />
+        ))}
+        {!visible.length && <p className="empty">{status ? "No matches" : "Loading…"}</p>}
       </section>
-
-      <details className="card enrollment-recovery">
-        <summary className="disclosure"><span className="label">Enrollment recovery</span><span className="muted">Advanced <i className="chev">⌄</i></span></summary>
-        <div className="hl-body">
-          <div className="row row--note"><span>Retry a hosted enrollment only when web capture finished but Jetson processing did not.</span></div>
-          <div className="row">
-            <span className="label">Session ID</span>
-            <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input className="field recovery-id" placeholder="Convex enrollment session ID" value={recoveryId} onChange={(event) => setRecoveryId(event.target.value)} />
-              <button className="btn" type="button" onClick={() => void retry()} disabled={working || !recoveryId.trim()}>Retry</button>
-            </span>
+      <section className="enrollment-recovery">
+        <button className="disclosure" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+          Enrollment recovery
+          <Icon name="down" />
+        </button>
+        <div className="retry-panel" inert={!expanded}>
+          <div>
+            <p>Retry a completed web capture if processing stopped on the Jetson.</p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (session.trim()) command("enrollment.retry", { session_id: session.trim() });
+              }}
+            >
+              <input
+                className="field"
+                value={session}
+                placeholder="Enrollment session ID"
+                aria-label="Enrollment session ID"
+                onChange={(e) => set(e.target.value)}
+              />
+              <button className="btn" disabled={busy || !session.trim()}>
+                Retry
+              </button>
+            </form>
           </div>
         </div>
-      </details>
+      </section>
     </div>
   );
 }

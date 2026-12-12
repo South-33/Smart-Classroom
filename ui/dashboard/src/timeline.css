@@ -13,7 +13,6 @@
   position:absolute; bottom:0; left:var(--gutter); right:var(--gutter); height:var(--foot);
   display:block; background:none; overflow:hidden; z-index:4; padding:0;
 }
-.monitor .tl-hours,.monitor .tl-hour,.monitor .tl-tip,.monitor .tl-flag { display:none }
 .ruler { display:flex; justify-content:space-between; position:relative; height:24px; padding-top:2px;
   margin-top:var(--timeline-pad); color:var(--ink-2); font:500 clamp(11px,.8vw,14px) var(--font-mono);
   animation:scale-in .3s var(--ease) }

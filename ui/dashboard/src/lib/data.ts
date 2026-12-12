@@ -1,4 +1,4 @@
-import type { MetricWindow, SmartCampusStatus, UnknownRecord } from "../types";
+import type { UnknownRecord } from "../types";
 import { SITE_TIME_ZONE } from "./siteTime";
 
 export const record = (value: unknown): UnknownRecord =>
@@ -9,20 +9,6 @@ export const number = (value: unknown, fallback = 0): number =>
 
 export const text = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
-
-export function metric(status: SmartCampusStatus | null, name: string): MetricWindow {
-  const health = record(status?.health);
-  const stages = record(health.global_stages);
-  return record(stages[name]) as MetricWindow;
-}
-
-export function fmt(value: unknown, digits = 1, suffix = ""): string {
-  return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(digits)}${suffix}` : "--";
-}
-
-export function fmtMetric(value: MetricWindow | undefined, field: keyof MetricWindow = "current_2s", suffix = " ms"): string {
-  return fmt(value?.[field], Math.abs(number(value?.[field])) < 10 ? 2 : 1, suffix);
-}
 
 export function duration(seconds: unknown): string {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return "--";
