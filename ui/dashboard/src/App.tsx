@@ -24,6 +24,16 @@ import { Profiles } from "./pages/Profiles";
 const sharedPages: Page[] = ["home", "health", "attendance", "recordings"];
 const operatorPriority: Page[] = ["home", "health", "attendance", "cameras", "room", "enrollment", "profiles", "recordings"];
 
+function usePhoneLayout() {
+  const [media] = useState(() => matchMedia("(max-width:899px)"));
+  const [phone, setPhone] = useState(media.matches);
+  useEffect(() => {
+    const update = () => setPhone(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [media]);
+  return phone;
+}
 
 function Brand() {
   return (
@@ -196,6 +206,7 @@ function System({ status, control, notify }: { status: Status; control: boolean;
 
 function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: () => void }) {
   const admin = profile.profile === "operator";
+  const phone = usePhoneLayout();
   const allowed = (admin ? operatorPriority : sharedPages).filter((page) =>
     profile.pages.includes(page === "home" ? "health" : page),
   );
@@ -209,18 +220,18 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const visible = phase === "ready";
   const pollStatus = phase !== "away";
   const statusAt = useRef(profile.initial_status ? Date.now() : 0);
-  const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState<"lcd" | "engine" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [toast, notify] = useState("");
   const [more, showMore] = useState(false);
   const [limit, setLimit] = useState(8);
   const showAll = !admin || allowed.length <= limit + 1;
-  const primary = showAll ? allowed : allowed.slice(0, limit);
-  const overflow = showAll ? [] : allowed.slice(limit);
+  const primary = phone ? sharedPages.filter((p) => allowed.includes(p)) : showAll ? allowed : allowed.slice(0, limit);
+  const overflow = allowed.filter((p) => !primary.includes(p));
   const nav = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [phoneTools, setPhoneTools] = useState<HTMLDivElement | null>(null);
   const [saved, setSaved] = useState({ boxes: true, labels: true, pose: false });
   const [review, setReview] = useState(!!link);
   const seq = useRef(1);
@@ -320,20 +331,18 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     const observer = new ResizeObserver(([entry]) => {
       const width = entry.contentRect.width;
       const em = width / parseFloat(getComputedStyle(root.parentElement!).fontSize);
-      if (admin) setLimit(matchMedia("(max-width:899px)").matches || em >= 64 ? 8 : em >= 52 ? 5 : 3);
+      setLimit(em >= 64 ? 8 : em >= 52 ? 5 : 3);
     });
-    if (admin) observer.observe(root.parentElement!);
+    if (admin && !phone) observer.observe(root.parentElement!);
     function close(e: Event) {
       if (!root.parentElement!.contains(e.target as Node)) {
         showMore(false);
-        setMenu(false);
       }
     }
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape") {
         if (root.querySelector(".more-list")) root.querySelector<HTMLButtonElement>(".more")?.focus();
         showMore(false);
-        setMenu(false);
       }
     }
     document.addEventListener("pointerdown", close);
@@ -345,7 +354,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
       document.removeEventListener("focusin", close);
       document.removeEventListener("keydown", escape);
     };
-  }, [admin]);
+  }, [admin, phone]);
   useLayoutEffect(() => {
     const root = nav.current!;
     const tab = root.querySelector<HTMLElement>(':scope > [aria-current="page"]');
@@ -360,12 +369,11 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     resize.observe(root);
     resize.observe(label);
     return () => resize.disconnect();
-  }, [page, menu, limit]);
+  }, [page, phone, limit]);
 
   function go(target: Page) {
     if (!allowed.includes(target)) return;
     showMore(false);
-    setMenu(false);
     const activate = () => {
       setPage(target);
       document.querySelector(".desk")?.scrollTo(0, 0);
@@ -392,17 +400,27 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     workspace.current?.scrollTo(0, 0);
   }
   const running = status?.state === "running";
+  const engine = admin && (
+    <button className="engine-state" title="System status and controls" onClick={() => {
+      showMore(false);
+      setModal("engine");
+    }}>
+      <i className={running ? "ok" : "warn"} />
+      {statusIssue ?? (running ? "Running" : text(status?.state, "Connecting"))}
+      <Icon name="down" size={13} />
+    </button>
+  );
   return (
     <div className="workspace" ref={workspace} data-review={review} data-profile={profile.profile} data-paused={!visible}>
       {!visible && <div role="status" className="resume-status">{statusIssue === "Offline" ? "Offline. Retrying…" : "Reconnecting…"}</div>}
       <header className="topbar">
-        <nav ref={nav} data-open={menu} aria-label="Dashboard">
+        <nav ref={nav} aria-label="Dashboard">
           {primary.map((p) => (
             <button key={p} aria-current={page === p ? "page" : undefined} onClick={() => go(p)}>
               {pages[p]}
             </button>
           ))}
-          {overflow.length > 0 && (
+          {(overflow.length > 0 || (phone && admin)) && (
             <>
               <button
                 className="more"
@@ -412,8 +430,12 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
                 aria-expanded={more}
                 onClick={() => showMore(!more)}
               >
-                <span>{overflow.includes(page) ? pages[page] : "More"}</span>
-                <Icon name="down" size={14} />
+                {phone ? <Icon name={more ? "close" : "menu"} size={20} /> : (
+                  <>
+                    <span>{overflow.includes(page) ? pages[page] : "More"}</span>
+                    <Icon name="down" size={14} />
+                  </>
+                )}
               </button>
               {more && (
                 <div className="more-list">
@@ -422,25 +444,18 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
                       {pages[p]}
                     </button>
                   ))}
+                  {phone && engine}
                 </div>
               )}
             </>
           )}
         </nav>
-        <div className="utilities">
-          {admin && <button className="engine-state" title="System status and controls" onClick={() => setModal("engine")}>
-            <i className={running ? "ok" : "warn"} />
-            {statusIssue ?? (running ? "Running" : text(status?.state, "Connecting"))}
-            <Icon name="down" size={13} />
-          </button>}
-          {admin && <button className="mobile-nav" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-            {pages[page]}
-            <Icon name={menu ? "close" : "menu"} />
-          </button>}
-        </div>
+        {!phone && <div className="utilities">{engine}</div>}
       </header>
       <Video
         status={status}
+        phone={phone}
+        phoneTools={phoneTools}
         visible={visible && can.live}
         review={review}
         host={host}
@@ -461,7 +476,8 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         ) : <Health status={status} samples={loads} />)}
         {page === "home" && (
           <Home
-            {...{ status, admin, day, go, room, notify, statusIssue, rosterNotice }}
+            {...{ status, admin, day, go, room, notify, statusIssue, rosterNotice, phone }}
+            open={allowed.includes("recordings") ? open : undefined}
             attendance={() => {
               select(today);
               setUnnamed(false);
@@ -470,7 +486,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
           />
         )}
         {page === "attendance" && (
-          <Attendance {...{ day, selected, select, unnamed, setUnnamed, open, visible, rosterNotice }} />
+          <Attendance {...{ day, selected, select, unnamed, setUnnamed, open, visible, rosterNotice, phone }} />
         )}
         {admin && page === "cameras" && <Cameras status={status} notify={notify} />}
         {admin && page === "room" && <Room room={room} notify={notify} />}
@@ -496,6 +512,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               previewHost={host}
               timeline={{
                 browse: () => go("recordings"),
+                phoneTools: phone ? setPhoneTools : undefined,
                 onDay: syncPlayerDay,
                 open,
                 activity: playerDate === date ? day.activity : otherDay.activity,
@@ -507,10 +524,12 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               openRequest={request}
               canEditIdentity={admin && can.recording_identity_edit}
               onRequestReview={(atMs, autoplay = true) => {
+                if (phone) workspace.current?.scrollTo(0, 0);
                 setRequest({ id: ++seq.current, atMs, exact: false, autoplay });
                 setReview(true);
               }}
               onReviewDay={() => {
+                if (phone) workspace.current?.scrollTo(0, 0);
                 seq.current++;
                 setRequest(null);
                 setReview(true);

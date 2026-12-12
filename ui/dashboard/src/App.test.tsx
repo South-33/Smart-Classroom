@@ -6,7 +6,10 @@ import App from "./App";
 import { apiGet } from "./api";
 
 vi.mock("./api", () => ({ apiGet: vi.fn() }));
-vi.mock("./components/CameraPreview", () => ({ CameraPreview: () => null }));
+vi.mock("./components/CameraPreview", () => ({
+  CameraPreview: ({ slot, active }: { slot: string; active: boolean }) =>
+    active ? <video aria-label={slot} /> : null,
+}));
 
 const sharedPages = ["Home", "Health", "Attendance", "Recordings"];
 const operatorPages = ["Home", "Health", "Attendance", "Cameras", "Room", "Enrollment", "Profiles", "Recordings"];
@@ -92,6 +95,40 @@ it.each([false, true])("keeps the shared dashboard read-only with four direct pa
   expect(get.mock.calls.every(([path]) => /^\/api\/v1\/(bootstrap|status|attendance|recordings)\b/.test(path))).toBe(true);
 });
 
+it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %s phone tabs", async (profile) => {
+  await renderDashboard(profile, true);
+  const pair = [...host.querySelectorAll("video")];
+  expect(pair.map((v) => v.getAttribute("aria-label"))).toEqual(["A", "B"]);
+  expect(host.querySelector(".light-field")).toBeNull();
+  expect(!!host.querySelector(".door-link")).toBe(profile === "operator");
+  await click(".roll");
+  expect(currentPage()).toBe("Attendance");
+  await click('button[aria-label="Enlarge Outside"]');
+  expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("B");
+  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+  expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("");
+  for (const [index, page] of sharedPages.entries()) {
+    await click("nav button:nth-child(" + (index + 1) + ")");
+    expect(currentPage()).toBe(page);
+    const next = host.querySelectorAll("video");
+    expect(next).toHaveLength(2);
+    expect(next[0]).toBe(pair[0]);
+    expect(next[1]).toBe(pair[1]);
+  }
+  expect(host.querySelector<HTMLElement>(".timeline-drawer")?.hidden).toBe(true);
+  await click('button[aria-label="Timeline options"]');
+  expect(host.querySelector<HTMLElement>(".timeline-drawer")?.hidden).toBe(false);
+  expect(!!host.querySelector('button[aria-label="Diagnostics"]')).toBe(profile === "operator");
+  if (profile === "operator") {
+    await click('button[aria-label="More pages"]');
+    expect(host.querySelector(".engine-state")).toBeTruthy();
+    expect(tabNames()).toEqual(expect.arrayContaining(operatorPages));
+  } else {
+    expect(privateControl()).toBeNull();
+    expect(get.mock.calls.some(([path]) => path.includes("/room"))).toBe(false);
+  }
+});
+
 it("keeps unauthenticated viewers at the PIN screen without starting data polls", async () => {
   await renderDashboard("shared", false, false);
   await act(async () => vi.advanceTimersByTimeAsync(20000));
@@ -107,6 +144,21 @@ const sharedStatus = {
 };
 const headline = () => host.querySelector(".overview h1")?.textContent;
 const nextPoll = () => act(async () => vi.advanceTimersByTimeAsync(1000));
+
+it("warns on the affected phone feed only if darkness actually prevents recording", async () => {
+  await renderDashboard("shared", true, true, async () => ({
+    ...sharedStatus,
+    presence: { available: true, total: 0 },
+    streams: {
+      A: { processed: { current_2s: 30 }, detector_signal: { enabled: true, usable: false } },
+      B: { processed: { current_2s: 30 }, exposure: { adaptive_exposure_firmware_low_light_active: true } },
+    },
+  }));
+  expect(host.querySelector('[data-cam="A"] .feed-notice')?.textContent).toBe("Too dark to record");
+  expect(host.querySelector('[data-cam="B"] .feed-notice')).toBeNull();
+  expect(headline()).toBe("Count unavailable");
+  expect(host.querySelectorAll("video")).toHaveLength(2);
+});
 
 it("shows the shared count independently of daily zeros and only dates room-wide detections in campus time", async () => {
   vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));

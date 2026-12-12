@@ -10,11 +10,11 @@ import { Attendance, useDay, type Moment } from "./Attendance";
 import { siteDayValue } from "../lib/siteTime";
 import type { SmartCampusStatus } from "../types";
 
-function AttendancePage({status,active,onOpenRecording=vi.fn()}:{status:SmartCampusStatus|null;active:boolean;onOpenRecording?:(m:Moment)=>void}) {
+function AttendancePage({status,active,phone,onOpenRecording=vi.fn()}:{status:SmartCampusStatus|null;active:boolean;phone?:boolean;onOpenRecording?:(m:Moment)=>void}) {
  const [selected,select]=useState(siteDayValue);
  const [unnamed,setUnnamed]=useState(false);
  const day=useDay(selected,active,status);
- return <Attendance {...{day,selected,select,unnamed,setUnnamed,open:onOpenRecording,visible:active}}/>;
+ return <Attendance {...{phone,day,selected,select,unnamed,setUnnamed,open:onOpenRecording,visible:active}}/>;
 }
 const lane=(n:number)=>[...host.querySelectorAll(".lane-list")[n].querySelectorAll("button")];
 async function calendarPanel(){
@@ -162,6 +162,36 @@ it("keeps a sighting-only student clickable and opens the saved outside evidence
   expect(openRecording).toHaveBeenCalledWith(expect.objectContaining({person:"Alice",at:occurredAt}));
 });
 
+it("expands named and unnamed phone rows in place and keeps the exact clip offsets", async () => {
+  vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
+  const at = Date.parse("2026-10-19T12:34:56+07:00") / 1000;
+  const open = vi.fn();
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/calendar?")) return { available: true, days: [] };
+    return {
+      available: true, date: "2026-10-19", journal_available: true, recording_available: true,
+      events: path.includes("/unnamed?")
+        ? [{ event_id: "other", occurred_at: at - 10, session_id: "second", recording_at_seconds: 7, direction: "exit" }]
+        : [{ event_id: "named", occurred_at: at, subject_id: "known:Alice", kind: "entered",
+            recording_session_id: "first", recording_at_seconds: null }],
+    };
+  });
+  const status = { enrollment: { identity_states: [{ label: "Alice", roles: ["student"] }] } } as never;
+  await act(async () => root.render(<AttendancePage status={status} active phone onOpenRecording={open} />));
+  const tap = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click());
+  expect(host.querySelector(".moment")).toBeNull();
+  await tap(".person-row");
+  expect(host.querySelector(".moment")?.textContent).toContain("12:34:56");
+  await tap(".moment button");
+  expect(open).toHaveBeenCalledWith({ person: "Alice", at, session: "first", seconds: null });
+  await tap(".person-row");
+  expect(host.querySelector(".moment")).toBeNull();
+  await tap(".attendance-tools .seg button:last-child");
+  await tap(".person-row");
+  await tap(".moment button");
+  expect(open).toHaveBeenLastCalledWith({ at: at - 10, session: "second", seconds: 7 });
+});
+
 it("does not treat a null recording offset as an exact link to the start of the file", async () => {
   vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
   const occurredAt = new Date("2026-10-19T12:34:56+07:00").getTime() / 1000;
@@ -193,7 +223,7 @@ it("does not treat a null recording offset as an exact link to the start of the 
   expect(openRecording.mock.calls[0][0].seconds).toBeNull();
 });
 
-it("groups a cross-camera handoff without inventing a crossing or replacing the missing instant", async () => {
+it.each([false, true])("groups a cross-camera handoff without inventing a crossing or replacing the missing instant (phone=%s)", async (phone) => {
   vi.setSystemTime(new Date("2026-12-12T04:00:00Z"));
   const at = (seconds: number) => Date.parse("2026-12-11T14:06:00+07:00") / 1000 + seconds;
   const events = [53.801, 56.326, 59.199, 65.864].map((seconds, i) => ({
@@ -209,8 +239,28 @@ it("groups a cross-camera handoff without inventing a crossing or replacing the 
   });
   const status = { enrollment: { identity_states: [{ label: "Alice", roles: ["student"], enabled: true }] } } as never;
   const open = vi.fn();
-  await act(async () => root.render(<AttendancePage status={status} active onOpenRecording={open} />));
+  await act(async () => root.render(<AttendancePage status={status} active phone={phone} onOpenRecording={open} />));
   await act(async () => host.querySelector<HTMLButtonElement>('[data-day="2026-12-11"]')!.click());
+  if (phone) {
+    const person = host.querySelector<HTMLButtonElement>(".person-row")!;
+    expect(person.textContent).toContain("Sighting");
+    await act(async () => person.click());
+    const group = host.querySelector<HTMLButtonElement>(".moment button[aria-expanded]")!;
+    expect(host.querySelector(".moment h3")?.textContent).toContain("Outside → inside");
+    expect(host.querySelector(".moment h3")?.textContent).toContain("Unconfirmed");
+    expect(group.textContent).toContain("3 times");
+    await act(async () => group.click());
+    expect(open).not.toHaveBeenCalled();
+    const clips = host.querySelectorAll<HTMLButtonElement>(".moment .evidence-time");
+    expect([...clips].map((el) => el.querySelector("time")?.textContent)).toEqual(["14:06:56", "14:06:59", "14:07:05"]);
+    await act(async () => clips[0].click());
+    expect(open).toHaveBeenLastCalledWith({ at: at(56.326), person: "Alice" });
+    await act(async () => clips[1].click());
+    expect(open).toHaveBeenLastCalledWith({ at: at(59.199), person: "Alice", session: "clip", seconds: 0 });
+    await act(async () => group.click());
+    expect(host.querySelector(".moment .evidence-time")).toBeNull();
+    return;
+  }
   expect(lane(0)[0].textContent).toContain("Sighting");
   expect(lane(1)).toHaveLength(1);
   expect(lane(1)[0].textContent).toContain("Outside → inside");

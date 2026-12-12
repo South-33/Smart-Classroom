@@ -1044,6 +1044,14 @@ export function RecordingsPage({
   const sourceItem = currentSegment?.item;
   const sourceKind = sourceItem?.retention_class === "event" ? "Event"
     : sourceItem?.retention_class === "background" ? "Background" : "Recording";
+  const speed = <button className="tl-speed mono" title="Change playback speed: 1×, 2×, 4× or 0.5× for closer review" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>;
+  const dayControls = (
+    <span className="tl-day">
+      <button type="button" onClick={() => shiftPlayerDay(-1)} aria-label="Previous day" title="Previous day">‹</button>
+      <b>{formatDayValue(playerDate)}</b>
+      <button type="button" onClick={() => shiftPlayerDay(1)} disabled={playerDate >= today} aria-label="Next day" title="Next day">›</button>
+    </span>
+  );
   const recordingRailPreview = (
     <div className={`recording-rail-preview ${live ? "is-live" : ""}`}>
       {showFrames ? (
@@ -1178,16 +1186,11 @@ export function RecordingsPage({
             {live || playing ? "\u2161" : "\u25B6"}
           </button>
           <button className="tl-btn" type="button" onClick={() => void jumpBy(10)} disabled={live} aria-label="Forward 10 seconds" title="Forward 10 seconds">+10</button>
-          <button className="tl-speed mono" title="Change playback speed: 1×, 2×, 4× or 0.5× for closer review" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
-          <span className="tl-day">
-            <button type="button" onClick={() => shiftPlayerDay(-1)} aria-label="Previous day" title="Previous day">‹</button>
-            <b>{formatDayValue(playerDate)}</b>
-            <button type="button" onClick={() => shiftPlayerDay(1)} disabled={playerDate >= today} aria-label="Next day" title="Next day">›</button>
-          </span>
+          {!timeline?.phoneTools && <>{speed}{dayControls}</>}
           <button className="tl-live" type="button" aria-pressed={live} onClick={() => { setPlaying(false); onReturnLive?.(); }}><i className="dot" />Live</button>
         </div>
         {timeline && track?.parentElement && (
-          <Timeline {...timeline} slider={track} live={live}
+          <Timeline {...timeline} slider={track} live={live} speed={speed} dayControls={dayControls}
             bounds={{ start: timelineStartMs, end: timelineEndMs, position: Math.round(railPositionMs) }} />
         )}
       </div>

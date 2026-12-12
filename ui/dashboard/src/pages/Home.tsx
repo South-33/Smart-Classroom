@@ -5,7 +5,7 @@ import { liveRoomPresence } from "../lib/presence";
 import { SITE_TIME_ZONE, siteDayValue } from "../lib/siteTime";
 import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
 import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "../common";
-import type { useDay } from "./Attendance";
+import type { Moment, useDay } from "./Attendance";
 
 const LightField = memo(function LightField({
   front,
@@ -170,12 +170,16 @@ export function Home({
   notify,
   statusIssue,
   rosterNotice,
+  phone,
+  open,
 }: {
+  phone?: boolean;
+  open?: (moment: Moment) => void;
   status: Status;
   admin: boolean;
   room: RoomQuery;
   go: (p: Page) => void;
-  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students">;
+  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students"> & { activity?: Moment[] };
   attendance: () => void;
   notify: (s: string) => void;
   statusIssue?: string;
@@ -206,14 +210,14 @@ export function Home({
       if (delayed) return "Count delayed";
       if (!inside.live) return "No signal";
     }
-    return inside.dark ? "Low light" : "Count unavailable";
+    return !phone && inside.dark ? "Low light" : "Count unavailable";
   }
   function roomDetail() {
     if (!admin) {
       if (statusIssue) return "Reconnecting…";
       return showCount && live.total > 0 ? "" : sharedDetection(status, now);
     }
-    if (!live.available) return inside.dark ? "Live count unavailable" : "";
+    if (!live.available) return !phone && inside.dark ? "Live count unavailable" : "";
     if (live.total > 0)
       return [live.labels.join(", "), live.anonymous ? live.anonymous + " unidentified" : ""]
         .filter(Boolean)
@@ -222,56 +226,81 @@ export function Home({
     return inside.live && last ? "Last detected " + last : "";
   }
   const detail = roomDetail();
+  const door = admin && <DoorButton room={room} {...command} settings={() => go("room")} />;
+  const headline = (
+    <h1 aria-live={admin ? undefined : "polite"} aria-atomic={admin ? undefined : true}>
+      {showCount ? (
+        <>
+          <strong key={live.total}>{live.total}</strong>
+          <span> inside</span>
+        </>
+      ) : unavailable()}
+    </h1>
+  );
+  const presence = <div className="overview"><Icon name="people" size={19} />{headline}</div>;
+  const fault = problem && (
+    <button className="fault" onClick={() => go("health")}>
+      Check recording
+    </button>
+  );
+  const totals = (
+    <>
+      <span>
+        <Icon name="entry" size={20} />
+        <b>{entries ?? "—"}</b> {entries === 1 ? "entry" : "entries"}
+      </span>
+      <span>
+        <Icon name="exit" size={20} />
+        <b>{exits ?? "—"}</b> {exits === 1 ? "exit" : "exits"}
+      </span>
+    </>
+  );
+  const roll = (
+    <button className="roll" onClick={attendance} title="View today’s attendance">
+      Attendance
+      <b>
+        {day.count ?? "—"}
+        {!rosterNotice && <span> / {day.students.size}</span>}
+      </b>
+      <Icon name="down" size={16} />
+    </button>
+  );
 
   return (
     <div className="home">
-      <section className="room-overview">
-        <header>
-          <div className="date">
-            {dateline.format(now)} <time>{clock.format(now).slice(0, 5)}</time>
-          </div>
-          {admin && <DoorButton room={room} {...command} settings={() => go("room")} />}
-        </header>
-        <div className="overview">
-          <h1 aria-live={admin ? undefined : "polite"} aria-atomic={admin ? undefined : true}>
-            {showCount ? (
-              <>
-                <strong key={live.total}>{live.total}</strong>
-                <span> inside</span>
-              </>
-            ) : unavailable()}
-          </h1>
-          {detail && (
-            <div className="room-detail" title={detail}>
-              {detail}
+      {phone ? (
+        <>
+          <section className="quick-row">
+            {admin ? door : presence}
+            {roll}
+          </section>
+          <div className="phone-summary">
+            <div className="today-strip" aria-label="Today">
+              <time>Today · {shortDate.format(now)}</time>
+              {totals}
             </div>
-          )}
-          {problem && (
-            <button className="fault" onClick={() => go("health")}>
-              Check recording
-            </button>
-          )}
-        </div>
-        <LightField front={lights?.front} back={lights?.back} brightness={brightness} />
-        <footer className="day-totals" aria-label="Today">
-          <span>
-            <Icon name="entry" size={20} />
-            <b>{entries ?? "—"}</b> {entries === 1 ? "entry" : "entries"}
-          </span>
-          <span>
-            <Icon name="exit" size={20} />
-            <b>{exits ?? "—"}</b> {exits === 1 ? "exit" : "exits"}
-          </span>
-          <button className="roll" onClick={attendance} title="View today’s attendance">
-            Attendance
-            <b>
-              {day.count ?? "—"}
-              {!rosterNotice && <span> / {day.students.size}</span>}
-            </b>
-            <Icon name="down" size={16} />
-          </button>
-        </footer>
-      </section>
+            {admin && presence}
+            {detail && <div className="room-detail">{detail}</div>}
+            {fault}
+          </div>
+        </>
+      ) : (
+        <section className="room-overview">
+          <header>
+            <div className="date">
+              {dateline.format(now)} <time>{clock.format(now).slice(0, 5)}</time>
+            </div>
+            {door}
+          </header>
+          <div className="overview">
+            {headline}
+            {detail && <div className="room-detail" title={detail}>{detail}</div>}
+            {fault}
+          </div>
+          <LightField front={lights?.front} back={lights?.back} brightness={brightness} />
+          <footer className="day-totals" aria-label="Today">{totals}{roll}</footer>
+        </section>
+      )}
       {admin ? (
         <div className="devices">
           {(["front", "back"] as const).map((zone) => (
@@ -280,7 +309,7 @@ export function Home({
           <button className="device" disabled={ac?.power == null} onClick={() => go("room")}>
             <Icon name="ac" size={23} />
             <span>
-              Air conditioner
+              {phone ? "AC" : "Air conditioner"}
               <small>
                 {ac?.power == null
                   ? room.loading
@@ -291,7 +320,7 @@ export function Home({
             </span>
           </button>
         </div>
-      ) : (
+      ) : !phone && (
         <div className="devices shared-cams">
           {(["A", "B"] as const).map((id) => {
             const cam = cameraState(status, id);
@@ -307,6 +336,22 @@ export function Home({
             );
           })}
         </div>
+      )}
+      {phone && open && !!day.activity?.length && (
+        <section className="recent">
+          <h2>Latest crossings</h2>
+          {day.activity.slice(-3).reverse().map((event, index) => {
+            const exit = event.direction === "exit";
+            return (
+              <button key={event.at + ":" + index} onClick={() => open(event)}>
+                <Icon name={exit ? "exit" : "entry"} size={18} />
+                {exit ? "Exit" : "Entry"}
+                <time>{clock.format(event.at * 1000)}</time>
+                <Icon name="play" size={15} />
+              </button>
+            );
+          })}
+        </section>
       )}
     </div>
   );

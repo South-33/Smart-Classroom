@@ -96,6 +96,8 @@ const paths = {
   next: "M19 4v16 M5 5l10 7-10 7z",
   play: "M6 4v16l13-8z",
   expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+  maximize: "M14 4h6v6m0-6-7 7m-3 9H4v-6m0 6 7-7",
+  adjust: "M3 7h5m4 0h9M3 17h9m4 0h5M8 4v6h4V4zM12 14v6h4v-6z",
 };
 export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: number }) {
   return (

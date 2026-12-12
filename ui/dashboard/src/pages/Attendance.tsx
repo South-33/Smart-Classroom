@@ -235,18 +235,7 @@ function Column({
             aria-pressed={item.expanded === undefined ? item.id === selected : undefined}
             aria-expanded={item.expanded}
             className={item.child ? "evidence-time" : undefined}
-            onClick={(e) => {
-              onSelect(item);
-              if (!item.play && item.expanded === undefined && matchMedia("(max-width:640px)").matches) {
-                const lane = e.currentTarget.closest(".lane");
-                requestAnimationFrame(() =>
-                  lane?.nextElementSibling?.scrollIntoView({
-                    block: "nearest",
-                    behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth",
-                  }),
-                );
-              }
-            }}
+            onClick={() => onSelect(item)}
           >
             {item.seen !== undefined ? (
               <span className="student-name" title={item.detail || item.label} data-seen={item.seen}>
@@ -313,12 +302,14 @@ function evidenceRows(events: AttendanceEvent[], person: string, expanded: strin
 }
 
 function Trail({
+  phone,
   day,
   unnamed,
   open,
   query,
   filter,
 }: {
+  phone?: boolean;
   day: Day;
   unnamed: boolean;
   open: (m: Moment) => void;
@@ -330,10 +321,11 @@ function Trail({
   const [playing, setPlaying] = useState("");
   const [expanded, setExpanded] = useState("");
   useLayoutEffect(() => {
+    if (phone) setFirst("");
     setSecond("");
     setPlaying("");
     setExpanded("");
-  }, [day.date]);
+  }, [day.date, phone]);
   const people = day.rows.filter(
     (row) =>
       row.label.toLowerCase().includes(query.toLowerCase().trim()) &&
@@ -346,12 +338,13 @@ function Trail({
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(event);
     }
-  const roots = unnamed
-    ? Array.from(groups, ([id, entries]) => ({ id, label: id, detail: "", count: entries.length }))
+  const roots: (Row & { hasActivity: boolean })[] = unnamed
+    ? Array.from(groups, ([id, entries]) => ({ id, label: id, detail: "", count: entries.length, hasActivity: true }))
     : people.map((s) => ({
         id: s.id,
         label: s.label,
         seen: s.seen,
+        hasActivity: s.events.length > 0,
         detail: s.insideNow
           ? "Inside"
           : s.review
@@ -375,24 +368,97 @@ function Trail({
           id: first.event_id,
           label: noun + " · " + group.length,
           detail: timeRange(first.occurred_at, group.at(-1)!.occurred_at),
+          heading: group.length > 1,
         };
       })
-    : moments.map((m) => ({
-        id: m.id,
-        label: m.title,
-        detail: formatTime(m.transitionAt ?? m.event.occurred_at) +
-          (m.transitionAt ? " · Unconfirmed" : m.event.certainty === "manual" || m.event.historical_source === "recording_manual" ? " · Manual" : ""),
-      }));
-  const middle = sections.find((r) => r.id === second) ?? sections[0];
-  const burst = bursts.find((group) => group[0].event_id === middle?.id);
-  const footage = unnamed
-    ? (burst ?? []).map((e) => ({
-        id: e.event_id,
-        label: formatTime(e.occurred_at),
-        detail: e.direction === "entry" ? "Entry" : "Exit",
-        play: { at: e.occurred_at, session: e.session_id, seconds: e.recording_at_seconds },
-      }))
-    : evidenceRows(moments.find((m) => m.id === middle?.id)?.events ?? [], person?.label ?? "", expanded);
+    : moments.map((m) => {
+        const manual = m.event.certainty === "manual" || m.event.historical_source === "recording_manual";
+        return {
+          id: m.id,
+          label: m.title,
+          detail: formatTime(m.transitionAt ?? m.event.occurred_at) +
+            (m.transitionAt ? " · Unconfirmed" : manual ? " · Manual" : ""),
+          heading: m.events.length > 1 || manual,
+        };
+      });
+  const middleIndex = Math.max(0, sections.findIndex((s) => s.id === second));
+  const middle = sections[middleIndex];
+  function footage(index: number): Row[] {
+    return unnamed
+      ? bursts[index].map((e) => ({
+          id: e.event_id,
+          label: formatTime(e.occurred_at),
+          detail: e.direction === "entry" ? "Entry" : "Exit",
+          play: { at: e.occurred_at, session: e.session_id, seconds: e.recording_at_seconds },
+        }))
+      : evidenceRows(moments[index].events, person!.label, expanded);
+  }
+  function selectEvidence(item: Row, key = item.id) {
+    if (item.expanded !== undefined) setExpanded(item.expanded ? "" : item.id);
+    else if (item.play) {
+      setPlaying(key);
+      open(item.play);
+    }
+  }
+  const empty = (unnamed ? day.unnamedLoading : day.namedLoading)
+    ? "Checking…"
+    : unnamed
+      ? day.crossings
+        ? "No unnamed crossings"
+        : "Unavailable"
+      : "No matching students";
+  if (phone) {
+    return (
+      <section className="phone-trail" aria-label={unnamed ? "By hour" : "Students"}>
+        {!roots.length && <p>{empty}</p>}
+        {roots.map((row) => {
+          const rowOpen = row.id === first;
+          const canOpen = row.hasActivity;
+          const detail = unnamed
+            ? row.count + (row.count === 1 ? " crossing" : " crossings")
+            : row.detail || (row.seen ? "Confirmed" : day.namedLoading ? "Checking." : day.notice ? "Unknown" : "No crossing");
+          const label = (
+            <>
+              <span className="student-name" data-seen={row.seen}>{row.label}</span>
+              <small>{detail}</small>
+              {canOpen && <Icon name="down" size={16} />}
+            </>
+          );
+          return (
+            <div key={row.id}>
+              {canOpen ? (
+                <button className="person-row" aria-expanded={rowOpen} onClick={() => {
+                  setFirst(rowOpen ? "" : row.id);
+                  setExpanded("");
+                  setPlaying("");
+                }}>{label}</button>
+              ) : <div className="person-row">{label}</div>}
+              {canOpen && rowOpen && sections.map((group, index) => {
+                const items = footage(index);
+                return (
+                  <div key={group.id} className="moment">
+                    {group.heading && <h3>{group.label} · {group.detail}</h3>}
+                    {items.map((item) => {
+                      const key = group.id + ":" + item.id;
+                      return (
+                        <button key={key} className={item.child ? "evidence-time" : undefined}
+                          aria-pressed={item.play ? playing === key : undefined}
+                          aria-expanded={item.expanded} onClick={() => selectEvidence(item, key)}>
+                          <span>{item.detail}</span>
+                          <time>{item.label}</time>
+                          <Icon name={item.play ? "play" : "down"} size={15} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </section>
+    );
+  }
   return (
     <div className="trail">
       <Connections first={focus?.id ?? ""} second={middle?.id ?? ""} />
@@ -405,15 +471,7 @@ function Trail({
           setSecond("");
           setPlaying("");
         }}
-        empty={
-          (unnamed ? day.unnamedLoading : day.namedLoading)
-            ? "Checking…"
-            : unnamed
-              ? day.crossings
-                ? "No unnamed crossings"
-                : "Unavailable"
-              : "No matching students"
-        }
+        empty={empty}
       />
       {sections.length > 0 ? (
         <>
@@ -431,15 +489,9 @@ function Trail({
           <Column
             key={focus.id + middle.id}
             title={unnamed ? "Footage" : "Evidence"}
-            items={footage}
+            items={footage(middleIndex)}
             selected={playing}
-            onSelect={(r) => {
-              if (r.expanded !== undefined) setExpanded(r.expanded ? "" : r.id);
-              else if (r.play) {
-                setPlaying(r.id);
-                open(r.play);
-              }
-            }}
+            onSelect={selectEvidence}
             empty="No moments to review"
           />
         </>
@@ -466,6 +518,7 @@ function DayCount({ value, loading }: { value?: number; loading: boolean }) {
 const calendarStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
 
 export function Attendance({
+  phone,
   day,
   selected,
   select,
@@ -475,6 +528,7 @@ export function Attendance({
   visible,
   rosterNotice,
 }: {
+  phone?: boolean;
   day: Day;
   selected: string;
   select: (s: string) => void;
@@ -692,7 +746,7 @@ export function Attendance({
         )}
       </div>
       {!unnamed && rosterNotice ? <p role="status">{rosterNotice}</p> : (
-        <Trail key={String(unnamed)} {...{ day, unnamed, query, filter, open }} />
+        <Trail key={String(unnamed)} {...{ day, unnamed, query, filter, open, phone }} />
       )}
     </div>
   );

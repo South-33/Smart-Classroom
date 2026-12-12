@@ -62,7 +62,6 @@ p { color:var(--ink-3); line-height:1.55 }
 .utilities { gap:1.4em; font-size:.93em; font-weight:500 }
 .utilities button { height:36px }
 .utilities button:hover { color:var(--accent) }
-.utilities .mobile-nav { display:none }
 .engine-state i,.feed-tools b i,.metric i { width:.63em; height:.63em; border-radius:50%; background:#9b9e95; flex:none }
 i.ok,.metric i.ok,.feed-tools i.ok { background:#377252; box-shadow:0 0 0 4px #397c5217 }
 i.warn,.metric i.warn { background:var(--warn) }
@@ -137,45 +136,82 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .feed-tools b { display:none }
 }
 @media (max-width:899px) {
-  :root { --space:16px; --pad:14px; --gap:12px; --bar:54px; --ctl:38px }
+  :root {
+    --space:clamp(12px,3.8vw,20px); --pad:var(--space); --gap:12px; --bar:50px; --ctl:44px;
+    --edge-l:max(var(--space),env(safe-area-inset-left)); --edge-r:max(var(--space),env(safe-area-inset-right));
+  }
+  :root:has(.workspace) { padding-bottom:0 } /* The fixed player owns the bottom safe area. */
   body { font-size:14px }
-  .workspace { display:flex; flex-direction:column; overflow:auto; scroll-padding-top:var(--bar) }
+  .workspace { display:flex; flex-direction:column; overflow:auto; scroll-padding:var(--bar) 0 var(--foot); scrollbar-width:none }
   .workspace[data-paused=true]::before { display:none }
-  .topbar { position:sticky; top:0; min-height:var(--bar); flex:none }
-  .topbar .brand { font-size:1.1em }
-  .topbar nav { position:absolute; left:0; top:100%; width:100%; height:auto; padding:10px var(--space); background:var(--bg);
-    display:none; grid-template-columns:1fr 1fr; gap:2px; box-shadow:0 10px 18px #142e1317 }
-  .topbar nav[data-open=true] { display:grid; animation:enter .24s var(--ease) }
-  .topbar nav:after { display:none }
-  .topbar nav button { height:42px; text-align:left; padding-left:12px }
-  .topbar nav button[aria-current] { background:var(--accent-3) }
-  .utilities { gap:12px }
-  .utilities .mobile-nav { display:flex }
-  .utilities .engine-state { font-size:0; padding:0 4px }
-  .engine-state svg { display:none }
-  .engine-state i { width:8px; height:8px }
-  .monitor { flex:none; padding:0 var(--space) }
-  .feed-tools { height:46px; padding:0; position:relative }
-  .feed-tools>b { font-size:.86em }
-  .feed-tools>button { width:28px; height:38px }
-  .choice button { height:34px }
-  .layers { position:absolute; bottom:-42px; right:6px; z-index:3; padding:2px; background:#0a120c99; opacity:0; transition:opacity .25s }
-  .layers>button { padding:0 .5em; font-size:0; width:34px; justify-content:center; color:white }
-  .monitor:hover .layers,.monitor:focus-within .layers { opacity:1 }
-  .monitor[data-folded=true] :is(.cams,.layers,.recording-rail-empty) { display:none }
-  .monitor[data-folded=true] .feed-tools>button svg { transform:rotate(180deg) }
-  .monitor .cams>.cam-wrap { display:none; flex:none }
-  .monitor[data-slot=A] [data-cam=A],.monitor[data-slot=B] [data-cam=B] { display:block }
-  .monitor .cam-frame { max-height:36dvh }
+  .workspace::-webkit-scrollbar { display:none }
+  .topbar { position:sticky; top:0; min-height:var(--bar); flex:none; padding-inline:var(--edge-l) var(--edge-r) }
+  .topbar nav { width:100%; gap:0; justify-content:space-between }
+  .topbar nav::after { display:none }
+  .topbar nav>button { height:var(--bar); font-size:clamp(12px,3.6vw,16px); padding-inline:4px }
+  .topbar nav>button:first-child { margin-left:-4px }
+  .topbar nav>button:last-of-type { margin-right:-4px }
+  .topbar nav>button[aria-current] { box-shadow:inset 0 -3px var(--accent) }
+  .topbar nav button:focus-visible { outline-offset:-2px }
+  .topbar .more { width:44px; justify-content:center; color:var(--ink) }
+  .topbar .more-list { right:0; top:calc(100% + 1px); min-width:min(100%,310px); grid-template-columns:1fr 1fr }
+  .topbar .more-list button { height:48px }
+  .topbar .engine-state { display:flex; align-items:center; gap:10px; border-top:1px solid var(--hair);
+    grid-column:1/-1; margin-top:4px; color:var(--ink-2) }
+  .engine-state svg { margin-left:auto }
   .desk { flex:1 0 auto; overflow:visible; padding-bottom:var(--foot) }
-  .sheet,.home { min-height:0; padding:var(--space) }
+  .sheet,.home { min-height:0; padding:var(--space) var(--edge-r) var(--space) var(--edge-l) }
+
+  /* The pair stays mounted when changing tabs. Give the working pages a smaller strip. */
+  .monitor { flex:none; padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background:#101712 }
+  .monitor .cams { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px }
+  .monitor .cam-frame { background:#101712 }
+  .monitor .cam-wrap { min-width:0 }
+  .cam-frame .camera-image-wrap { grid-template:minmax(0,1fr) / minmax(0,1fr) }
+  .cam-frame .zoom { inset:0; width:100%; height:100%; padding:10px; opacity:1; display:flex;
+    align-items:flex-start; justify-content:space-between; text-shadow:0 1px 4px #000c;
+    background:linear-gradient(#08130ed9,transparent) top / 100% 46px no-repeat }
+  .cam-frame .zoom:active { transform:none }
+  .cam-frame .zoom:focus-visible { outline-color:white; outline-offset:-3px }
+  .cam-frame .zoom svg { filter:drop-shadow(0 1px 2px #0009) }
+  .feed-label { display:flex; align-items:baseline; gap:8px; font-size:13px; font-weight:600 }
+  .feed-label small { font-size:11px; font-weight:500 }
+  .cam-frame :is(.feed-notice,.camera-notice,.camera-error) { max-width:calc(100% - 12px); left:6px; bottom:6px;
+    background:#0a150fce; font-size:11px; padding:3px 6px; line-height:1.25; z-index:1; pointer-events:none }
+  .cam-frame .camera-empty { font-size:12px; text-align:center; padding-inline:12px }
+  .cam-frame .camera-preview:has(.camera-error) .camera-empty { display:none }
+  .cam-frame .camera-error { bottom:auto; inset-inline:8px; top:55%; transform:translateY(-50%);
+    color:#f9e9df; text-align:center; text-wrap:balance; max-height:60%; overflow:auto; background:none; font-size:12px }
+  .recording-rail-empty { min-height:145px; padding:20px var(--space); text-align:center; color:#d5e6d9 }
+  .recording-rail-empty strong { color:white }
+  .monitor:not([data-zoom=""])::before { position:fixed }
+  .monitor[data-zoom=A] [data-cam=A] .cam-frame,.monitor[data-zoom=B] [data-cam=B] .cam-frame {
+    position:fixed; inset:env(safe-area-inset-top) env(safe-area-inset-right) var(--foot) env(safe-area-inset-left);
+    width:auto; height:auto; aspect-ratio:auto }
+  .monitor:not([data-zoom=""]) .zoom { padding:var(--space) }
+  .workspace:has(.monitor:not([data-zoom=""])) { overflow:hidden }
+  .workspace:has(.monitor:not([data-zoom=""])) :is(.topbar,.desk) { visibility:hidden }
+  .monitor[data-zoom=A] [data-cam=B],.monitor[data-zoom=B] [data-cam=A] { visibility:hidden }
+}
+@media (max-width:559px) and (min-aspect-ratio: 2/3) {
+  .monitor .zoom { padding:8px }
+}
+@media (max-width:559px) and (max-aspect-ratio:2/3) {
+  .monitor[data-pair=large] .cams {
+    grid-template-columns:1fr; align-self:center;
+    width:min(100%,calc((100dvh - var(--bar) - var(--foot) - 64px - env(safe-area-inset-top)) * 8 / 9));
+  }
+  .monitor[data-pair=large] .zoom { padding:12px var(--space) }
+  .monitor[data-pair=large] .feed-label { font-size:15px }
+  .monitor[data-pair=large] .feed-label small { font-size:12px }
+  .monitor[data-pair=large] .feed-notice { left:var(--space); bottom:10px; font-size:12px }
+}
+@media (max-width:355px) {
+  .topbar nav>button { padding-inline:2px }
+  .topbar .more { width:36px }
+  .monitor[data-pair=compact] .feed-label small { display:none }
 }
 @media (pointer:coarse) { .layers,.zoom { opacity:1 } }
-@media (max-width:380px) {
-  .utilities { gap:6px; font-size:12px }
-  .topbar .brand { font-size:1em }
-  .brand svg { width:20px }
-}
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important; animation:none!important; scroll-behavior:auto!important }
 }
@@ -197,20 +233,6 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
     .engine-state i { width:8px; height:8px }
   }
 }
-@media (max-width:899px) {
-  .topbar .utilities { width:100%; justify-content:space-between }
-  .topbar .utilities .mobile-nav { order:-1; flex-direction:row-reverse; font-size:17px; font-weight:600; gap:12px }
-  .topbar .utilities .engine-state { font-size:13px }
-  .topbar .engine-state svg { display:inline-block }
-  .feed-tools { padding-left:0 }
-  .monitor .feed-tools:has(>b) .choice:not(.layers) { margin-left:auto }
-  .feed-tools>.choice:not(.layers) { flex:1 }
-  .feed-tools>.choice:not(.layers) button { flex:1; justify-content:center }
-  .monitor .layers { position:relative; bottom:auto; right:auto; padding:0; opacity:1; background:none }
-  .monitor .layers>button { color:var(--ink-2) }
-  .monitor .feed-tools>button { flex:none }
-
-}
 .layers button { justify-content:center; padding:0; width:clamp(34px,3dvh + 10px,46px); height:clamp(34px,3dvh + 10px,46px) }
 .layers button[aria-pressed=true] { background:var(--accent-3); color:#173c2c }
 .monitor[data-zoom=A] [data-cam=B] .zoom,.monitor[data-zoom=B] [data-cam=A] .zoom { visibility:hidden }
@@ -221,21 +243,6 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .monitor .cams { gap:var(--gutter) }
   .layers>button:not([aria-pressed=true]):hover { background:#ffffff35 }
   .layers button[aria-pressed=true]:hover { background:white }
-}
-@media (max-width:380px) {
-  .monitor .layers>button { width:27px }
-  .feed-tools .choice:not(.layers) button { padding:0 .35em }
-}
-@media (max-width:899px) {
-  [data-profile=shared] .topbar nav {
-    position:static; display:flex; justify-content:space-between; gap:4px; padding:0; box-shadow:none;
-  }
-  [data-profile=shared] .topbar nav button {
-    padding:0; height:var(--bar); font-size:clamp(12px,3.6vw,15px); background:none;
-  }
-  [data-profile=shared] .topbar nav button[aria-current] { box-shadow:inset 0 -3px var(--accent) }
-  [data-profile=shared] .topbar nav button:focus-visible { outline-offset:-2px }
-  [data-profile=shared] .utilities { display:none }
 }
 [data-profile=shared] .toast {
   bottom:calc(var(--foot) + 10px); right:auto; width:max-content; max-width:min(400px,90vw);

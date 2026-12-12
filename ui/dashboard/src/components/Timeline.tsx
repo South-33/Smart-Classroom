@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { siteDayValue } from "../lib/siteTime";
 import type { Moment } from "../pages/Attendance";
@@ -35,6 +35,7 @@ function tickTimes(left: number, width: number, pixels: number) {
 
 export interface TimelineActions {
   browse: () => void;
+  phoneTools?: (element: HTMLDivElement | null) => void;
   onDay: (date: string) => void;
   activity?: Moment[];
   open: (m: Moment) => void;
@@ -53,7 +54,11 @@ export function markers(activity: Moment[], left: number, width: number, pixels:
   return groups;
 }
 
-export function Timeline({ slider, live, bounds, activity, open, onDay, browse }: TimelineActions & {
+export function Timeline({
+  slider, live, bounds, activity, open, onDay, browse, phoneTools, speed, dayControls,
+}: TimelineActions & {
+  speed: ReactNode;
+  dayControls: ReactNode;
   slider: HTMLElement;
   live: boolean;
   bounds: Bounds;
@@ -67,6 +72,29 @@ export function Timeline({ slider, live, bounds, activity, open, onDay, browse }
   const { left, width } = timeWindow(bounds, minutes, live, previous.current);
   const duration = bounds.end - bounds.start;
   const rail = slider.parentElement!;
+  const [expanded, setExpanded] = useState(false);
+  const options = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!expanded || !phoneTools) return;
+    const close = (event: Event) => {
+      if (!rail.contains(event.target as Node)) setExpanded(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setExpanded(false);
+        options.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded, phoneTools, rail]);
 
   useLayoutEffect(() => {
     onDay(siteDayValue(new Date(bounds.start)));
@@ -133,9 +161,46 @@ export function Timeline({ slider, live, bounds, activity, open, onDay, browse }
   const offset = x - Math.max(0, Math.min(x - 42, pixels - 84));
   // Loaded recording pages only cover part of the day. Use the daily crossing index for the entire ruler.
   const clusters = markers(activity ?? [], left, width, pixels);
-  const dateBar = rail.querySelector(".tl-day");
+  const dateBar = rail.querySelector(phoneTools ? ".tl-bar" : ".tl-day");
   const before = activity?.filter((m) => m.at * 1000 < bounds.position - 500).at(-1);
   const after = activity?.find((m) => m.at * 1000 > bounds.position + 500);
+  const scale = (
+    <div className="span-picker" role="group" aria-label="Timeline scale">
+      {spans.map(([name, value]) => (
+        <button
+          key={name}
+          aria-pressed={minutes === value}
+          onClick={() => {
+            previous.current = undefined;
+            zoom(value);
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  const previousCrossing = activity?.length ? (
+    <button
+      disabled={!before}
+      aria-label="Previous crossing"
+      title="Previous crossing"
+      onClick={() => before && open(before)}
+    >
+      <Icon name="previous" />{phoneTools && "Previous"}
+    </button>
+  ) : null;
+  const nextCrossing = activity?.length ? (
+    <button
+      disabled={!after}
+      aria-label="Next crossing"
+      title="Next crossing"
+      onClick={() => after && open(after)}
+    >
+      {phoneTools && "Next"}<Icon name="next" />
+    </button>
+  ) : null;
+  const time = clock.format(drag && preview != null ? preview : bounds.position);
   return (
     <>
       <div className="crossings">
@@ -164,20 +229,7 @@ export function Timeline({ slider, live, bounds, activity, open, onDay, browse }
           );
         })}
       </div>
-      <div className="span-picker" role="group" aria-label="Timeline scale">
-        {spans.map(([name, value]) => (
-          <button
-            key={name}
-            aria-pressed={minutes === value}
-            onClick={() => {
-              previous.current = undefined;
-              zoom(value);
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
+      {!phoneTools && scale}
       <div className="ruler" key={minutes} aria-hidden="true">
         <span>{clock.format(left).slice(0, 5)}</span>
         {tickTimes(left, width, pixels).map((t) => (
@@ -194,37 +246,40 @@ export function Timeline({ slider, live, bounds, activity, open, onDay, browse }
               className="archive-open"
               aria-label="Browse recordings"
               title="Browse recordings by date"
-              onClick={browse}
+              onClick={() => {
+                setExpanded(false);
+                browse();
+              }}
             >
               <Icon name="calendar" size={18} />
             </button>
-            {!live && <time>{clock.format(drag && preview != null ? preview : bounds.position)}</time>}
+            {!live && <time>{time}</time>}
+            {phoneTools && (
+              <button className="timeline-options" ref={options} aria-label="Timeline options"
+                aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                <Icon name={expanded ? "close" : "adjust"} size={20} />
+              </button>
+            )}
           </>,
           dateBar,
         )}
-      <div className="play-clock">
-        {activity?.length ? (
-          <button
-            disabled={!before}
-            aria-label="Previous crossing"
-            title="Previous crossing"
-            onClick={() => before && open(before)}
-          >
-            <Icon name="previous" />
-          </button>
-        ) : null}
-        <time hidden={live}>{clock.format(drag && preview != null ? preview : bounds.position)}</time>
-        {activity?.length ? (
-          <button
-            disabled={!after}
-            aria-label="Next crossing"
-            title="Next crossing"
-            onClick={() => after && open(after)}
-          >
-            <Icon name="next" />
-          </button>
-        ) : null}
-      </div>
+      {phoneTools ? (
+        <div className="timeline-drawer" role="group" aria-label="Playback settings" hidden={!expanded}>
+          <div>{dayControls}{scale}</div>
+          <div className="crossing-nav">
+            {previousCrossing}
+            {speed}
+            {nextCrossing}
+          </div>
+          <div ref={phoneTools} />
+        </div>
+      ) : (
+        <div className="play-clock">
+          {previousCrossing}
+          <time hidden={live}>{time}</time>
+          {nextCrossing}
+        </div>
+      )}
       {pointer != null && preview != null && (
         <div className="probe" style={{ left: pointer * 100 + "%" }}>
           <b style={{ transform: "translateX(-" + offset + "px)" }}>{clock.format(preview)}</b>

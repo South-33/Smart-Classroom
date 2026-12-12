@@ -108,45 +108,58 @@
   .settings-grid { --pad:15px }
   .settings-grid :is(.setting,.temperature) { min-height:40px; padding-block:4px }
 }
-@media (max-width:899px) {
-  :root { --foot:calc(149px + env(safe-area-inset-bottom)); --transport:36px; --timeline-pad:5px; --lane-height:40px }
-  .workspace::after { position:fixed; z-index:5 }
-  .monitor .tl { position:fixed; z-index:6; left:12px; right:12px }
-  .monitor .tl-bar { bottom:calc(6px + env(safe-area-inset-bottom)); gap:4px; justify-content:flex-start }
-  .monitor .tl-day,.span-picker { height:30px; position:absolute; font-size:12px }
-  .monitor .tl-day time { display:none }
-  .monitor .tl-day { bottom:calc(var(--transport) + 3px); gap:0 }
-  .monitor .tl-day button { width:22px }
-  .span-picker { bottom:calc(45px + env(safe-area-inset-bottom)); right:0 }
-  .span-picker button { font-size:12px; min-width:3.6em }
-  .monitor .tl-btn,.monitor .tl-speed { width:40px; margin:0 }
-  .monitor .tl-live { width:5em }
-  .play-clock { pointer-events:auto; bottom:calc(6px + env(safe-area-inset-bottom)); left:calc(50% + 51px); transform:translateX(-50%); width:auto; font-size:13px }
-  .play-clock button { width:2.1em }
-  .monitor .tl:has(.play-clock button) .tl-speed { width:34px }
-  .monitor .tl:has(.play-clock button) .tl-btn { width:35px }
-  .monitor .tl:has(.play-clock button) .play-clock { left:calc(50% + 43px) }
-}
-@media (max-width:378px) {
-  .monitor .tl-btn,.monitor .tl-speed { width:32px }
-  .play-clock { left:calc(50% + 38px); font-size:12px }
-  .monitor .tl:has(.play-clock button) .tl-speed { width:31px }
-  .monitor .tl:has(.play-clock button) .tl-btn { width:31px }
-  .monitor .tl:has(.play-clock button) .play-clock { left:calc(50% + 38px) }
-  .monitor .tl:has(.play-clock button) .play-clock button { width:22px }
-  .monitor .tl-live { width:4.6em }
-  .span-picker button { padding:0 4px; min-width:3em }
-}
-@media (max-width:350px) {
-  .monitor .tl:has(.play-clock button) .play-clock time { display:none }
-  .monitor .tl-day { font-size:11px }
-  .monitor .tl-day button { width:20px }
-}
-@media (max-width:899px) { .monitor .layers { opacity:1 } }
-
 .monitor .tl:has(.probe) .ruler { opacity:.45 }
+
+/* A persistent scrubber and transport. Secondary settings open above, never over the track. */
 @media (max-width:899px) {
-  .monitor[data-folded=true] .tl, .workspace:has(.monitor[data-folded=true])::after { display:none }
-  .workspace:has(.monitor[data-folded=true]) .desk { padding-bottom:env(safe-area-inset-bottom) }
+  :root {
+    --transport:44px; --timeline-pad:5px; --lane-height:36px;
+    --foot:calc(24px + var(--lane-height) + var(--transport) + 3 * var(--timeline-pad) + env(safe-area-inset-bottom));
+  }
+  .workspace::after { position:fixed; z-index:9 }
+  .monitor .tl { position:fixed; z-index:10; left:var(--edge-l); right:var(--edge-r); overflow:hidden }
   .monitor .tl:has(.probe) .ruler { opacity:0 }
+  .monitor .tl-day,.monitor .tl-speed,.monitor .tl-live,.monitor .span-picker { position:static; margin:0 }
+  .monitor .tl-bar { bottom:calc(var(--timeline-pad) + env(safe-area-inset-bottom)); gap:1px;
+    justify-content:space-between; align-items:center }
+  .monitor .tl-bar button { display:grid; place-items:center; width:var(--transport); color:var(--ink); padding:0 }
+  .monitor .tl-bar .archive-open { order:-1 }
+  .monitor .tl-bar>time { font:600 13px var(--font-mono); min-width:8ch; text-align:center }
+  .monitor .tl-bar .tl-live { display:flex; width:62px; order:1; gap:6px; color:var(--accent); background:var(--accent-3) }
+  .monitor .tl-live[aria-pressed=true] { color:var(--accent); background:transparent }
+  .monitor .tl-live[aria-pressed=true] .dot { background:var(--accent) }
+  .monitor .tl-live[aria-pressed=false] .dot { display:none }
+  .monitor .tl-bar .timeline-options { order:2 }
+  .timeline-options[aria-expanded=true] { background:var(--sunk) }
+  .timeline-drawer { position:fixed; inset:auto 0 var(--foot);
+    background:var(--raised); box-shadow:0 -6px 18px #10251b17; border-bottom:1px solid var(--hair);
+    padding:8px var(--edge-r) 8px var(--edge-l); max-height:calc(100dvh - var(--foot) - var(--bar) - env(safe-area-inset-top));
+    overflow:auto; animation:enter .18s var(--ease) }
+  .timeline-drawer>div { display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap }
+  .timeline-drawer .tl-day { gap:0; font-size:12px; height:44px }
+  .timeline-drawer .tl-day button { width:38px }
+  .timeline-drawer .tl-day b { width:auto; min-width:6.5em }
+  .timeline-drawer .span-picker { height:44px }
+  .timeline-drawer .span-picker button { min-width:42px; white-space:nowrap; font-size:12px }
+  .timeline-drawer .crossing-nav { justify-content:center; padding-block:4px; gap:8px }
+  .timeline-drawer .crossing-nav button { display:flex; align-items:center; justify-content:center; gap:6px;
+    height:44px; font-size:13px; flex:1; background:var(--surface); color:var(--ink) }
+  .timeline-drawer .crossing-nav svg { fill:currentColor }
+  .timeline-drawer .layers { display:flex; width:100%; border-top:1px solid var(--hair); padding-top:8px; margin-top:4px }
+  .timeline-drawer .layers span { font-size:12px; font-weight:600; margin-right:auto }
+  .timeline-drawer .layers small { display:block; font-size:11px; font-weight:400 }
+  .timeline-drawer .layers button { flex:1; min-width:max-content; height:50px; flex-direction:column; font-size:11px; gap:4px; padding:0 4px }
+  .timeline-drawer .layers button:not([aria-pressed=true]) { background:var(--surface) }
+  .workspace .toast { bottom:calc(var(--foot) + 8px) }
+}
+@media (max-width:375px) {
+  .monitor .tl-bar button { width:39px }
+  .monitor .tl-bar .tl-live { width:50px }
+  .monitor .tl-bar>time { font-size:12px }
+  .timeline-drawer .span-picker { flex:1; min-width:142px }
+  .timeline-drawer .span-picker button { flex:1 }
+  .timeline-drawer .tl-day { flex:auto; justify-content:space-between }
+}
+@media (max-width:899px) and (max-height:480px) {
+  :root { --bar:44px; --timeline-pad:3px; --lane-height:27px }
 }

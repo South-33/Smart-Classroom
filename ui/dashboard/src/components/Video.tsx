@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { sendControl } from "../api";
 import { CameraPreview } from "./CameraPreview";
 import { record } from "../lib/data";
-import { cameraState, Icon, message, type Page, type Status } from "../common";
+import { cameraState, Icon, message, reading, type Page, type Status } from "../common";
 
 type Saved = { boxes: boolean; labels: boolean; pose: boolean };
 type Layer = keyof Saved | "diagnostics";
@@ -11,6 +11,8 @@ type Layer = keyof Saved | "diagnostics";
 export function Video({
   status,
   visible,
+  phone,
+  phoneTools,
   review,
   overlays,
   saved,
@@ -25,6 +27,8 @@ export function Video({
   requestId?: number;
   status: Status;
   visible: boolean;
+  phone: boolean;
+  phoneTools: HTMLDivElement | null;
   review: boolean;
   overlays: boolean;
   saved: Saved;
@@ -33,12 +37,9 @@ export function Video({
   setHost: (node: HTMLDivElement | null) => void;
   notify: (s: string) => void;
 }) {
-  const [mobile, setMobile] = useState(matchMedia("(max-width: 899px)").matches);
-  const [slot, choose] = useState("A");
-  const [collapsed, collapse] = useState(false);
   const [frames, setFrames] = useState<HTMLElement[]>([]);
   useLayoutEffect(() => {
-    if (!host || !review || mobile) {
+    if (!host || !review) {
       setFrames([]);
       return;
     }
@@ -50,33 +51,29 @@ export function Video({
     const observer = new MutationObserver(find);
     observer.observe(host, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [review, mobile, host]);
+  }, [review, host]);
   function enlarge(id: string) {
-    const label = zoom ? "Close enlarged camera" : "Enlarge " + (id === "A" ? "Inside" : "Outside");
+    const title = id === "A" ? "Inside" : "Outside";
+    const camera = !review && cameraState(status, id === "A" ? "A" : "B");
+    const label = zoom ? "Close enlarged camera" : "Enlarge " + title;
     return (
       <button title={label} aria-label={label} className="zoom" onClick={() => setZoom(zoom ? "" : id)}>
-        <Icon name={zoom ? "close" : "expand"} />
+        {phone && (
+          <span className="feed-label">
+            {title}
+            {review ? <small>Playback</small> : camera && camera.live && <small>{reading(camera.fps, " FPS")}</small>}
+          </span>
+        )}
+        <Icon name={zoom ? "close" : phone ? "maximize" : "expand"} size={phone ? 19 : 17} />
       </button>
     );
   }
   const [pending, setPending] = useState<{ name: Layer; value: boolean; sent?: boolean }>();
   const [zoom, setZoom] = useState("");
-  useEffect(() => {
-    const media = matchMedia("(max-width: 899px)");
-    const change = () => {
-      setMobile(media.matches);
-      setZoom("");
-    };
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
-  useEffect(() => {
-    collapse(!["home", "cameras", "recordings"].includes(page));
-    setZoom("");
-  }, [page]);
-  useEffect(() => {
-    if (review) collapse(false);
-  }, [review, requestId]);
+  useEffect(() => setZoom(""), [page, phone, review, requestId]);
+  useLayoutEffect(() => {
+    if (review && !frames.length) setZoom("");
+  }, [review, frames]);
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -126,78 +123,50 @@ export function Video({
         data-intent={!review && name === pending?.name ? pending.value : undefined}
       >
         <Icon name={name === "boxes" ? "box" : name === "labels" ? "names" : name} size={18} />
+        {phone && label}
       </button>
     );
   }
+  const layers = overlays && (
+    <div className="choice layers" title={review ? "Local playback overlays" : "Changes the live stream for all viewers"}>
+      {phone && <span>{review ? "Playback" : "Live overlays"}<small>{review ? "Only you" : "All viewers"}</small></span>}
+      {option("boxes", "Boxes")}
+      {option("labels", "Names")}
+      {option("pose", "Pose")}
+      {!review && option("diagnostics", "Diagnostics")}
+    </div>
+  );
   return (
-    <aside
-      className="monitor"
-      data-slot={slot}
-      data-folded={mobile && collapsed}
-      data-zoom={zoom}
-      aria-label="Camera viewer"
-    >
-      <div className="feed-tools">
-        {review &&
-          frames.map((frame) => {
-            const id = frame.parentElement?.dataset.cam ?? "A";
-            return createPortal(enlarge(id), frame, id);
-          })}
-        {mobile && (
-          <div className="choice">
-            {["A", "B"].map((v, i) => (
-              <button
-                key={v}
-                aria-pressed={slot === v && !collapsed}
-                onClick={() => {
-                  choose(v);
-                  collapse(false);
-                }}
-              >
-                {i ? "Outside" : "Inside"}
-              </button>
-            ))}
-          </div>
-        )}
-        {overlays && (
-          <div
-            className="choice layers"
-            title={review ? "Local playback overlays" : "Changes the live stream for all viewers"}
-          >
-            {option("boxes", "Boxes")}
-            {option("labels", "Names")}
-            {option("pose", "Pose")}
-            {!review && option("diagnostics", "Diagnostics")}
-          </div>
-        )}
-        {mobile && (
-          <button
-            aria-label="Show or hide cameras"
-            aria-expanded={!collapsed}
-            onClick={() => collapse(!collapsed)}
-          >
-            <Icon name="down" />
-          </button>
-        )}
-      </div>
+    <aside className="monitor" data-pair={review || page === "home" ? "large" : "compact"}
+      data-zoom={zoom} aria-label="Camera viewer">
+      {review && frames.map((frame) => {
+        const id = frame.parentElement?.dataset.cam ?? "A";
+        return createPortal(enlarge(id), frame, id);
+      })}
+      {phone && phoneTools ? createPortal(layers, phoneTools) : <div className="feed-tools">{layers}</div>}
       {!review && (
         <div className="cams">
           {(["A", "B"] as const).map((id) => {
             const { live, dark, label } = cameraState(status, id);
             const title = id === "A" ? "Inside" : "Outside";
+            // The outside camera can compensate for darkness without losing footage.
+            const skipped = dark && id === "A";
+            const warn = phone ? status && (!live || skipped) : !live || dark;
             return (
               <div className="cam-wrap" key={id} data-cam={id}>
                 <div className="cam-frame">
                   <CameraPreview
                     slot={id}
-                    active={visible && (!mobile || (!collapsed && slot === id))}
+                    active={visible}
                     role={title}
                     showCaption={false}
                   />
-                  {!mobile && enlarge(id)}
-                  {(!live || dark) && (
+                  {enlarge(id)}
+                  {warn && (
                     <span className="feed-notice">
-                      {dark && id === "A" ? "Low light · Inside footage skipped" : label}
+                      {skipped
+                        ? phone ? "Too dark to record" : "Low light · Inside footage skipped"
+                        : label}
                     </span>
                   )}
                 </div>

@@ -97,23 +97,56 @@ button.line:hover { color:var(--accent) }
 
 }
 @media (max-width:899px) {
-  .home { height:auto; min-height:0; grid-template-rows:auto auto; gap:20px }
-  .room-overview { min-height:238px; grid-template-rows:auto minmax(125px,auto) auto }
-
-  .date { font-size:13px }
-  .device { height:72px }
+  .home { height:auto; min-height:0; display:flex; gap:16px; padding-top:0; padding-bottom:20px }
+  .quick-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.22fr); color:#f5fff6; background:#15362c;
+    margin-inline:calc(-1 * var(--edge-l)) calc(-1 * var(--edge-r)); padding-inline:env(safe-area-inset-left) env(safe-area-inset-right) }
+  .quick-row :is(.overview,.roll,.door-link) { display:flex; align-items:center; justify-content:center;
+    gap:8px; min-height:58px; min-width:0; padding:8px; margin:0; width:auto; white-space:normal;
+    font-size:clamp(13px,3.7vw,16px); letter-spacing:-.012em }
+  .quick-row .door-link { background:none }
+  .quick-row .door-link:enabled::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:1.5px 1.5px 0 0;
+    transform:rotate(45deg); opacity:.75; margin-left:2px }
+  .quick-row .roll { background:#24553f }
+  .quick-row .roll:hover { background:#326449 }
+  .quick-row .roll b { font-size:1em; white-space:nowrap }
+  .quick-row .roll svg { opacity:.85 }
+  .quick-row button:focus-visible { outline-color:white; outline-offset:-3px }
+  .quick-row .overview svg { color:#b8dac6; flex:none }
+  .home .overview h1 { font-size:1em; font-weight:550; letter-spacing:-.02em; line-height:1.2 }
+  .home .overview strong { font-size:1.35em; font-weight:600; letter-spacing:-.04em }
+  .phone-summary,.phone-summary .overview,.today-strip,.today-strip span { display:flex; align-items:center; gap:6px }
+  .phone-summary { flex-wrap:wrap; gap:9px 16px }
+  .phone-summary .overview { gap:8px; font-size:13px }
+  .phone-summary .room-detail { color:var(--ink-3); font-size:13px; margin:0; text-align:left; overflow-wrap:anywhere }
+  .phone-summary .fault { font-weight:550; color:#873516; min-height:44px; text-decoration:underline }
+  .today-strip { flex-basis:100%; justify-content:space-between; color:var(--ink-2); font-size:13px }
+  .today-strip time { color:var(--ink); font-weight:600; font-size:15px; margin-right:auto; letter-spacing:-.02em }
+  .today-strip span+span { margin-left:8px }
+  .today-strip b { font-weight:600; color:var(--ink) }
+  .today-strip svg,.phone-summary .overview svg { color:var(--accent); width:17px; flex:none }
+  .home .device { min-height:56px }
+  .recent { border-top:1px solid var(--hair); padding-top:15px }
+  .recent h2 { font-size:16px; margin-bottom:6px; letter-spacing:-.02em }
+  .recent button,.phone-trail button,.phone-trail .person-row {
+    width:100%; min-height:48px; padding-block:9px; display:flex; align-items:center; gap:10px;
+    border-bottom:1px solid var(--hair); text-align:left; font-size:14px; font-weight:500 }
+  .recent svg,.phone-trail svg { color:var(--accent) }
+  .recent button svg:last-child,.moment button svg { fill:currentColor }
+  .recent time,.moment time { margin-left:auto; color:var(--ink-2); font:13px var(--font-mono) }
+  .recent button:hover,.phone-trail button:hover { background:var(--surface) }
+}
+@media (max-width:360px) {
+  .quick-row :is(.overview,.roll,.door-link) { padding-inline:4px; gap:4px }
+  .quick-row .roll svg,.quick-row .door-link:enabled::after { display:none }
+  .today-strip,.today-strip span { font-size:12px; gap:4px }
+  .today-strip time { font-size:14px }
 }
 @media (max-width:560px) {
-  .devices:not(.shared-cams) { grid-template-columns:1fr 1fr; gap:7px }
-  .device { height:60px; padding:9px 12px; gap:9px; font-size:13px }
-  .device svg:first-child { display:block }
-  .devices:not(.shared-cams) .device:last-child { grid-column:1/-1; height:48px }
-  .devices:not(.shared-cams) .device:last-child small { margin:0 }
-  .devices:not(.shared-cams) .device:last-child span { display:flex; align-items:center; gap:12px }
-  .device small { font-size:12px }
+  .home .devices { gap:6px }
+  .home .device { flex-direction:column; text-align:center; min-height:86px; padding:10px 2px; gap:5px; font-size:13px }
+  .home .device svg:first-child { display:block; width:21px; height:21px }
+  .home .device small { font-size:12px; margin-top:1px }
   .line { font-size:14px; height:40px }
-  .shared-cams .device svg { display:none }
-  .shared-cams .device b { font-size:12px }
 
 }
 
@@ -388,7 +421,6 @@ button.line:hover { color:var(--accent) }
   .sheet .seg button { font-size:13px }
   .channel { gap:16px; justify-content:flex-start }
   .channel header { flex-wrap:wrap }
-  .trail { min-height:270px; max-height:440px }
   .sheet .attendance-tools input { width:auto; flex:1 }
   .archive .recordings-review-card { min-height:220px }
   .archive .recordings-review-grid .list,.recording-review-detail { max-height:350px }
@@ -411,11 +443,6 @@ button.line:hover { color:var(--accent) }
   .date-summary { flex-wrap:wrap; font-size:12px; gap:4px }
   .sheet .seg button { padding-inline:6px }
   .sheet .attendance-tools .seg button { font-size:12px; padding-inline:4px }
-  .trail { display:flex; flex-direction:column; max-height:none; gap:10px }
-  .lane { flex:none }
-  .lane h3 { padding:10px 12px }
-  .lane-list { max-height:200px }
-  .lane-list button { padding-inline:12px }
   .archive .cal-h { font-size:14px; padding-left:12px }
   .archive .cal-body { padding-inline:12px }
   .archive .cal-day { font-size:14px }
@@ -679,5 +706,58 @@ button.line:hover { color:var(--accent) }
 @media (max-width:640px) {
   .date-summary { font-size:12px }
   .week span { font-size:11px }
-  .lane-list { max-height:264px }
+}
+
+@media (max-width:899px) {
+  .sheet.health { height:auto; min-height:0; gap:clamp(20px,4dvh,36px); font-size:14px }
+  .health .pipeline-rate { font-size:13px }
+  .health .frame-flow { height:clamp(62px,10.5dvh,100px) }
+  .health .capacity-key { font-size:13px }
+  .health .capacity-heading { gap:10px; flex-wrap:wrap }
+  .health .resources { padding-top:clamp(20px,3dvh,28px) }
+  .health .load small,.health .rates footer { font-size:12px }
+  .health .capacity-key { flex-wrap:wrap; row-gap:10px }
+  .health .capacity-key b { margin-top:3px }
+  .health .load b { font-size:clamp(16px,4.9cqw,24px) }
+  .health .rates footer { gap:12px; margin-top:12px }
+  .health .rates footer span:last-child:not(:first-child) { text-align:right }
+
+  .attendance .date-summary { font-size:14px; gap:2px 6px }
+  .attendance .date-summary .card { max-height:calc(100dvh - var(--bar) - var(--foot) - 12px); overflow:auto }
+  .attendance :is(.date-picker,.week-arrows button,.today-link) { height:44px }
+  .attendance .date-picker { min-width:0; padding-right:5px }
+  .attendance .week-arrows { margin-left:auto }
+  .attendance .week-arrows button { width:44px }
+  .attendance .movements { font-size:13px; margin-top:0; gap:12px }
+  .attendance .movements>span+span { padding-left:12px }
+  .attendance .week button { min-height:68px }
+  .attendance .attendance-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px }
+  .attendance-tools .seg { width:100%; grid-column:1/-1 }
+  .sheet .attendance-tools .seg button { flex:1; font-size:13px; padding:0 6px; min-height:44px }
+  .attendance .attendance-tools :is(input,select) { width:100%; font-size:16px; height:44px; min-width:0 }
+  .attendance .attendance-tools input { background:var(--surface) }
+  .attendance .attendance-tools>small { grid-column:1/-1; font-size:13px; color:var(--ink-2) }
+  .phone-trail .person-row { font-weight:550; min-height:52px; padding-inline:8px }
+  .phone-trail .person-row[aria-expanded=true] { background:var(--accent-3) }
+  .phone-trail .student-name { display:flex; gap:10px; align-items:center; min-width:0; overflow-wrap:anywhere }
+  .phone-trail .person-row small { font-size:13px; font-weight:400; color:var(--ink-2); margin-left:auto; white-space:nowrap }
+  .phone-trail .person-row:not(button) { padding-right:34px }
+  .phone-trail .person-row[aria-expanded=true] svg { transform:rotate(180deg) }
+  .phone-trail .moment { border-left:3px solid var(--accent); background:var(--surface) }
+  .phone-trail .moment h3 { font-size:13px; color:var(--ink-2); padding:14px 12px 2px }
+  .phone-trail .moment button { padding-inline:16px 10px; font-size:13px }
+  .phone-trail .moment button[aria-pressed=true] { background:var(--accent-3) }
+  .phone-trail .moment button[aria-expanded] { display:grid; grid-template-columns:minmax(0,1fr) max-content 15px }
+  .phone-trail .moment button[aria-expanded] svg { fill:none }
+  .phone-trail .moment button[aria-expanded=true] svg { transform:rotate(180deg) }
+  .phone-trail .moment button[aria-expanded] time { white-space:nowrap; font-size:12px }
+  .phone-trail .moment button.evidence-time { padding-left:30px; background:var(--raised) }
+}
+@media (max-width:355px) {
+  .attendance .date-summary { font-size:13px; column-gap:2px }
+  .attendance .date-picker { font-size:15px }
+  .attendance .attendance-tools :is(input,select) { padding-left:8px }
+  .attendance .week button { min-height:62px }
+  .attendance .week span { font-size:10px }
+  .health .instruments { grid-template-columns:1fr 1fr; row-gap:14px }
 }
