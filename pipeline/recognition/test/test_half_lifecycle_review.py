@@ -20,6 +20,7 @@ from pipeline.recognition.half_lifecycle_review import (
     _sheet,
     _unresolved_sheet,
     _visit_nominations,
+    prepare_packet,
     review_plan,
     review_window,
     score_physical_return_visits,
@@ -861,6 +862,46 @@ def test_reviewed_return_purity_exact_encounters_validate_scope() -> None:
             audited_return_encounter_ids=["return-a"],
             wrong_return_encounter_ids=["return-missing"],
         )
+
+
+def test_review_cannot_replace_a_packet_under_an_old_score(tmp_path) -> None:
+    (tmp_path / "acceptance.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(FileExistsError, match="already scored"):
+        prepare_packet(tmp_path / "gallery", tmp_path / "registry", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [
+        {},
+        {"wrong_return_admissions": False},
+        {"wrong_return_admissions": 0.5},
+        {"wrong_return_encounter_ids": ""},
+        {"wrong_return_admissions": 0, "wrong_return_encounter_ids": ["return-a"]},
+    ],
+)
+def test_purity_requires_an_explicit_error_verdict(verdict) -> None:
+    profiles = [{"profile_id": "half:0001", "admissions": [
+        {"encounter_id": "return-a", "created_here": False, "action": "match_locked"},
+    ]}]
+    with pytest.raises(ValueError, match="wrong_return"):
+        score_reviewed_return_purity(
+            profiles, audited_return_encounter_ids=["return-a"], **verdict
+        )
+
+
+def test_repeated_returns_cannot_certify_population_purity() -> None:
+    returns = [f"return-{i}" for i in range(2995)]
+    profiles = [{"profile_id": "half:0001", "admissions": [
+        {"encounter_id": eid, "created_here": False, "action": "match_locked"}
+        for eid in returns
+    ]}]
+    result = score_reviewed_return_purity(
+        profiles, audited_return_encounter_ids=returns, wrong_return_encounter_ids=[]
+    )
+    assert result["target_statistically_established"] is None
+    assert result["independent_bound_meets_target"] is True
+    assert result["additional_returns_to_same_profile"] == 2994
 
 
 def test_physical_return_visits_score_reuse_and_wrong_targets() -> None:

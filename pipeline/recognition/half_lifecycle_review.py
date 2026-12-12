@@ -1281,6 +1281,8 @@ def prepare_packet(
     registry = registry.resolve()
     candidate = candidate.resolve()
     output = output.resolve()
+    if (output / "acceptance.json").exists():
+        raise FileExistsError("review packet is already scored; use a new output directory")
     rows = _rows(gallery)
     backend_id, embedding_dim = gallery_embedding_namespace([rows])
     candidate_id, rules = rules_from_candidate(candidate)
@@ -1679,7 +1681,7 @@ def score_reviewed_return_purity(
     *,
     audited_profile_ids: list[str] | None = None,
     audited_return_encounter_ids: list[str] | None = None,
-    wrong_return_admissions: int = 0,
+    wrong_return_admissions: int | None = None,
     wrong_return_encounter_ids: list[str] | None = None,
     confidence: float = 0.95,
     target_wrong_rate: float = 0.001,
@@ -1689,17 +1691,14 @@ def score_reviewed_return_purity(
     Frozen historical audits may identify complete reviewed profiles. Growing
     histories should identify exact reviewed return encounter IDs so later
     admissions to an already-reviewed profile cannot be counted silently.
-    This function never infers identity truth. The exact one-sided binomial
-    upper bound is reported only for the zero-error case; repeated visits from
-    the same people are not guaranteed statistically independent and must be
-    interpreted accordingly.
+    An audit scope is not a verdict: supply an explicit count or list of wrong
+    returns, even for zero. The zero-error bound assumes independent trials.
+    The scorer cannot establish independence from routing or review labels.
     """
     if not 0.0 < confidence < 1.0:
         raise ValueError("confidence must be between zero and one")
     if not 0.0 < target_wrong_rate < 1.0:
         raise ValueError("target_wrong_rate must be between zero and one")
-    if wrong_return_admissions < 0:
-        raise ValueError("wrong_return_admissions must not be negative")
 
     profile_by_id = {str(profile["profile_id"]): profile for profile in profiles}
     if len(profile_by_id) != len(profiles):
@@ -1771,10 +1770,10 @@ def score_reviewed_return_purity(
             (encounter_id, *return_by_encounter[encounter_id])
             for encounter_id in normalized_returns
         ]
-        audited_profile_count = len({profile_id for _eid, profile_id, _a in selected_returns})
 
-    normalized_wrong_ids: list[str] | None = None
     if wrong_return_encounter_ids is not None:
+        if not isinstance(wrong_return_encounter_ids, list):
+            raise ValueError("wrong_return_encounter_ids must be a list")
         if audited_return_encounter_ids is None:
             raise ValueError(
                 "wrong_return_encounter_ids require audited_return_encounter_ids"
@@ -1792,13 +1791,20 @@ def score_reviewed_return_purity(
             raise ValueError(
                 f"wrong return encounter ids are not audited returns: {outside}"
             )
-        if wrong_return_admissions:
+        if wrong_return_admissions is not None:
             raise ValueError(
                 "do not combine wrong_return_admissions with exact wrong return ids"
             )
         wrong_return_admissions = len(normalized_wrong_ids)
+    elif wrong_return_admissions is None:
+        raise ValueError("supply wrong_return_admissions or wrong_return_encounter_ids")
+    elif type(wrong_return_admissions) is not int or wrong_return_admissions < 0:
+        raise ValueError("wrong_return_admissions must be a nonnegative integer")
 
     return_admissions = len(selected_returns)
+    returning_profiles = len({pid for _eid, pid, _admission in selected_returns})
+    if has_return_scope:
+        audited_profile_count = returning_profiles
     action_counts: dict[str, int] = defaultdict(int)
     for _encounter_id, _profile_id, admission in selected_returns:
         action_counts[str(admission.get("action") or "unknown")] += 1
@@ -1817,18 +1823,22 @@ def score_reviewed_return_purity(
     independent_zero_error_admissions_needed = math.ceil(
         math.log(alpha) / math.log(1.0 - target_wrong_rate)
     )
+    bound_meets_target = (
+        None if zero_error_upper is None else zero_error_upper <= target_wrong_rate
+    )
     return {
         "audit_scope": audit_scope,
         "audited_profiles": audited_profile_count,
         "reviewed_return_admissions": return_admissions,
+        "additional_returns_to_same_profile": return_admissions - returning_profiles,
         "wrong_return_admissions": wrong_return_admissions,
         "observed_wrong_rate": observed_wrong_rate,
         "confidence": confidence,
         "zero_error_one_sided_upper_bound": zero_error_upper,
         "target_wrong_rate": target_wrong_rate,
-        "target_statistically_established": (
-            zero_error_upper is not None and zero_error_upper <= target_wrong_rate
-        ),
+        "independent_bound_meets_target": bound_meets_target,
+        # Preserve negative decisions. A favorable bound alone is not a pass.
+        "target_statistically_established": False if bound_meets_target is False else None,
         "independent_zero_error_admissions_needed": independent_zero_error_admissions_needed,
         "action_counts": dict(sorted(action_counts.items())),
         "independence_caution": (
@@ -2106,14 +2116,8 @@ def main() -> None:
                 audited_return_encounter_ids=(
                     None if audited_return_ids is None else list(audited_return_ids)
                 ),
-                wrong_return_admissions=int(
-                    partition.get("wrong_return_admissions", 0)
-                ),
-                wrong_return_encounter_ids=(
-                    None
-                    if partition.get("wrong_return_encounter_ids") is None
-                    else list(partition["wrong_return_encounter_ids"])
-                ),
+                wrong_return_admissions=partition.get("wrong_return_admissions"),
+                wrong_return_encounter_ids=partition.get("wrong_return_encounter_ids"),
                 confidence=float(partition.get("purity_confidence", 0.95)),
                 target_wrong_rate=float(
                     partition.get("target_wrong_rate", 0.001)

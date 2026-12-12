@@ -176,6 +176,10 @@ for the development comparison.
    accepted targets, `encounter_ids: []`, `no_retained_capture: true` and an
    offset-aware `observed_at` in the window. Misses and new fragments fail reuse;
    uncertain labels stay separate. Do not infer missed visits from absent rows.
+   For purity, supply exact `audited_return_encounter_ids` and an explicit
+   `wrong_return_encounter_ids` list (empty only after review). Use a separate
+   output directory per score. The binomial bound assumes independent trials;
+   repeated admissions to one profile do not certify population accuracy.
 3. Check the [loaded report](jetson/jetson.md) separately: compare completed
    frames per camera, written vs target recording FPS, drops and unsealed sessions
    under matched load. Verify the actual high-rate review windows on native traffic.
