@@ -811,6 +811,61 @@ def _endpoint(key: str, role: str, track: int, anchor: float) -> _Endpoint:
     )
 
 
+def _sample_outside(rt, ms, tid=None):
+    rt.observe_stream(
+        slot_id="B", camera_role="outside", timestamp_ms=ms,
+        frame_index=int(ms), frame_size=(1920, 1080),
+        person_tracks=[] if tid is None else [_track(tid, 0.5)], tracker_lifecycle={},
+    )
+
+
+def _tiny_runtime():
+    return TrackPairRuntime(
+        model=TrackPairCrossingModel(hidden_dim=16, embed_dim=16, pair_hidden_dim=32, rich_encoder=True),
+        entry_threshold=0.5, exit_threshold=0.5, run_id="test-endpoint",
+    )
+
+
+def test_reacquired_single_observation_can_later_form_a_valid_end() -> None:
+    rt = _tiny_runtime()
+    _sample_outside(rt, 0)
+    _sample_outside(rt, 100, 7)
+    _sample_outside(rt, 450)
+    assert not rt._src_endpoints and not rt._dst_endpoints
+    for t in (500, 600, 700):
+        _sample_outside(rt, t, 7)
+    _sample_outside(rt, 1050)
+    assert [e.anchor_ms for e in rt._src_endpoints.values()] == [700]
+    assert not rt._dst_endpoints and not rt._events
+
+    # Neither a duplicate nor out-of-order delivery can retract the end.
+    _sample_outside(rt, 700, 7)
+    _sample_outside(rt, 800, 7)
+    _sample_outside(rt, 900, 8)
+    assert not rt._dst_endpoints
+    assert len(rt._src_endpoints) == 1
+    _sample_outside(rt, 1100, 7)
+    assert not rt._src_endpoints
+
+
+def test_suppressed_fragment_invalidates_only_its_pending_scores() -> None:
+    rt = _tiny_runtime()
+    _sample_outside(rt, 0, 1)
+    _sample_outside(rt, 100, 1)
+    _sample_outside(rt, 450)
+    _sample_outside(rt, 500, 2)
+    _sample_outside(rt, 600, 2)
+    fragment = next(iter(rt._dst_endpoints))
+    rt._src_endpoints["source"] = _endpoint("source", "inside", 9, 0)
+    rt._dst_endpoints["dst"] = _endpoint("dst", "outside", 10, 400)
+    rt._pair_probs = {("source", fragment): 0.8, ("source", "dst"): 0.7}
+    _sample_outside(rt, 950)
+    assert fragment not in rt._dst_endpoints
+    assert rt._pair_probs == {("source", "dst"): 0.7}
+    rt._prune(20_000)
+    assert not rt._pair_probs
+
+
 def test_tiered_settlement_protects_short_gap_from_long_gap_steal() -> None:
 
     rt = TrackPairRuntime.__new__(TrackPairRuntime)
@@ -837,11 +892,6 @@ def test_tiered_settlement_protects_short_gap_from_long_gap_steal() -> None:
         ("src_old", "dst_shared"): 0.95,
         ("src_new", "dst_shared"): 0.70,
         ("src_solo_long", "dst_solo_long"): 0.93,
-    }
-    rt._pair_ready_ms = {
-        ("src_old", "dst_shared"): 5600.0,
-        ("src_new", "dst_shared"): 5600.0,
-        ("src_solo_long", "dst_solo_long"): 14400.0,
     }
     rt._settle_direction("entry", now_ms=16000.0, force_flush=False)
     assert len(rt._events) == 2
@@ -921,18 +971,14 @@ def test_tiered_settlement_blocks_long_gap_steal_while_short_gap_maturing() -> N
         "dst_shared": _endpoint("dst_shared", "outside", 3, 5000.0),
     }
     rt._pair_probs = {
-        ("src_old", "dst_shared"): 0.96,  # gap=4000ms (long), ready earlier at 4000ms
-        ("src_new", "dst_shared"): 0.85,  # gap=200ms (short), ready at 5600ms
+        ("src_old", "dst_shared"): 0.96,
+        ("src_new", "dst_shared"): 0.85,
     }
-    rt._pair_ready_ms = {
-        ("src_old", "dst_shared"): 4000.0,  # already past 700+600ms at now_ms=5900
-        ("src_new", "dst_shared"): 5600.0,  # only 300ms elapsed (< 700ms) at now_ms=5900
-    }
-    # At t=5900ms, short-gap pair is still maturing -> Pass 2 MUST NOT steal dst_shared
-    rt._settle_direction("exit", 5900.0, force_flush=False)
+    # The arrival was ready at 5600, but the short source was confirmed late.
+    rt._src_endpoints["src_new"].ready_ms = 6500.0
+    rt._settle_direction("exit", 7000.0, force_flush=False)
     assert len(rt._events) == 0
     assert not rt._dst_endpoints["dst_shared"].consumed
-    # At t=6400ms, short-gap pair matures and wins dst_shared
-    rt._settle_direction("exit", 6400.0, force_flush=False)
+    rt._settle_direction("exit", 7300.0, force_flush=False)
     assert len(rt._events) == 1
     assert rt._events[0]["evidence_ids"] == ["src_new", "dst_shared"]

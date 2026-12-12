@@ -880,13 +880,11 @@ class TrackPairRuntime:
         )
         self.peak_prominence = 0.0
 
-        self._camera_initialized: set[str] = set()
         self._last_camera_ms: dict[str, float] = {}
         self._tracks: dict[tuple[str, int], _LiveTrack] = {}
         self._src_endpoints: dict[str, _Endpoint] = {}
         self._dst_endpoints: dict[str, _Endpoint] = {}
         self._pair_probs: dict[tuple[str, str], float] = {}
-        self._pair_ready_ms: dict[tuple[str, str], float] = {}
         self._events: deque[dict[str, Any]] = deque(maxlen=EVENT_HISTORY_LIMIT)
         self._event_count = 0
         self.inference_count = 0
@@ -918,11 +916,11 @@ class TrackPairRuntime:
         del frame_index, tracker_lifecycle
         role = str(camera_role)
         ts = float(timestamp_ms)
-        first_camera_frame = role not in self._camera_initialized
-        self._camera_initialized.add(role)
         prev_cam_ms = self._last_camera_ms.get(role)
-        if prev_cam_ms is None or ts > prev_cam_ms:
-            self._last_camera_ms[role] = ts
+        if not math.isfinite(ts) or (prev_cam_ms is not None and ts <= prev_cam_ms + 1e-6):
+            return
+        first_camera_frame = prev_cam_ms is None
+        self._last_camera_ms[role] = ts
 
         fw = float(frame_size[0])
         inv_w = 1.0 / (fw if fw > 1.0 else 1.0)
@@ -931,6 +929,8 @@ class TrackPairRuntime:
         active_ids: set[int] = set()
         for track in person_tracks:
             tid = int(track.track_id)
+            if tid in active_ids:
+                continue
             active_ids.add(tid)
             x1, y1, x2, y2 = track.bbox
             bw = x2 - x1
@@ -980,16 +980,17 @@ class TrackPairRuntime:
                         last_packed_obs_count=1,
                     )
             else:
-                if not live.obs or ts > live.obs[-1].timestamp_ms + 1e-6:
-                    live.obs.append(obs)
-                live.last_ms = max(live.last_ms, ts)
+                live.obs.append(obs)
+                live.last_ms = ts
                 cutoff = ts - MAX_TRACK_HISTORY_MS
                 while len(live.obs) > 2 and live.obs[0].timestamp_ms < cutoff:
                     live.obs.popleft()
-                if live.end_emitted and live.end_endpoint_id is not None:
-                    ep = self._src_endpoints.get(live.end_endpoint_id)
+                if live.end_emitted:
+                    # A first disappearance may have been suppressed (e.g. one
+                    # sighting). A new observation re-arms the next real end.
+                    ep = self._src_endpoints.get(live.end_endpoint_id) if live.end_endpoint_id else None
                     if ep is not None and not ep.consumed:
-                        self._remove_src_endpoint(live.end_endpoint_id)
+                        self._remove_endpoint(ep.endpoint_id)
                     live.end_emitted = False
                     live.end_endpoint_id = None
                 if live.birth_endpoint_id is not None:
@@ -1017,7 +1018,7 @@ class TrackPairRuntime:
                 live.end_emitted = True
                 if len(live.obs) < self.min_track_obs:
                     if live.birth_endpoint_id is not None:
-                        self._dst_endpoints.pop(live.birth_endpoint_id, None)
+                        self._remove_endpoint(live.birth_endpoint_id)
                     continue
                 end_ts = live.last_ms
                 if (
@@ -1041,7 +1042,7 @@ class TrackPairRuntime:
                     )
                     if is_trailing_fragment:
                         if live.birth_endpoint_id is not None:
-                            self._dst_endpoints.pop(live.birth_endpoint_id, None)
+                            self._remove_endpoint(live.birth_endpoint_id)
                         continue
                 ep_id = f"{role}:{live.track_id}:end:{int(round(end_ts))}"
                 live.end_endpoint_id = ep_id
@@ -1095,14 +1096,17 @@ class TrackPairRuntime:
         ep.last_packed_obs_count = len(win)
         ep.last_refresh_ms = now_ms
         ep.cached_embeds = None
-        for k in [k for k in self._pair_probs if k[1] == ep.endpoint_id]:
-            self._pair_probs.pop(k, None)
+        self._invalidate_pairs(ep.endpoint_id)
 
-    def _remove_src_endpoint(self, ep_id: str) -> None:
+    def _invalidate_pairs(self, ep_id: str) -> None:
+        for pair in [key for key in self._pair_probs if ep_id in key]:
+            del self._pair_probs[pair]
+
+    def _remove_endpoint(self, ep_id: str) -> None:
+        # IDs include the endpoint kind, so starts and ends never alias.
         self._src_endpoints.pop(ep_id, None)
-        for k in [k for k in self._pair_probs if k[0] == ep_id]:
-            self._pair_probs.pop(k, None)
-            self._pair_ready_ms.pop(k, None)
+        self._dst_endpoints.pop(ep_id, None)
+        self._invalidate_pairs(ep_id)
 
     @staticmethod
     def _pair_direction(src: _Endpoint, dst: _Endpoint) -> str | None:
@@ -1224,10 +1228,7 @@ class TrackPairRuntime:
         self.inference_count += 1
 
         for (src, dst, _, _), prob in zip(to_score, probs, strict=True):
-            pair_key = (src.endpoint_id, dst.endpoint_id)
-            self._pair_probs[pair_key] = float(prob)
-            if pair_key not in self._pair_ready_ms:
-                self._pair_ready_ms[pair_key] = max(src.ready_ms, dst.ready_ms)
+            self._pair_probs[src.endpoint_id, dst.endpoint_id] = float(prob)
 
     def _settle_direction(self, direction: str, now_ms: float, *, force_flush: bool = False) -> None:
         threshold = self._threshold_for(direction)
@@ -1243,7 +1244,7 @@ class TrackPairRuntime:
                 continue
             if self._pair_direction(src, dst) != direction:
                 continue
-            ready_ms = self._pair_ready_ms.get((src_id, dst_id), max(src.ready_ms, dst.ready_ms))
+            ready_ms = max(src.ready_ms, dst.ready_ms)
             gap_ms = dst.anchor_ms - src.anchor_ms
             if gap_ms <= short_limit + 1e-6:
                 short_eligible.append((src_id, dst_id, prob, ready_ms))
@@ -1352,7 +1353,7 @@ class TrackPairRuntime:
                     if dst_live.end_endpoint_id is not None:
                         rev_ep = self._src_endpoints.get(dst_live.end_endpoint_id)
                         if rev_ep is not None and not rev_ep.consumed and rev_ep.anchor_ms - dst.anchor_ms < DST_TO_SRC_COOLDOWN_MS:
-                            self._remove_src_endpoint(dst_live.end_endpoint_id)
+                            self._remove_endpoint(dst_live.end_endpoint_id)
                 event_ts = 0.5 * (src.anchor_ms + dst.anchor_ms)
                 matched.append((event_ts, src, dst, prob_map[(r, c)]))
             matched.sort(key=lambda row: (row[0], row[1].endpoint_id, row[2].endpoint_id))
@@ -1380,15 +1381,10 @@ class TrackPairRuntime:
 
     def _prune(self, now_ms: float) -> None:
         expire_ms = self.endpoint_expire_ms
-        for ep_id, ep in list(self._src_endpoints.items()):
-            if ep.consumed or now_ms - ep.anchor_ms > expire_ms:
-                self._remove_src_endpoint(ep_id)
-        for ep_id, ep in list(self._dst_endpoints.items()):
-            if ep.consumed or now_ms - ep.anchor_ms > expire_ms:
-                self._dst_endpoints.pop(ep_id, None)
-                for k in [k for k in self._pair_probs if k[1] == ep_id]:
-                    self._pair_probs.pop(k, None)
-                    self._pair_ready_ms.pop(k, None)
+        for endpoints in (self._src_endpoints, self._dst_endpoints):
+            for ep_id, ep in list(endpoints.items()):
+                if ep.consumed or now_ms - ep.anchor_ms > expire_ms:
+                    self._remove_endpoint(ep_id)
 
     def advance(self, timestamp_ms: float) -> None:
         now_ms = float(timestamp_ms)
