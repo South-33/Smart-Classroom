@@ -90,6 +90,8 @@ i.warn,.metric i.warn { background:var(--warn) }
 .cam-frame:has(.camera-stale) .camera-error { display:none }
 .recording-rail-empty { flex:1; gap:.55em; font-size:.95em; color:var(--ink-2); animation:fade-in .2s ease-out }
 .recording-rail-empty strong { font-size:1.18em; color:var(--ink) }
+.resume-recording { background:var(--accent); color:white; padding:.75em 1.1em; margin-top:.55em; font-weight:550 }
+.resume-recording:hover { background:var(--ink) }
 .cam-frame .camera-image-wrap :is(video,img) { object-fit:contain }
 .channel strong { display:grid; place-items:center; background:var(--ink); color:var(--bg); width:1.56em; height:1.56em; font:600 .9em var(--font-mono) }
 .feed-notice { position:absolute; bottom:10px; left:10px; color:#f6f5ed; padding:5px 9px; font-size:.86em; background:#101810a6; pointer-events:none }

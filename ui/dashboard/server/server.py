@@ -857,20 +857,22 @@ class RemoteServer:
             if not math.isfinite(occurred_at) or occurred_at <= 0.0:
                 raise ValueError("at must be a positive epoch timestamp")
             day = self.recordings.site_day(occurred_at)
+            gap: dict[str, float] = {}
+            options = {"gap": gap} if request.query_params.get("gap") == "1" else {}
             if self.profile == "shared":
                 async with self._shared_history_slots:
                     links = await run_in_threadpool(
-                        self.recordings.footage_links, day, [occurred_at]
+                        self.recordings.footage_links, day, [occurred_at], **options
                     )
             else:
                 links = await run_in_threadpool(
-                    self.recordings.footage_links, day, [occurred_at]
+                    self.recordings.footage_links, day, [occurred_at], **options
                 )
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
         link = links[0] if links else None
         if link is None:
-            return self._json({"available": False})
+            return self._json({"available": False, **gap})
         return self._json({"available": True, **link})
 
     async def _recordings(self, request: Request) -> Response:

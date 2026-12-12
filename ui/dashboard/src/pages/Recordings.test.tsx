@@ -181,6 +181,32 @@ it("does not snap an uncovered attendance timestamp to the nearest recording", a
   expect(recordingFramePair).not.toHaveBeenCalled();
 });
 
+it("resolves a sighting against the exact source rather than a loaded legacy range", async () => {
+  const date = "2026-10-20";
+  const started_at = date + "T08:00:00+07:00";
+  const atMs = Date.parse(started_at) + 1750;
+  vi.setSystemTime(atMs + 60000);
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/calendar")) return { available: true, days: [] };
+    if (path.includes("/locate?")) return { available: true, session_id: "indexed", at_seconds: 1.7495 };
+    const focus = new URL(path, "http://test").searchParams.get("focus");
+    return {
+      date, available: true, revision: "source", recordings: [{
+        session_id: focus || "legacy", started_at, duration_seconds: 10, playable: true,
+        timing_quality: focus ? "source_indexed" : "approximate_legacy", target_fps: focus ? 15 : 2,
+      }],
+    };
+  });
+  vi.mocked(recordingFramePair).mockImplementation(async (_session, atSeconds) => ({
+    cameraA: null, cameraB: null, atSeconds, durationSeconds: 10, sampleIndex: 26,
+  }));
+  await act(async () => root.render(
+    <RecordingsPage active status={null} showBoxes showLabels showPose={false} openRequest={{ id: 5, atMs }} />,
+  ));
+  expect(vi.mocked(recordingFramePair).mock.calls.map(([session, seconds]) => [session, seconds]))
+    .toEqual([["indexed", 1.7495]]);
+});
+
 it("keeps the live rail compact with one date/live surface and day navigation", async () => {
   vi.setSystemTime(new Date("2026-10-20T05:10:00Z"));
   vi.mocked(apiGet).mockImplementation(async (path) => {
@@ -399,11 +425,16 @@ it.each([true, false])("resolves unloaded playback coverage without jumping to a
   });
   vi.mocked(apiGet).mockImplementation(async (path) => {
     if (path.includes("/calendar")) return { available: true, days: [] };
-    if (path.includes("/locate?")) return { available: retained, session_id: retained ? "next" : undefined };
+    if (path.includes("/locate?")) {
+      const at = Number(new URL(path, "http://test").searchParams.get("at"));
+      if (retained || at >= (start + 8250) / 1000) return { available: true, session_id: "next" };
+      return { available: false, previous_end: (start + 5000) / 1000, next_at: (start + 8250) / 1000 };
+    }
     const focus = new URL(path, "http://test").searchParams.get("focus");
     return {
       available: true, date: "2026-10-20", revision: "paged",
-      recordings: [item("first", 0), item("later-page", 3600000), ...(focus === "next" ? [item("next", 5000)] : [])],
+      recordings: [item("first", 0), item("later-page", 3600000), ...(focus === "next"
+        ? [{ ...item("next", retained ? 5000 : 8250), target_fps: 15, retention_class: "event" }] : [])],
     };
   });
   vi.mocked(recordingFramePair).mockImplementation(async (_session, atSeconds) => ({
@@ -424,8 +455,13 @@ it.each([true, false])("resolves unloaded playback coverage without jumping to a
   expect(sessions.includes("next")).toBe(retained);
   expect(apiGet).toHaveBeenCalledWith(expect.stringContaining("/recordings/locate?at="));
   if (!retained) {
-    expect(previewHost.textContent).toContain("No retained footage at this time.");
+    expect(previewHost.textContent).toContain("Recording gap at this time.");
+    expect(previewHost.textContent).toContain("3.25 seconds without indexed footage");
     expect(previewHost.querySelector(".tl-btn--play")?.getAttribute("aria-label")).toBe("Play");
+    await act(async () => previewHost.querySelector<HTMLButtonElement>(".resume-recording")!.click());
+    expect(vi.mocked(recordingFramePair).mock.calls.at(-1)?.[0]).toBe("next");
+    expect(previewHost.textContent).toContain("Event · 15 FPS target");
+    expect(previewHost.querySelector(".tl-btn--play")?.getAttribute("aria-label")).toBe("Pause");
   }
   previewHost.remove();
 });

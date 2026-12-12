@@ -36,15 +36,22 @@ import type {
 } from "../types";
 
 type PassageFilter = "crossings" | "entry" | "exit" | "unconfirmed";
-type PlaybackSpeed = 1 | 2 | 4;
+type PlaybackSpeed = 0.5 | 1 | 2 | 4;
+type RecordingLocation = {
+  available: boolean;
+  session_id?: string;
+  at_seconds?: number;
+  next_at?: number;
+  previous_end?: number;
+};
 type RecordingMode = "all" | "events";
 
 const REVIEW_FPS_CAP = 8;
 const FRAME_CACHE_SIZE = 24;
 const CATALOG_CACHE_SIZE = 4;
-const PLAYBACK_SPEEDS: PlaybackSpeed[] = [1, 2, 4];
-const ATTENDANCE_FOOTAGE_UNAVAILABLE = "Footage for this attendance event is no longer retained.";
-const FOOTAGE_GAP = "No retained footage at this time.";
+const PLAYBACK_SPEEDS: PlaybackSpeed[] = [1, 2, 4, 0.5];
+const ATTENDANCE_FOOTAGE_UNAVAILABLE = "No exact recording for this attendance event.";
+const FOOTAGE_GAP = "Recording gap at this time.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LIVE_EDGE_SNAP_MS = 1500;
 
@@ -206,6 +213,7 @@ export function RecordingsPage({
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [frameLoading, setFrameLoading] = useState(false);
+  const [resume, setResume] = useState<{ atMs: number; gapMs?: number; paused: boolean } | null>(null);
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [track, setTrack] = useState<HTMLDivElement | null>(null);
   const [identityDraft, setIdentityDraft] = useState("");
@@ -413,6 +421,7 @@ export function RecordingsPage({
 
   useEffect(() => {
     cancelFrame();
+    setResume(null);
     setViewerError(null);
     setFrameLoading(false);
     positionRef.current = 0;
@@ -467,6 +476,7 @@ export function RecordingsPage({
     const requestId = cancelFrame();
     const requestedLocal = Math.max(0, Number(openRequest.atSeconds));
     positionRef.current = openRequest.atMs;
+    setResume(null);
     setPositionMs(openRequest.atMs);
     setViewerError(null);
     setFrameLoading(true);
@@ -500,41 +510,56 @@ export function RecordingsPage({
     const requestId = cancelFrame();
     let currentSegments = segmentsRef.current;
     let preferredSessionId: string | undefined;
-    const containsRequestedTime = currentSegments.some((segment) => (
-      requestedMs >= segment.startMs && requestedMs <= segment.endMs
-    ));
-    if (!containsRequestedTime) {
+    let sourceOffset: number | undefined;
+    // Unlinked attendance moments require source-indexed coverage even
+    // when a legacy camera-clock range appears to contain the timestamp.
+    if (direction === "exact" || !containingTimelineSegment(currentSegments, requestedMs)) {
       setFrameLoading(true);
       try {
-        const located = await apiGet<{ available: boolean; session_id?: string }>(
-          `/api/v1/recordings/locate?at=${encodeURIComponent(String(requestedMs / 1000))}`,
+        const located = await apiGet<RecordingLocation>(
+          `/api/v1/recordings/locate?at=${encodeURIComponent(String(requestedMs / 1000))}&gap=1`,
         );
         if (frameRequest.current !== requestId) return null;
         if (!located.available || !located.session_id) {
+          const next = Math.ceil((located.next_at ?? 0) * 1000);
+          const previous = (located.previous_end ?? 0) * 1000;
+          const sameDay = next > requestedMs && siteDayValue(new Date(next)) === siteDayValue(new Date(requestedMs));
+          setResume(sameDay ? {
+            atMs: next,
+            gapMs: previous > 0 && previous <= requestedMs ? next - previous : undefined,
+            paused: currentSegments.some((s) =>
+              Math.abs(s.endMs - previous) < 2 && s.item.ended_reason === "health_suspension"),
+          } : null);
+          positionRef.current = requestedMs;
+          setPositionMs(requestedMs);
           setViewerError(FOOTAGE_GAP);
           setPlaying(false);
           return null;
         }
-        const requestedDay = siteDayValue(new Date(requestedMs));
-        const next = await apiGet<RecordingsPayload>(
-          `/api/v1/recordings?date=${encodeURIComponent(requestedDay)}&include_days=false&view=review&focus=${encodeURIComponent(located.session_id)}`,
-        );
-        if (frameRequest.current !== requestId) return null;
-        if (next.date !== requestedDay) throw new Error("Recording catalog returned a different day");
-        const previous = cached(catalogCache.current, requestedDay);
-        const incoming = next.recordings ?? [];
-        const merged = {
-          ...next,
-          recordings: [
-            ...incoming,
-            ...(previous?.recordings ?? []).filter((item) => !incoming.some((value) => value.session_id === item.session_id)),
-          ],
-        };
-        remember(catalogCache.current, requestedDay, merged, CATALOG_CACHE_SIZE);
-        currentSegments = buildTimelineSegments(merged.recordings, siteDayStartMs(requestedDay) ?? undefined);
-        segmentsRef.current = currentSegments;
-        setPayload(merged);
         preferredSessionId = located.session_id;
+        if (located.at_seconds != null && Number.isFinite(located.at_seconds) && located.at_seconds >= 0)
+          sourceOffset = located.at_seconds;
+        if (!currentSegments.some((s) => s.item.session_id === preferredSessionId)) {
+          const requestedDay = siteDayValue(new Date(requestedMs));
+          const next = await apiGet<RecordingsPayload>(
+            `/api/v1/recordings?date=${encodeURIComponent(requestedDay)}&include_days=false&view=review&focus=${encodeURIComponent(located.session_id)}`,
+          );
+          if (frameRequest.current !== requestId) return null;
+          if (next.date !== requestedDay) throw new Error("Recording catalog returned a different day");
+          const previous = cached(catalogCache.current, requestedDay);
+          const incoming = next.recordings ?? [];
+          const merged = {
+            ...next,
+            recordings: [
+              ...incoming,
+              ...(previous?.recordings ?? []).filter((item) => !incoming.some((value) => value.session_id === item.session_id)),
+            ],
+          };
+          remember(catalogCache.current, requestedDay, merged, CATALOG_CACHE_SIZE);
+          currentSegments = buildTimelineSegments(merged.recordings, siteDayStartMs(requestedDay) ?? undefined);
+          segmentsRef.current = currentSegments;
+          setPayload(merged);
+        }
       } catch (error) {
         if (frameRequest.current !== requestId || isSupersededRecordingRequest(error)) return null;
         setViewerError(recordingError(error));
@@ -544,16 +569,12 @@ export function RecordingsPage({
         if (frameRequest.current === requestId) setFrameLoading(false);
       }
     }
-    const exactSegment = direction === "exact"
-      ? currentSegments.find((segment) => (
-        (!preferredSessionId || segment.item.session_id === preferredSessionId)
-        && requestedMs >= segment.startMs
-        && requestedMs <= segment.endMs
-      ))
-      : null;
-    const resolved = direction === "exact"
+    setResume(null);
+    const exactSegment = preferredSessionId && currentSegments.find((segment) =>
+      segment.item.session_id === preferredSessionId && requestedMs >= segment.startMs && requestedMs <= segment.endMs);
+    const resolved = preferredSessionId
       ? (exactSegment ? { segment: exactSegment, timeMs: requestedMs } : null)
-      : resolveTimelineTime(currentSegments, requestedMs, direction);
+      : resolveTimelineTime(currentSegments, requestedMs, direction === "forward" ? "forward" : "nearest");
     if (!resolved) {
       if (direction === "exact") {
         setViewerError(ATTENDANCE_FOOTAGE_UNAVAILABLE);
@@ -568,7 +589,7 @@ export function RecordingsPage({
       Number(segment.mediaEndSeconds ?? segment.item.duration_seconds ?? 0),
     );
     const localSeconds = Math.max(0, Math.min(
-      mediaStartSeconds + (resolved.timeMs - segment.startMs) / 1000,
+      sourceOffset ?? mediaStartSeconds + (resolved.timeMs - segment.startMs) / 1000,
       mediaEndSeconds,
     ));
     const includeA = segment.item.videos?.A !== false;
@@ -703,8 +724,8 @@ export function RecordingsPage({
     if (payload?.date !== requestDate) return;
 
     handledOpenRequest.current = openRequest.id;
-    if (!segments.length) {
-      setViewerError(exactRequest ? ATTENDANCE_FOOTAGE_UNAVAILABLE : "No retained footage near this time.");
+    if (!segments.length && !exactRequest) {
+      setViewerError("No recording near this time.");
       seekingRef.current = false;
       setSeeking(false);
       if (requestedPlaying) setPlaying(false);
@@ -790,7 +811,7 @@ export function RecordingsPage({
       consecutiveFailures = 0;
 
       const sourceFps = Math.max(1, shown.segment.item.target_fps ?? 1);
-      const reviewFps = Math.min(REVIEW_FPS_CAP, sourceFps);
+      const reviewFps = Math.min(REVIEW_FPS_CAP, sourceFps * Math.min(1, playbackSpeed));
       const frameIntervalMs = 1000 / reviewFps;
       // Keep at most one decode request in flight; skip obsolete frames against the monotonic clock.
       const remainingMs = Math.max(0, frameIntervalMs - (performance.now() - tickStarted));
@@ -926,7 +947,7 @@ export function RecordingsPage({
     setSeeking(false);
   };
 
-  const jumpToCoverage = async (atMs: number) => {
+  const jumpToCoverage = async (atMs: number, autoplay = false) => {
     if (eventJumpTimer.current !== null) {
       window.clearTimeout(eventJumpTimer.current);
       eventJumpTimer.current = null;
@@ -944,8 +965,9 @@ export function RecordingsPage({
     }
     positionRef.current = atMs;
     setPositionMs(atMs);
-    await showAt(atMs, "forward");
+    const shown = await showAt(atMs, "forward");
     if (seekRequest.current !== seekId) return;
+    if (autoplay && shown) setPlaying(true);
     seekingRef.current = false;
     setSeeking(false);
   };
@@ -1019,6 +1041,9 @@ export function RecordingsPage({
     || (!!segments.length && initializedDate.current !== date && !live);
   const showFrames = !live && !viewerError && (segments.length > 0 || (frames && switching) || (exact && (frameLoading || frames)));
   const gap = viewerError === FOOTAGE_GAP || viewerError === ATTENDANCE_FOOTAGE_UNAVAILABLE;
+  const sourceItem = currentSegment?.item;
+  const sourceKind = sourceItem?.retention_class === "event" ? "Event"
+    : sourceItem?.retention_class === "background" ? "Background" : "Recording";
   const recordingRailPreview = (
     <div className={`recording-rail-preview ${live ? "is-live" : ""}`}>
       {showFrames ? (
@@ -1040,6 +1065,12 @@ export function RecordingsPage({
                       ? "No footage from this camera here." : "Loading recording…"}
                     className={switching ? "is-switching" : ""}
                   />
+                  {slot === currentCameras[0] && !switching && sourceItem?.target_fps != null && sourceItem.target_fps > 0 && (
+                    <span className="feed-notice">
+                      {sourceKind} · {sourceItem.target_fps} FPS target
+                      {sourceItem.target_fps > REVIEW_FPS_CAP && " · Preview up to " + REVIEW_FPS_CAP + " FPS"}
+                    </span>
+                  )}
                 </div>
               </div>
             );
@@ -1050,7 +1081,19 @@ export function RecordingsPage({
       {!live && viewerError ? (
         <div className="recording-rail-empty" role="status">
           <strong>{gap ? viewerError : "Footage unavailable"}</strong>
-          <span>{gap ? "Choose another moment or return to Live." : viewerError}</span>
+          {gap && resume ? (
+            <>
+              {resume.gapMs != null && <span>
+                {resume.paused && "Recorder paused · "}
+                {resume.gapMs < 60000 ? (resume.gapMs / 1000).toFixed(2) + " seconds" : formatSavedDuration(resume.gapMs / 1000)}
+                {" without indexed footage"}
+              </span>}
+              <button type="button" className="resume-recording" disabled={seeking}
+                onClick={() => void jumpToCoverage(resume.atMs, true)}>
+                Resume at {formatClockPrecise(resume.atMs)}
+              </button>
+            </>
+          ) : <span>{gap ? "Choose another moment or return to Live." : viewerError}</span>}
         </div>
       ) : !live && !showFrames ? (
         <div className="recording-rail-empty" role="status">
@@ -1135,7 +1178,7 @@ export function RecordingsPage({
             {live || playing ? "\u2161" : "\u25B6"}
           </button>
           <button className="tl-btn" type="button" onClick={() => void jumpBy(10)} disabled={live} aria-label="Forward 10 seconds" title="Forward 10 seconds">+10</button>
-          <button className="tl-speed mono" title="Change playback speed" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
+          <button className="tl-speed mono" title="Change playback speed: 1×, 2×, 4× or 0.5× for closer review" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
           <span className="tl-day">
             <button type="button" onClick={() => shiftPlayerDay(-1)} aria-label="Previous day" title="Previous day">‹</button>
             <b>{formatDayValue(playerDate)}</b>

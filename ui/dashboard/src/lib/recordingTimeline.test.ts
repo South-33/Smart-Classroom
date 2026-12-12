@@ -310,6 +310,15 @@ describe("recording timeline", () => {
     expect(movements[1].exits).toBe(0);
   });
 
+  it("plays source-indexed event footage before lower-rate overlapping background", () => {
+    const segments = buildTimelineSegments([
+      recording({ session_id: "background", timing_quality: "source_indexed", target_fps: 2 }),
+      recording({ session_id: "legacy", timing_quality: "approximate_legacy", retention_class: "event", target_fps: 30 }),
+      recording({ session_id: "event", timing_quality: "source_indexed", retention_class: "event", target_fps: 15 }),
+    ]);
+    expect(resolveTimelineTime(segments, segments[0].startMs + 1000)?.segment.item.session_id).toBe("event");
+  });
+
   it("snaps review across gaps without inventing footage", () => {
     const segments = buildTimelineSegments([
       recording({ session_id: "a", duration_seconds: 10 }),

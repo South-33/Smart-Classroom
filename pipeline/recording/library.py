@@ -983,6 +983,7 @@ class RecordingLibrary:
             "started_at",
             "duration_seconds",
             "target_fps",
+            "timing_quality",
             "coverage_intervals",
             "retention_class",
             "event_group_id",
@@ -1375,11 +1376,14 @@ class RecordingLibrary:
         self,
         day: str,
         occurred_at: Sequence[float | int | None],
+        *,
+        gap: dict[str, float] | None = None,
     ) -> list[dict[str, Any] | None]:
         """Resolve exact wall-clock observations to retained recording coverage.
 
         This is intentionally strict. A timestamp outside saved coverage has no
-        recording link; callers must not snap it to a nearby clip.
+        recording link; callers must not snap it to a nearby clip. A single
+        lookup may request separate gap boundaries for an explicit resume action.
         """
 
         normalized_day = self._validate_day(day)
@@ -1391,6 +1395,8 @@ class RecordingLibrary:
             windows: list[tuple[float, float, int, int, float, str, float, str]] = []
             for session_dir, manifest in manifests:
                 if self._source_timing(manifest) is None:
+                    continue
+                if not any(self._available_videos(session_dir, manifest).values()):
                     continue
                 started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
                 if started_at is None:
@@ -1482,7 +1488,18 @@ class RecordingLibrary:
             return links
 
         snapshot = self._day_snapshot(normalized_day)
-        return resolve(coverage_windows(snapshot.manifests))
+        windows = coverage_windows(snapshot.manifests)
+        links = resolve(windows)
+        if gap is not None and links == [None]:
+            epoch = epochs[0]
+            start, end = self.day_bounds(normalized_day)
+            previous = max((w[1] for w in windows if start <= w[1] < epoch), default=None)
+            following = min((w[0] for w in windows if epoch < w[0] < end), default=None)
+            if previous is not None:
+                gap["previous_end"] = previous
+            if following is not None:
+                gap["next_at"] = following
+        return links
 
     @staticmethod
     def _recording_presence_evidence(
@@ -2496,8 +2513,8 @@ class RecordingLibrary:
         manifest: Mapping[str, Any],
         *,
         manual_corrections: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> dict[str, list[str]]:
-        labels: dict[str, set[str]] = {}
+    ) -> dict[str, dict[str, str]]:
+        labels: dict[str, dict[str, str]] = {}
 
         for event in RecordingLibrary._recording_passage_events(
             manifest,
@@ -2514,8 +2531,21 @@ class RecordingLibrary:
             ):
                 occurred = RecordingLibrary._passage_occurrence_epoch(session_dir, manifest, event)
                 if occurred is not None:
-                    labels.setdefault(RecordingLibrary.site_day(occurred), set()).add(label)
-        return {day: sorted(names) for day, names in labels.items()}
+                    labels.setdefault(RecordingLibrary.site_day(occurred), {})[event["event_id"]] = label
+        return labels
+
+    @staticmethod
+    def _available_videos(session_dir: Path, manifest: Mapping[str, Any]) -> dict[str, bool]:
+        videos = manifest.get("videos")
+        videos = videos if isinstance(videos, Mapping) else {}
+        return {
+            slot: bool(
+                isinstance(videos.get(slot), str)
+                and Path(str(videos[slot])).name == str(videos[slot])
+                and (session_dir / str(videos[slot])).is_file()
+            )
+            for slot in ("A", "B")
+        }
 
     @staticmethod
     def _catalog_item(
@@ -2526,22 +2556,13 @@ class RecordingLibrary:
     ) -> dict[str, Any]:
         metadata = manifest.get("metadata")
         metadata = metadata if isinstance(metadata, Mapping) else {}
-        videos = manifest.get("videos")
-        videos = videos if isinstance(videos, Mapping) else {}
         cameras = manifest.get("cameras")
         cameras = cameras if isinstance(cameras, Mapping) else {}
         review = manifest.get("review_summary")
         review = review if isinstance(review, Mapping) else {}
         review_cameras = review.get("cameras")
         review_cameras = review_cameras if isinstance(review_cameras, Mapping) else {}
-        available_videos = {
-            slot: bool(
-                isinstance(videos.get(slot), str)
-                and Path(str(videos[slot])).name == str(videos[slot])
-                and (session_dir / str(videos[slot])).is_file()
-            )
-            for slot in ("A", "B")
-        }
+        available_videos = RecordingLibrary._available_videos(session_dir, manifest)
         camera_summary: dict[str, dict[str, Any]] = {}
         for slot in ("A", "B"):
             camera = cameras.get(slot)

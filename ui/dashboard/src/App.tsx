@@ -379,35 +379,17 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
       activate();
     else document.startViewTransition(() => flushSync(activate));
   }
-  async function open(moment: Moment, autoplay = false) {
-    const id = ++seq.current;
-    const { at, person } = moment;
-    if (!(at > 0)) return;
-    try {
-      let { session, seconds } = moment;
-      if (!session || seconds == null || !(seconds >= 0)) {
-        const match = await apiGet("/api/v1/recordings/locate?at=" + at);
-        if (!match.available) throw new Error("This moment has no retained footage.");
-        session = text(match.session_id);
-        seconds = typeof match.at_seconds === "number" ? match.at_seconds : null;
-      }
-      if (!session || seconds == null || !Number.isFinite(seconds) || seconds < 0)
-        throw new Error("No exact recording time available.");
-      if (seq.current !== id) return;
-      setRequest({
-        id,
-        person,
-        atMs: at * 1000,
-        sessionId: session,
-        atSeconds: seconds,
-        exact: true,
-        autoplay,
-      });
-      setReview(true);
-      workspace.current?.scrollTo(0, 0);
-    } catch (e) {
-      if (seq.current === id) notify(message(e));
-    }
+  async function open({ at, person, session, seconds }: Moment, autoplay = false) {
+    if (!Number.isFinite(at) || at <= 0) return;
+    // The player owns exact time lookup and gap handling. Only bypass lookup
+    // when the attendance record already provides a complete source offset.
+    const linked = session && seconds != null && Number.isFinite(seconds) && seconds >= 0;
+    setRequest({
+      id: ++seq.current, person, atMs: at * 1000, exact: true, autoplay,
+      ...(linked ? { sessionId: session, atSeconds: seconds } : {}),
+    });
+    setReview(true);
+    workspace.current?.scrollTo(0, 0);
   }
   const running = status?.state === "running";
   return (

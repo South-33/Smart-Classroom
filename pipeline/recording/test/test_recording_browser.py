@@ -226,6 +226,7 @@ def test_compact_review_catalog_keeps_playback_and_passage_fields_only(tmp_path)
     assert item["started_at"]
     assert item["duration_seconds"] > 0
     assert "coverage_intervals" not in item
+    assert item["timing_quality"] == "approximate_legacy"
     assert item["passage_events"]
     assert item["videos"] == {"A": True, "B": False}
     assert item["playable"] is True
@@ -251,6 +252,11 @@ def test_footage_links_are_strict_about_source_coverage(tmp_path) -> None:
             "2026-08-25",
             [base + 0.1, base + 1.0, base + 2.1],
         )
+        gap = {}
+        assert library.footage_links("2026-08-25", [base + 1.0], gap=gap) == [None]
+        assert base < gap["previous_end"] < base + 1.0
+        assert gap["next_at"] == pytest.approx(base + 2.0, abs=1e-4)
+        assert library.footage_links("2026-08-25", [gap["next_at"]])[0]["session_id"] == session.name
     finally:
         library.close()
 
@@ -1748,7 +1754,7 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
         assert library.passage_labels_by_day(
             second, manifest,
             manual_corrections=corrections,
-        ) == {"2026-08-25": ["Bob"]}
+        ) == {"2026-08-25": {"event-1": "Bob"}}
 
         removed = library.set_manual_passage_identity(
             second.name,
@@ -1846,6 +1852,38 @@ def test_compact_calendar_uses_inside_projection_and_survives_restart(tmp_path, 
         assert restarted.month("2026-08") == first
     finally:
         library.close()
+
+
+def test_calendar_does_not_count_stale_name_for_journal_crossing(tmp_path):
+    from pipeline.attendance.calendar import AttendanceCalendar
+    from pipeline.attendance.store import AttendanceStore
+
+    root = tmp_path / "recordings"
+    path = _make_recording(root) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["metadata"].update(linked_events=[], linked_event_ids=[])
+    manifest["review_summary"].update(version=REVIEW_SUMMARY_VERSION, passage_events=[
+        dict(event_id=key, status="confirmed", direction="entry", identity_label=label, at_seconds=.5)
+        for key, label in (("known", "Stale"), ("other", "Other"))
+    ])
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    store = AttendanceStore(tmp_path / "journal.sqlite")
+    library = RecordingLibrary(root=root, attendance_path=store.path)
+    try:
+        cache = tmp_path / "cache"
+        assert AttendanceCalendar(library, store.path, cache).month("2026-08")["days"][0]["labels"] == ["Other", "Stale"]
+        occurred_at = datetime.fromisoformat(manifest["started_at"]).timestamp() + .5
+        assert store.record_passage({
+            "event_id": "known", "status": "confirmed", "direction": "entry",
+            "identity_label": "Accepted", "timestamp_ms": (occurred_at - store._wall_clock_offset) * 1000,
+        })
+        store.flush()
+        for location in (cache, tmp_path / "cold"):
+            result = AttendanceCalendar(library, store.path, location).month("2026-08")
+            assert result["days"] == [{"date": "2026-08-25", "labels": ["Accepted", "Other"]}]
+    finally:
+        library.close()
+
 
 def test_compact_calendar_refreshes_when_recording_store_changes(tmp_path):
     from pipeline.attendance.calendar import AttendanceCalendar

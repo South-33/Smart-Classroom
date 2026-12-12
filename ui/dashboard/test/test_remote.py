@@ -501,6 +501,19 @@ def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_pat
             "timing_quality": "source_indexed",
         }
         assert located == [(server.recordings.site_day(occurred_at), [occurred_at])]
+
+        def gap_only(day, times, *, gap):
+            gap.update(previous_end=times[0] - 1, next_at=times[0] + 2)
+            return [None]
+
+        monkeypatch.setattr(server.recordings, "footage_links", gap_only)
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", f"/api/v1/recordings/locate?at={occurred_at}&gap=1")
+        response = connection.getresponse()
+        assert json.loads(response.read()) == {
+            "available": False, "previous_end": occurred_at - 1, "next_at": occurred_at + 2,
+        }
+        connection.close()
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

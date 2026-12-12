@@ -20,7 +20,7 @@ from pipeline.recording.writer import load_manifest
 class AttendanceCalendar:
     """Disposable compact index, owned by the remote bridge, never the engine.
 
-    Keep only each manifest's fingerprint and inside-evidence labels. Reuse the
+    Keep only each manifest's fingerprint and passage ID → label map. Reuse the
     recording browser's semantics, but don't rebuild coverage, moments and
     per-person statistics for unchanged footage on every calendar request.
     """
@@ -60,12 +60,15 @@ class AttendanceCalendar:
         start, _unused = self.library.day_bounds(f"{year:04d}-{month_number:02d}-01")
         end, _unused = self.library.day_bounds(f"{next_year:04d}-{next_month:02d}-01")
         labels: dict[str, set[str]] = {}
+        journal_ids: set[str] = set()
         errors: list[str] = []
         corrections, revision = {}, "none"
         if self.journal_path.exists():
             try:
                 corrections, revision = self.library._manual_identity_state(self.journal_path)
-                for timestamp, _, label in named_passages(self.journal_path, start, end, corrections):
+                for timestamp, passage_id, label in named_passages(self.journal_path, start, end, corrections):
+                    if passage_id:
+                        journal_ids.add(passage_id)
                     labels.setdefault(self.library.site_day(timestamp), set()).add(label)
             except (OSError, sqlite3.Error):
                 errors.append("Attendance journal could not be read")
@@ -74,7 +77,7 @@ class AttendanceCalendar:
         else:
             try:
                 with self._lock:
-                    saved = self._recording_labels(root, month, corrections, revision)
+                    saved = self._recording_labels(root, month, corrections, revision, journal_ids)
                 for day, people in saved.items():
                     labels.setdefault(day, set()).update(people)
             except (OSError, ValueError, TypeError, KeyError):
@@ -95,6 +98,7 @@ class AttendanceCalendar:
 
     def _recording_labels(
         self, root: Path, month: str, corrections: dict[str, dict[str, Any]], correction_revision: str,
+        journal_ids: set[str],
     ) -> dict[str, set[str]]:
         root_key = hashlib.sha256(str(root).encode()).hexdigest()[:16]
         cache_file = self.cache_dir / f"{root_key}-{month}.json"
@@ -127,8 +131,8 @@ class AttendanceCalendar:
                 or cached.get("signature") != signature
                 or not isinstance(cached.get("days"), dict)
                 or not all(
-                    isinstance(day, str) and isinstance(values, list)
-                    and all(isinstance(label, str) for label in values)
+                    isinstance(day, str) and isinstance(values, dict)
+                    and all(isinstance(label, str) for label in values.values())
                     for day, values in cached["days"].items()
                 )
             ):
@@ -145,7 +149,10 @@ class AttendanceCalendar:
             current[path.parent.name] = cached
             for day, values in cached["days"].items():
                 if day.startswith(month):
-                    labels.setdefault(day, set()).update(values)
+                    # As in the daily ledger, recover only crossings absent from the journal.
+                    labels.setdefault(day, set()).update(
+                        label for key, label in values.items() if key not in journal_ids
+                    )
         if current != previous:
             # Cache failure must not make otherwise readable attendance fail.
             temporary: Path | None = None

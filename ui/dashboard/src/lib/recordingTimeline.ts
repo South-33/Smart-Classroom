@@ -287,10 +287,20 @@ export function containingTimelineSegment(
   segments: TimelineSegment[],
   timeMs: number,
 ): TimelineSegment | null {
+  // Same precedence as RecordingLibrary.footage_links. An older
+  // background file can cover the start of a more useful event recording.
+  const priority = ({ item }: TimelineSegment) =>
+    (item.timing_quality === "source_indexed" ? 3 : 0)
+      + (item.retention_class === "event" ? 2 : item.retention_class === "context" ? 1 : 0);
+  let best: TimelineSegment | null = null;
   for (const segment of segments) {
-    if (timeMs >= segment.startMs && timeMs <= segment.endMs) return segment;
+    if (timeMs < segment.startMs || timeMs > segment.endMs) continue;
+    if (!best || priority(segment) > priority(best)
+      || (priority(segment) === priority(best) && (segment.item.target_fps ?? 0) > (best.item.target_fps ?? 0))) {
+      best = segment;
+    }
   }
-  return null;
+  return best;
 }
 
 export function resolveTimelineTime(
