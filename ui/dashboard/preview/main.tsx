@@ -319,14 +319,16 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     const root = nav.current!;
     const tab = root.querySelector<HTMLElement>(':scope > [aria-current="page"]');
     if (!tab) return;
+    // More reserves space for its longest label. Underline only the current text.
+    const label = tab.querySelector("span") ?? tab;
     function update() {
       root.style.setProperty("--tab-x", tab!.offsetLeft + "px");
-      root.style.setProperty("--tab-w", tab!.offsetWidth + "px");
+      root.style.setProperty("--tab-w", label.offsetWidth + "px");
     }
     update();
     const resize = new ResizeObserver(update);
     resize.observe(root);
-    resize.observe(tab);
+    resize.observe(label);
     return () => resize.disconnect();
   }, [page, menu, limit]);
 
@@ -399,7 +401,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
                 aria-expanded={more}
                 onClick={() => showMore(!more)}
               >
-                {overflow.includes(page) ? pages[page] : "More"}
+                <span>{overflow.includes(page) ? pages[page] : "More"}</span>
                 <Icon name="down" size={14} />
               </button>
               {more && (
