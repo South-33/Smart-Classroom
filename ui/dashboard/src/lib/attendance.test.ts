@@ -5,6 +5,8 @@ import {
   attendanceDayState,
   attendanceRecordOpen,
   attendanceTimelineMoments,
+  attendanceEvidenceGroups,
+  unnamedActivity,
   deriveAttendanceSubjects,
   subjectStatus,
   timeline,
@@ -184,23 +186,64 @@ describe("attendance state", () => {
     expect(subject.review).toBe(false);
   });
 
+  it("keeps both cameras and all recording samples in one unconfirmed activity", () => {
+    const events = [
+      event("seen_outside", 100.801),
+      event("seen_inside", 103.326),
+      event("seen_inside", 106.199),
+      event("seen_inside", 112.864),
+    ];
+    const moments = attendanceTimelineMoments([...events].reverse());
+    expect(moments).toHaveLength(1);
+    expect(moments[0]).toMatchObject({ title: "Outside → inside", transitionAt: 100.801, events });
+    expect(attendanceEvidenceGroups(moments[0].events)).toEqual([[events[0]], events.slice(1)]);
+    const [subject] = deriveAttendanceSubjects(events, null);
+    expect(attendanceDayState(subject, events, false)).toMatchObject({ seen: false, status: "sighting" });
+  });
 
+  it("uses a real crossing's time and never merges two confirmations", () => {
+    const before = event("seen_inside", 100);
+    const exit = event("exited", 104);
+    const after = event("seen_outside", 107);
+    const enter = event("entered", 108);
+    const moments = attendanceTimelineMoments([before, exit, after, enter]);
+    expect(moments).toHaveLength(2);
+    expect(moments[0].event).toBe(enter);
+    expect(moments[1]).toMatchObject({ title: "Exited room", event: exit, events: [before, exit, after] });
+  });
 
+  it("keeps long gaps, different people, and campus midnight separate", () => {
+    const midnight = Date.parse("2026-12-12T00:00:00+07:00") / 1000;
+    expect(attendanceTimelineMoments([
+      event("seen_inside", midnight - 1), event("seen_outside", midnight + 1),
+      event("seen_inside", midnight + 7), event("seen_outside", midnight + 8, "known:Bob"),
+    ])).toHaveLength(4);
+    const repeated = attendanceTimelineMoments([
+      event("seen_inside", 100), event("seen_inside", 185), event("seen_outside", 189),
+    ]);
+    expect(repeated).toHaveLength(1);
+    expect(repeated[0].transitionAt).toBe(185);
+    const reverse = attendanceTimelineMoments([event("seen_inside", 20), event("seen_outside", 23)]);
+    expect(reverse[0]).toMatchObject({ title: "Inside → outside", transitionAt: 20 });
+    expect(attendanceTimelineMoments([
+      event("seen_outside", 100), event("seen_inside", 101), event("seen_outside", 103),
+    ])[0].title).toBe("Doorway activity");
+  });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  it("bounds a dense hour by direction, elapsed time and capacity without losing IDs", () => {
+    const events = Array.from({ length: 210 }, (_, i) => ({
+      direction: i % 2 ? "entry" : "exit", occurred_at: 1000 + i * 2,
+      event_id: String(i), session_id: String(i), recording_at_seconds: i,
+    }));
+    const groups = unnamedActivity(events);
+    expect(groups.flat().map((e) => Number(e.event_id)).sort((a, b) => a - b)).toEqual(events.map((_, i) => i));
+    expect(Math.max(...groups.map((g) => g.length))).toBe(12);
+    for (const group of groups) {
+      expect(new Set(group.map((e) => e.direction)).size).toBe(1);
+      expect(group.at(-1)!.occurred_at - group[0].occurred_at).toBeLessThanOrEqual(120);
+    }
+    expect(unnamedActivity([events[0], events[42], events[84]])).toHaveLength(2);
+  });
 
   it("groups supporting attendance evidence into semantic timeline moments", () => {
     const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;

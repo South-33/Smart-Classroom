@@ -535,6 +535,9 @@ button.line:hover { color:var(--accent) }
 .lane-list button>small { min-width:1.6em; text-align:right; font:1em var(--font-mono) }
 .lane-list svg { fill:var(--accent); color:var(--accent); transition:transform .26s var(--ease) }
 .lane-list button:hover svg { transform:translateX(3px) }
+.lane-list button[aria-expanded] svg { fill:none }
+.lane-list button[aria-expanded=true] svg { transform:rotate(180deg) }
+.lane-list button.evidence-time { padding-inline-start:1.8em; font-size:.92em }
 .connections { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; stroke:var(--accent); fill:none; stroke-width:1.4 }
 .no-activity { grid-column:2/-1; padding:1em 0 }
 @media (max-width:640px) {

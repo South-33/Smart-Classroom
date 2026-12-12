@@ -1,4 +1,4 @@
-import type { AttendanceEvent, SmartCampusStatus } from "../types";
+import type { AttendanceEvent, AttendanceUnnamedPayload, SmartCampusStatus } from "../types";
 import { elapsedBetween, number, record, text } from "./data";
 import { liveRoomPresence } from "./presence";
 import { siteDayKey } from "./siteTime";
@@ -176,9 +176,7 @@ export function attendanceDayState(
   isToday: boolean,
   evidenceAvailable = true,
 ): AttendanceDayState {
-  const hasPassageEvidence = dayEvents.some(
-    (event) => event.kind === "entered" || event.kind === "exited",
-  );
+  const hasPassageEvidence = dayEvents.some(confirmed);
   const insideNow = isToday && subject.state === "inside";
   const seen = hasPassageEvidence;
   const review = !seen && (
@@ -231,16 +229,18 @@ export interface AttendanceTimelineMoment {
   event: AttendanceEvent;
   title: string;
   side: "inside" | "outside" | null;
+  transitionAt?: number;
   startAt: number;
   endAt: number;
   events: AttendanceEvent[];
 }
 
 const TIMELINE_CONTINUITY_GAP_SECONDS = 10 * 60;
-const TIMELINE_UNCONFIRMED_ATTACH_SECONDS = 60;
-const TIMELINE_UNCONFIRMED_BURST_SECONDS = 30;
+// Match the recorder's contact window for presentation only. A camera change
+// does not create a Passage event, name a crossing, or change the roster.
+const HANDOFF_SECONDS = 5;
 
-function attendanceEventTitle(kind: string): string {
+export function attendanceEventTitle(kind = ""): string {
   switch (kind) {
     case "entered": return "Entered room";
     case "exited": return "Exited room";
@@ -258,97 +258,94 @@ function attendanceSide(kind: string): "inside" | "outside" | null {
   return null;
 }
 
+function confirmed(event: AttendanceEvent): boolean {
+  return event.kind === "entered" || event.kind === "exited";
+}
+
 export function attendanceTimelineMoments(events: AttendanceEvent[]): AttendanceTimelineMoment[] {
-  const sorted = [...events]
+  const sorted = events
     .filter((event) => number(event.occurred_at) > 0)
     .sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
   const moments: AttendanceTimelineMoment[] = [];
-  let current: (AttendanceTimelineMoment & { lastPresenceAt: number }) | null = null;
-
-  const createMoment = (
-    event: AttendanceEvent,
-    side: "inside" | "outside" | null,
-  ): AttendanceTimelineMoment & { lastPresenceAt: number } => {
-    const at = number(event.occurred_at);
-    const kind = text(event.kind);
-    const moment = {
-      id: text(event.event_id, `${kind}:${at}`),
-      event,
-      title: side === null ? "Doorway activity" : attendanceEventTitle(kind),
-      side,
-      startAt: at,
-      endAt: at,
-      lastPresenceAt: at,
-      events: [event],
-    };
-    moments.push(moment);
-    return moment;
-  };
+  let lastPresenceAt = 0;
 
   for (const event of sorted) {
     const kind = text(event.kind);
     const at = number(event.occurred_at);
     const side = attendanceSide(kind);
-    const confirmedCrossing = kind === "entered" || kind === "exited";
+    if (!side && kind !== "entry_unconfirmed" && kind !== "exit_unconfirmed") continue;
 
-    if (side !== null) {
-      const canContinue = (
-        !confirmedCrossing
-        && current !== null
-        && current.side === side
-        && at - current.lastPresenceAt <= TIMELINE_CONTINUITY_GAP_SECONDS
-      );
-      if (!canContinue || current === null) {
-        current = createMoment(event, side);
-      } else {
+    const id = text(event.event_id, `${kind}:${at}`);
+    const current = moments.at(-1);
+    if (current && current.event.subject_id === event.subject_id && siteDayKey(current.startAt) === siteDayKey(at)) {
+      const recent = !confirmed(current.event) && at - lastPresenceAt <= HANDOFF_SECONDS
+        && (!current.transitionAt || (at - current.transitionAt <= HANDOFF_SECONDS
+          && (!confirmed(event) || side === current.side)));
+      const continues = side && !confirmed(event) && side === current.side
+        && at - lastPresenceAt <= TIMELINE_CONTINUITY_GAP_SECONDS;
+      const supporting = !side && (current.side ? at - lastPresenceAt <= 60 : at - current.endAt <= 30);
+      if (recent || continues || supporting) {
+        if (confirmed(event)) {
+          // The crossing, not a nearby sighting, owns the headline and seek time.
+          current.id = id;
+          current.event = event;
+          current.title = attendanceEventTitle(kind);
+          current.transitionAt = undefined;
+        } else if (side && current.side && current.side !== side) {
+          current.title = current.transitionAt ? "Doorway activity" :
+            side === "inside" ? "Outside → inside" : "Inside → outside";
+          current.transitionAt ??= lastPresenceAt;
+        }
+        if (side) {
+          lastPresenceAt = at;
+          current.side = side;
+        }
         current.events.push(event);
-        current.endAt = Math.max(current.endAt, at);
-        current.lastPresenceAt = at;
+        current.endAt = at;
+        continue;
       }
-      continue;
     }
-
-    if (kind !== "entry_unconfirmed" && kind !== "exit_unconfirmed") continue;
-    if (
-      current !== null
-      && current.side !== null
-      && at - current.lastPresenceAt <= TIMELINE_UNCONFIRMED_ATTACH_SECONDS
-    ) {
-      current.events.push(event);
-      current.endAt = Math.max(current.endAt, at);
-      continue;
-    }
-    if (
-      current !== null
-      && current.side === null
-      && at - current.endAt <= TIMELINE_UNCONFIRMED_BURST_SECONDS
-    ) {
-      current.events.push(event);
-      current.endAt = at;
-      continue;
-    }
-    current = createMoment(event, null);
+    lastPresenceAt = at;
+    moments.push({
+      id, event, title: side ? attendanceEventTitle(kind) : "Doorway activity",
+      side, startAt: at, endAt: at, events: [event],
+    });
   }
 
-  return moments.sort((a, b) => b.startAt - a.startAt);
+  return moments.reverse();
 }
 
-export function attendanceTimelineChildTitle(
-  event: AttendanceEvent,
-  previous?: AttendanceEvent,
-): string {
-  const kind = text(event.kind);
-  if (
-    (kind === "seen_inside" || kind === "seen_outside")
-    && previous
-    && attendanceSide(text(previous.kind)) === attendanceSide(kind)
-    && typeof event.track_id === "number"
-    && typeof previous.track_id === "number"
-    && event.track_id !== previous.track_id
-  ) {
-    return "Seen again";
+// Collapse short same-side bursts for display. Keep every raw timestamp and
+// recording coordinate accessible; never seek a substitute when footage is missing.
+export function attendanceEvidenceGroups(events: AttendanceEvent[]): AttendanceEvent[][] {
+  const groups: AttendanceEvent[][] = [];
+  for (const event of events) {
+    const group = groups.at(-1);
+    if (group && (event.kind === "seen_inside" || event.kind === "seen_outside")
+        && event.kind === group[0].kind && number(event.occurred_at) - number(group[0].occurred_at) <= 10) {
+      group.push(event);
+    } else groups.push([event]);
   }
-  return attendanceEventTitle(kind);
+  return groups;
+}
+
+type Unnamed = NonNullable<AttendanceUnnamedPayload["events"]>[number];
+
+// crossing_index returns unique IDs in time order, already scoped to the day.
+// One queue per direction avoids treating an entry and exit as one person's trip.
+export function unnamedActivity(events: Unnamed[]): Unnamed[][] {
+  const groups: Unnamed[][] = [];
+  const latest = new Map<string, Unnamed[]>();
+  for (const event of events) {
+    let group = latest.get(event.direction);
+    if (!group || group.length >= 12 || event.occurred_at - group[0].occurred_at > 120) {
+      group = [];
+      latest.set(event.direction, group);
+      groups.push(group);
+    }
+    group.push(event);
+  }
+  return groups;
 }
 
 export function timeline(subject: AttendanceSubject): TimelineEvent[] {

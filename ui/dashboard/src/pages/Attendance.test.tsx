@@ -193,7 +193,43 @@ it("does not treat a null recording offset as an exact link to the start of the 
   expect(openRecording.mock.calls[0][0].seconds).toBeNull();
 });
 
-it("drills unnamed Passage crossings by hour and natural activity wave", async () => {
+it("groups a cross-camera handoff without inventing a crossing or replacing the missing instant", async () => {
+  vi.setSystemTime(new Date("2026-12-12T04:00:00Z"));
+  const at = (seconds: number) => Date.parse("2026-12-11T14:06:00+07:00") / 1000 + seconds;
+  const events = [53.801, 56.326, 59.199, 65.864].map((seconds, i) => ({
+    event_id: String(i), kind: i ? "seen_inside" : "seen_outside", subject_id: "known:Alice",
+    occurred_at: at(seconds), ...(i > 1 ? {
+      historical_source: "recording", recording_session_id: "clip", recording_at_seconds: seconds - 59.199,
+    } : {}),
+  }));
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    const date = new URL(path, "http://test").searchParams.get("date");
+    return { available: true, date, days: [], journal_available: true, recording_available: true,
+      events: path.includes("unnamed") ? [] : events, movement_summary: { entries: 0, exits: 0 } };
+  });
+  const status = { enrollment: { identity_states: [{ label: "Alice", roles: ["student"], enabled: true }] } } as never;
+  const open = vi.fn();
+  await act(async () => root.render(<AttendancePage status={status} active onOpenRecording={open} />));
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-day="2026-12-11"]')!.click());
+  expect(lane(0)[0].textContent).toContain("Sighting");
+  expect(lane(1)).toHaveLength(1);
+  expect(lane(1)[0].textContent).toContain("Outside → inside");
+  expect(lane(1)[0].textContent).toContain("Unconfirmed");
+  expect(lane(2)).toHaveLength(2);
+  expect(lane(2)[1].textContent).toContain("3 times");
+  await act(async () => lane(2)[1].click());
+  expect(open).not.toHaveBeenCalled();
+  expect(lane(2)[1].getAttribute("aria-expanded")).toBe("true");
+  expect(lane(2).slice(2).map((e) => e.textContent?.slice(0, 8))).toEqual(["14:06:56", "14:06:59", "14:07:05"]);
+  await act(async () => lane(2)[2].click());
+  expect(open).toHaveBeenLastCalledWith({ at: at(56.326), person: "Alice" });
+  await act(async () => lane(2)[3].click());
+  expect(open).toHaveBeenLastCalledWith({ at: at(59.199), person: "Alice", session: "clip", seconds: 0 });
+  await act(async () => lane(2)[1].click());
+  expect(lane(2)).toHaveLength(2);
+});
+
+it("drills unnamed Passage crossings by hour, direction and bounded time window", async () => {
   vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
   const openRecording = vi.fn();
   const crossing = new Date("2026-10-19T12:59:50+07:00").getTime() / 1000;
@@ -235,9 +271,11 @@ it("drills unnamed Passage crossings by hour and natural activity wave", async (
  expect(lane(2)).toHaveLength(1);
  expect(lane(2)[0].textContent).toContain("12:59:50");
  await act(async()=>lane(0).find(b=>b.textContent?.includes("13:00"))!.click());
- expect(lane(1)).toHaveLength(2);
- await act(async()=>lane(1).find(b=>b.textContent?.includes("13:04"))!.click());
- expect(lane(2)).toHaveLength(2);
+ expect(lane(1)).toHaveLength(3);
+ expect(lane(1)[0].textContent).toContain("Entry");
+ expect(lane(1)[1].textContent).toContain("Exit");
+ await act(async()=>lane(1).find(b=>b.textContent?.includes("13:05"))!.click());
+ expect(lane(2)).toHaveLength(1);
  await act(async()=>lane(2).find(b=>b.textContent?.includes("Exit"))!.click());
  expect(openRecording).toHaveBeenLastCalledWith({at:second,session:"session-b",seconds:9});
 });
