@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import closing, contextmanager
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from copy import deepcopy
 from functools import lru_cache
 import hashlib
@@ -30,11 +30,13 @@ from pipeline.recognition.gallery_ids import candidate_encounter_id
 from pipeline.recognition.face_diagnostics import measure_aligned_face
 from pipeline.recognition.half_lifecycle import (
     DEFAULT_CANDIDATE_PATH,
+    build_staged_encounters,
     gallery_embedding_namespace,
     load_full_registry_references,
     retention_evidence_encounters,
     route_half_lifecycle,
     rules_from_candidate,
+    unit_vector,
 )
 from pipeline.recognition.candidate_profiles import (
     PROFILE_MATCH_THRESHOLD,
@@ -120,14 +122,16 @@ class _PendingCapture:
     scene: CaptureScene | None = None
 
 
-def _unit(values: np.ndarray) -> np.ndarray:
-    vector = np.asarray(values, dtype=np.float32).reshape(-1)
-    if not len(vector) or not np.isfinite(vector).all():
-        raise ValueError("embedding must be finite and nonempty")
-    norm = float(np.linalg.norm(vector))
-    if norm <= 0.0:
-        raise ValueError("embedding norm must be positive")
-    return vector / norm
+def _face_on_track(face: Sequence[int] | None, body: Sequence[int] | None) -> bool:
+    """Allow clipped edges, but never seed a track from a bystander's face."""
+    if face is None or body is None or len(face) != 4 or len(body) != 4:
+        return False
+    left, top, right, bottom = face
+    return (
+        left < right and top < bottom
+        and body[0] <= (left + right) / 2 < body[2]
+        and body[1] <= (top + bottom) / 2 < body[3]
+    )
 
 
 def _profile_id(members: Iterable[str]) -> str:
@@ -716,7 +720,7 @@ class CandidateFaceStore:
                     sample = prepared.get(capture_id)
                     if sample is None or sample.get("source") != source:
                         sample = {"capture_id": capture_id, "source": source,
-                                  "embedding": _unit(np.frombuffer(row["embedding"], dtype="<f4")),
+                                  "embedding": unit_vector(np.frombuffer(row["embedding"], dtype="<f4")),
                                   "quality": capture_quality(row)}
                     saved_samples.setdefault(encounter_id, []).append(sample)
                 deleted = {
@@ -760,7 +764,7 @@ class CandidateFaceStore:
                 metrics = json.loads(item.quality_json)
                 samples.append({
                     "capture_id": item.capture_id,
-                    "embedding": _unit(np.frombuffer(item.embedding, dtype="<f4")),
+                    "embedding": unit_vector(np.frombuffer(item.embedding, dtype="<f4")),
                     "quality": sample_quality(metrics, json.loads(item.face_bbox_json), float(metrics.get("face_confidence", 1.0))),
                 })
                 last_by_encounter[item.encounter_id] = max(
@@ -1071,7 +1075,7 @@ class CandidateFaceStore:
     ) -> tuple[int, float | None]:
         """Score one observation against existing immutable encounter seeds."""
         try:
-            normalized = _unit(embedding)
+            normalized = unit_vector(embedding)
         except ValueError:
             return 0, None
         with self._lock:
@@ -1112,12 +1116,16 @@ class CandidateFaceStore:
             with self._lock:
                 self._skipped_pad += 1
             return CaptureDecision("pad")
-        if association_ambiguous:
+        if association_ambiguous or not _face_on_track(face_bbox, track_bbox):
             with self._lock:
                 self._skipped_ambiguous += 1
             return CaptureDecision("association")
         vector = np.asarray(embedding, dtype="<f4").reshape(-1)
-        if not len(vector) or not np.isfinite(vector).all():
+        try:
+            normalized = unit_vector(vector)
+        except ValueError:
+            return CaptureDecision("invalid_embedding")
+        if embedding_norm is not None and not np.isfinite(embedding_norm):
             return CaptureDecision("invalid_embedding")
         face = np.asarray(aligned_face)
         if (
@@ -1141,7 +1149,6 @@ class CandidateFaceStore:
             self.backend_id,
         )
         timestamp = float(timestamp_ms)
-        normalized = _unit(vector)
         metrics = dict(quality_metrics or {})
         metrics.update(measure_aligned_face(face))
         metrics["capture_contract"] = CAPTURE_CONTRACT
@@ -1531,9 +1538,23 @@ def _capture_rows(database: sqlite3.Connection) -> list[sqlite3.Row]:
     ).fetchall()
 
 
+def _automatic_source_ids(rows: list[sqlite3.Row]) -> set[str]:
+    """Apply the router's exact evidence gate, independent of operator grouping."""
+    _, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    # Legacy captures predate the writer's face-to-body check. Do not let
+    # their mismatches through or promote a later rejected crop in their place.
+    return {
+        str(row["capture_id"])
+        for encounter in build_staged_encounters([rows], rules=rules)
+        for row, _vector in encounter["strong"]
+        if _face_on_track(json.loads(row["face_bbox_json"]), json.loads(row["track_bbox_json"]))
+    }
+
+
 def _lifecycle_review_profiles(
     rows: list[sqlite3.Row],
     lifecycle: Mapping[str, Any],
+    source_ids: set[str],
 ) -> list[dict[str, Any]]:
     """Present derived half identities without persisting their routing state."""
     by_encounter: dict[str, list[sqlite3.Row]] = {}
@@ -1550,19 +1571,15 @@ def _lifecycle_review_profiles(
         ]
         if not captures:
             continue
-        qualities = {
-            str(row["capture_id"]): capture_quality(row)
-            for row in captures
-        }
-        selected = select_capture_ids(captures, maximum=5)
+        usable = [row for row in captures if str(row["capture_id"]) in source_ids]
+        qualities = {str(row["capture_id"]): capture_quality(row) for row in usable}
+        selected = select_capture_ids(usable, maximum=5)
         slots = []
-        slot_capture_ids: list[str] = []
         for view, label in VIEWS:
             candidates = [
                 row
-                for row in captures
-                if qualities[str(row["capture_id"])]["eligible"]
-                and qualities[str(row["capture_id"])]["view"] == view
+                for row in usable
+                if qualities[str(row["capture_id"])]["view"] == view
             ]
             best = (
                 max(
@@ -1585,15 +1602,6 @@ def _lifecycle_review_profiles(
                     else qualities[capture_id]["selection_score"]
                 ),
             })
-            if capture_id is not None:
-                slot_capture_ids.append(capture_id)
-        if not selected:
-            selected = slot_capture_ids[:1]
-        usable = [
-            row
-            for row in captures
-            if qualities[str(row["capture_id"])]["eligible"]
-        ]
         profile_id = str(state["profile_id"])
         first_encounter = encounter_ids[0]
         profiles.append({
@@ -1758,7 +1766,7 @@ def _candidate_review_payload(
             lifecycle_generated_at = persisted.get("generated_at")
         else:
             lifecycle, _protected = _derive_lifecycle_state(rows, registry)
-        lifecycle_profiles = _lifecycle_review_profiles(rows, lifecycle)
+        lifecycle_profiles = _lifecycle_review_profiles(rows, lifecycle, _automatic_source_ids(rows))
     profiles = build_candidate_profiles(rows, topology)
 
     return {
@@ -2043,6 +2051,7 @@ def candidate_profile_export(
         timeout=2.0,
     )) as database:
         database.row_factory = sqlite3.Row
+        database.execute("BEGIN")
         _require_candidate_schema(database)
         encounter_ids = _existing_encounter_ids(database)
         lifecycle_id = str(lifecycle_profile_id or "").strip()
@@ -2099,9 +2108,9 @@ def candidate_profile_export(
                 )
         placeholders = ",".join("?" for _ in members)
         member_rows = database.execute(
-            "SELECT capture_id,encounter_id,created_at,track_id,frame_index,"
+            "SELECT rowid AS capture_sequence,capture_id,encounter_id,created_at,track_id,frame_index,"
             "timestamp_ms,backend_id,embedding,embedding_dim,embedding_norm,"
-            "face_png,face_sha256,face_bbox_json,quality_json "
+            "face_png,face_sha256,face_bbox_json,track_bbox_json,quality_json "
             f"FROM captures WHERE encounter_id IN ({placeholders}) "
             "ORDER BY encounter_id,timestamp_ms,capture_id",
             members,
@@ -2129,7 +2138,13 @@ def candidate_profile_export(
         raise ValueError("these captures predate full-source alignment; wait for new native face samples")
     if any(not capture_quality(row)["eligible"] for row in rows):
         raise ValueError("these faces fail capture quality checks; wait for clearer samples before naming")
-    chosen = select_capture_ids(rows, maximum=max(1, min(int(max_samples), 64)))
+    # Confirm the exact snapshot the operator saw above. Image quality alone
+    # cannot turn a rejected identity crop into an enrollment reference.
+    candidates = rows
+    if lifecycle_id:
+        source_ids = _automatic_source_ids(member_rows)
+        candidates = [row for row in rows if str(row["capture_id"]) in source_ids]
+    chosen = select_capture_ids(candidates, maximum=max(1, min(int(max_samples), 64)))
     by_capture = {str(row["capture_id"]): row for row in rows}
     selected = [by_capture[identifier] for identifier in chosen]
     if len({str(row["face_sha256"]) for row in selected}) < 2:

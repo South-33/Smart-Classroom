@@ -7,7 +7,7 @@ only after each encounter has been routed so they can score purity and returns.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing
 import json
 import os
@@ -22,7 +22,7 @@ from pipeline.recognition.half_lifecycle import (
     build_staged_encounters,
     gallery_embedding_namespace,
     load_full_registry_references,
-    route_half_lifecycle,
+    route_staged_encounters,
     rules_from_candidate,
 )
 
@@ -50,7 +50,7 @@ def load_person_truth(path: Path) -> dict[str, str]:
 
 def load_gallery_rows(path: Path) -> list[sqlite3.Row]:
     """Read every retained capture. Truth never selects routing inputs."""
-    with closing(sqlite3.connect(path)) as database:
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as database:
         database.row_factory = sqlite3.Row
         database.execute("BEGIN")
         return list(_capture_rows(database))
@@ -81,6 +81,49 @@ def load_full_truth_binding(
     return result
 
 
+def _evidence_counts(
+    encounters: list[dict[str, Any]], routed: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Count retained evidence, not people or unseen opportunities."""
+    by_camera: dict[str, Counter] = defaultdict(Counter)
+    for event, decision in zip(encounters, routed["trace"], strict=True):
+        first = event["rows"][0]
+        role = first["camera_role"] if "camera_role" in first.keys() else None
+        counts = by_camera[role if role in ("inside", "outside") else "unknown"]
+        counts["epochs"] += 1
+        if len(event["strong"]) < 2:
+            counts["below_two_identity_crops"] += 1
+            if decision["action"] == "unresolved":
+                counts["unresolved_below_two"] += 1
+    return {
+        "tracker_epochs": len(encounters),
+        "by_camera_role": {role: dict(counts) for role, counts in by_camera.items()},
+        "single_crop_epochs": sum(len(e["rows"]) == 1 for e in encounters),
+        "identity_grade_crops": sum(len(e["strong"]) for e in encounters),
+        "epochs_below_two_identity_crops": sum(len(e["strong"]) < 2 for e in encounters),
+        "single_epoch_profiles": sum(
+            len(profile["encounter_ids"]) == 1 for profile in routed["half_profile_states"]
+        ),
+        "profile_states": dict(Counter(p["state"] for p in routed["half_profile_states"])),
+        "actions": dict(Counter(t["action"] for t in routed["trace"])),
+        "unresolved_reasons": dict(Counter(
+            t["reason"] for t in routed["trace"] if t["action"] == "unresolved"
+        )),
+    }
+
+
+def _aggregate_only(result: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep anonymous counts; never emit capture, profile, or reviewer IDs."""
+    return {
+        key: result[key] for key in (
+            "candidate_id", "routing_input_captures", "full_profiles_loaded",
+            "half_profiles", "locked_half_profiles", "saved_evidence",
+            "reviewed_person_captures", "unreviewed_or_unresolved_captures",
+            "half_profiles_without_reviewed_person", "metrics", "human_attestation",
+        )
+    }
+
+
 def replay_staged_half_enrollment(
     datasets: list[list[Mapping[str, Any]]],
     full_references: dict[str, list[Any]],
@@ -94,16 +137,14 @@ def replay_staged_half_enrollment(
     """Route all captures first; use optional truth only for evaluation metrics."""
     if truths is not None and len(truths) != len(datasets):
         raise ValueError("truth and dataset counts must match")
-    routed = route_half_lifecycle(
-        datasets,
+    encounters = build_staged_encounters(datasets, rules=rules)
+    routed = route_staged_encounters(
+        encounters,
         full_references,
         rules=rules,
         creation_min=creation_min,
         candidate_id=candidate_id,
     )
-    encounters = build_staged_encounters(datasets, rules=rules)
-    if len(encounters) != len(routed["trace"]):
-        raise RuntimeError("staged routing trace does not match encounter evidence")
     full_truth_labels = full_truth_labels or {}
     unknown_full_truth_routes = set(full_truth_labels) - set(full_references)
     if unknown_full_truth_routes:
@@ -241,6 +282,7 @@ def replay_staged_half_enrollment(
     ]
     return {
         **{key: value for key, value in routed.items() if key not in {"trace", "half_profile_states"}},
+        "saved_evidence": _evidence_counts(encounters, routed),
         "full_profiles_with_truth_binding": len(full_truth_labels),
         "reviewed_person_captures": reviewed_person_capture_count,
         "unreviewed_or_unresolved_captures": (
@@ -295,6 +337,10 @@ def main() -> None:
     parser.add_argument("--binding-index-field")
     parser.add_argument("--creation-min", type=int)
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--aggregate-only", action="store_true",
+        help="Emit anonymous counts only, including to --output; no source IDs or truth labels.",
+    )
     args = parser.parse_args()
 
     if args.truth is not None and len(args.truth) != len(args.gallery):
@@ -332,6 +378,8 @@ def main() -> None:
         creation_min=args.creation_min,
         candidate_id=candidate_id,
     )
+    if args.aggregate_only:
+        result = _aggregate_only(result)
     if args.output is not None:
         protected = {
             args.candidate.resolve(),

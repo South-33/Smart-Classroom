@@ -51,6 +51,7 @@ class StagedRules:
     preserve_founding_on_lock: bool = False
     locked_view_root_anchor_floor: float | None = None
     locked_view_score_improvement: float = SAMPLE_IMPROVEMENT
+    veto_conflicting_novelty: bool = False
 
 
 @dataclass(slots=True)
@@ -82,8 +83,8 @@ def unit_vector(values: Any, *, dimension: int | None = None) -> np.ndarray:
     if dimension is not None and len(vector) != dimension:
         raise ValueError("embedding dimension changed")
     norm = float(np.linalg.norm(vector))
-    if norm <= 0.0:
-        raise ValueError("embedding norm must be positive")
+    if not np.isfinite(norm) or norm <= 0.0:
+        raise ValueError("embedding norm must be finite and positive")
     return vector / norm
 
 
@@ -190,6 +191,7 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
         novelty_ceiling=float(full["novelty_ceiling"]),
         norm_floor=float(evidence["embedding_norm_min"]),
         consistency=float(evidence["chronological_same_track_consistency"]),
+        veto_conflicting_novelty=evidence.get("veto_conflicting_novelty") is True,
         provisional_creation_min=int(half["provisional_creation_min_strong"]),
         mature_min=int(half["mature_single_encounter_min_strong"]),
         locked_consensus_min_strong=int(
@@ -351,23 +353,25 @@ def build_staged_encounters(
                     int(row["capture_sequence"]),
                 )
             )
-            accepted: list[tuple[Mapping[str, Any], np.ndarray]] = []
+            seeds: list[np.ndarray] = []
+            strong: list[tuple[Mapping[str, Any], np.ndarray]] = []
+            conflicts: list[np.ndarray] = []
             for row in encounter_rows:
                 if not capture_quality(row)["eligible"]:
                     continue
                 vector = row_vector(row)
-                if any(
-                    float(seed_vector @ vector) < rules.consistency
-                    for _seed_row, seed_vector in accepted[:2]
-                ):
+                norm = row["embedding_norm"]
+                strong_norm = norm is not None and float(norm) >= rules.norm_floor
+                if any(float(seed @ vector) < rules.consistency for seed in seeds):
+                    if rules.veto_conflicting_novelty and strong_norm:
+                        conflicts.append(vector)
                     continue
-                accepted.append((row, vector))
-            strong = [
-                (row, vector)
-                for row, vector in accepted
-                if row["embedding_norm"] is not None
-                and float(row["embedding_norm"]) >= rules.norm_floor
-            ]
+                # Preserve chronological seeding even for a low-norm first
+                # view. Only norm-qualified consistent views can route.
+                if len(seeds) < 2:
+                    seeds.append(vector)
+                if strong_norm:
+                    strong.append((row, vector))
             result.append(
                 {
                     "dataset_index": dataset_index,
@@ -377,6 +381,7 @@ def build_staged_encounters(
                     ),
                     "rows": encounter_rows,
                     "strong": strong,
+                    "conflicts": conflicts,
                 }
             )
     if len(dimensions) > 1:
@@ -391,8 +396,35 @@ def build_staged_encounters(
     return result
 
 
-def _score(query: np.ndarray, references: list[np.ndarray]) -> float:
-    return float((query @ np.stack(references).T).max())
+def _score(query: np.ndarray, references: np.ndarray) -> float:
+    return float((query @ references.T).max())
+
+
+def _top_two(
+    query: np.ndarray, matrices: Mapping[str, np.ndarray]
+) -> list[tuple[str, float]]:
+    # Both strict routing and consensus need the same winner and runner-up.
+    return sorted(
+        ((key, _score(query, refs)) for key, refs in matrices.items()),
+        key=lambda item: (-item[1], item[0]),
+    )[:2]
+
+
+def _conflicts_with_novelty(
+    conflicts: list[np.ndarray],
+    full: Mapping[str, np.ndarray],
+    half: Mapping[str, np.ndarray],
+    rules: StagedRules,
+) -> bool:
+    """Rejected views can veto novelty, never vote for a match or a reference."""
+    if not conflicts:
+        return False
+    query = np.stack(conflicts)
+    return any(
+        _score(query, refs) > rules.novelty_ceiling for refs in full.values()
+    ) or any(
+        _score(query, refs) >= rules.mature_match for refs in half.values()
+    )
 
 
 def _enrich_locked_view_references(
@@ -436,6 +468,24 @@ def route_half_lifecycle(
     candidate_id: str = "staged-half",
 ) -> dict[str, Any]:
     """Derive anonymous lifecycle state without labels or persistent identity state."""
+    return route_staged_encounters(
+        build_staged_encounters(datasets, rules=rules),
+        full_references,
+        rules=rules,
+        creation_min=creation_min,
+        candidate_id=candidate_id,
+    )
+
+
+def route_staged_encounters(
+    encounters: list[dict[str, Any]],
+    full_references: Mapping[str, list[np.ndarray]],
+    *,
+    rules: StagedRules,
+    creation_min: int | None = None,
+    candidate_id: str = "staged-half",
+) -> dict[str, Any]:
+    """Route prepared evidence so evaluation can score the very same inputs."""
     creation_min = (
         rules.provisional_creation_min
         if creation_min is None
@@ -446,7 +496,8 @@ def route_half_lifecycle(
             "creation minimum cannot be looser than the frozen candidate"
         )
 
-    encounters = build_staged_encounters(datasets, rules=rules)
+    full_matrices = {key: np.stack(refs) for key, refs in full_references.items()}
+    half_matrices: dict[str, np.ndarray] = {}
     half: dict[str, HalfProfile] = {}
     next_half = 1
     trace: list[dict[str, Any]] = []
@@ -466,20 +517,8 @@ def route_half_lifecycle(
         created_here = False
 
         if query is not None:
-            full_ranked = sorted(
-                (
-                    (route_id, _score(query, refs))
-                    for route_id, refs in full_references.items()
-                ),
-                key=lambda item: (-item[1], item[0]),
-            )
-            half_ranked = sorted(
-                (
-                    (profile_id, _score(query, profile.all_references()))
-                    for profile_id, profile in half.items()
-                ),
-                key=lambda item: (-item[1], item[0]),
-            )
+            full_ranked = _top_two(query, full_matrices)
+            half_ranked = _top_two(query, half_matrices)
             competitors = [
                 (f"full:{route_id}", value, rules.full_match)
                 for route_id, value in full_ranked
@@ -498,11 +537,9 @@ def route_half_lifecycle(
                 for profile_id, value in half_ranked
             ]
             competitors.sort(key=lambda item: (-item[1], item[0]))
+            second_value = competitors[1][1] if len(competitors) > 1 else -1.0
             if competitors:
                 best_id, best_value, best_threshold = competitors[0]
-                second_value = (
-                    competitors[1][1] if len(competitors) > 1 else -1.0
-                )
                 if (
                     best_value >= best_threshold
                     and best_value - second_value >= rules.margin
@@ -580,24 +617,10 @@ def route_half_lifecycle(
                 full_best = full_ranked[0][1] if full_ranked else -1.0
                 half_best = half_ranked[0][1] if half_ranked else -1.0
                 rescued_half = False
-                all_competitors = [
-                    (f"full:{route_id}", value)
-                    for route_id, value in full_ranked
-                ] + [
-                    (profile_id, value)
-                    for profile_id, value in half_ranked
-                ]
-                all_competitors.sort(key=lambda item: (-item[1], item[0]))
-                second_value = (
-                    all_competitors[1][1]
-                    if len(all_competitors) > 1
-                    else -1.0
-                )
                 if (
                     rules.full_consensus_min_strong >= 2
                     and full_ranked
-                    and all_competitors
-                    and all_competitors[0][0].startswith("full:")
+                    and competitors[0][0].startswith("full:")
                     and len(strong) >= rules.full_consensus_min_strong
                     and rules.full_consensus_peak is not None
                     and rules.full_consensus_per_crop is not None
@@ -608,7 +631,7 @@ def route_half_lifecycle(
                     full_per_crop = [
                         _score(
                             vector.reshape(1, -1),
-                            full_references[full_route_id],
+                            full_matrices[full_route_id],
                         )
                         for _row, vector in strong
                     ]
@@ -627,7 +650,7 @@ def route_half_lifecycle(
                     per_crop = [
                         _score(
                             vector.reshape(1, -1),
-                            rescue_profile.all_references(),
+                            half_matrices[rescue_id],
                         )
                         for _row, vector in strong
                     ]
@@ -674,6 +697,10 @@ def route_half_lifecycle(
                     reason = "half_identity_gray_zone"
                 elif len(strong) < creation_min:
                     reason = "insufficient_creation_evidence"
+                elif _conflicts_with_novelty(
+                    encounter["conflicts"], full_matrices, half_matrices, rules
+                ):
+                    reason = "conflicting_novelty_evidence"
                 else:
                     profile_id = f"half:{next_half:04d}"
                     next_half += 1
@@ -700,6 +727,11 @@ def route_half_lifecycle(
                     action = "create_provisional"
                     reason = "consistent_novel_capture_bundle"
 
+        # Only the selected half profile can have changed its references.
+        # Restacking all prior profiles on every encounter is quadratic work.
+        if target is not None and target in half:
+            half_matrices[target] = np.stack(half[target].all_references())
+
         trace.append(
             {
                 "dataset_index": int(encounter["dataset_index"]),
@@ -709,8 +741,8 @@ def route_half_lifecycle(
                 "target": target,
                 "created_here": created_here,
                 "reason": reason,
-                "full_best": full_ranked[:2],
-                "half_best": half_ranked[:2],
+                "full_best": full_ranked,
+                "half_best": half_ranked,
             }
         )
 
@@ -725,6 +757,7 @@ def route_half_lifecycle(
             "novelty_ceiling": rules.novelty_ceiling,
             "norm_floor": rules.norm_floor,
             "creation_consistency": rules.consistency,
+            **({"veto_conflicting_novelty": True} if rules.veto_conflicting_novelty else {}),
             "creation_min": creation_min,
             "mature_min": rules.mature_min,
             "locked_consensus_min_strong": rules.locked_consensus_min_strong,
@@ -740,7 +773,7 @@ def route_half_lifecycle(
             "locked_view_root_anchor_floor": rules.locked_view_root_anchor_floor,
             "locked_view_score_improvement": rules.locked_view_score_improvement,
         },
-        "routing_input_captures": sum(len(rows) for rows in datasets),
+        "routing_input_captures": sum(len(item["rows"]) for item in encounters),
         "full_profiles_loaded": len(full_references),
         "half_profiles": len(half),
         "half_profile_states": [

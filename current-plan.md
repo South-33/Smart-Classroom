@@ -134,12 +134,23 @@ safe acquisition change is justified and verified on new native evidence. Do not
 substitute replay, synthetic visitors or pair-count inflation for that evidence.
 The current receipts are `jetson/receipts/half-enrollment-20261104.json`,
 `jetson/receipts/half-enrollment-20261105.json`, and the Dec 9 acquisition/v5
-upgrade receipt `jetson/receipts/half-enrollment-v5-20261209.json` (awaiting
-Jetson deployment once concurrent passage work reaches a clean checkpoint so
-new native traffic can be evaluated). The investigation history below
-is chronological; earlier pilot and shadow descriptions are retained as historical
-evidence, not current behavior.
+upgrade receipt `jetson/receipts/half-enrollment-v5-20261209.json`. The
+[Dec 12 snapshot](jetson/receipts/half-enrollment-snapshot-20261212.json)
+confirmed active v5 on 1,449 retained crops. The 165 anonymous profiles are not
+a head count: 70 have a single tracker epoch. Visual review found one likely
+split, not a complete estimate of duplicates or wrong joins.
 
+**Development only.** The v6 replay defers that one creation when a conflicting
+view contradicts novelty. The view cannot vote for a match. All other decisions
+and surviving profile memberships, references and states were unchanged. Keep
+v5 active pending independent review of deferrals on untouched traffic. Of 79
+unresolved epochs on Dec 10–12, 61 had fewer than two identity-grade crops and
+56 of those were outside. Check whether a second usable outside-camera view was
+available before changing acquisition. Saved crops cannot answer that alone.
+
+Run `python -m pipeline.recognition.staged_half_eval --gallery <snapshot> --registry <registry> --aggregate-only`
+for counts without identifiers. Add `--candidate pipeline/recognition/staged_half_candidate_v6.json`
+for the development comparison.
 
 ### Evidence & receipts
 
