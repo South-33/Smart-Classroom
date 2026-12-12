@@ -25,7 +25,6 @@ input,select{font:inherit;color:inherit}
 @keyframes blink{to{opacity:.4}}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 @keyframes grow{from{transform:scaleY(0)}}
-@keyframes sweep{from{transform:scaleX(0)}}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 
 .viewer-gate{min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f3f3ef;color:#111}

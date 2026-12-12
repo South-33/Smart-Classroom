@@ -4,12 +4,15 @@ import { cameraState, reading, type Status } from "../common";
 
 const gib = 2 ** 30;
 const bytes = (value: unknown) => (typeof value === "number" ? (value / gib).toFixed(1) + " GiB" : "—");
+const capacityBytes = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 
 export function storage(status: Status) {
   const retention = record(status?.recorder?.retention);
-  const { disk_free_bytes: free, disk_total_bytes: total, reserve_bytes: reserve } = retention;
-  const available =
-    typeof free === "number" && typeof reserve === "number" ? Math.max(0, free - reserve) : undefined;
+  const free = capacityBytes(retention.disk_free_bytes);
+  const total = capacityBytes(retention.disk_total_bytes);
+  const reserve = capacityBytes(retention.reserve_bytes);
+  const available = free != null && reserve != null ? Math.max(0, free - reserve) : undefined;
   return { total, free, reserve, available, pressure: retention.storage_pressure === true };
 }
 
@@ -97,34 +100,38 @@ const Dial = memo(function Dial({ value }: { value: number }) {
 
 function Capacity({ status }: { status: Status }) {
   const { total, free, reserve, available, pressure } = storage(status);
-  // Shared viewers know the free pool, never the size of the whole disk.
-  const wholeDisk = typeof total === "number" && typeof free === "number" && total >= free && total > 0;
-  const used = wholeDisk ? total - free : undefined;
-  const pool = wholeDisk ? total : free;
+  const used = total != null && total > 0 && free != null && total >= free ? total - free : undefined;
+  const share = available != null && free ? 100 * available / free : 0;
+  const percent = share > 0 && share < 1 ? "<1" : share > 99 && share < 100 ? ">99" : Math.round(share);
+  const warning = free === 0 ? "Disk full" : available === 0
+    ? free === reserve ? "Reserve reached" : "Below reserve"
+    : pressure ? "Storage pressure" : null;
   return (
-    <section className="capacity">
+    <section className="capacity" aria-label="Storage">
       <header>
         <h2>Storage</h2>
-        <span className="capacity-total">
-          {pressure && <b className="is-warn">Storage pressure</b>}
-          {wholeDisk ? bytes(total) + " total" : <>Free<b>{bytes(free)}</b></>}
-        </span>
+        {warning ? <span className="is-warn" role="status">{warning}</span>
+          : available == null && <span>Reading unavailable</span>}
+        {used != null && <span>{bytes(total)} total</span>}
       </header>
-      {typeof pool === "number" && pool > 0 && available != null && (
-        <div className="allocation" aria-hidden="true">
-          {used != null && used > 0 && <i style={{ width: (used / pool) * 100 + "%" }} />}
-          {available > 0 && <i className="recordable" style={{ width: (available / pool) * 100 + "%" }} />}
-          {typeof reserve === "number" && reserve > 0 && <i className="reserve" />}
+      <div className="capacity-body">
+        <div className="headroom" data-warning={!!warning}>
+          {available != null && (
+            <svg viewBox="0 0 220 112" aria-hidden="true">
+              <path d="M8 110a102 102 0 0 1 204 0" />
+              <path d="M8 110a102 102 0 0 1 204 0" pathLength="100" strokeDasharray={share + " 100"} />
+              <path d="M8 110a102 102 0 0 1 204 0" pathLength="100" strokeDasharray=".45 1.55" />
+            </svg>
+          )}
+          <span>For recording<b>{bytes(available)}</b>
+            {available != null && !!free && <small>{percent}% of free space</small>}
+          </span>
         </div>
-      )}
-      <div className="breakdown">
-        {used != null && <span>Used<b>{bytes(used)}</b></span>}
-        <span className={pressure ? "recordable is-warn" : "recordable"}>
-          For recording<b>{bytes(available)}</b>
-        </span>
-        <span className="reserve">
-          Reserve target<b>{bytes(reserve)}</b>
-        </span>
+        <div className="capacity-ledger">
+          {used != null && <span>Used<b>{bytes(used)}</b></span>}
+          <span>Free<b>{bytes(free)}</b></span>
+          <span>Reserve target<b>{bytes(reserve)}</b></span>
+        </div>
       </div>
     </section>
   );

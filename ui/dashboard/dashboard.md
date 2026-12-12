@@ -21,7 +21,7 @@ For a static-only Jetson release, test and build first. From the repository root
 ## What runs
 
 - **Stack**: one React + TypeScript + Vite build (no UI kit, router, query/state library, CSS framework, or animation framework). On Jetson, Starlette + Uvicorn serve static files and APIs (no Node server). API responses use streaming-safe gzip, authenticated bootstrap can include `initial_status`, attendance/calendar/profile polls short-circuit on unchanged revisions, candidate face images support ETag `304`, and `RecordingLibrary` keeps a disk-backed calendar cache, per-slot decoder locks, and an LRU frame cache.
-- **Desktop wrapper**: `smartcampus` opens the Jetson URL in a thin Tauri window with no bundled dashboard build, API client, service worker, or PWA cache.
+- **Desktop wrapper**: `smartcampus` opens the Jetson URL in a thin Tauri window with no bundled dashboard build, API client, service worker, or PWA cache. Enlarged live and saved views fit a 16:9 frame above the timeline. The image stays uncropped; unused space falls outside the frame.
 - **Single media/model owner**: the engine owns cameras and models; the dashboard reads IPC and owner APIs (`pipeline.attendance.store.read_attendance_day`, `RecordingLibrary`). Never add another attendance ledger, video archive, or per-viewer model owner.
 - **Campus timezone**: all attendance/recording dates, event clocks, and day boundaries use `Asia/Phnom_Penh` (`UTC+07:00`), never browser local time. Midnight belongs to the new campus day; recordings spanning midnight are clipped only in the review timeline without altering source timestamps.
 - **Attendance semantics**: month cells count distinct students with confirmed named Passage crossings (not generic face sightings or inferred class schedules). Browsing months keeps the selected day until another date is chosen. Unnamed attendance shows only anonymous confirmed Passage crossings deduplicated by stable Passage event ID across retained copies.
@@ -55,7 +55,7 @@ For a static-only Jetson release, test and build first. From the repository root
   - Pose counts only real model calls (idle camera updates do not dilute mean/percentiles).
   - Camera resize/pad (CPU), YOLO tensor upload/conversion (GPU), and camera `read_ms` (includes sensor wait) overlap. Never sum them as one cycle.
   - CPU and GPU dials average available samples over the last 12 seconds when host timestamps are provided. Duplicate samples are ignored. Without timestamps, the current readings are shown. Missing values are not counted as zero.
-  - The operator panel counts active services; Health flags unknown and offline services separately. Where total storage is withheld, the shared panel reports free space and the recording reserve instead of estimating disk use.
+  - Health flags unknown and offline services separately. The storage gauge shows the share of **free** space above the reserve target, not disk utilization. Recording capacity is `max(0, free - reserve)` when both are known. Only the operator sees total and used space.
 
 ## Data available to clients
 

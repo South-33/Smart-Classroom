@@ -128,16 +128,14 @@ button.line:hover { color:var(--accent) }
 .channel .switch { margin-left:auto }
 .adjustment { display:grid; grid-template-columns:6em 1fr 6em; gap:1.25em; align-items:center; font-weight:500; min-height:40px }
 .adjustment output { text-align:right; font-size:1.32em; letter-spacing:-.025em }
-.meter { background:var(--sunk) }
+.meter { width:100%; height:16px; background:var(--sunk); mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 7px); transition:height .23s var(--ease) }
 .meter i { display:block; height:100%; background:var(--accent); transition:width .4s var(--ease) }
 .scale { position:relative; height:40px; display:flex; align-items:center }
 .scale input { position:absolute; inset:0; opacity:0; width:100%; height:100%; margin:0; cursor:ew-resize; touch-action:pan-y }
 .scale:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:3px }
 .scale:has(input:disabled) input { cursor:default }
-.meter { width:100%; mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 7px); height:16px; transition:height .23s var(--ease) }
 .scale:hover .meter,.meter[data-dragging=true] { height:24px }
-.meter i { animation:sweep .38s var(--ease) backwards; transform-origin:left }
-.channel[aria-busy=true] .meter i,.meter[data-dragging=true] i { animation:none; transition:none }
+.channel[aria-busy=true] .meter i,.meter[data-dragging=true] i { transition:none }
 .precise { height:40px; display:flex; align-items:center; gap:.25em; justify-content:flex-end; font-size:1.14em; letter-spacing:-.02em; font-weight:550 }
 .precise:hover,.precise:focus-within { background:var(--surface) }
 .precise input { padding:0; margin:0; font:inherit; text-align:right; border:none; background:none; color:inherit; width:100%; min-width:0; height:100%; appearance:textfield }
@@ -181,11 +179,25 @@ button.line:hover { color:var(--accent) }
 .cal-day[aria-pressed=true] i { background:white }
 .cal-day i.today { left:4px; top:4px; background:var(--accent) }
 .archive-mark { display:inline-block; width:6px; height:6px; border-radius:100%; background:var(--accent) }
+.calendar-key,.calendar-key span,.attendance .cal-day em { display:flex; align-items:center; gap:.4em }
+.calendar-key { padding-top:1em; gap:1.5em; font-size:.9em; color:var(--ink-2) }
+.calendar-key svg { color:var(--accent) }
+.attendance .cal-day { padding-inline:clamp(4px,1cqw,10px) }
+.attendance .cal-day>span { font-size:1.04em; font-weight:600 }
+.attendance .cal-day em { color:var(--accent); font:600 .84em var(--font-ui); gap:.2em }
+.attendance .cal-day .today { display:none }
+.attendance .cal-day[aria-current=date]>span { text-decoration:underline; text-underline-offset:3px }
+.attendance .cal-day:focus-visible { outline-offset:-2px }
+.attendance .cal-day[aria-pressed=true]:focus-visible { outline-color:white; outline-offset:-4px }
+.attendance .cal-day[aria-pressed=true] .archive-mark { background:currentColor }
 .today-link { font-weight:600; color:var(--accent); min-height:34px; padding:6px 12px; background:var(--accent-3) }
 .today-link:hover,.today-link:focus-visible { background:var(--accent); color:white }
 .date-summary { color:var(--ink-3) }
 .attendance-tools { flex-wrap:wrap; gap:6px }
 .attendance-tools .seg { margin-right:auto }
+.day-count { display:inline-block; min-width:2ch; text-align:center; font-variant-numeric:tabular-nums }
+.attendance-tools .seg button:last-child .day-count { min-width:3ch }
+.day-count[aria-busy=true] { opacity:.65 }
 .attendance-tools input,.attendance-tools select { background:var(--surface); font-size:.95em }
 .attendance-tools input { width:min(20cqw,200px) }
 .attendance-tools .seg button:not([aria-pressed=true]),.profiles .seg button:not([aria-pressed=true]) { background:var(--surface) }
@@ -194,7 +206,7 @@ button.line:hover { color:var(--accent) }
 .lane h3 { padding:1em; display:flex; justify-content:space-between; letter-spacing:-.01em; border-bottom:1px solid var(--hair) }
 .lane h3 small { font:inherit; color:var(--ink-3) }
 .lane-list { position:relative; overflow:auto; scrollbar-width:thin }
-.lane-list i { position:absolute; width:100%; height:var(--lane); background:var(--accent-3); transition:transform .36s var(--ease); border-left:3px solid var(--accent) }
+.lane-list i { position:absolute; width:100%; height:var(--lane); background:var(--accent-3); transition:transform .22s var(--ease); border-left:3px solid var(--accent) }
 .lane-list button { position:relative; display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left;
   padding:0 1em; height:var(--lane); font-weight:550; border-bottom:1px solid var(--hair) }
 .lane-list button:hover { background:var(--hair) }
@@ -512,10 +524,9 @@ button.line:hover { color:var(--accent) }
 @keyframes waiting { to { opacity:.45; transform:scale(.86) } }
 .shared-cams .device b { margin-left:auto }
 .trail { position:relative; gap:clamp(18px,4cqw,54px); min-height:140px }
-.trail>.lane { animation:unfold .38s var(--ease) backwards; animation-delay:0s; background:transparent }
+.trail>.lane { background:transparent }
 .lane h3 { background:var(--surface) }
 .lane-list { background:var(--surface) }
-.lane-list button { animation:row-in .37s var(--ease) backwards }
 .lane-list button>meter { width:42%; height:10px; margin-left:auto; margin-right:.7em; appearance:none; border:none }
 .lane-list meter::-webkit-meter-bar { background:var(--sunk); border-radius:0; border:none }
 .lane-list meter::-webkit-meter-optimum-value { background:#66997c }
@@ -523,8 +534,7 @@ button.line:hover { color:var(--accent) }
 .lane-list svg { fill:var(--accent); color:var(--accent); transition:transform .26s var(--ease) }
 .lane-list button:hover svg { transform:translateX(3px) }
 .connections { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; stroke:var(--accent); fill:none; stroke-width:1.4 }
-.no-activity { grid-column:2/-1; padding:1em 0; animation:unfold .3s var(--ease) }
-@keyframes row-in { from { opacity:0; transform:translateX(-8px) } }
+.no-activity { grid-column:2/-1; padding:1em 0 }
 @media (max-width:640px) {
   .trail { gap:10px }
   .connections { display:none }
@@ -532,12 +542,28 @@ button.line:hover { color:var(--accent) }
 }
 
 .health { height:100%; min-height:480px; justify-content:space-between; gap:clamp(16px,2.2vh,48px) }
-.capacity-total { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:flex-end; gap:.55em; color:var(--ink-2) }
-.capacity-total b { font-weight:600 }
-.breakdown { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--gap) }
-.breakdown span { display:grid; grid-template-columns:.72em 1fr; align-items:center; gap:.4em .5em; color:var(--ink-3) }
-.breakdown span:before { content:""; background:var(--swatch,var(--accent)); aspect-ratio:1 }
-.breakdown b { grid-column:2 }
+.capacity header span:not(.is-warn),.capacity-body { color:var(--ink-2) }
+.capacity header { flex-wrap:wrap; gap:.35em .8em }
+.capacity-body { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:5% }
+.headroom { width:min(100%,clamp(164px,23dvh,306px)); justify-self:center; aspect-ratio:220/112; position:relative; display:grid; align-items:end; text-align:center; container-type:inline-size }
+.headroom svg { position:absolute; inset:0; width:100%; fill:none; stroke:var(--sunk); stroke-width:14 }
+.headroom path:nth-child(2) { stroke:var(--accent); transition:stroke-dasharray .38s var(--ease) }
+.headroom path:last-child { stroke:var(--bg); stroke-width:16 }
+.headroom span { font-size:clamp(10px,6.6cqw,15px); line-height:1.2 }
+.headroom small { display:block; margin-top:.14em; font-size:max(9px,.86em) }
+.headroom b { display:block; font-size:13cqw; font-weight:550; letter-spacing:-.04em; line-height:1.2; color:var(--accent) }
+.headroom:not(:has(svg)) { align-items:center }
+.headroom[data-warning=true] b { color:var(--warn) }
+.capacity-ledger span { display:flex; justify-content:space-between; align-items:baseline; gap:5px; padding-block:.48em }
+.capacity-ledger span+span { border-top:1px solid var(--hair) }
+.capacity-ledger b { font-size:1.13em; font-weight:550; color:var(--ink); white-space:nowrap }
+@container (max-width:480px) {
+  .capacity-body { grid-template-columns:42% 1fr; gap:5%; font-size:12px }
+  .capacity-ledger b { font-size:1em }
+}
+@container (max-width:340px) {
+  .capacity-ledger span { display:grid; gap:0; padding-block:3px }
+}
 .rates { color:#fcfff4; background:radial-gradient(ellipse at 63% 40%,#265943,#122f26 90%); padding:clamp(16px,2.6vh,36px) var(--pad) 0 }
 .pipeline-rate { display:grid; grid-template-columns:23% minmax(0,1fr) 23%; gap:1.1em; align-items:center }
 .pipeline-rate>div { font-size:1.05em; font-weight:550; min-width:0 }
@@ -553,11 +579,6 @@ button.line:hover { color:var(--accent) }
 .rates footer { border-color:#ffffff30; color:#dfece2 }
 .health header { display:flex; justify-content:space-between; align-items:baseline; padding-block:1.1em; border-top:2px solid var(--ink); font-weight:500 }
 .health h2 { font-size:1.17em }
-.allocation { display:flex; height:clamp(14px,2.5dvh,32px); gap:2px; margin-bottom:1em; background:none }
-.allocation i { background:var(--swatch,var(--accent)); transform-origin:left; animation:sweep .75s var(--ease) both; transition:width .44s var(--ease) }
-.capacity .recordable { --swatch:#75a586; animation-delay:60ms }
-.capacity .reserve { flex:1; --swatch:repeating-linear-gradient(-45deg,#cbd1c9 0 4px,#e4e8e1 4px 8px); animation-delay:110ms }
-.breakdown b { font-size:1.22em; color:var(--ink); letter-spacing:-.026em; font-weight:550 }
 .instruments { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--gap) }
 .load { display:grid; grid-template-columns:auto 1fr; column-gap:1em; align-items:center; justify-self:center }
 .load>div { position:relative; grid-row:1/3; width:clamp(68px,min(12cqw,13dvh),166px); aspect-ratio:1; display:grid; place-items:center }
@@ -579,8 +600,7 @@ button.line:hover { color:var(--accent) }
 @media (max-width:899px) {
   .health { height:auto; min-height:0 }
   .health header { font-size:13px }
-  .breakdown,.rates { font-size:12px }
-  .breakdown:has(>span:nth-child(3)) { gap:6px; font-size:11px }
+  .rates { font-size:12px }
   .load { display:flex; flex-direction:column; gap:2px; font-size:13px }
   .load span,.load small { align-self:center }
   .load>div { width:min(22vw,106px) }
@@ -607,11 +627,12 @@ button.line:hover { color:var(--accent) }
 
 .date-summary { position:relative; justify-content:flex-start; z-index:3; font-size:1em }
 .date-summary>span { margin-left:auto; font-size:.93em }
-.date-summary .card { display:block; position:absolute; left:0; top:100%; width:min(100%,600px); background:var(--surface); box-shadow:0 10px 36px #18201b24; animation:enter .26s var(--ease) }
+.date-summary .card { display:block; position:absolute; left:0; top:100%; width:min(100%,600px); background:var(--surface); box-shadow:0 10px 36px #18201b24; animation:enter .16s var(--ease) }
 .date-picker { min-width:6.7em; white-space:nowrap; display:flex; align-items:center; font-weight:600; font-size:1.17em; height:36px; color:var(--ink) }
 .date-picker:hover,.date-picker[aria-expanded=true] { color:var(--accent); text-decoration:underline; text-underline-offset:.26em }
-.week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px }
-.week button { display:flex; align-items:center; justify-content:center; background:var(--surface); gap:.6em; min-height:clamp(46px,6.7dvh,70px); position:relative; animation:fade-in .2s var(--ease) }
+.week { display:grid; position:relative; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px }
+.week button { display:flex; align-items:center; justify-content:center; background:var(--surface); gap:.6em; min-height:clamp(46px,6.7dvh,70px); position:relative; transition:background .13s,color .13s }
+.week .week-selection { position:absolute; bottom:0; width:calc((100% - 18px)/7); height:3px; z-index:1; background:#88bd93; pointer-events:none; transition:transform .26s var(--ease) }
 .week-arrows { display:flex; gap:2px }
 .week-arrows button { width:34px; height:36px; font-size:1.5em; line-height:1; color:var(--ink) }
 .week-arrows button:hover:enabled { background:var(--surface) }
@@ -622,20 +643,31 @@ button.line:hover { color:var(--accent) }
 .week button[aria-pressed=true]:hover { background:#1a4832 }
 .week span { font-size:.86em; opacity:.8 }
 .week b { font-weight:550; font-size:1.12em }
-.week :is(em,i) { position:absolute; right:6px; top:6px; font-size:.74em; font-style:normal }
-.week i { width:4px; height:4px; background:currentColor }
+.week button :is(em,i) { position:absolute; right:6px; top:6px; font-size:.74em; font-style:normal }
+.week em { display:flex; align-items:center; gap:2px; font-weight:600; color:var(--accent) }
+.week button[aria-pressed=true] em { color:inherit }
+.week button i { width:5px; height:5px }
+.week button[aria-pressed=true] i { background:currentColor }
 .trail .lane { --lane:clamp(42px,5.3dvh,58px) }
 .lane-list button .student-name { display:flex; width:100%; align-items:center; gap:.5em }
 .student-name small { margin-left:auto }
-.student-name[data-seen=true]:before { content:""; width:7px; height:7px; border-radius:50%; background:var(--accent) }
+.student-name:before { content:""; flex:none; width:7px; height:7px; border-radius:50%; transition:background .16s }
+.student-name[data-seen=true]:before { background:var(--accent) }
 @container (max-width:800px) {
   .week button[aria-pressed] { flex-direction:column; gap:1px; height:54px; min-height:0 }
   .week { grid-template-columns:repeat(7,minmax(0,1fr)) }
-  .week :is(em,i) { top:3px; right:3px }
+  .week button :is(em,i) { top:3px; right:3px }
+}
+@container (max-width:600px) {
+  .attendance .cal-day { flex-direction:column; justify-content:center; padding:2px; gap:1px; line-height:1.05 }
+  .attendance .cal-day em { font-size:10px }
+  .attendance .cal-day em svg { width:10px; height:10px }
+  .week button[aria-pressed] { justify-content:start; padding:4px 0; height:62px }
+  .week button :is(em,i) { top:auto; right:auto; bottom:6px; font-size:10px; line-height:1 }
+  .week em svg { width:10px; height:10px }
 }
 @media (max-width:640px) {
   .date-summary { font-size:12px }
-  .week :is(em,i) { font-size:8px }
   .week span { font-size:11px }
   .lane-list { max-height:264px }
 }

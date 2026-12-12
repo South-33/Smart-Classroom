@@ -272,7 +272,7 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
   }
 
   return (
-    <section className="channel" aria-label={title} aria-busy={busy}>
+    <section className="channel" aria-label={title} aria-busy={busy || pending != null}>
       <header>
         <b>{title}</b>
         <span>{label}</span>

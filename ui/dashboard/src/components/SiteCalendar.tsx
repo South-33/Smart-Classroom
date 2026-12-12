@@ -30,6 +30,7 @@ export function SiteCalendar({
   month,
   selectedDay,
   meta,
+  children,
   onMonthChange,
   onDayChange,
   cell,
@@ -39,6 +40,7 @@ export function SiteCalendar({
   month: string;
   selectedDay: string;
   meta: ReactNode;
+  children?: ReactNode;
   onMonthChange: (month: string) => void;
   onDayChange: (day: string) => void;
   cell: (day: string) => CalendarCell;
@@ -68,8 +70,9 @@ export function SiteCalendar({
                 key={entry.day}
                 data-day={entry.day}
                 disabled={future}
+                aria-current={entry.day === today ? "date" : undefined}
                 aria-pressed={entry.day === selectedDay}
-                aria-label={`${formatDayValue(entry.day)}, ${value.aria}`}
+                aria-label={`${formatDayValue(entry.day)}, ${future ? "Future date" : loading ? "Loading" : value.aria}`}
                 onClick={() => onDayChange(entry.day as string)}
               >
                 <span>{entry.date}</span>
@@ -79,6 +82,7 @@ export function SiteCalendar({
             );
           })}
         </div>
+        {children}
       </div>
     </section>
   );

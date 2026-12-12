@@ -40,8 +40,8 @@ export function useDay(date: string, active: boolean, status: Status, interval =
       ...s,
       ...attendanceDayState(s, s.events, today, !!evidence),
     })) : [];
-  const count =
-    evidence && Array.isArray(status?.enrollment?.identity_states) ? rows.filter((s) => s.seen).length : undefined;
+  const rosterReady = Array.isArray(status?.enrollment?.identity_states);
+  const count = evidence && rosterReady ? rows.filter((s) => s.seen).length : undefined;
   const crossings =
     unknown.data?.date === date && !unknown.error && data?.recording_available !== false
       ? unknown.data.events
@@ -72,10 +72,14 @@ export function useDay(date: string, active: boolean, status: Status, interval =
     },
     rows,
     students,
+    rosterReady,
+    date,
     count,
     crossings,
     activity,
     movement: data?.recording_available ? data.movement_summary : undefined,
+    namedLoading: named.loading,
+    unnamedLoading: unknown.loading,
     loading: named.loading || unknown.loading,
     notice:
       named.error ||
@@ -159,16 +163,16 @@ function Connections({ first, second }: { first: string; second: string }) {
           return;
         }
         const start = performance.now();
-        const fold = old ? 150 * old.progress : 0;
-        const delay = index && next && !old ? 95 : 0;
+        const fold = old ? 85 * old.progress : 0;
+        const delay = index && next && !old ? 55 : 0;
         const tick = (now: number) => {
           const elapsed = now - start - delay;
           if (old && elapsed < fold) render(old.shape, old.progress * (1 - elapsed / fold));
           else if (next) {
-            const t = Math.max(0, Math.min(1, (elapsed - fold) / 310));
+            const t = Math.max(0, Math.min(1, (elapsed - fold) / 190));
             render(next, 1 - (1 - t) ** 2);
           } else render(undefined, 0);
-          if (elapsed < fold + (next ? 310 : 0)) frames[index] = requestAnimationFrame(tick);
+          if (elapsed < fold + (next ? 190 : 0)) frames[index] = requestAnimationFrame(tick);
           else {
             frames[index] = 0;
             render(measure(), 1);
@@ -222,11 +226,10 @@ function Column({
       </h3>
       <div className="lane-list">
         {index >= 0 && <i style={{ transform: "translateY(" + index * 100 + "%)" }} />}
-        {items.map((item, i) => (
+        {items.map((item) => (
           <button
             key={item.id}
             aria-pressed={item.id === selected}
-            style={{ animationDelay: Math.min(i, 4) * 12 + "ms" }}
             onClick={(e) => {
               onSelect(item);
               if (!item.play && matchMedia("(max-width:640px)").matches) {
@@ -282,6 +285,10 @@ function Trail({
   const [first, setFirst] = useState("");
   const [second, setSecond] = useState("");
   const [playing, setPlaying] = useState("");
+  useLayoutEffect(() => {
+    setSecond("");
+    setPlaying("");
+  }, [day.date]);
   const people = day.rows.filter(
     (row) =>
       row.label.toLowerCase().includes(query.toLowerCase().trim()) &&
@@ -306,7 +313,7 @@ function Trail({
             ? "Review"
             : s.status === "sighting"
               ? "Sighting"
-              : s.status === "unavailable"
+              : s.status === "unavailable" && !day.namedLoading
                 ? "Unknown"
                 : "",
       }));
@@ -366,7 +373,7 @@ function Trail({
           setPlaying("");
         }}
         empty={
-          day.loading
+          (unnamed ? day.unnamedLoading : day.namedLoading)
             ? "Checking…"
             : unnamed
               ? day.crossings
@@ -402,8 +409,8 @@ function Trail({
         </>
       ) : (
         focus && (
-          <p key={focus.id} className="no-activity">
-            {day.loading
+          <p className="no-activity">
+            {(unnamed ? day.unnamedLoading : day.namedLoading)
               ? "Checking…"
               : day.notice
                 ? "Incomplete records"
@@ -414,6 +421,12 @@ function Trail({
     </div>
   );
 }
+
+function DayCount({ value, loading }: { value?: number; loading: boolean }) {
+  return <span className="day-count" aria-busy={loading}>{value ?? (loading ? "…" : "—")}</span>;
+}
+
+const calendarStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
 
 export function Attendance({
   day,
@@ -446,9 +459,14 @@ export function Attendance({
   const counts = new Map(
     rows.map((row) => [row.date, new Set(row.labels.filter((s) => day.students.has(s))).size]),
   );
-  if (day.count != null) counts.set(selected, day.count);
   const [expanded, expand] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
+  const focusDay = useRef("");
+  useLayoutEffect(() => {
+    if (!expanded || !focusDay.current) return;
+    calendarRef.current?.querySelector<HTMLButtonElement>(`.cal-day[data-day="${focusDay.current}"]`)?.focus();
+    focusDay.current = "";
+  }, [expanded, month]);
   const intent = useRef(0);
   const cancelWarm = () => window.clearTimeout(intent.current);
   useEffect(() => cancelWarm, []);
@@ -475,6 +493,7 @@ export function Attendance({
     counts.set(row.date, new Set(row.labels.filter((s) => day.students.has(s))).size);
   function choose(date: string) {
     cancelWarm();
+    if (expanded) calendarRef.current?.querySelector<HTMLButtonElement>(".date-picker")?.focus();
     change(date.slice(0, 7));
     select(date);
     expand(false);
@@ -485,7 +504,24 @@ export function Attendance({
       if (!calendarRef.current?.contains(event.target as Node)) expand(false);
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") expand(false);
+      if (event.key === "Escape") {
+        expand(false);
+        calendarRef.current?.querySelector<HTMLButtonElement>(".date-picker")?.focus();
+        return;
+      }
+      if (!(event.target instanceof HTMLButtonElement) || !event.target.matches(".cal-day")) return;
+      const date = event.target.dataset.day;
+      const delta = calendarStep.get(event.key);
+      if (!date || !delta) return;
+      event.preventDefault();
+      const next = new Date(Date.parse(date) + delta * 86400000).toISOString().slice(0, 10);
+      if (next > today) return;
+      if (next.startsWith(month)) {
+        calendarRef.current?.querySelector<HTMLButtonElement>(`.cal-day[data-day="${next}"]`)?.focus();
+      } else {
+        focusDay.current = next;
+        change(next.slice(0, 7));
+      }
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("focusin", close);
@@ -495,20 +531,22 @@ export function Attendance({
       document.removeEventListener("focusin", close);
       document.removeEventListener("keydown", key);
     };
-  }, [expanded]);
+  }, [expanded, month, today]);
   useEffect(() => {
     if (!expanded) change(selected.slice(0, 7));
   }, [expanded, selected]);
   function cell(date: string) {
-    if (rosterNotice) return { tone: "" as const, aria: "Student count unavailable", content: null };
-    const n = counts.get(date);
+    if (!day.rosterReady) return { tone: "" as const, aria: "Student count unavailable", content: null };
+    const indexed = counts.get(date);
+    const n = date === selected ? day.count ?? indexed : indexed;
+    const activity = n === 0 && indexed != null;
     return {
       tone: n ? ("tone-1" as const) : ("" as const),
-      aria: n ? n + (n===1 ? " student" : " students") : n === 0 ? "Saved activity" : "No indexed crossings",
+      aria: n ? n + (n === 1 ? " student" : " students") : activity ? "Other saved activity" : "No indexed crossings",
       content: n ? (
-        <em>{n}</em>
-      ) : n === 0 && date !== selected ? (
-        <i className="archive-mark" title="Saved activity" />
+        <em><Icon name="people" size={12} />{n}</em>
+      ) : activity ? (
+        <i className="archive-mark" title="Other saved activity" />
       ) : null,
     };
   }
@@ -517,7 +555,10 @@ export function Attendance({
       onFocus={(e) => anticipate(e.target)} onPointerLeave={cancelWarm} onBlur={cancelWarm}>
       <div className="date-summary">
         <div ref={calendarRef}>
-          <button className="date-picker" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+          <button className="date-picker" aria-expanded={expanded} onClick={() => {
+            if (!expanded) focusDay.current = selected;
+            expand(!expanded);
+          }}>
             {formatDayValue(selected)}
           </button>
           {expanded && (
@@ -534,7 +575,12 @@ export function Attendance({
                 </button>
               }
               cell={cell}
-            />
+            >
+              <div className="calendar-key">
+                <span><Icon name="people" size={14} />Students</span>
+                <span><i className="archive-mark" />Other saved activity</span>
+              </div>
+            </SiteCalendar>
           )}
         </div>
         <div className="week-arrows">
@@ -560,6 +606,7 @@ export function Attendance({
         </span>
       </div>
       <div className="week">
+        <i className="week-selection" aria-hidden="true" style={{ transform: `translateX(calc(${weekday} * (100% + 3px)))` }} />
         {week.map((date, i) => {
           const mark = cell(date);
           return (
@@ -567,6 +614,7 @@ export function Attendance({
               key={date}
               data-day={date}
               aria-pressed={date === selected}
+              aria-current={date === today ? "date" : undefined}
               disabled={date > today}
               onClick={() => choose(date)}
               aria-label={formatDayValue(date) + ", " + mark.aria}
@@ -582,10 +630,10 @@ export function Attendance({
       <div className="attendance-tools">
         <div className="seg">
           <button aria-pressed={!unnamed} onClick={() => setUnnamed(false)}>
-            Students {day.count ?? "—"}{!rosterNotice && " / " + day.students.size}
+            Students <DayCount value={day.count} loading={day.namedLoading} /> / {day.rosterReady ? day.students.size : "—"}
           </button>
           <button aria-pressed={unnamed} onClick={() => setUnnamed(true)}>
-            Unnamed {day.crossings?.length ?? "—"}
+            Unnamed <DayCount value={day.crossings?.length} loading={day.unnamedLoading} />
           </button>
         </div>
         {!unnamed && !rosterNotice && (
@@ -606,7 +654,7 @@ export function Attendance({
         )}
       </div>
       {!unnamed && rosterNotice ? <p role="status">{rosterNotice}</p> : (
-        <Trail key={selected + unnamed} {...{ day, unnamed, query, filter, open }} />
+        <Trail key={String(unnamed)} {...{ day, unnamed, query, filter, open }} />
       )}
     </div>
   );
