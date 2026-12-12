@@ -496,6 +496,13 @@ def _file_signature(path: Path) -> tuple[int, int] | None:
     return (int(stat.st_mtime_ns), int(stat.st_size))
 
 
+def _database_signature(path: Path) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
+    # A reader can create an empty WAL. With no frames it cannot contain
+    # newer evidence, so neither the writer nor review should recompute.
+    wal = _file_signature(Path(str(path) + "-wal"))
+    return _file_signature(path), wal if wal and wal[1] else None
+
+
 class CandidateFaceStore:
     """Persist a bounded anonymous face set for every observed person."""
 
@@ -585,14 +592,6 @@ class CandidateFaceStore:
         self._ensure_database()
         self._refresh_runtime_state()
         self._refresh_lifecycle_state_safely(force=True)
-
-    def _database_signature(
-        self,
-    ) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
-        return (
-            _file_signature(self.path),
-            _file_signature(Path(str(self.path) + "-wal")),
-        )
 
     def _ensure_database(self) -> None:
         with _connect(self.path) as database:
@@ -698,7 +697,7 @@ class CandidateFaceStore:
         with self._lock:
             prepared = {sample["capture_id"]: sample
                         for samples in self._samples_by_encounter.values() for sample in samples}
-        signature = self._database_signature()
+        signature = _database_signature(self.path)
         for attempt in range(2):
             before = signature
             with _connect(self.path) as database:
@@ -749,7 +748,7 @@ class CandidateFaceStore:
                     }
                 )
                 persisted = len(rows)
-            signature = self._database_signature()
+            signature = _database_signature(self.path)
             if before == signature or attempt == 1:
                 break
         with self._lock:
@@ -787,7 +786,7 @@ class CandidateFaceStore:
         tuple[int, int] | None,
         tuple[int, int] | None,
     ]:
-        database, wal = self._database_signature()
+        database, wal = _database_signature(self.path)
         return database, wal, _file_signature(self.registry_path)
 
     def _refresh_lifecycle_state_safely(self, *, force: bool = False) -> bool:
@@ -1342,7 +1341,7 @@ class CandidateFaceStore:
                 batch = self._pending
                 self._pending = []
         if not batch:
-            if self._database_signature() != self._storage_signature:
+            if _database_signature(self.path) != self._storage_signature:
                 self._refresh_runtime_state()
             return 0
         try:
@@ -1640,7 +1639,7 @@ def candidate_review_payload(
         else Path(registry_path).resolve()
     )
     lifecycle_state = source.with_name("half_lifecycle_state.json")
-    signature = (_file_signature(source), _file_signature(Path(str(source) + "-wal")))
+    signature = _database_signature(source)
     registry_signature = _file_signature(registry)
     lifecycle_signature = _file_signature(lifecycle_state)
     with _REVIEW_CACHE_LOCK:

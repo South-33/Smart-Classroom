@@ -239,6 +239,24 @@ def test_writer_persists_stable_half_lifecycle_across_restart_and_registry_chang
     reopened.close()
 
 
+def test_empty_wal_from_read_only_access_does_not_rebuild_lifecycle(tmp_path) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    _write_registry(tmp_path / "enrollment_registry.json", [])
+    store = CandidateFaceStore(path, backend_id="adaface-test-rgb-v1", lifecycle_refresh_seconds=0)
+    wal = tmp_path / "candidate_faces.sqlite3-wal"
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as reader:
+        assert reader.execute("SELECT count(*) FROM captures").fetchone()[0] == 0
+        # SQLite can create a zero-byte WAL even when only opening a reader.
+        wal.touch()
+        assert wal.stat().st_size == 0
+        assert not store.refresh_lifecycle_state()
+        with closing(sqlite3.connect(path)) as writer:
+            writer.execute("PRAGMA user_version=1")
+            assert wal.stat().st_size > 0
+            assert store.refresh_lifecycle_state()
+    store.close()
+
+
 def test_persisted_provisional_root_is_protected_at_retention_cap(tmp_path) -> None:
     path = tmp_path / "candidate_faces.sqlite3"
     registry = tmp_path / "enrollment_registry.json"
