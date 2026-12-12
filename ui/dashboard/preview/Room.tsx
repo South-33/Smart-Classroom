@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { apiGet, roomControl, setDoorAccess, setRoomAutomation } from "../src/api";
 import { Switch } from "../src/components/Controls";
 import { IDENTITY_ROLES, identityRoleGroupLabels } from "../src/lib/identityRoles";
@@ -92,23 +92,10 @@ function Save({ reset, save, title = "Save" }: { reset: () => void; save: () => 
   );
 }
 
-export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) => void }) {
-  const [air, editAir] = useState<Air>();
-  const [access, editAccess] = useState<Access>();
-  const [rules, editRules] = useState<Rules>();
+export function useRoomCommand(room: RoomQuery, notify: (s: string) => void) {
   const [busy, setBusy] = useState(false);
-  const { data, error } = room;
-  const ac = air ?? data?.ac;
-  const door = data?.door;
-  const policy = access ?? door?.policy;
-  const auto = rules ?? data?.automation?.policy;
-  const canOverride = door?.hardware_configured && !door.error && typeof door.unlocked === "boolean";
-  const heldOpen = door?.policy?.enabled && !door.policy.allowed_roles.length;
-  const paused = data?.automation?.state?.includes("paused");
-  const offline = data?.ac_online === false;
-  const unavailable = offline || !!data?.ac_error || !data?.ac;
   async function apply(write: () => Promise<unknown>, reset?: () => void) {
-    if (busy || error) return;
+    if (busy || room.error) return;
     setBusy(true);
     try {
       await write();
@@ -121,18 +108,110 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
       setBusy(false);
     }
   }
-  function override(unlock: boolean) {
-    if (
-      unlock &&
-      !window.confirm(
-        door?.policy?.enabled
-          ? "Unlock the door until automatic relocking resumes?"
-          : "Unlock the door? It will stay unlocked until you lock it manually.",
-      )
-    )
-      return;
-    void apply(() => setDoorAccess({ manual_unlocked: unlock }));
+  return { busy, apply };
+}
+
+function doorState(room: RoomQuery) {
+  const door = room.error ? undefined : room.data?.door;
+  const available = door?.hardware_configured && !door.error && typeof door.unlocked === "boolean";
+  const heldOpen = door?.policy?.enabled && !door.policy.allowed_roles.length;
+  return { available, heldOpen, unlocked: door?.unlocked, policy: door?.policy };
+}
+
+export function DoorButton({
+  room,
+  busy,
+  apply,
+  settings,
+}: ReturnType<typeof useRoomCommand> & { room: RoomQuery; settings?: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { available, heldOpen, unlocked, policy } = doorState(room);
+  const action = unlocked ? "Lock" : "Unlock";
+  const state = !available ? "Door unavailable" : unlocked ? "Door unlocked" : "Door locked";
+  const icon = available && unlocked ? "unlock" : "lock";
+  if (!available || heldOpen || !policy) {
+    if (!settings) return null;
+    return (
+      <button className="door-link" disabled={!available || busy} onClick={settings} title="Door access">
+        <Icon name={icon} />
+        {state}
+      </button>
+    );
   }
+  // A changed lock or policy must dismiss the old confirmation, never reverse its action.
+  const confirmation = JSON.stringify([unlocked, policy.enabled, policy.allowed_roles, policy.relock_seconds]);
+  return (
+    <>
+      <button
+        type="button"
+        className={settings ? "door-link" : undefined}
+        disabled={busy}
+        aria-haspopup="dialog"
+        title={action + " door"}
+        onClick={() => dialog.current?.showModal()}
+      >
+        <Icon name={settings ? icon : unlocked ? "lock" : "unlock"} />
+        {settings ? state : action}
+      </button>
+      <dialog
+        key={confirmation}
+        className="door-confirm"
+        ref={dialog}
+        aria-labelledby="door-question"
+        aria-describedby="door-note"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) dialog.current?.close();
+        }}
+      >
+        <div>
+          <h2 id="door-question">
+            <Icon name={unlocked ? "lock" : "unlock"} size={22} />
+            {action} the door?
+          </h2>
+          <p id="door-note">
+            {unlocked
+              ? policy.enabled
+                ? "Automatic access will stay on."
+                : "The door will stay locked until you unlock it."
+              : policy.enabled
+                ? `The door relocks ${policy.relock_seconds} s after the last authorized detection.`
+                : "The door will stay unlocked until you lock it."}
+          </p>
+          <div className="door-actions">
+            <button className="btn btn--ghost" onClick={() => dialog.current?.close()}>
+              Cancel
+            </button>
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() => {
+                dialog.current?.close();
+                void apply(() => setDoorAccess({ manual_unlocked: !unlocked }));
+              }}
+            >
+              {action} door
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) => void }) {
+  const [air, editAir] = useState<Air>();
+  const [access, editAccess] = useState<Access>();
+  const [rules, editRules] = useState<Rules>();
+  const { busy, apply } = useRoomCommand(room, notify);
+  const { data, error } = room;
+  const ac = air ?? data?.ac;
+  const door = data?.door;
+  const policy = access ?? door?.policy;
+  const auto = rules ?? data?.automation?.policy;
+  const { available, heldOpen } = doorState(room);
+  const paused = data?.automation?.state?.includes("paused");
+  const offline = data?.ac_online === false;
+  const unavailable = offline || !!data?.ac_error || !data?.ac;
   function saveAccess() {
     if (!access) return;
     if (access.enabled && !access.allowed_roles.length && !window.confirm("Leave the door unlocked for everyone?"))
@@ -155,21 +234,16 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
             {door?.error && <p role="alert">{door.error}</p>}
             {policy && (
               <>
-                <div className="lock-state" data-available={!!canOverride}>
+                <div className="lock-state" data-available={!!available}>
                   <div>
-                    <b>{!canOverride ? "Unavailable" : door?.unlocked ? "Unlocked" : "Locked"}</b>
+                    <b>{!available ? "Unavailable" : door?.unlocked ? "Unlocked" : "Locked"}</b>
                     {heldOpen ? (
                       <small>Open to everyone</small>
                     ) : door?.unlocked && door.relock_seconds_remaining && door.relock_seconds_remaining > 0 ? (
                       <small>Relocks in {Math.ceil(door.relock_seconds_remaining)} s</small>
                     ) : null}
                   </div>
-                  {canOverride && !heldOpen && (
-                    <button type="button" onClick={() => override(!door?.unlocked)}>
-                      <Icon name={door?.unlocked ? "lock" : "unlock"} />
-                      {door?.unlocked ? "Lock" : "Unlock"}
-                    </button>
-                  )}
+                  <DoorButton room={room} busy={busy} apply={apply} />
                 </div>
                 <div className="setting">
                   <b>Automatic access</b>

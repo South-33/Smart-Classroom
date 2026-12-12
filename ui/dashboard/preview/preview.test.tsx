@@ -8,9 +8,10 @@ import { bounds as cameraBounds, Cameras } from "./Cameras";
 import { cameraRate, storage, loadWindow } from "./Health";
 import { useDay } from "./Attendance";
 import { Enrollment } from "./Enrollment";
-import { apiGet, sendControl } from "../src/api";
+import { Home } from "./Home";
+import { apiGet, sendControl, setDoorAccess } from "../src/api";
 
-vi.mock("../src/api", () => ({ apiGet: vi.fn(), sendControl: vi.fn() }));
+vi.mock("../src/api", () => ({ apiGet: vi.fn(), sendControl: vi.fn(), setDoorAccess: vi.fn() }));
 
 const hour = 3600000;
 const bounds = { start: 9 * hour, end: 17 * hour, position: 11 * hour };
@@ -239,5 +240,119 @@ it("keeps manual edits responsive through a slow write, coalesces repeats and re
     await act(async () => root.unmount());
     host.remove();
     control.mockReset();
+  }
+});
+
+function homeProps() {
+  return {
+    status: { presence: { available: true, total: 0 } },
+    admin: false,
+    go: vi.fn(),
+    notify: vi.fn(),
+    attendance: vi.fn(),
+    day: {
+      students: new Set(["A", "B"]),
+      rows: [],
+      count: 1,
+      activity: [],
+      crossings: [],
+      notice: undefined,
+      loading: false,
+      movement: { entries: 3, exits: 4 },
+    },
+    room: {
+      error: undefined,
+      loading: false,
+      refreshing: false,
+      retry: vi.fn(),
+      data: {
+        door: {
+          hardware_configured: true,
+          unlocked: false,
+          policy: { enabled: false, allowed_roles: ["staff"], relock_seconds: 30 },
+        },
+      },
+    },
+  };
+}
+
+it("keeps the live headcount, daily crossings and attendance distinct on shared Home", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const props = homeProps();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<Home {...props} />));
+    expect(host.querySelector("h1")?.textContent).toBe("0 inside");
+    expect(host.textContent).toContain("3 entries");
+    expect(host.textContent).toContain("4 exits");
+    expect(host.querySelectorAll("button")).toHaveLength(1);
+    const attendance = host.querySelector("button")!;
+    expect(attendance.textContent).toContain("1 / 2");
+    attendance.click();
+    expect(props.attendance).toHaveBeenCalledOnce();
+    await act(async () =>
+      root.render(<Home {...props} day={{ ...props.day, movement: { entries: 1, exits: 0 } }} />),
+    );
+    expect(host.textContent).toContain("1 entry");
+    expect(host.textContent).toContain("0 exits");
+    await act(async () => root.render(<Home {...props} day={{ ...props.day, movement: undefined }} />));
+    expect(host.textContent).toContain("— entries");
+    expect(host.textContent).toContain("— exits");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+it("confirms one explicit door action and discards it if the lock changes mid-confirmation", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const props = homeProps();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const door = props.room.data.door;
+  const render = () => act(async () => root.render(<Home {...props} admin />));
+  const dialog = () => host.querySelector("dialog")!;
+  function open() {
+    const el = dialog();
+    el.showModal = () => {
+      el.open = true;
+    };
+    el.close = () => {
+      el.open = false;
+    };
+    host.querySelector<HTMLButtonElement>("button[aria-haspopup=dialog]")!.click();
+    expect(el.open).toBe(true);
+  }
+  try {
+    await render();
+    open();
+    expect(dialog().textContent).toContain("stay unlocked");
+    dialog().querySelector("button")!.click();
+    expect(dialog().open).toBe(false);
+    open();
+    door.unlocked = true;
+    await render();
+    expect(dialog().open).toBe(false);
+    expect(setDoorAccess).not.toHaveBeenCalled();
+    for (const unlock of [false, true]) {
+      door.unlocked = !unlock;
+      door.policy.enabled = true;
+      await render();
+      open();
+      if (unlock) expect(dialog().textContent).toContain("30 s");
+      await act(async () => dialog().querySelectorAll("button")[1].click());
+      expect(setDoorAccess).toHaveBeenLastCalledWith({ manual_unlocked: unlock });
+    }
+    expect(setDoorAccess).toHaveBeenCalledTimes(2);
+    expect(props.room.retry).toHaveBeenCalledTimes(2);
+    door.policy.allowed_roles = [];
+    await render();
+    expect(dialog()).toBeNull();
+    door.hardware_configured = false;
+    await render();
+    expect(host.querySelector("header button:disabled")).toBeTruthy();
+  } finally {
+    await act(async () => root.unmount());
+    vi.mocked(setDoorAccess).mockReset();
   }
 });

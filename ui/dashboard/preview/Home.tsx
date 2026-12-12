@@ -2,7 +2,7 @@ import { memo, useEffect, useState } from "react";
 import { roomControl } from "../src/api";
 import { storage } from "./Health";
 import { liveRoomPresence } from "../src/lib/presence";
-import type { RoomQuery } from "./Room";
+import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
 import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "./common";
 import type { useDay } from "./Attendance";
 
@@ -169,13 +169,13 @@ export function Home({
   const current = room.error ? undefined : room.data;
   const lights = current?.lights_error ? undefined : current?.lights;
   const ac = current?.ac_error || current?.ac_online === false ? undefined : current?.ac;
-  const door = current?.door;
+  const command = useRoomCommand(room, notify);
+  const { entries, exits } = day.movement ?? {};
   const live = liveRoomPresence(status);
   const now = new Date();
   const rec = status?.recorder;
   const problem =
     !!rec?.last_error || rec?.health_allowed === false || storage(status).pressure || rec?.mode === "idle";
-  const doorKnown = door?.hardware_configured && !door.error && typeof door.unlocked === "boolean";
   const last = lastDetection(status);
   const inside = cameraState(status, "A");
   const luma = status?.streams?.A?.exposure?.adaptive_exposure_scene_luma;
@@ -199,12 +199,7 @@ export function Home({
           <div className="date">
             {dateline.format(now)} <time>{clock.format(now).slice(0, 5)}</time>
           </div>
-          {admin && (
-            <button className="door-link" onClick={() => go("room")} title="Door access">
-              <Icon name={doorKnown && door?.unlocked ? "unlock" : "lock"} />
-              Door {doorKnown ? (door?.unlocked ? "unlocked" : "locked") : "unavailable"}
-            </button>
-          )}
+          {admin && <DoorButton room={room} {...command} settings={() => go("room")} />}
         </header>
         <div className="overview">
           <h1>
@@ -235,6 +230,25 @@ export function Home({
           )}
         </div>
         <LightField front={lights?.front} back={lights?.back} brightness={brightness} />
+        <footer className="day-totals" aria-label="Today">
+          <span className="today-label">Today</span>
+          <span>
+            <Icon name="entry" size={20} />
+            <b>{entries ?? "—"}</b> {entries === 1 ? "entry" : "entries"}
+          </span>
+          <span>
+            <Icon name="exit" size={20} />
+            <b>{exits ?? "—"}</b> {exits === 1 ? "exit" : "exits"}
+          </span>
+          <button className="roll" onClick={attendance} title="View today’s attendance">
+            Attendance
+            <b>
+              {day.count ?? "—"}
+              <span> / {day.students.size}</span>
+            </b>
+            <Icon name="down" size={16} />
+          </button>
+        </footer>
       </section>
       {admin ? (
         <div className="devices">
@@ -272,19 +286,6 @@ export function Home({
           })}
         </div>
       )}
-      <button className="roll" onClick={() => attendance()}>
-        <Icon name="people" size={22} />
-        Attendance today
-        <span className="seats" aria-hidden="true">
-          {day.rows.slice(0, 40).map((row, i) => (
-            <i key={row.id} data-seen={row.seen} style={{ animationDelay: i * 20 + "ms" }} />
-          ))}
-        </span>
-        <b>
-          {day.count ?? "—"} <span>/ {day.students.size}</span>
-        </b>
-        <Icon name="down" size={18} />
-      </button>
     </div>
   );
 }
