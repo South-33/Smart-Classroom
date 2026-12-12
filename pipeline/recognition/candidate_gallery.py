@@ -868,6 +868,8 @@ class CandidateFaceStore:
                 "candidate_id": lifecycle["candidate_id"],
                 "half_profiles": lifecycle["half_profiles"],
                 "locked_half_profiles": lifecycle["locked_half_profiles"],
+                "last_refresh_at": round(time.time(), 3),
+                "last_refresh_ms": round((time.monotonic() - now) * 1000, 3),
                 "error": None,
             }
         _candidate_review_payload.cache_clear()

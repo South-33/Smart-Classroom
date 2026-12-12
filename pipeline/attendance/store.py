@@ -112,9 +112,8 @@ class AttendanceStore:
     """Low-volume attendance journal fed by semantic runtime events.
 
     Inference-facing methods only update small in-memory structures. SQLite I/O
-    happens in :meth:`flush`, which the engine calls from its status publisher
-    thread. This keeps identity history persistent without putting disk
-    work on the camera/model hot path.
+    happens in :meth:`flush` on the engine's evidence writer, never in
+    camera inference or status publication.
     """
 
     def __init__(self, path: Path | None = None, *, run_id: str | None = None) -> None:

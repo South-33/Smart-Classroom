@@ -11,6 +11,7 @@ import pytest
 import cv2
 import numpy as np
 
+from pipeline.attendance.store import AttendanceStore, read_attendance_events
 from pipeline.tracking.tracker import BatchedPersonTracker
 from pipeline.runtime.ipc_contracts import ControlRequest, ControlResponse
 from pipeline.runtime.config import load_production_config
@@ -1862,6 +1863,79 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["health"]["target_pair_fps"] == 25.0
 
 
+def test_shutdown_persists_confirmed_crossing_from_last_passage_batch(tmp_path: Path) -> None:
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+    path = tmp_path / "attendance.sqlite3"
+    engine.attendance = AttendanceStore(path=path, run_id=engine.run_id)
+    history = []
+
+    def drain():
+        event = {"status": "confirmed", "direction": "entry", "timestamp_ms": time.monotonic() * 1000}
+        history.append(dict(event, event_id="last", identity_label="Example"))
+        history.append(dict(event, event_id="anonymous"))
+
+    engine.passage = engine.passage_worker = SimpleNamespace(
+        close=drain, snapshot=lambda: {"events": list(history)},
+    )
+    engine._shutdown()
+    records = read_attendance_events(path=path)["events"]
+    assert [(r["passage_event_id"], r["kind"]) for r in records] == [("last", "entered")]
+
+
+@pytest.mark.parametrize("blocked_store", ["attendance", "face_gallery"])
+def test_status_heartbeat_survives_slow_evidence_flush_and_coalesces_backlog(
+    tmp_path: Path, monkeypatch, blocked_store: str,
+) -> None:
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+    started, release, retried = threading.Event(), threading.Event(), threading.Event()
+    published = threading.Event()
+    calls = []
+
+    def flush():
+        calls.append(threading.get_ident())
+        if len(calls) == 1:
+            started.set()
+            release.wait(8)
+        else:
+            retried.set()
+
+    setattr(engine, blocked_store, SimpleNamespace(flush=flush, status=lambda: {"enabled": True}))
+    publish = engine._publish_status
+
+    def signal(state, **kwargs):
+        publish(state, **kwargs)
+        published.set()
+
+    monkeypatch.setattr(engine, "_publish_status", signal)
+    engine._start_status_publisher()
+    try:
+        engine._request_status("starting")
+        assert started.wait(3)
+        assert published.wait(2)
+        # The real IPC document must advance while the prior flush is blocked.
+        for state in ("running", "starting", "running"):
+            published.clear()
+            engine._request_status(state)
+            assert published.wait(2)
+            status = json.loads((engine.ipc_dir / "status.json").read_text())
+            assert status["state"] == state
+            assert len(calls) == 1
+        release.set()
+        assert retried.wait(3)
+    finally:
+        release.set()
+        engine._stop_status_publisher()
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+
 def test_status_publish_survives_candidate_gallery_flush_failure(
     tmp_path: Path,
     caplog,
@@ -1890,7 +1964,7 @@ def test_status_publish_survives_candidate_gallery_flush_failure(
             }
 
     engine.face_gallery = FailingCandidateGallery()
-
+    engine._flush_evidence()
     engine._publish_status("starting")
 
     status = json.loads((tmp_path / "ipc" / "status.json").read_text())

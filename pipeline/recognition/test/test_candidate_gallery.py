@@ -216,6 +216,9 @@ def test_writer_persists_stable_half_lifecycle_across_restart_and_registry_chang
     saved = json.loads(state_path.read_text(encoding="utf-8"))
     assert saved["lifecycle"]["half_profile_states"][0]["profile_id"] == stable_id
     assert saved["lifecycle"]["half_profile_states"][0]["root_encounter_id"] == root
+    timings = store.status()["lifecycle"]
+    assert timings["last_refresh_at"] >= round(saved["generated_at"], 3)
+    assert timings["last_refresh_ms"] >= 0
     store.close()
 
     reopened = CandidateFaceStore(

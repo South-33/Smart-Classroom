@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-13",
+  "purpose": "Separate recorder pauses caused by late status from camera or inference failures. No pilot changes or model tuning.",
+  "pilot_read_only": {
+    "first_sample": "2026-12-11T03:07:20.131+07:00",
+    "last_sample": "2026-12-13T01:19:16.927+07:00",
+    "sources": "Engine-health JSONL, recording manifest coverage and retained capture creation times. Capture window = [observation -15s, observation +2s]. Consecutive clips use source coverage, not filename time.",
+    "telemetry_samples": 16603,
+    "running": {
+      "age_over_2s": {
+        "n": 27,
+        "near_capture": 27,
+        "near_same_run_pause_within_5s": 27
+      },
+      "age_at_most_2s": {
+        "n": 16571,
+        "near_capture": 112,
+        "near_same_run_pause_within_5s": 83
+      }
+    },
+    "earlier_recorder": {
+      "sha256_prefix": "70f3d66c336c",
+      "same_run_health_pauses": 112,
+      "near_capture": 105,
+      "median_gap_s": 2.168,
+      "gaps_over_1s": 112,
+      "consecutive_pauses_9_to_11s_apart": 35,
+      "pauses_with_clip_pair_drops": 0,
+      "reader_restart_reconnect_or_ring_increment_within_15s": 0,
+      "other_pauses": "Three roughly 10s pairs without a capture increment and one after startup. Their individual causes are not established.",
+      "investigated_gap": "3.233s between retained segments. Two late status samples (2.614s and 2.248s old), five new gallery captures, both last-reported camera states healthy. The engine journal no longer covers this interval."
+    },
+    "later_recorder": {
+      "sha256_prefix": "179f3777832e",
+      "inspected_through": "2026-12-13T01:30:48+07:00",
+      "two_fps_clips": 152,
+      "fifteen_fps_clips": 0,
+      "same_run_health_pauses": 2,
+      "observation": "Inside signal unavailable in low light: no valid bridge for late status. One pause after startup. For the other, a zero-length WAL appeared 2.076s before the pause, the lifecycle file changed 3.984s after WAL creation, and the capture count stayed zero."
+    }
+  },
+  "local_synthetic": {
+    "platform": "Windows laptop, CPU only, temporary empty gallery and synthetic event. Not a pilot benchmark.",
+    "before_commit": "7fa951e5",
+    "method": "Change a test registry, inject 3.544s sleep inside gallery lifecycle derivation and request running status every 0.5s. Poll the real status file and AutomaticRecorder without a live pair 43 times, 0.1s apart at +0.078s. Add a confirmed test event at +0.9s. No camera or video encoding.",
+    "before": {
+      "pause_polls": 15,
+      "distinct_heartbeats": 3,
+      "peak_status_age_s": 3.484,
+      "trigger_delay_s": 2.678,
+      "empty_wal_rebuilt": true
+    },
+    "isolated_writer": {
+      "pause_polls": 0,
+      "distinct_heartbeats": 9,
+      "peak_status_age_s": 0.484,
+      "trigger_delay_s": 0.178,
+      "empty_wal_rebuilt": false
+    },
+    "regressions": [
+      "test_empty_wal_from_read_only_access_does_not_rebuild_lifecycle",
+      "test_status_heartbeat_survives_slow_evidence_flush_and_coalesces_backlog",
+      "test_shutdown_persists_confirmed_crossing_from_last_passage_batch"
+    ]
+  },
+  "limits": "Blocking publication on evidence I/O is reproducible. Historical correlation cannot identify the exact call in each gap or reconstruct missing footage. After an approved release, check a real 15 FPS crossing with a gallery refresh, status timing, health reasons and adjacent pair coverage."
+}

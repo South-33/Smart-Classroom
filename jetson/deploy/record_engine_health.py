@@ -206,6 +206,16 @@ def build_health_record(
                 "batch_total_p95_ms_30s": batch_total.get("p95_30s"),
                 "batch_wait_p50_ms_30s": batch_wait.get("p50_30s"),
                 "passage_enabled": passage_state.get("enabled"),
+                # Rare multi-second stalls can be invisible at p95. Keep
+                # each process high-water mark, even on a quiet sample.
+                "publication_max_ms": {
+                    label: _metric_value(stages.get(name), "lifetime_max")
+                    for label, name in (
+                        ("status", "status_ms"),
+                        ("attendance", "attendance_flush_ms"),
+                        ("gallery", "gallery_flush_ms"),
+                    )
+                },
                 "stages_ms": {
                     label: {
                         key: _metric_value(stages.get(name), key)
@@ -226,6 +236,8 @@ def build_health_record(
                     for key in ("pending", "approved_for_id")
                 },
                 "face_gallery": {
+                    "lifecycle_refresh_at": _metric_value(face_gallery.get("lifecycle"), "last_refresh_at"),
+                    "lifecycle_refresh_ms": _metric_value(face_gallery.get("lifecycle"), "last_refresh_ms"),
                     **{
                         key: face_gallery.get(key)
                         for key in (

@@ -640,6 +640,8 @@ class ProductionEngine:
                 "enrollment_pose_ms",
                 "enrollment_adaface_ms",
                 "status_ms",
+                "attendance_flush_ms",
+                "gallery_flush_ms",
             )
         )
         self.batch_count = 0
@@ -650,6 +652,7 @@ class ProductionEngine:
         self.gpu_queue = LowPriorityGpuQueue()
         self._status_condition = threading.Condition()
         self._status_pending: tuple[str, str | None] | None = None
+        self._flush_pending = False
         self._status_stop = False
         self._status_started = False
         self._status_snapshot_count = 0
@@ -661,6 +664,11 @@ class ProductionEngine:
         self._status_thread = threading.Thread(
             target=self._run_status_publisher,
             name="status-publisher",
+            daemon=True,
+        )
+        self._flush_thread = threading.Thread(
+            target=self._run_evidence_writer,
+            name="evidence-writer",
             daemon=True,
         )
         self.enrollment: EdgeEnrollmentService | None = None
@@ -1026,6 +1034,7 @@ class ProductionEngine:
                 return
             self._status_started = True
             self._status_thread.start()
+            self._flush_thread.start()
 
     def _request_status(self, state: str, *, error: str | None = None) -> None:
         with self._status_condition:
@@ -1034,7 +1043,40 @@ class ProductionEngine:
                 return
             # Keep only the newest status snapshot so slow reads never backlog inference.
             self._status_pending = (str(state), error)
-            self._status_condition.notify()
+            self._flush_pending = True
+            self._status_condition.notify_all()
+
+    def _run_evidence_writer(self) -> None:
+        # The stores already own their pending records. Coalesce refresh
+        # requests, not data, and do all database work outside the heartbeat.
+        while True:
+            with self._status_condition:
+                self._status_condition.wait_for(lambda: self._status_stop or self._flush_pending)
+                if self._status_stop:
+                    return  # _shutdown drains the stores after both workers stop.
+                self._flush_pending = False
+            self._flush_evidence()
+
+    def _flush_evidence(self) -> None:
+        for stage, store, label in (
+            ("attendance_flush_ms", self.attendance, "attendance history"),
+            ("gallery_flush_ms", self.face_gallery, "candidate face evidence"),
+        ):
+            if store is None:
+                continue
+            started = time.perf_counter()
+            try:
+                store.flush()
+            except Exception:
+                logger.exception("Could not flush %s", label)
+            finally:
+                self._record_publication_time(stage, started)
+
+    def _record_publication_time(self, stage: str, started: float) -> None:
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        self.global_metrics.add(stage, elapsed_ms)
+        if elapsed_ms > STATUS_INTERVAL_SECONDS * 1000:
+            logger.warning("Slow publication stage %s: %.1f ms", stage, elapsed_ms)
 
     def _run_status_publisher(self) -> None:
         while True:
@@ -1042,31 +1084,26 @@ class ProductionEngine:
                 self._status_condition.wait_for(
                     lambda: self._status_stop or self._status_pending is not None,
                 )
-                pending = self._status_pending
+                if self._status_pending is None:
+                    return
+                state, error = self._status_pending
                 self._status_pending = None
-                should_stop = self._status_stop and pending is None
-            if pending is not None:
-                state, error = pending
-                started = time.perf_counter()
-                try:
-                    self._publish_status(state, error=error)
-                except Exception:
-                    logger.exception("Status publication failed")
-                finally:
-                    self.global_metrics.add(
-                        "status_ms",
-                        (time.perf_counter() - started) * 1000.0,
-                    )
-            if should_stop:
-                return
+            started = time.perf_counter()
+            try:
+                self._publish_status(state, error=error)
+            except Exception:
+                logger.exception("Status publication failed")
+            finally:
+                self._record_publication_time("status_ms", started)
 
     def _stop_status_publisher(self) -> None:
         with self._status_condition:
             if not self._status_started:
                 return
             self._status_stop = True
-            self._status_condition.notify()
+            self._status_condition.notify_all()
         self._status_thread.join(timeout=5.0)
+        self._flush_thread.join()
 
     def _camera_config_payload(self, device: CameraDevice) -> dict[str, Any]:
         payload = deepcopy(self.raw_config)
@@ -1089,7 +1126,7 @@ class ProductionEngine:
                     self._service_one_slack_unit()
                 now = time.monotonic()
                 if now - last_status_at >= STATUS_INTERVAL_SECONDS:
-                    self._publish_status_timed("starting")
+                    self._request_status("starting")
                     last_status_at = now
                 continue
             self._inflight_packets = packets
@@ -1501,7 +1538,7 @@ class ProductionEngine:
 
             now = time.monotonic()
             if now - last_status_at >= STATUS_INTERVAL_SECONDS:
-                self._publish_status_timed("running")
+                self._request_status("running")
                 last_status_at = now
             if now - last_health_log_at >= HEALTH_LOG_INTERVAL_SECONDS:
                 combined_fps = sum(
@@ -1827,9 +1864,6 @@ class ProductionEngine:
     def _pairing_ratio(self) -> float:
         return 0.0 if not self.batch_count else self.paired_batch_count / self.batch_count
 
-    def _publish_status_timed(self, state: str) -> None:
-        self._request_status(state)
-
     def _status_resources(self, now: float) -> dict[str, Any]:
         if (
             self._status_resource_cache is None
@@ -1846,16 +1880,6 @@ class ProductionEngine:
 
     def _publish_status(self, state: str, *, error: str | None = None) -> None:
         now = time.monotonic()
-        if self.attendance is not None:
-            try:
-                self.attendance.flush()
-            except Exception:
-                logger.exception("Could not flush attendance history")
-        if self.face_gallery is not None:
-            try:
-                self.face_gallery.flush()
-            except Exception:
-                logger.exception("Could not flush candidate face evidence")
         self._status_snapshot_count += 1
         include_percentiles = self._status_snapshot_count % 2 == 1
         cached_streams = (
@@ -2452,6 +2476,12 @@ class ProductionEngine:
             timed("passage", self.passage_worker.close)
         timed("status_publisher", self._stop_status_publisher)
         if self.attendance is not None:
+            # The worker may have confirmed a crossing while draining its
+            # last batch, after the final regular heartbeat.
+            try:
+                self._resolved_passage_snapshot()
+            except Exception:
+                logger.exception("Could not resolve final passage events")
             try:
                 timed("attendance", self.attendance.flush)
             except Exception:

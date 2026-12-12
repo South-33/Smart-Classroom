@@ -24,6 +24,8 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "batching_ratio": 1.0,
             "batch_rate": {"current_2s": 28.5},
             "global_stages": {
+                "status_ms": {"lifetime_max": 11.5},
+                "gallery_flush_ms": {"lifetime_max": 3544.0, "private": "Private Person"},
                 "deferred_adaface_ms": {"current_2s": 10.2, "p95_30s": 12.3},
                 "yolo_ms": {"p50_30s": 14.5, "p95_30s": 18.0},
                 "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
@@ -54,6 +56,7 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "anti_spoof": {"pending": 2, "approved_for_id": 1, "private": "Private Person"},
             "face_gallery": {
                 "enabled": True, "captured": 7, "skipped_quality": 12,
+                "lifecycle": {"last_refresh_at": 12345.5, "last_refresh_ms": 3478.0, "error": "Private Person"},
                 "quality_rejections": {
                     "A": {"Low sharpness": 9, "Too bright": 5, "Private Person": 1},
                     "B": {"Small native face": 4},
@@ -160,9 +163,12 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["engine"]["config_sha256"] == "config-sha"
     assert record["streams"]["B"]["source_frame_index"] == 42
     assert record["pipeline"]["stages_ms"]["face_inference"]["current_2s"] == 10.2
+    assert record["pipeline"]["publication_max_ms"] == {"status": 11.5, "attendance": None, "gallery": 3544.0}
     assert record["pipeline"]["face_queue"] == {"pending": 2, "approved_for_id": 1}
     gallery = record["pipeline"]["face_gallery"]
     assert gallery["captured"] == 7
+    assert gallery["lifecycle_refresh_at"] == 12345.5
+    assert gallery["lifecycle_refresh_ms"] == 3478.0
     assert gallery["skipped_quality"] == 12
     assert gallery["skipped_capacity"] is None
     assert gallery["quality_rejections"] == {
