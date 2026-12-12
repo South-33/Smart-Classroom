@@ -724,6 +724,7 @@ def test_third_visit_convergence_excludes_unresolved_people_and_scores_chronolog
     )
 
     assert result["scored_people"] == 2
+    assert result["unmentioned_profiles"] == 1
     assert result["successful_people"] == 1
     assert result["failed_people"] == 1
     assert result["convergence_rate"] == 0.5
@@ -736,6 +737,13 @@ def test_third_visit_convergence_excludes_unresolved_people_and_scores_chronolog
             "success": False,
         }
     ]
+
+
+@pytest.mark.parametrize("invalid", [{"minimum_visits": True}, {"confirmed_same_groups": {}}])
+def test_invalid_review_cannot_relax_convergence(invalid) -> None:
+    partition = {"confirmed_same_groups": [], "unresolved_groups": []}
+    with pytest.raises(ValueError):
+        score_third_visit_convergence([], [], **{**partition, **invalid})
 
 
 def test_review_partition_json_accepts_utf8_bom(tmp_path) -> None:
@@ -1005,6 +1013,31 @@ def test_missing_visit_cannot_be_inferred_from_blank_or_invalid_input(extra) -> 
         score_physical_return_visits(
             {"start": 100, "end": 200, "half_returns": [{"encounter_id": "a", "target": "half:1"}]},
             reviewed_visits=[{"visit_id": "v", "accepted_targets": ["half:1"], **extra}],
+        )
+
+
+@pytest.mark.parametrize("invalid", [
+    {"accepted_targets": {"half:0001": False}},
+    {"encounter_ids": {"a": False}},
+    {"encounter_ids": "a"},
+    {"visit_id": ["not-an-id"]},
+    {"no_retained_capture": "true"},
+])
+def test_malformed_review_cannot_score_a_success(invalid) -> None:
+    visit = {"visit_id": "v", "encounter_ids": ["a"], "accepted_targets": ["half:0001"]}
+    with pytest.raises(ValueError):
+        score_physical_return_visits(
+            {"half_returns": [{"encounter_id": "a", "target": "half:0001"}]},
+            reviewed_visits=[{**visit, **invalid}],
+        )
+
+
+def test_audit_cannot_read_false_values_as_reviewed_encounters() -> None:
+    with pytest.raises(ValueError, match="audited_return_encounter_ids"):
+        score_reviewed_return_purity(
+            [{"profile_id": "p", "admissions": [{"encounter_id": "a", "created_here": False}]}],
+            audited_return_encounter_ids={"a": False},
+            wrong_return_encounter_ids=[],
         )
 
 

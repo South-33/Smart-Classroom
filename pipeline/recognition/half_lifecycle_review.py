@@ -1554,6 +1554,15 @@ def prepare_packet(
     return manifest
 
 
+def _review_ids(values: Any, field: str) -> list[str]:
+    """Never treat mapping keys or characters of a string as reviewed IDs."""
+    if not isinstance(values, list) or any(
+        not isinstance(value, str) or not value.strip() for value in values
+    ):
+        raise ValueError(f"{field} requires a list of nonempty string IDs")
+    return values
+
+
 def score_third_visit_convergence(
     rows: list[Mapping[str, Any]],
     profiles: list[Mapping[str, Any]],
@@ -1571,8 +1580,8 @@ def score_third_visit_convergence(
     ``minimum_visits`` retained identity-evidence encounters all route to one
     automatic profile.
     """
-    if minimum_visits < 1:
-        raise ValueError("minimum_visits must be positive")
+    if type(minimum_visits) is not int or minimum_visits < 1:
+        raise ValueError("minimum_visits must be a positive integer")
     profile_by_id = {str(profile["profile_id"]): profile for profile in profiles}
     if len(profile_by_id) != len(profiles):
         raise ValueError("profile ids must be unique")
@@ -1589,9 +1598,11 @@ def score_third_visit_convergence(
     claimed: set[str] = set()
 
     def normalize_groups(raw_groups: list[list[str]], label: str) -> list[list[str]]:
+        if not isinstance(raw_groups, list):
+            raise ValueError(f"{label} requires a list of review groups")
         normalized: list[list[str]] = []
         for raw_group in raw_groups:
-            group = [str(value) for value in raw_group]
+            group = _review_ids(raw_group, label)
             if not group:
                 raise ValueError(f"{label} groups must not be empty")
             if len(set(group)) != len(group):
@@ -1660,6 +1671,9 @@ def score_third_visit_convergence(
     failures = [person for person in eligible if not person["success"]]
     return {
         "minimum_visits": minimum_visits,
+        "scope": "Retained tracker encounters, not independently witnessed physical visits. "
+                 "Unmentioned profiles count as separate people.",
+        "unmentioned_profiles": len(profile_by_id) - len(claimed),
         "scored_people": len(eligible),
         "successful_people": successes,
         "failed_people": len(failures),
@@ -1710,7 +1724,7 @@ def score_reviewed_return_purity(
     audited_profile_count = 0
     audit_scope = "profiles"
     if audited_profile_ids is not None:
-        normalized_profiles = [str(value) for value in audited_profile_ids]
+        normalized_profiles = _review_ids(audited_profile_ids, "audited_profile_ids")
         if len(set(normalized_profiles)) != len(normalized_profiles):
             raise ValueError("audited profile ids must be unique")
         unknown = [
@@ -1748,7 +1762,7 @@ def score_reviewed_return_purity(
                         f"return encounter appears in multiple profiles: {encounter_id}"
                     )
                 return_by_encounter[encounter_id] = (profile_id, admission)
-        normalized_returns = [str(value) for value in audited_return_encounter_ids or []]
+        normalized_returns = _review_ids(audited_return_encounter_ids, "audited_return_encounter_ids")
         if len(set(normalized_returns)) != len(normalized_returns):
             raise ValueError("audited return encounter ids must be unique")
         unknown = [
@@ -1766,13 +1780,11 @@ def score_reviewed_return_purity(
         ]
 
     if wrong_return_encounter_ids is not None:
-        if not isinstance(wrong_return_encounter_ids, list):
-            raise ValueError("wrong_return_encounter_ids must be a list")
         if audited_return_encounter_ids is None:
             raise ValueError(
                 "wrong_return_encounter_ids require audited_return_encounter_ids"
             )
-        normalized_wrong_ids = [str(value) for value in wrong_return_encounter_ids]
+        normalized_wrong_ids = _review_ids(wrong_return_encounter_ids, "wrong_return_encounter_ids")
         if len(set(normalized_wrong_ids)) != len(normalized_wrong_ids):
             raise ValueError("wrong return encounter ids must be unique")
         audited_set = {encounter_id for encounter_id, _pid, _a in selected_returns}
@@ -1859,7 +1871,15 @@ def score_physical_return_visits(
     Use root:<founding encounter> for comparisons across candidates: half:NNNN
     is only a replay-local ordinal and can shift after a single deferral.
     """
-    accepted = {str(t) for visit in reviewed_visits for t in visit.get("accepted_targets") or []}
+    if unresolved_visits is None:
+        unresolved_visits = []
+    for visits in (reviewed_visits, unresolved_visits):
+        if not isinstance(visits, list) or any(not isinstance(v, Mapping) for v in visits):
+            raise ValueError("physical visits require a list of review objects")
+    accepted = {
+        target for visit in reviewed_visits
+        for target in _review_ids(visit.get("accepted_targets", []), "accepted_targets")
+    }
     root_bound = any(t.startswith("root:") for t in accepted)
     if root_bound and any(t.startswith("half:") for t in accepted):
         raise ValueError("do not mix founding roots and replay-local half targets")
@@ -1901,14 +1921,16 @@ def score_physical_return_visits(
         *,
         require_targets: bool,
     ) -> tuple[str, list[str], list[str]]:
-        visit_id = str(raw.get("visit_id") or "")
-        if not visit_id:
+        visit_id = raw.get("visit_id")
+        if not isinstance(visit_id, str) or not visit_id.strip():
             raise ValueError("physical visit requires visit_id")
         if visit_id in claimed_visit_ids:
             raise ValueError(f"duplicate physical visit id: {visit_id}")
         claimed_visit_ids.add(visit_id)
 
-        encounter_ids = [str(value) for value in raw.get("encounter_ids") or []]
+        encounter_ids = _review_ids(raw.get("encounter_ids", []), "encounter_ids")
+        if not isinstance(raw.get("no_retained_capture", False), bool):
+            raise ValueError("no_retained_capture must be a boolean")
         if raw.get("no_retained_capture") is True:
             if encounter_ids:
                 raise ValueError("no_retained_capture conflicts with supplied encounters")
@@ -1944,9 +1966,7 @@ def score_physical_return_visits(
             )
         claimed_encounters.update(encounter_ids)
 
-        accepted_targets = [
-            str(value) for value in raw.get("accepted_targets") or []
-        ]
+        accepted_targets = _review_ids(raw.get("accepted_targets", []), "accepted_targets")
         if require_targets and not accepted_targets:
             raise ValueError(
                 f"reviewed physical visit {visit_id} requires accepted_targets"
@@ -1998,7 +2018,7 @@ def score_physical_return_visits(
         )
 
     excluded: list[dict[str, Any]] = []
-    for raw in unresolved_visits or []:
+    for raw in unresolved_visits:
         visit_id, encounter_ids, _accepted_targets = normalize_visit(
             raw,
             require_targets=False,
@@ -2090,11 +2110,9 @@ def main() -> None:
             score_third_visit_convergence(
                 _rows(args.gallery),
                 result["profiles"],
-                confirmed_same_groups=list(
-                    partition.get("confirmed_same_groups") or []
-                ),
-                unresolved_groups=list(partition.get("unresolved_groups") or []),
-                minimum_visits=int(partition.get("minimum_visits", 3)),
+                confirmed_same_groups=partition.get("confirmed_same_groups", []),
+                unresolved_groups=partition.get("unresolved_groups", []),
+                minimum_visits=partition.get("minimum_visits", 3),
             )
             if person_partition_present
             else {}
@@ -2104,12 +2122,8 @@ def main() -> None:
         if audited_profile_ids is not None or audited_return_ids is not None:
             acceptance["reviewed_return_purity"] = score_reviewed_return_purity(
                 result["profiles"],
-                audited_profile_ids=(
-                    None if audited_profile_ids is None else list(audited_profile_ids)
-                ),
-                audited_return_encounter_ids=(
-                    None if audited_return_ids is None else list(audited_return_ids)
-                ),
+                audited_profile_ids=audited_profile_ids,
+                audited_return_encounter_ids=audited_return_ids,
                 wrong_return_admissions=partition.get("wrong_return_admissions"),
                 wrong_return_encounter_ids=partition.get("wrong_return_encounter_ids"),
                 confidence=float(partition.get("purity_confidence", 0.95)),
@@ -2126,8 +2140,8 @@ def main() -> None:
                 )
             acceptance["physical_return_reuse"] = score_physical_return_visits(
                 result["review_window"],
-                reviewed_visits=list(physical_visits or []),
-                unresolved_visits=list(unresolved_physical_visits or []),
+                reviewed_visits=physical_visits if physical_visits is not None else [],
+                unresolved_visits=unresolved_physical_visits,
             )
         (args.output / "acceptance.json").write_text(
             json.dumps(acceptance, indent=2, sort_keys=True) + "\n",
