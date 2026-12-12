@@ -1141,6 +1141,18 @@ def release_review_claims_by_owner(
     }
 
 
+def _review_selection_lock(saved: Mapping[str, Any]) -> str:
+    """A blank draft can narrow its provenance but cannot switch review modes."""
+    meta = saved.get("review")
+    stored = str(meta.get("selection_integrity") or "").strip() if isinstance(meta, Mapping) else ""
+    if any(saved.get(k) for k in ("findings", "reviewed_intervals", "deferred_intervals", "retractions")):
+        return stored
+    return {
+        "candidate_blind_review_packet": "candidate_blind_navigation",
+        "development_review_candidate_metadata_available": "passage_output_selected_audit",
+    }.get(stored, stored)
+
+
 def day_plan(
     root: Path,
     *,
@@ -1160,10 +1172,9 @@ def day_plan(
 ) -> dict[str, Any]:
     """Build the simplest useful review inventory for one recording day.
 
-    Passage events are intentionally allowed here because this is a discovery
-    queue, not blind benchmark truth. They are selection hints only. Person-
-    active sessions without Passage events remain in the queue so misses can be
-    discovered instead of inheriting the deployed model's blind spots.
+    Only an explicit blind queue is independent of model output. Discovery
+    includes both recorded events and person activity selected because no
+    event is pending. Neither kind is independent benchmark evidence.
     """
     if event_context_before < 0 or event_context_after < 0:
         raise ValueError("event context must be non-negative")
@@ -1177,7 +1188,7 @@ def day_plan(
         raise ValueError(f"unsupported selection_integrity filter: {selection_integrity!r}")
     blind_navigation = selection_integrity == "candidate_blind_navigation"
     root = root.resolve()
-    catalog_result = catalog(root, mode="discovery", date=date)
+    catalog_result = catalog(root, mode="blind" if blind_navigation else "discovery", date=date)
     certified: set[str] = set()
     if benchmark_manifest is not None and benchmark_manifest.is_file():
         manifest = _json(benchmark_manifest)
@@ -1200,9 +1211,10 @@ def day_plan(
     metadata_cache_misses = 0
     for row in catalog_result["sessions"]:
         session = Path(str(row["path"]))
-        recorder_manifest = _json(session / "manifest.json") if (session / "manifest.json").is_file() else {}
+        manifest = session / "manifest.json"
+        recorded_events = [] if blind_navigation or not manifest.is_file() else _in_clip_passage_events(_json(manifest))
         events = []
-        for event in _in_clip_passage_events(recorder_manifest):
+        for event in recorded_events:
             event_id = str(event.get("event_id") or "")
             if event_id and event_id in seen_event_ids:
                 continue
@@ -1214,23 +1226,6 @@ def day_plan(
         packet_exists = bool(review_files)
         frozen_review_truth = any((path.parent / "frozen_truth.json").is_file() for path in review_files)
         sweep_complete = False
-        for review_file in review_files:
-            try:
-                saved = _json(review_file)
-            except (OSError, ValueError, TypeError):
-                continue
-            sweep = saved.get("sweep") if isinstance(saved.get("sweep"), Mapping) else {}
-            if str(sweep.get("status") or "") == "complete":
-                sweep_complete = True
-                break
-        if session_id in certified or frozen_review_truth:
-            review_status = "certified"
-        elif sweep_complete:
-            review_status = "complete"
-        elif packet_exists:
-            review_status = "review_started"
-        else:
-            review_status = "unreviewed"
         reviewed_interval_count = 0
         reviewed_finding_count = 0
         reviewed_findings: list[Mapping[str, Any]] = []
@@ -1242,21 +1237,12 @@ def day_plan(
             except (OSError, ValueError, TypeError):
                 continue
             reviewed_interval_count += len(saved_review.get("reviewed_intervals") or [])
-            has_review_state = bool(
-                saved_review.get("findings")
-                or saved_review.get("reviewed_intervals")
-                or saved_review.get("deferred_intervals")
-                or saved_review.get("retractions")
-            )
-            if has_review_state:
-                review_meta = (
-                    saved_review.get("review")
-                    if isinstance(saved_review.get("review"), Mapping)
-                    else {}
-                )
-                existing_selection = str(review_meta.get("selection_integrity") or "").strip()
-                if existing_selection:
-                    review_selection_integrities.setdefault(session_id, set()).add(existing_selection)
+            sweep = saved_review.get("sweep")
+            if isinstance(sweep, Mapping) and sweep.get("status") == "complete":
+                sweep_complete = True
+            existing_selection = _review_selection_lock(saved_review)
+            if existing_selection:
+                review_selection_integrities.setdefault(session_id, set()).add(existing_selection)
             for interval in saved_review.get("deferred_intervals") or []:
                 if not isinstance(interval, Mapping):
                     continue
@@ -1269,6 +1255,15 @@ def day_plan(
                     continue
                 reviewed_finding_count += 1
                 reviewed_findings.append(finding)
+
+        if session_id in certified or frozen_review_truth:
+            review_status = "certified"
+        elif sweep_complete:
+            review_status = "complete"
+        elif packet_exists:
+            review_status = "review_started"
+        else:
+            review_status = "unreviewed"
 
         def passage_event_already_reviewed(event: Mapping[str, Any]) -> bool:
             at = float(event.get("at_seconds") or 0.0)
@@ -1336,14 +1331,17 @@ def day_plan(
             "review_file_count": len(review_files),
             "reviewed_interval_count": reviewed_interval_count,
             "reviewed_finding_count": reviewed_finding_count,
-            "reviewed_passage_event_count": reviewed_passage_event_count,
             "deferred_interval_count": len(deferred_intervals),
-            "deferred_passage_event_count": deferred_passage_event_count,
             "resolved_deferred_interval_count": len(resolved_deferred_intervals),
-            "resolved_deferred_passage_event_count": resolved_deferred_passage_event_count,
-            "pending_passage_event_count": pending_passage_event_count,
-            "passage_events": events,
         }
+        if not blind_navigation:
+            session_row.update({
+                "reviewed_passage_event_count": reviewed_passage_event_count,
+                "deferred_passage_event_count": deferred_passage_event_count,
+                "resolved_deferred_passage_event_count": resolved_deferred_passage_event_count,
+                "pending_passage_event_count": pending_passage_event_count,
+                "passage_events": events,
+            })
         sessions.append(session_row)
         paired_activity_filtered = (
             blind_navigation
@@ -1393,7 +1391,8 @@ def day_plan(
                 "end_seconds": min(duration, at + event_context_after),
                 "events": [event],
             })
-        session_row["passage_event_window_count"] = len(event_windows)
+        if not blind_navigation:
+            session_row["passage_event_window_count"] = len(event_windows)
         if review_status == "certified" or (review_status == "complete" and not include_deferred):
             continue
         if session_row.get("candidate_blind_skip_reason"):
@@ -1429,7 +1428,7 @@ def day_plan(
         if (
             deep_metadata
             and row.get("has_people")
-            and (blind_navigation or pending_passage_event_count == 0)
+            and pending_passage_event_count == 0
             and samples_path.is_file()
         ):
             try:
@@ -1451,7 +1450,7 @@ def day_plan(
                     end = float(safe.get("end_seconds") or start)
                     if end <= start:
                         continue
-                    if not blind_navigation and any(
+                    if any(
                         start < float(event_window["end_seconds"])
                         and end > float(event_window["start_seconds"])
                         for event_window in event_windows
@@ -1483,7 +1482,7 @@ def day_plan(
 
         if (
             row.get("has_people")
-            and (blind_navigation or pending_passage_event_count == 0)
+            and pending_passage_event_count == 0
             and safe_candidate_count == 0
         ):
             start = float(row.get("first_person_at_seconds") or 0.0)
@@ -1510,11 +1509,8 @@ def day_plan(
         float(row["start_seconds"]),
     ))
     for candidate in candidates:
-        candidate["selection_integrity"] = (
-            "passage_output_selected_audit"
-            if candidate["kind"] == "passage_event"
-            else "candidate_blind_navigation"
-        )
+        # Hiding model output in the viewer cannot undo a model-selected queue.
+        candidate["selection_integrity"] = selection_integrity or "passage_output_selected_audit"
     total_actionable_candidate_count = len(candidates)
     total_pending_passage_window_count = sum(
         row["kind"] == "passage_event" for row in candidates
@@ -1536,17 +1532,6 @@ def day_plan(
             continue
         provenance_compatible_candidates.append(candidate)
     candidates = provenance_compatible_candidates
-    if selection_integrity is not None:
-        candidates = [
-            row
-            for row in candidates
-            if row["selection_integrity"] == selection_integrity
-        ]
-        provenance_conflicts = [
-            row
-            for row in provenance_conflicts
-            if row["selection_integrity"] == selection_integrity
-        ]
     matching_selection_candidate_count = len(candidates)
     pending_session_ids = {str(row["session_id"]) for row in candidates}
     active_claims = _active_review_claims(
@@ -1685,18 +1670,6 @@ def day_plan(
                 next_source_bytes += _samples_path(source).stat().st_size
         except (OSError, ValueError, RuntimeError):
             next_source_bytes = None
-    visible_sessions = sessions
-    visible_catalog_summary = dict(catalog_result["summary"])
-    if blind_navigation:
-        visible_sessions = [
-            {key: value for key, value in row.items() if "passage" not in key}
-            for row in sessions
-        ]
-        visible_catalog_summary = {
-            key: value
-            for key, value in visible_catalog_summary.items()
-            if "passage" not in key
-        }
     passage_summary = {} if blind_navigation else {
         "passage_event_count": sum(len(row["passage_events"]) for row in sessions),
         "reviewed_passage_event_count": sum(
@@ -1737,7 +1710,7 @@ def day_plan(
         "benchmark_manifest": None if benchmark_manifest is None else str(benchmark_manifest.resolve()),
         "review_root": str(review_root),
         "summary": {
-            **visible_catalog_summary,
+            **catalog_result["summary"],
             "quiet_session_count": sum(not bool(row.get("has_people")) for row in sessions),
             **passage_summary,
             "deferred_interval_count": sum(
@@ -1785,7 +1758,7 @@ def day_plan(
             ),
             "excluded_claimed_candidate_count": excluded_claimed_candidates,
         },
-        "sessions": visible_sessions,
+        "sessions": sessions,
         "candidates": candidates,
         "provenance_conflicts": provenance_conflicts,
         "next_action": (
@@ -4235,8 +4208,8 @@ def _review_draft(
     )
     desired_selection = explicit_selection or default_selection
     candidate_opened = (
-        False if mode == "blind"
-        else True if desired_selection == "passage_output_selected_audit"
+        True if desired_selection == "passage_output_selected_audit"
+        else False if mode == "blind"
         else None
     )
     if path.exists():
@@ -4259,25 +4232,22 @@ def _review_draft(
             prior["session"] = str(session.resolve())
             prior["source_fingerprints"] = list(fingerprints)
             updated = True
-        if explicit_selection:
-            review_meta = prior.get("review") if isinstance(prior.get("review"), Mapping) else {}
-            current_selection = str(review_meta.get("selection_integrity") or "").strip()
-            if current_selection != explicit_selection:
-                if (
-                    prior.get("findings")
-                    or prior.get("reviewed_intervals")
-                    or prior.get("deferred_intervals")
-                    or prior.get("retractions")
-                ):
-                    raise ValueError(
-                        "cannot change selection provenance after reviewed findings exist; use another output directory"
-                    )
-                review_meta = dict(review_meta)
-                review_meta["reviewer_kind"] = str(review_meta.get("reviewer_kind") or "agent_visual_review")
-                review_meta["candidate_output_opened_before_truth"] = candidate_opened
-                review_meta["selection_integrity"] = explicit_selection
-                prior["review"] = review_meta
-                updated = True
+        review_meta = prior.get("review") if isinstance(prior.get("review"), Mapping) else {}
+        current_selection = str(review_meta.get("selection_integrity") or "").strip()
+        if current_selection and current_selection.startswith("candidate_blind") != desired_selection.startswith("candidate_blind"):
+            raise ValueError("cannot mix blind and discovery provenance; use another output directory")
+        if explicit_selection and current_selection != explicit_selection:
+            if any(prior.get(key) for key in ("findings", "reviewed_intervals", "deferred_intervals", "retractions")):
+                raise ValueError(
+                    "cannot change selection provenance after reviewed findings exist; use another output directory"
+                )
+            prior["review"] = {
+                **review_meta,
+                "reviewer_kind": str(review_meta.get("reviewer_kind") or "agent_visual_review"),
+                "candidate_output_opened_before_truth": candidate_opened,
+                "selection_integrity": explicit_selection,
+            }
+            updated = True
         if updated:
             _write(path, prior)
         return str(path.resolve())
@@ -6048,6 +6018,8 @@ def packet(
         sample_fps = min(float(probe["fps"]) for probe in probes)
     if mode not in {"discovery", "blind"}:
         raise ValueError("mode must be discovery or blind")
+    if mode == "discovery" and (selection_integrity or "").strip().startswith("candidate_blind"):
+        raise ValueError("candidate-blind selection requires blind inspection")
     if view not in {"auto", "timeline", "sheet", "trail", "both"}:
         raise ValueError("view must be auto, timeline, sheet, trail, or both")
     if camera_width < 120 or columns < 0:
@@ -6479,6 +6451,7 @@ def batch_first_look(
     claim_ttl_seconds: float = 1200.0,
     deep_metadata: bool = False,
     include_deferred: bool = False,
+    selection_integrity: str | None = None,
     frame_budget: int = 8,
     workers: int = 4,
     max_source_bytes: int | None = DEFAULT_BATCH_SOURCE_BYTES,
@@ -6530,6 +6503,7 @@ def batch_first_look(
         review_root=review_root,
         deep_metadata=deep_metadata,
         include_deferred=include_deferred,
+        selection_integrity=selection_integrity,
         claim_owner=owner,
         claim_ttl_seconds=claim_ttl_seconds,
     )
@@ -6542,6 +6516,7 @@ def batch_first_look(
     skipped_oversized_source_candidate_count = 0
     oversized_fallback: dict[str, Any] | None = None
     batch_selection_integrity: str | None = None
+    batch_mode: str | None = None
     skipped_selection_integrity_count = 0
     skipped_existing_provenance_count = 0
     batch_review_status: str | None = None
@@ -6590,36 +6565,30 @@ def batch_first_look(
         if not session_id or session_id in seen_sessions:
             continue
         seen_sessions.add(session_id)
-        selection_integrity = str(candidate.get("selection_integrity") or "").strip()
+        candidate_selection = str(candidate.get("selection_integrity") or "").strip()
         review_path = review_root / session_id / "review.json"
         if review_path.is_file():
             try:
                 saved_review = _json(review_path)
             except (OSError, ValueError, TypeError):
                 saved_review = {}
-            review_meta = (
-                saved_review.get("review")
-                if isinstance(saved_review.get("review"), Mapping)
-                else {}
-            )
-            existing_selection = str(review_meta.get("selection_integrity") or "").strip()
-            has_review_state = bool(
-                saved_review.get("findings")
-                or saved_review.get("reviewed_intervals")
-                or saved_review.get("deferred_intervals")
-                or saved_review.get("retractions")
-            )
-            if has_review_state and existing_selection != selection_integrity:
+            existing_selection = _review_selection_lock(saved_review)
+            if existing_selection and existing_selection != candidate_selection:
                 skipped_existing_provenance_count += 1
                 continue
+        # Keep output-guided event views separate from image-only activity
+        # views, even when both came from the same discovery queue.
+        suggested = dict(candidate.get("suggested_inspect") or {})
+        mode = str(suggested.get("mode") or "blind")
         if batch_selection_integrity is None:
-            batch_selection_integrity = selection_integrity
+            batch_mode = mode
+            batch_selection_integrity = candidate_selection
             if (
                 max_source_bytes == DEFAULT_BATCH_SOURCE_BYTES
-                and selection_integrity == "candidate_blind_navigation"
+                and candidate_selection == "candidate_blind_navigation"
             ):
                 effective_max_source_bytes = CANDIDATE_BLIND_BATCH_SOURCE_BYTES
-        elif selection_integrity != batch_selection_integrity:
+        elif candidate_selection != batch_selection_integrity or mode != batch_mode:
             skipped_selection_integrity_count += 1
             continue
         review_status = str(candidate.get("review_status") or "unreviewed").strip() or "unreviewed"
@@ -6634,9 +6603,7 @@ def batch_first_look(
         elif review_status != batch_review_status:
             skipped_review_status_count += 1
             continue
-        suggested = dict(candidate.get("suggested_inspect") or {})
         session = Path(str(suggested.get("session") or candidate.get("session") or ""))
-        mode = str(suggested.get("mode") or "blind")
         requested_view = str(suggested.get("view") or "auto")
         start_seconds = suggested.get("start_seconds")
         end_seconds = suggested.get("end_seconds")
@@ -7707,6 +7674,7 @@ def main() -> None:
     p.add_argument("--batch-root", type=Path)
     p.add_argument("--deep", action="store_true")
     p.add_argument("--include-deferred", action="store_true")
+    p.add_argument("--selection-integrity", choices=("candidate_blind_navigation", "passage_output_selected_audit"))
     p.add_argument("--full", action="store_true")
     p = sub.add_parser("refine")
     p.add_argument("--source-batch", type=Path, required=True)
@@ -7921,6 +7889,7 @@ def main() -> None:
             claim_ttl_seconds=args.claim_ttl_seconds,
             deep_metadata=args.deep,
             include_deferred=args.include_deferred,
+            selection_integrity=args.selection_integrity,
             frame_budget=args.frames,
             workers=args.workers,
             max_source_bytes=(
