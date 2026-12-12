@@ -967,6 +967,25 @@ def test_missing_visit_cannot_be_inferred_from_blank_or_invalid_input(extra) -> 
         )
 
 
+def test_visits_can_follow_a_founding_encounter_across_candidate_renumbering() -> None:
+    labels = [{"visit_id": "return", "encounter_ids": ["a"], "accepted_targets": ["root:origin"]}]
+    event = {"encounter_id": "a", "target_root_encounter_id": "origin"}
+    window = {"half_returns": [event]}
+    for route in ("half:0002", "half:0001"):
+        event["target"] = route
+        result = score_physical_return_visits(window, reviewed_visits=labels)
+        assert result["half_target_key"] == "founding_encounter"
+        assert result["reuse_rate"] == 1
+    event["target_root_encounter_id"] = "different"
+    assert score_physical_return_visits(window, reviewed_visits=labels)["reuse_rate"] == 0
+    del event["target_root_encounter_id"]
+    with pytest.raises(ValueError, match="missing founding root"):
+        score_physical_return_visits(window, reviewed_visits=labels)
+    labels[0]["accepted_targets"].append("half:0001")
+    with pytest.raises(ValueError, match="do not mix"):
+        score_physical_return_visits(window, reviewed_visits=labels)
+
+
 def test_physical_return_visits_require_disjoint_window_encounters() -> None:
     window = {
         "half_returns": [{"encounter_id": "a", "target": "half:0001"}],
@@ -1084,6 +1103,7 @@ def test_review_window_filters_full_history_without_changing_routing() -> None:
     ]
     assert window["half_return_count"] == 1
     assert window["half_returns"][0]["target"] == "half:0001"
+    assert window["half_returns"][0]["target_root_encounter_id"] == "root"
     assert window["half_returns"][0]["target_score"] == 0.8
     assert window["half_returns"][0]["target_state"] == "locked"
     assert window["half_returns"][0]["target_first_seen_at"] == 1.0

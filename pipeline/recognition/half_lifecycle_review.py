@@ -1010,15 +1010,18 @@ def review_window(
     }
     profile_first_seen: dict[str, float] = {}
     profile_state: dict[str, str] = {}
+    profile_roots: dict[str, str] = {}
     for profile in plan.get("profiles") or []:
         profile_id = str(profile["profile_id"])
+        members = profile.get("encounter_ids") or []
         starts = [
             encounter_start[str(encounter_id)]
-            for encounter_id in profile.get("encounter_ids") or []
+            for encounter_id in members
             if str(encounter_id) in encounter_start
         ]
         if starts:
             profile_first_seen[profile_id] = min(starts)
+            profile_roots[profile_id] = str(members[0])
         profile_state[profile_id] = str(profile.get("state") or "")
     unresolved_by_encounter = {
         str(risk["encounter_id"]): risk
@@ -1067,6 +1070,7 @@ def review_window(
         }
         if isinstance(target, str) and target.startswith("half:"):
             first_seen = profile_first_seen.get(target)
+            event["target_root_encounter_id"] = profile_roots.get(target)
             event["target_state"] = profile_state.get(target)
             event["target_first_seen_at"] = first_seen
             event["target_age_seconds"] = (
@@ -1848,7 +1852,13 @@ def score_physical_return_visits(
     automatically assigned to a different identity or creates a new profile.
     Clear visits independently observed with no retained crop count as misses.
     Unresolved visit labels are validated and excluded from the denominator.
+    Use root:<founding encounter> for comparisons across candidates: half:NNNN
+    is only a replay-local ordinal and can shift after a single deferral.
     """
+    accepted = {str(t) for visit in reviewed_visits for t in visit.get("accepted_targets") or []}
+    root_bound = any(t.startswith("root:") for t in accepted)
+    if root_bound and any(t.startswith("half:") for t in accepted):
+        raise ValueError("do not mix founding roots and replay-local half targets")
     targets_by_encounter: dict[str, str | None] = {}
     creations: set[str] = set()
     for key in ("half_returns", "creations", "full_matches"):
@@ -1861,6 +1871,11 @@ def score_physical_return_visits(
             target = event.get("target")
             if key == "creations" and not target:
                 raise ValueError("a creation requires its new profile target")
+            if root_bound and str(target).startswith("half:"):
+                root = event.get("target_root_encounter_id")
+                if not root:
+                    raise ValueError("missing founding root for half target")
+                target = f"root:{root}"
             targets_by_encounter[encounter_id] = (
                 None if target is None else str(target)
             )
@@ -1994,6 +2009,7 @@ def score_physical_return_visits(
     successes = sum(bool(visit["success"]) for visit in scored)
     failures = [visit for visit in scored if not visit["success"]]
     return {
+        "half_target_key": "founding_encounter" if root_bound else "replay_local",
         "scored_visits": len(scored),
         "successful_visits": successes,
         "failed_visits": len(failures),
