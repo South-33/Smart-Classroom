@@ -14,11 +14,12 @@ from __future__ import annotations
 from collections import deque
 import hashlib
 from pathlib import Path
-import tempfile
 from typing import Any, Mapping, Sequence
 
 import torch
 
+from pipeline.passage.checkpoint import PassageCheckpoint
+from pipeline.passage.doorway_flow import DoorwayFlowRuntime
 from pipeline.passage.scene_crossing import (
     PHYSICAL_TIME_CHECKPOINT_VERSION,
     PHYSICAL_TIME_TEMPORAL_INDEXING,
@@ -122,23 +123,6 @@ def _build_track_pair_from_payload(
     return rt
 
 
-def _build_scene_runtime_from_payload(
-    payload: Mapping[str, Any],
-    *,
-    run_id: str,
-) -> SceneCrossingRuntime:
-    with tempfile.NamedTemporaryFile(suffix=".pt", delete=False) as tmp:
-        tmp_path = Path(tmp.name)
-    try:
-        torch.save(dict(payload), tmp_path)
-        return SceneCrossingRuntime(
-            checkpoint_path=tmp_path,
-            run_id=f"{run_id}:sc",
-        )
-    finally:
-        tmp_path.unlink(missing_ok=True)
-
-
 def save_dual_passage_checkpoint(
     path: Path,
     *,
@@ -169,15 +153,16 @@ class DualPassageRuntime:
     def __init__(
         self,
         *,
-        checkpoint_path: str | Path,
+        checkpoint_path: str | Path | PassageCheckpoint,
         run_id: str = "dual-passage",
         candidate_id: str | None = None,
         device: torch.device | str = "cpu",
     ) -> None:
-        self.checkpoint_path = Path(checkpoint_path).expanduser().resolve()
-        self.model_sha256 = _sha256(self.checkpoint_path)
-        payload = torch.load(self.checkpoint_path, map_location="cpu", weights_only=True)
-        if not isinstance(payload, Mapping) or payload.get("checkpoint_version") != DUAL_PASSAGE_CHECKPOINT_VERSION:
+        checkpoint = PassageCheckpoint.read(checkpoint_path)
+        self.checkpoint_path = checkpoint.path
+        self.model_sha256 = checkpoint.sha256
+        payload = checkpoint.payload
+        if payload.get("checkpoint_version") != DUAL_PASSAGE_CHECKPOINT_VERSION:
             raise ValueError(f"Unsupported dual passage checkpoint: {self.checkpoint_path}")
 
         self.run_id = str(run_id)
@@ -255,15 +240,16 @@ class DualPassageRuntime:
             device=device,
             cache_key=self.model_sha256,
         )
-        self.scene = _build_scene_runtime_from_payload(
-            payload["scene_payload"],
-            run_id=self.run_id,
+        self.scene = SceneCrossingRuntime(
+            checkpoint_path=checkpoint.component("scene_payload"),
+            run_id=f"{self.run_id}:sc",
         )
-        flow_payload = payload.get("flow_payload")
         self.flow = (
-            _build_scene_runtime_from_payload(flow_payload, run_id=f"{self.run_id}:df")
-            if isinstance(flow_payload, Mapping)
-            else None
+            DoorwayFlowRuntime(
+                checkpoint_path=checkpoint.component("flow_payload"),
+                run_id=f"{self.run_id}:df:sc",
+            )
+            if payload.get("flow_payload") is not None else None
         )
         self.model = self.track_pair.model
         self.thresholds = (

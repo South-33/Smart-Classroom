@@ -320,6 +320,29 @@ def test_trailing_limb_fragment_suppressed_and_birth_cleaned() -> None:
     assert not any(ep.track_id == 11 for ep in rt._dst_endpoints.values())
 
 
+def test_replays_share_only_frozen_kernels_not_event_state(tmp_path: Path) -> None:
+    """Identical bytes have one cache entry, even when moved or reloaded."""
+    src = Path("pipeline/passage/tri_passage_v7.pt")
+    dst = tmp_path / "renamed.pt"
+    dst.write_bytes(src.read_bytes())
+    first = SceneCrossingRuntime(checkpoint_path=src, run_id="first")
+    first.advance(0.0)
+    second = SceneCrossingRuntime(checkpoint_path=dst, run_id="second")
+    assert second.snapshot()["sample_total"] == 0
+    assert first.scene.model_state is not second.scene.model_state
+    assert first.scene.model_state.kernel is second.scene.model_state.kernel
+    assert first.flow._stepper is not second.flow._stepper
+    assert first.flow._stepper._tcn_kernel is second.flow._stepper._tcn_kernel
+    assert first.track_pair._enc_kernel is second.track_pair._enc_kernel
+    assert first.scene.model_sha256 == first.flow.model_sha256 == first.model_sha256
+
+    payload = torch.load(dst, map_location="cpu", weights_only=True)
+    next(iter(payload["flow_payload"]["state_dict"].values())).zero_()
+    torch.save(payload, dst)
+    changed = SceneCrossingRuntime(checkpoint_path=dst, run_id="changed")
+    assert changed.flow._stepper._tcn_kernel is not second.flow._stepper._tcn_kernel
+
+
 def test_batched_doorway_flow_stepper_parity_and_idle_gating() -> None:
     from pipeline.passage.doorway_flow import (
         DoorwayFlowModel,

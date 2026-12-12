@@ -20,6 +20,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
+from pipeline.passage.checkpoint import PassageCheckpoint
 from pipeline.passage.event_history import EVENT_HISTORY_LIMIT
 
 from pipeline.passage.track_pair import TrackObs
@@ -526,12 +527,12 @@ def save_doorway_flow_checkpoint(
 
 
 def load_doorway_flow_checkpoint(
-    path: str | Path,
+    path: str | Path | PassageCheckpoint,
 ) -> tuple[DoorwayFlowModel | DoorwayFlowEnsembleModel, dict[str, Any], str]:
-    target = Path(path).expanduser().resolve()
-    payload = torch.load(target, map_location="cpu", weights_only=True)
-    if not isinstance(payload, Mapping) or payload.get("checkpoint_version") != DOORWAY_FLOW_CHECKPOINT_VERSION:
-        raise ValueError(f"Unsupported doorway flow checkpoint: {target}")
+    checkpoint = PassageCheckpoint.read(path)
+    payload = checkpoint.payload
+    if payload.get("checkpoint_version") != DOORWAY_FLOW_CHECKPOINT_VERSION:
+        raise ValueError(f"Unsupported doorway flow checkpoint: {checkpoint.path}")
     arch = dict(payload["architecture"])
     ens_size = int(arch.get("ensemble_size", 1))
     kw = dict(
@@ -549,7 +550,7 @@ def load_doorway_flow_checkpoint(
         model = DoorwayFlowModel(**kw)
     model.load_state_dict(payload["state_dict"])
     model.eval()
-    return model, dict(payload), _sha256(target)
+    return model, dict(payload), checkpoint.sha256
 
 
 class DoorwayFlowFeatureBuilder:
@@ -700,7 +701,7 @@ class DoorwayFlowRuntime:
     def __init__(
         self,
         *,
-        checkpoint_path: str | Path | None = None,
+        checkpoint_path: str | Path | PassageCheckpoint | None = None,
         model: DoorwayFlowModel | DoorwayFlowEnsembleModel | None = None,
         entry_threshold: float = 0.5,
         exit_threshold: float = 0.5,
@@ -710,8 +711,9 @@ class DoorwayFlowRuntime:
     ) -> None:
         self.device = torch.device(device)
         if checkpoint_path is not None:
-            self.checkpoint_path: Path | None = Path(checkpoint_path).expanduser().resolve()
-            self.model, self.metadata, self.model_sha256 = load_doorway_flow_checkpoint(self.checkpoint_path)
+            checkpoint = PassageCheckpoint.read(checkpoint_path)
+            self.checkpoint_path: Path | None = checkpoint.path
+            self.model, self.metadata, self.model_sha256 = load_doorway_flow_checkpoint(checkpoint)
             self.model.to(self.device).eval()
             self.entry_threshold = float(self.metadata["thresholds"]["entry"])
             self.exit_threshold = float(self.metadata["thresholds"]["exit"])

@@ -11,7 +11,6 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 from collections import deque
 from dataclasses import dataclass
-import hashlib
 import math
 from operator import attrgetter
 from pathlib import Path
@@ -24,6 +23,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from pipeline.runtime.types import PersonTrack
+from pipeline.passage.checkpoint import PassageCheckpoint
 from pipeline.passage.features import scene_people_features
 
 
@@ -91,12 +91,6 @@ LIFECYCLE_EVENT_FEATURES_PER_BUCKET = len(LIFECYCLE_EVENT_FEATURE_NAMES)
 LIFECYCLE_EVENT_DIM = (
     len(CAMERA_ROLES) * len(LIFECYCLE_EVENT_KINDS) * LIFECYCLE_EVENT_FEATURES_PER_BUCKET
 )
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 class CausalConvBlock(nn.Module):
@@ -664,7 +658,7 @@ class _SceneCrossingPhysicalTimeEmptyStepKernel(nn.Module):
         return logits, torch.stack((entry_inputs, exit_inputs))
 
 
-_PHYSICAL_TIME_JIT_CACHE: dict[tuple[int, str], tuple[Any, Any]] = {}
+_PHYSICAL_TIME_JIT_CACHE: dict[tuple[str, str], tuple[Any, Any]] = {}
 
 
 class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
@@ -755,8 +749,9 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
     def new_step_state(self) -> SceneCrossingStepState:
         reference = self.person[0].weight
         depth = len(self.temporal)
-        cache_key = (getattr(self, "_jit_cache_id", id(self)), str(reference.device))
-        cached = _PHYSICAL_TIME_JIT_CACHE.get(cache_key)
+        checkpoint_id = getattr(self, "_jit_cache_id", None)
+        cache_key = (checkpoint_id, str(reference.device))
+        cached = _PHYSICAL_TIME_JIT_CACHE.get(cache_key) if checkpoint_id is not None else None
         if cached is not None:
             kernel, empty_kernel = cached
         else:
@@ -788,7 +783,8 @@ class SceneCrossingPhysicalTimeDirectionalModel(SceneCrossingDirectionalModel):
                         )
                     )
                 )
-            _PHYSICAL_TIME_JIT_CACHE[cache_key] = (kernel, empty_kernel)
+            if checkpoint_id is not None:
+                _PHYSICAL_TIME_JIT_CACHE[cache_key] = (kernel, empty_kernel)
         cap = 256
         ring = reference.new_zeros((2, depth, cap, JOINT_DIM))
         timed_ring = ([], ring, 0, cap)
@@ -1866,12 +1862,10 @@ def _model_for_checkpoint(architecture: Mapping[str, Any], checkpoint_version: s
 
 
 def load_scene_crossing_checkpoint(
-    path: str | Path,
+    path: str | Path | PassageCheckpoint,
 ) -> tuple[SceneCrossingModel, dict[str, Any], str]:
-    target = Path(path).expanduser().resolve()
-    payload = torch.load(target, map_location="cpu", weights_only=True)
-    if not isinstance(payload, Mapping):
-        raise ValueError("scene crossing checkpoint must be a mapping")
+    checkpoint = PassageCheckpoint.read(path)
+    payload = checkpoint.payload
     architecture = payload.get("architecture")
     if not isinstance(architecture, Mapping):
         raise ValueError("scene crossing checkpoint is missing architecture metadata")
@@ -1997,7 +1991,7 @@ def load_scene_crossing_checkpoint(
     metadata["thresholds"] = [
         [float(value) for value in row] for row in thresholds
     ]
-    return model, metadata, _sha256(target)
+    return model, metadata, checkpoint.sha256
 
 
 class SceneCrossingSettlement:
@@ -2738,61 +2732,51 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
 
     def __new__(cls, *args: Any, **kwargs: Any) -> Any:
         checkpoint_path = kwargs.get("checkpoint_path")
-        if checkpoint_path is not None and cls is SceneCrossingRuntime:
-            try:
-                header = torch.load(
-                    Path(checkpoint_path).expanduser().resolve(),
-                    map_location="cpu",
-                    weights_only=True,
+        if (
+            cls is SceneCrossingRuntime
+            and isinstance(checkpoint_path, (str, Path))
+            and Path(checkpoint_path).expanduser().is_file()
+        ):
+            checkpoint = PassageCheckpoint.read(checkpoint_path)
+            version = checkpoint.payload.get("checkpoint_version")
+            if version == "track-pair-v1":
+                from pipeline.passage.track_pair import TrackPairRuntime
+
+                return TrackPairRuntime(
+                    checkpoint_path=checkpoint_path,
+                    run_id=str(kwargs.get("run_id", "track-pair")),
+                    candidate_id=kwargs.get("candidate_id"),
                 )
-                if (
-                    isinstance(header, Mapping)
-                    and header.get("checkpoint_version") == "track-pair-v1"
-                ):
-                    from pipeline.passage.track_pair import TrackPairRuntime
+            if version == "dual-passage-v1":
+                from pipeline.passage.dual_passage import DualPassageRuntime
 
-                    return TrackPairRuntime(
-                        checkpoint_path=checkpoint_path,
-                        run_id=str(kwargs.get("run_id", "track-pair")),
-                        candidate_id=kwargs.get("candidate_id"),
-                    )
-                if (
-                    isinstance(header, Mapping)
-                    and header.get("checkpoint_version") == "dual-passage-v1"
-                ):
-                    from pipeline.passage.dual_passage import DualPassageRuntime
+                return DualPassageRuntime(
+                    checkpoint_path=checkpoint,
+                    run_id=str(kwargs.get("run_id", "dual-passage")),
+                    candidate_id=kwargs.get("candidate_id"),
+                )
+            if version == "doorway-flow-v1":
+                from pipeline.passage.doorway_flow import DoorwayFlowRuntime
 
-                    return DualPassageRuntime(
-                        checkpoint_path=checkpoint_path,
-                        run_id=str(kwargs.get("run_id", "dual-passage")),
-                        candidate_id=kwargs.get("candidate_id"),
-                    )
-                if (
-                    isinstance(header, Mapping)
-                    and header.get("checkpoint_version") == "doorway-flow-v1"
-                ):
-                    from pipeline.passage.doorway_flow import DoorwayFlowRuntime
-
-                    return DoorwayFlowRuntime(
-                        checkpoint_path=checkpoint_path,
-                        run_id=str(kwargs.get("run_id", "doorway-flow")),
-                        candidate_id=kwargs.get("candidate_id"),
-                    )
-            except Exception:
-                pass
+                return DoorwayFlowRuntime(
+                    checkpoint_path=checkpoint,
+                    run_id=str(kwargs.get("run_id", "doorway-flow")),
+                    candidate_id=kwargs.get("candidate_id"),
+                )
         return super().__new__(cls)
 
     def __init__(
         self,
         *,
-        checkpoint_path: str | Path,
+        checkpoint_path: str | Path | PassageCheckpoint,
         run_id: str,
         candidate_id: str | None = None,
     ) -> None:
-        self.checkpoint_path = Path(checkpoint_path).expanduser().resolve()
-        self.model, self.metadata, self.model_sha256 = load_scene_crossing_checkpoint(
-            self.checkpoint_path
+        self.checkpoint_path = (
+            checkpoint_path.path if isinstance(checkpoint_path, PassageCheckpoint)
+            else Path(checkpoint_path).expanduser().resolve()
         )
+        self.model, self.metadata, self.model_sha256 = load_scene_crossing_checkpoint(checkpoint_path)
         self.model._jit_cache_id = self.model_sha256
         self.run_id = str(run_id)
         self.candidate_id = str(
