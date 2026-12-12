@@ -1,33 +1,32 @@
 /* Home */
-.home { height:100%; min-height:488px; display:grid; grid-template-rows:minmax(252px,1fr) clamp(80px,13dvh,156px) clamp(72px,10dvh,114px);
+.home { height:100%; min-height:488px; display:grid; grid-template-rows:minmax(220px,1fr) clamp(80px,13dvh,156px) clamp(72px,10dvh,114px);
   gap:clamp(16px,2.5dvh,38px); padding-block:clamp(18px,3.1dvh,44px) }
-.room-overview { --inset:clamp(18px,4.6cqw,55px); display:grid; position:relative; grid-template-columns:46% 54%; grid-template-rows:auto 1fr auto;
-  background:radial-gradient(ellipse at 76% 48%,#275b49 0,#173d31 42%,#122f26 90%); color:#f6fff3; padding:var(--inset); min-height:0; overflow:hidden }
-.room-overview header,.room-totals,.door-link,.room-totals div,.date { display:flex; align-items:center }
+.room-overview { --inset:clamp(18px,4.6cqw,55px); display:grid; position:relative; grid-template-columns:40% 60%; grid-template-rows:auto minmax(0,1fr);
+  background:radial-gradient(ellipse at 79% 46%,#295d4e 0,#163e32 39%,#102d25 90%); color:#f6fff3; padding:var(--inset); min-height:0; overflow:hidden }
+.room-overview header,.door-link,.date { display:flex; align-items:center }
 .room-overview header { justify-content:space-between; grid-column:1/-1; z-index:1; gap:8px }
 .date { color:#d8e8dc; font-size:clamp(12px,1.7cqw,18px); gap:1em; flex-wrap:wrap; line-height:1.35 }
 .date time { color:#aec9bb }
 .door-link { gap:.6em; font-weight:500; min-height:30px; white-space:nowrap }
 .door-link:hover { color:#d4ffad }
-.overview { align-self:center; min-width:0; position:relative; z-index:1; padding-block:1em }
-.overview h1 { font-size:clamp(26px,min(5.95cqw,7.2dvh),78px); letter-spacing:-.055em; line-height:1.05; margin:0 0 .32em; font-weight:500 }
-.overview strong { font-size:1.48em; letter-spacing:-.075em; font-weight:500; display:inline-block; animation:enter .4s var(--ease) }
-.room-detail { color:#e0efe3; font-size:1.12em; line-height:1.42 }
-.room-detail button { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.room-detail .fault { color:#ffe79b }
-.last-seen { margin-top:.6em; color:#bed0c4; font-size:.94em }
-.room-totals { border-top:1px solid #e2ffee3b; padding-top:clamp(12px,2dvh,28px); grid-column:1/-1; gap:2.2em }
-.room-totals div { color:#d0e4d4; gap:.54em; font-size:1.04em }
-.room-totals svg { color:#a5d4b4; width:1.28em; height:1.28em }
-.room-totals b { font-size:1.56em; font-weight:500; letter-spacing:-.04em; color:white }
-.light-field { width:114%; height:100%; min-height:0; align-self:center; justify-self:center; overflow:visible; pointer-events:none; filter:drop-shadow(0 12px 11px #02170f66) }
-.light-field g { animation:pane-in .75s var(--ease) backwards; transform-origin:center; transition:opacity .5s }
-.light-field path { stroke-width:1.15; transition:d .8s var(--ease),transform .72s var(--ease),stroke-width .36s; transform-origin:center }
-@keyframes pane-in { from { opacity:0; transform:translateX(-9%) scaleY(.3) } }
-.home:has([data-zone=front]:enabled:is(:hover,:focus-visible)) .light-field [data-zone=back],
-.home:has([data-zone=back]:enabled:is(:hover,:focus-visible)) .light-field [data-zone=front] { opacity:.44 }
-.home:has([data-zone=front]:enabled:is(:hover,:focus-visible)) .light-field [data-zone=front] path,
-.home:has([data-zone=back]:enabled:is(:hover,:focus-visible)) .light-field [data-zone=back] path { stroke-width:1.7; transform:translateY(-3%) }
+.overview { margin-top:-2em; align-self:center; min-width:0; position:relative; z-index:1; animation:room-enter .38s var(--ease) both }
+.overview h1 { font-size:clamp(25px,min(5.2cqw,7dvh),74px); letter-spacing:-.055em; line-height:1.05; font-weight:500 }
+.overview h1:has(strong) { display:flex; align-items:baseline; gap:.24em }
+.overview strong { font-size:1.98em; line-height:1; letter-spacing:-.08em; font-weight:480; animation:room-enter .46s var(--ease) }
+.room-detail { margin-top:.95em; color:#c8dfd3; font-size:clamp(12px,1.84cqw,20px); line-height:1.46; text-wrap:balance; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.overview .fault { margin-top:.75em; color:#ffe79b }
+.light-field { width:113%; height:107%; align-self:center; justify-self:center; overflow:visible; pointer-events:none; filter:drop-shadow(0 18px 14px #00181375) }
+.pane { transition:opacity .44s }
+.pane-angle { transition:transform 1.2s var(--ease) }
+.pane-drift { animation:light-drift 15s ease-in-out infinite alternate }
+.pane rect { transform-origin:center; animation:glass-enter .8s var(--ease) backwards; transition:stroke-width .45s,transform .55s var(--ease) }
+@keyframes room-enter { from { opacity:0; transform:translateY(6px) } }
+@keyframes glass-enter { from { opacity:0; transform:scale(.64) rotate(-32deg) } }
+@keyframes light-drift { from { transform:rotate(-11deg) } to { transform:rotate(12deg) } }
+.home:has([data-zone=front]:enabled:is(:hover,:focus-visible)) .pane[data-zone=back],
+.home:has([data-zone=back]:enabled:is(:hover,:focus-visible)) .pane[data-zone=front] { opacity:.46 }
+.home:has([data-zone=front]:enabled:is(:hover,:focus-visible)) .pane[data-zone=front] rect,
+.home:has([data-zone=back]:enabled:is(:hover,:focus-visible)) .pane[data-zone=back] rect { stroke-width:1.85; transform:scale(1.05) }
 .devices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap) }
 .device { justify-content:center; background:var(--surface); padding:0 var(--pad); text-align:left; gap:1em; font-weight:600 }
 .device small { display:block; color:var(--ink-3); margin-top:.22em; font-size:.9em; font-weight:400 }
@@ -50,6 +49,11 @@ button.device[aria-pressed=true]:hover { background:#f2de92 }
 .seats i[data-seen=true] { background:var(--accent) }
 @container (max-width:555px) {
   .room-overview { font-size:12px }
+  .room-detail { font-size:11px }
+  .overview { margin-top:0 }
+  .room-overview { grid-template-columns:45% 55% }
+  .overview h1 { font-size:clamp(19px,6.3cqw,28px) }
+  .overview strong { font-size:1.7em }
   .room-overview .date time { display:none }
   .room-overview .date { font-size:11px }
   .roll { font-size:13px; gap:.64em }
@@ -72,7 +76,7 @@ button.line:hover { color:var(--accent) }
 }
 @media (max-width:899px) {
   .home { height:auto; min-height:0; grid-template-rows:auto auto auto; gap:20px }
-  .room-overview { min-height:238px; grid-template-rows:auto minmax(125px,auto) auto }
+  .room-overview { min-height:238px; grid-template-rows:auto minmax(125px,auto) }
   .roll { min-height:64px }
 
   .date { font-size:13px }

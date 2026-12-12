@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { roomControl } from "../src/api";
 import { storage } from "./Health";
 import { liveRoomPresence } from "../src/lib/presence";
@@ -6,64 +6,88 @@ import type { RoomQuery } from "./Room";
 import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "./common";
 import type { useDay } from "./Attendance";
 
-// Project parallel square panes along a common axis. Their angle responds to
-// measured brightness. The two halves track the front and back light circuits.
-function LightField({ front, back, luma }: { front?: boolean; back?: boolean; luma: unknown }) {
-  const light = typeof luma === "number" ? Math.min(1, luma / 255) : 0;
+// Each pane turns in its own plane before projecting onto the shared diagonal.
+// Light circuits tint the two halves. Luma changes the twist, not the animation rate.
+const LightField = memo(function LightField({
+  front,
+  back,
+  brightness,
+}: {
+  front?: boolean;
+  back?: boolean;
+  brightness: number;
+}) {
+  const panes = 40;
   return (
-    <svg className="light-field" aria-hidden="true" viewBox="0 0 380 230">
+    <svg className="light-field" viewBox="0 0 420 280" aria-hidden="true">
       <defs>
-        <linearGradient id="glass" x2=".78" y2="1">
-          <stop stopColor="#eaffd6" stopOpacity=".47" />
-          <stop offset=".3" stopColor="#7ff7c4" stopOpacity=".21" />
-          <stop offset=".67" stopColor="#043932" stopOpacity=".37" />
-          <stop offset="1" stopColor="#63d9b4" stopOpacity=".44" />
+        <linearGradient id="crystal" x1="0" y1="0" x2=".4" y2="1">
+          <stop stopColor="#ecfff2" stopOpacity=".59" />
+          <stop offset=".19" stopColor="#99fdd0" stopOpacity=".24" />
+          <stop offset=".49" stopColor="#0f5749" stopOpacity=".08" />
+          <stop offset=".78" stopColor="#022b2b" stopOpacity=".29" />
+          <stop offset="1" stopColor="#85ffcc" stopOpacity=".4" />
         </linearGradient>
-        <linearGradient id="rim" x1=".25" x2=".55" y2="1">
-          <stop stopColor="#edffdf" />
-          <stop offset=".35" stopColor="#96f6cc" />
-          <stop offset=".6" stopColor="#548c84" />
-          <stop offset="1" stopColor="#acffca" />
+        <linearGradient id="sunlit" x1=".1" x2=".64" y2="1">
+          <stop stopColor="#fff9c3" stopOpacity=".85" />
+          <stop offset=".27" stopColor="#ffce63" stopOpacity=".29" />
+          <stop offset=".73" stopColor="#906d43" stopOpacity=".13" />
+          <stop offset="1" stopColor="#ffe383" stopOpacity=".66" />
         </linearGradient>
-        <linearGradient id="lit" x2=".28" y2="1">
-          <stop stopColor="#fffbd0" stopOpacity=".88" />
-          <stop offset=".48" stopColor="#ffc658" stopOpacity=".26" />
-          <stop offset="1" stopColor="#faec8c" stopOpacity=".46" />
+        <linearGradient id="glass-rim" x1=".17" x2=".75" y2="1">
+          <stop stopColor="#ffffff" />
+          <stop offset=".26" stopColor="#ccffe7" />
+          <stop offset=".54" stopColor="#62bfa7" stopOpacity=".53" />
+          <stop offset=".86" stopColor="#9bffd1" />
+          <stop offset="1" stopColor="#eaffd3" />
         </linearGradient>
       </defs>
-      {Array.from({ length: 34 }, (_, i) => {
-        const t = i / 33,
-          zone = i < 17 ? "front" : "back",
-          on = i < 17 ? front : back;
-        const angle = (t - 0.5) * 2.65 + light * 0.55 + (on ? 0.42 : 0);
-        const radius = 80 - 29 * Math.sin(Math.PI * t) + 8 * light;
-        const points = [0, 1, 2, 3].map((n) => {
-          const a = angle + Math.PI * (0.25 + n * 0.5);
-          const z = radius * Math.sin(a);
-          return [190 + (t - 0.5) * 270 + z * 0.46, 115 + (0.5 - t) * 54 + Math.cos(a) * radius + z * 0.2]
-            .map((v) => v.toFixed(2))
-            .join(" ");
-        });
+      {Array.from({ length: panes }, (_, i) => {
+        const t = i / (panes - 1),
+          frontHalf = i < panes / 2;
+        const lit = frontHalf ? front : back;
+        const size = 132 - 36 * Math.sin(Math.PI * t);
+        const turn = 148 * t - 72 + brightness * 24 + (lit ? 18 : 0);
+        const x = 62 + t * 296,
+          y = 173 - 67 * t + 12 * Math.sin(Math.PI * t * 2);
         return (
-          <g key={i} data-zone={zone} data-lit={!!on} style={{ animationDelay: 12 * i + "ms" }}>
-            <path
-              d={"M" + points.join("L") + "Z"}
-              fill={on ? "url(#lit)" : "url(#glass)"}
-              stroke={on ? "#ffef97" : "url(#rim)"}
-            />
+          <g
+            key={i}
+            className="pane"
+            data-zone={frontHalf ? "front" : "back"}
+            transform={`translate(${x} ${y}) matrix(.54 .25 0 1 0 0)`}
+          >
+            <g className="pane-angle" style={{ transform: `rotate(${turn}deg)` }}>
+              <g className="pane-drift" style={{ animationDelay: -t * 7 + "s" }}>
+                <rect
+                  x={-size / 2}
+                  y={-size / 2}
+                  width={size}
+                  height={size}
+                  rx="1.5"
+                  fill={lit ? "url(#sunlit)" : "url(#crystal)"}
+                  stroke={lit ? "#ffecad" : "url(#glass-rim)"}
+                  strokeWidth="1.35"
+                  style={{ animationDelay: i * 12 + "ms" }}
+                />
+              </g>
+            </g>
           </g>
         );
       })}
     </svg>
   );
-}
+});
 
 function lastDetection(status: Status) {
   const last = status?.streams?.A?.last_person_detected_at_ns;
   const now = status?.published_at_monotonic_ns;
   if (typeof last !== "number" || last <= 0 || typeof now !== "number" || last > now) return;
   const mins = Math.floor((now - last) / 6e10);
-  return mins < 1 ? "< 1 min ago" : mins >= 60 ? Math.floor(mins / 60) + " h ago" : mins + " min ago";
+  const h = Math.floor(mins / 60),
+    m = mins % 60;
+  if (!mins) return "just now";
+  return [h && h + "h", m && m + "m"].filter(Boolean).join(" ") + " ago";
 }
 
 type Zone = "front" | "back";
@@ -154,6 +178,20 @@ export function Home({
   const doorKnown = door?.hardware_configured && !door.error && typeof door.unlocked === "boolean";
   const last = lastDetection(status);
   const inside = cameraState(status, "A");
+  const luma = status?.streams?.A?.exposure?.adaptive_exposure_scene_luma;
+  const brightness = typeof luma === "number" ? Math.round(luma / 5) / 51 : 0;
+  const detail = live.available
+    ? admin && live.total > 0
+      ? [live.labels.join(", "), live.anonymous ? live.anonymous + " unidentified" : ""]
+          .filter(Boolean)
+          .join(" · ")
+      : admin && inside.live && last
+        ? "Last detected " + last
+        : ""
+    : admin && inside.dark
+      ? "Live count unavailable"
+      : "";
+
   return (
     <div className="home">
       <section className="room-overview">
@@ -172,7 +210,8 @@ export function Home({
           <h1>
             {live.available ? (
               <>
-                <strong key={live.total}>{live.total}</strong> inside
+                <strong key={live.total}>{live.total}</strong>
+                <span> inside</span>
               </>
             ) : admin ? (
               inside.dark ? (
@@ -184,47 +223,18 @@ export function Home({
               "Room activity"
             )}
           </h1>
-          <div className="room-detail">
-            {problem ? (
-              <button className="fault" onClick={() => go(admin ? "health" : "recordings")}>
-                Check recording
-              </button>
-            ) : live.available ? (
-              admin && live.labels.length ? (
-                <button onClick={() => attendance()} title={live.labels.join(", ")}>
-                  {live.labels.join(", ")}
-                  {live.anonymous ? " + " + live.anonymous : ""}
-                </button>
-              ) : live.total ? (
-                admin ? (
-                  live.anonymous + " unidentified"
-                ) : null
-              ) : (
-                "Room empty"
-              )
-            ) : admin ? (
-              "Live count unavailable"
-            ) : null}
-          </div>
-          {admin && inside.live && (!live.available || live.total === 0) && last && (
-            <div className="last-seen">Last person detected · {last}</div>
+          {detail && (
+            <div className="room-detail" title={detail}>
+              {detail}
+            </div>
+          )}
+          {problem && (
+            <button className="fault" onClick={() => go(admin ? "health" : "recordings")}>
+              Check recording
+            </button>
           )}
         </div>
-        <LightField
-          front={lights?.front}
-          back={lights?.back}
-          luma={status?.streams?.A?.exposure?.adaptive_exposure_scene_luma}
-        />
-        <footer className="room-totals">
-          <div>
-            <Icon name="entry" />
-            <b>{day.movement?.entries ?? "—"}</b> {day.movement?.entries === 1 ? "entry" : "entries"}
-          </div>
-          <div>
-            <Icon name="exit" />
-            <b>{day.movement?.exits ?? "—"}</b> {day.movement?.exits === 1 ? "exit" : "exits"}
-          </div>
-        </footer>
+        <LightField front={lights?.front} back={lights?.back} brightness={brightness} />
       </section>
       {admin ? (
         <div className="devices">
