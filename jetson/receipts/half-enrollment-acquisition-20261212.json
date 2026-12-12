@@ -1,0 +1,64 @@
+{
+  "status": "Development only. Read-only pilot evidence, local code, no deployment or live edits.",
+  "source": {
+    "baseline": "e76436e92b245ee5d97435d4e811bf909b68387f",
+    "code": "4806b9b0ee091bf96ab0186f81a497eb46b70328",
+    "prior_receipt": "half-enrollment-snapshot-20261212.json",
+    "lifecycle_source_sha256": "61707c99527691179e1ce0a6540d3728866d0f4d3dca7e3c06db33cd1119cfee",
+    "active": "adaface-staged-provisional-v5",
+    "candidate": "adaface-staged-provisional-v7",
+    "candidate_sha256": "e9c5e11e7145d1041c0961b23b6ae440e50d993b4dc1b5824b193be7e9834496"
+  },
+  "routing": {
+    "method": "Chronological in-memory replay against the same registry, comparing by founding epoch. V5 reproduced persisted membership, states and references.",
+    "retained_crops": 1449,
+    "tracker_epochs": 713,
+    "v5_half_profiles": 165,
+    "v7_half_profiles": 164,
+    "unchanged_actions_targets_and_reasons": 711,
+    "create_to_unresolved": 1,
+    "locked_match_to_unresolved": 1,
+    "unchanged_locks": 66,
+    "changed_surviving_reference_sets": 0,
+    "changed_surviving_membership_sets": 1,
+    "interpretation": "One conflicting view vetoes novelty as in v6. A legacy face center outside the body was the only strong vote on a return, not a reference. V7 defers its epoch instead of dropping the bad seed and promoting other crops. No physical identity judgment.",
+    "historical_regression": "Oct 28 (252 crops), Nov 2 windows separately (42 and 18) and overlapping Nov 2 gallery (1394): no action, target, membership, reference or state changes. One already unresolved gallery epoch changed reason.",
+    "independence": "Five locks followed their founding epoch within 10 seconds of save time. Separate epochs do not establish independent physical return visits."
+  },
+  "outside_acquisition": {
+    "method": "Dec 10-12 site days, 188 retained epochs. Scan plain and gzip sample metadata for session starts from 50 s before through 10 s after a save. Match engine run, camera, track and source epoch; deduplicate by source frame. Count only non-retained observations as missed opportunities. These are sampled statuses, not a full decision log.",
+    "recording_windows": 199,
+    "unresolved_outside_below_two_identity_crops": 56,
+    "with_any_capture_status": 52,
+    "with_nonretained_status": 51,
+    "with_nonretained_status_after_first_save_source": 42,
+    "overlapping_epoch_counts": {
+      "quality": 49,
+      "low_sharpness": 40,
+      "small_native_face": 26,
+      "uncertain_landmarks": 19,
+      "ambiguous_pad": 32,
+      "rate": 2
+    },
+    "nonretained_source_decisions": {"ambiguous_pad": 171, "quality": 149, "rate": 2},
+    "rate_limit": "Only one outside singleton had a second live, quality-passing and seed-consistent observation rejected for spacing (66.4 ms). Its norm is unknown. The other rate rejection followed two saves, neither identity grade. Record the norm for rate-blocked second sources, not rejected pixels or vectors.",
+    "geometry": "21 of 56 had another recorded, on-body pose passing size and confidence floors 100-700 ms after the first source. In 19, one or more such frames lacked a sampled decision. This cannot establish native sharpness, PAD, norm, or whether the frame was processed."
+  },
+  "queue_probe": {
+    "method": "Use scalar pose geometry on matched sample metadata, excluding shared heads and ambiguous associations. Compare adjacent eligible poses up to 100.1 ms apart, omitting pairs that cross a save. Reconstruct needed views from preceding retained sources. Test which choice passes the geometry and view-dependent 100/350 ms spacing gates. No pixel inference, actual queue residency, PAD, or scheduler replay.",
+    "outside_pairs": 414,
+    "inside_pairs": 783,
+    "changed_choices": 13,
+    "previously_blocked_to_geometry_and_spacing_pass": 11,
+    "pass_to_blocked": 0,
+    "both_blocked": 2,
+    "thin_outside_subset": {"pairs": 135, "improved_choices": 3, "affected_epochs": 2},
+    "decision": "Keep a usable fallback and prefer a due second frame without lowering any gate. Extending the burst preference past the second save changed 24 choices for the same 11 gains. Reject that broader rule. Pairs are correlated, not new saves or people."
+  },
+  "verification": {
+    "tests": "dev.ps1 test pipeline/recognition pipeline/runtime pipeline/recording -q --tb=short",
+    "cpu_windows": "822 passed, 1 skipped (Unix sockets unavailable)",
+    "recorder": "Reproduced a missing trigger when the gallery queued after track retirement. Regression now observes the original epoch through useful_face_capture_epochs without reviving the track.",
+    "open": "No new independently labeled visits or loaded device run. Verify second-crop yield, held-out continuity, deferrals, wrong admissions, recording coverage and throughput before activation. The 90% return and third-visit targets and 0.1% error bound remain unproven."
+  }
+}

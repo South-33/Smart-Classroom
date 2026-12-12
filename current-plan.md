@@ -140,16 +140,22 @@ confirmed active v5 on 1,449 retained crops. The 165 anonymous profiles are not
 a head count: 70 have a single tracker epoch. Visual review found one likely
 split, not a complete estimate of duplicates or wrong joins.
 
-**Development only.** The v6 replay defers that one creation when a conflicting
-view contradicts novelty. The view cannot vote for a match. All other decisions
-and surviving profile memberships, references and states were unchanged. Keep
-v5 active pending independent review of deferrals on untouched traffic. Of 79
-unresolved epochs on Dec 10–12, 61 had fewer than two identity-grade crops and
-56 of those were outside. Check whether a second usable outside-camera view was
-available before changing acquisition. Saved crops cannot answer that alone.
+**Development only.** The [acquisition audit](jetson/receipts/half-enrollment-acquisition-20261212.json)
+found a legacy off-body crop was the sole vote for a locked-profile return.
+The v7 replay defers that epoch and keeps v6's deferral of the likely split.
+The other 711 decisions, surviving references and all 66 locks are unchanged.
+Keep v5 active pending independent review on untouched traffic.
+
+Of 56 thin unresolved outside epochs, 49 showed quality failures and 32 had
+ambiguous PAD (overlapping counts). Only one singleton showed a second image
+blocked just by spacing; its embedding norm was not recorded. Keep the gates.
+Local queue fixes favor a usable second source over a frame too early or too
+small to save. Late admissions now trigger recording even after retirement.
+Next, check actual second-crop yield, deferrals, and loaded recording throughput
+on a fresh authorized native run. A sampled pose comparison is not capture recall.
 
 Run `python -m pipeline.recognition.staged_half_eval --gallery <snapshot> --registry <registry> --aggregate-only`
-for counts without identifiers. Add `--candidate pipeline/recognition/staged_half_candidate_v6.json`
+for counts without identifiers. Add `--candidate pipeline/recognition/staged_half_candidate_v7.json`
 for the development comparison.
 
 ### Evidence & receipts
