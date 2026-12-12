@@ -158,6 +158,28 @@ Run `python -m pipeline.recognition.staged_half_eval --gallery <snapshot> --regi
 for counts without identifiers. Add `--candidate pipeline/recognition/staged_half_candidate_v7.json`
 for the development comparison.
 
+### Next authorized window
+
+1. Run `python -m pipeline.recognition.capture_yield <freeze-dir>` on the sealed
+   [freeze packet](pipeline/pipeline.md#candidate-review-and-promotion). It checks
+   the full backup digest, excludes epochs crossing either boundary, and counts
+   two distinct frames and PNG digests eligible for automatic naming. Dec 10–12:
+   outside 58/132 usable pairs (66 raw), inside 39/56 (43 raw). These denominators
+   require a retained crop. Compare like-for-like windows, never pool overlaps.
+2. Independently label clear physical visits before scoring. Use the full gallery
+   and the same pre-window registry for both candidates. In
+   `python -m pipeline.recognition.half_lifecycle_review` with both review
+   bounds and `--review-partition`,
+   put `root:<founding encounter ID>` in `physical_return_visits[].accepted_targets`
+   for half profiles. Replay ordinals shifted on 77 unchanged returns between
+   v5 and v7. For a witnessed clear return with no save, supply the visit ID,
+   accepted targets, `encounter_ids: []`, `no_retained_capture: true` and an
+   offset-aware `observed_at` in the window. Misses and new fragments fail reuse;
+   uncertain labels stay separate. Do not infer missed visits from absent rows.
+3. Check the [loaded report](jetson/jetson.md) separately: compare completed
+   frames per camera, written vs target recording FPS, drops and unsealed sessions
+   under matched load. Verify the actual high-rate review windows on native traffic.
+
 ### Evidence & receipts
 
 Full chronological trial logs remain in Git history; reusable measurements are preserved in:
