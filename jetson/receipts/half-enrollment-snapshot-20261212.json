@@ -1,0 +1,100 @@
+{
+  "status": "read-only pilot audit; local changes, no deployment or live edits",
+  "source": {
+    "timezone": "Asia/Phnom_Penh",
+    "retained_from": "2026-10-16T14:23:46+07:00",
+    "retained_through": "2026-12-12T17:06:11+07:00",
+    "lifecycle_source_sha256": "61707c99527691179e1ce0a6540d3728866d0f4d3dca7e3c06db33cd1119cfee",
+    "digest_input": "json.dumps(state['source'], sort_keys=True).encode()",
+    "local_code": "f7915b3ee81fbc782ff1dc86ed528d529b61b233",
+    "active_candidate": "adaface-staged-provisional-v5",
+    "current_registry_not_historical_enrollment_timeline": true
+  },
+  "review": {
+    "scope": "Visual review of retained crops, grouped sheets and wider scenes, including a chronological first pass on recent epochs. Targeted video checks for the suspected split. No independent human or physical-visit labels.",
+    "retained_crops": 1449,
+    "verified_distinct_source_png_digests": 1449,
+    "crops_with_saved_scene_context": 1069,
+    "crops_on_half_profiles": 1132,
+    "tracker_epochs": 713,
+    "routed_to_half": 492,
+    "routed_to_full": 15,
+    "unresolved": 206,
+    "half_profiles": 165,
+    "provisional": 93,
+    "mature": 6,
+    "locked": 66,
+    "single_epoch_half_profiles": 70,
+    "single_day_half_profiles": 104,
+    "full_profiles_separate": 6,
+    "likely_split_pairs_corroborated": 1,
+    "unique_people": null,
+    "purity_and_capture_recall": null
+  },
+  "december_10_to_12": {
+    "saved_crops": 346,
+    "identity_grade_crops": 316,
+    "below_norm": 18,
+    "failed_seed_consistency_only": 12,
+    "tracker_epochs": 188,
+    "single_crop_epochs": 79,
+    "single_view_epochs": 149,
+    "epochs_below_two_identity_crops": 91,
+    "unresolved_epochs": 79,
+    "unresolved_below_two_identity_crops": 61,
+    "new_half_profiles": 17,
+    "outside": {
+      "epochs": 132,
+      "below_two_identity_crops": 74,
+      "unresolved_below_two": 56
+    },
+    "inside": {
+      "epochs": 56,
+      "below_two_identity_crops": 17,
+      "unresolved_below_two": 5
+    },
+    "video_index": {
+      "requested": 346,
+      "exact": 62,
+      "nearest_same_camera_and_run_within_3s": 279,
+      "missing": 5,
+      "within_100ms_including_exact": 189,
+      "sessions_considered": 313
+    },
+    "video_limit": "Nearby video is context, not the original frame. Counts describe index matches, not decoded-video coverage. One shared-frame request was previously lost."
+  },
+  "reference_quality": {
+    "image_eligible_but_not_identity_grade": 40,
+    "off_body_center_on_otherwise_strong_crop": 1,
+    "half_profiles_with_at_least_one_exclusion": 29,
+    "formerly_selectable_in_default_export_top_five": 27,
+    "affected_default_exports": 22,
+    "minimum_remaining_valid_crops_per_profile": 2,
+    "scope": "Simulated default naming on every half profile; not 22 known bad enrollments. Preserve the exact reviewed source list and exclude weak, inconsistent or off-body crops from automatic samples only."
+  },
+  "replay": {
+    "v5_matches_entire_deployed_routing_result": true,
+    "candidate": "adaface-staged-provisional-v6",
+    "candidate_sha256": "94d26231b138e387e01f102f7f4466c78e231bd1476342da27083a2c1995adbe",
+    "status": "development replay only; selected on this evidence, not a held-out evaluation",
+    "change": "An inconsistent but otherwise strong crop can contradict novelty. Apply the existing gray zones only to defer creation, never to assign, lock or enrich.",
+    "comparison": "Chronological saved crops and same registry. Compare by founding encounter rather than sequential replay ID. No changes to PAD, similarity or image thresholds.",
+    "v6_half_profiles": 164,
+    "create_to_unresolved": 1,
+    "other_changed_route_actions_or_targets": 0,
+    "other_changed_profile_members_references_or_states": 0,
+    "v6_locked": 66,
+    "targeted_split_video_context": {
+      "exact": 1,
+      "nearby": 3,
+      "unavailable": 2
+    },
+    "historical_regression": "Oct 28 (252 crops), Nov 2 samples (60) and overlapping Nov 2 gallery (1394): unchanged actions, targets, reasons and profile state. Not independent return evidence.",
+    "laptop_timing_ms": {
+      "scope": "1394-crop route only; four-run medians, single-threaded BLAS, not loaded Jetson throughput",
+      "before": 389.2,
+      "after": 242.4
+    }
+  },
+  "decision": "Keep v5 active. On untouched traffic verify V6 deferrals against independent labels and inspect whether outside-camera thin epochs actually had a second usable opportunity before changing acquisition. These observations do not establish the 90% return or third-visit gates or the 0.1% wrong-person bound."
+}
