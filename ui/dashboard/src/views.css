@@ -44,6 +44,9 @@
 button.device:hover:enabled { background:#e2e6dc }
 button.device[aria-pressed=true]:hover { background:#f2de92 }
 .shared-cams { grid-template-columns:repeat(2,minmax(0,1fr)) }
+/* Align the visible edge of the large numeral with the smaller text below. */
+[data-profile=shared] .overview strong { margin-inline-start:-.05em }
+[data-profile=shared] .overview h1:has(strong) + .room-detail { margin-top:.28em }
 [data-profile=shared] .room-detail { font-size:clamp(12px,1.84cqw,20px) }
 [data-profile=shared] .overview h1:not(:has(strong)) { text-wrap:balance; overflow-wrap:anywhere }
 .day-totals { grid-column:1/-1; flex-wrap:wrap; border-top:1px solid #e1ffee40; padding-top:min(2.7dvh,calc(.65 * var(--inset))); gap:clamp(18px,4cqw,56px); font-size:clamp(13px,1.8cqw,19px) }
