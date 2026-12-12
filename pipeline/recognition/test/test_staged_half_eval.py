@@ -59,6 +59,7 @@ def _row(
         "embedding_norm": norm,
         "backend_id": "test",
         "face_bbox_json": "[0,0,112,112]",
+        "track_bbox_json": "[0,0,130,280]",
         "face_sha256": hashlib.sha256(str(index).encode()).hexdigest(),
         "quality_json": json.dumps(
             {
@@ -199,9 +200,27 @@ def test_read_only_replay_does_not_create_a_missing_gallery(tmp_path) -> None:
     assert not missing.exists()
 
 
-def test_conflicting_view_can_defer_creation_but_never_assign_an_identity() -> None:
+@pytest.mark.parametrize("body", ["[56,57,150,300]", "null", None])
+def test_unverified_association_cannot_lock_or_reseed_a_profile(body) -> None:
+    _, v7 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v7.json"))
+    root = [_row(i, 0, encounter="root") for i in range(1, 4)]
+    wrong = {**_row(4, 0, encounter="return"), "track_bbox_json": body}
+    if body is None:
+        del wrong["track_bbox_json"]
+    assert replay_staged_half_enrollment([root + [wrong]], {}, rules=RULES)["locked_half_profiles"] == 1
+    for other in ([], [_row(i, 100, encounter="return") for i in (5, 6)]):
+        result = replay_staged_half_enrollment([root + [wrong] + other], {}, rules=v7)
+        assert _routing(result)[-1] == ("return", None, "unverified_face_association")
+        assert result["half_profiles"] == 1 and result["locked_half_profiles"] == 0
+        assert result["half_profile_states"][0]["encounter_ids"] == ["root"]
+    result = replay_staged_half_enrollment([[wrong]], {"known": [np.array([1., 0.])]}, rules=v7)
+    assert _routing(result) == [("return", None, "unverified_face_association")]
+
+
+@pytest.mark.parametrize("candidate", ["staged_half_candidate_v6.json", "staged_half_candidate_v7.json"])
+def test_conflicting_view_can_defer_creation_but_never_assign_an_identity(candidate) -> None:
     _, v5 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v5.json"))
-    _, v6 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v6.json"))
+    _, guard = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name(candidate))
     roots = [_row(i, 0, encounter="root") for i in (1, 2)]
     # Two consistent views look novel. The third passes acquisition but
     # fails consistency with the first seed, and resembles an existing root.
@@ -213,7 +232,7 @@ def test_conflicting_view_can_defer_creation_but_never_assign_an_identity() -> N
     clean = [_row(i, 0, encounter="clean") for i in (6, 7, 8)]
     rows = roots + suspect + clean
     baseline = replay_staged_half_enrollment([rows], {}, rules=v5)
-    guarded = replay_staged_half_enrollment([rows], {}, rules=v6)
+    guarded = replay_staged_half_enrollment([rows], {}, rules=guard)
     assert baseline["half_profiles"] == 2
     assert guarded["half_profiles"] == 1
     assert _routing(guarded) == [
@@ -225,7 +244,7 @@ def test_conflicting_view_can_defer_creation_but_never_assign_an_identity() -> N
     # No half identity exists in this replay. A full reference should block
     # novelty on the exact same evidence, not turn it into a full admission.
     full = {"known": [np.array([1.0, 0.0], dtype=np.float32)]}
-    assert _routing(replay_staged_half_enrollment([suspect], full, rules=v6)) == [
+    assert _routing(replay_staged_half_enrollment([suspect], full, rules=guard)) == [
         ("suspect", None, "conflicting_novelty_evidence"),
     ]
 

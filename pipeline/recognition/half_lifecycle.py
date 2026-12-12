@@ -20,6 +20,7 @@ import numpy as np
 from pipeline.recognition.candidate_profiles import (
     SAMPLE_IMPROVEMENT,
     capture_quality,
+    face_on_track,
 )
 
 
@@ -52,6 +53,7 @@ class StagedRules:
     locked_view_root_anchor_floor: float | None = None
     locked_view_score_improvement: float = SAMPLE_IMPROVEMENT
     veto_conflicting_novelty: bool = False
+    require_face_on_track: bool = False
 
 
 @dataclass(slots=True)
@@ -192,6 +194,7 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
         norm_floor=float(evidence["embedding_norm_min"]),
         consistency=float(evidence["chronological_same_track_consistency"]),
         veto_conflicting_novelty=evidence.get("veto_conflicting_novelty") is True,
+        require_face_on_track=evidence.get("require_face_on_track") is True,
         provisional_creation_min=int(half["provisional_creation_min_strong"]),
         mature_min=int(half["mature_single_encounter_min_strong"]),
         locked_consensus_min_strong=int(
@@ -356,7 +359,21 @@ def build_staged_encounters(
             seeds: list[np.ndarray] = []
             strong: list[tuple[Mapping[str, Any], np.ndarray]] = []
             conflicts: list[np.ndarray] = []
+            association_conflict = False
             for row in encounter_rows:
+                if rules.require_face_on_track and (
+                    "track_bbox_json" not in row.keys()
+                    or not face_on_track(
+                        json.loads(row["face_bbox_json"] or "null"),
+                        json.loads(row["track_bbox_json"] or "null"),
+                    )
+                ):
+                    # Removing a bad seed can promote previously rejected crops.
+                    # Quarantine the source epoch instead of silently reseeding it.
+                    association_conflict = True
+                    strong.clear()
+                    conflicts.clear()
+                    break
                 if not capture_quality(row)["eligible"]:
                     continue
                 vector = row_vector(row)
@@ -382,6 +399,7 @@ def build_staged_encounters(
                     "rows": encounter_rows,
                     "strong": strong,
                     "conflicts": conflicts,
+                    "association_conflict": association_conflict,
                 }
             )
     if len(dimensions) > 1:
@@ -511,7 +529,11 @@ def route_staged_encounters(
         )
         target = None
         action = "unresolved"
-        reason = "no_identity_grade_capture"
+        reason = (
+            "unverified_face_association"
+            if encounter["association_conflict"]
+            else "no_identity_grade_capture"
+        )
         full_ranked: list[tuple[str, float]] = []
         half_ranked: list[tuple[str, float]] = []
         created_here = False
@@ -758,6 +780,7 @@ def route_staged_encounters(
             "norm_floor": rules.norm_floor,
             "creation_consistency": rules.consistency,
             **({"veto_conflicting_novelty": True} if rules.veto_conflicting_novelty else {}),
+            **({"require_face_on_track": True} if rules.require_face_on_track else {}),
             "creation_min": creation_min,
             "mature_min": rules.mature_min,
             "locked_consensus_min_strong": rules.locked_consensus_min_strong,

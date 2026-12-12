@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import closing, contextmanager
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from copy import deepcopy
 from functools import lru_cache
 import hashlib
@@ -46,6 +46,7 @@ from pipeline.recognition.candidate_profiles import (
     build_candidate_profiles,
     capture_quality,
     capture_view,
+    face_on_track,
     sample_quality,
     select_capture_ids,
 )
@@ -120,18 +121,6 @@ class _PendingCapture:
     quality_json: str
     replaces_capture_id: str | None = None
     scene: CaptureScene | None = None
-
-
-def _face_on_track(face: Sequence[int] | None, body: Sequence[int] | None) -> bool:
-    """Allow clipped edges, but never seed a track from a bystander's face."""
-    if face is None or body is None or len(face) != 4 or len(body) != 4:
-        return False
-    left, top, right, bottom = face
-    return (
-        left < right and top < bottom
-        and body[0] <= (left + right) / 2 < body[2]
-        and body[1] <= (top + bottom) / 2 < body[3]
-    )
 
 
 def _profile_id(members: Iterable[str]) -> str:
@@ -1092,7 +1081,7 @@ class CandidateFaceStore:
             with self._lock:
                 self._skipped_pad += 1
             return CaptureDecision("pad")
-        if association_ambiguous or not _face_on_track(face_bbox, track_bbox):
+        if association_ambiguous or not face_on_track(face_bbox, track_bbox):
             with self._lock:
                 self._skipped_ambiguous += 1
             return CaptureDecision("association")
@@ -1523,7 +1512,7 @@ def _automatic_source_ids(rows: list[sqlite3.Row]) -> set[str]:
         str(row["capture_id"])
         for encounter in build_staged_encounters([rows], rules=rules)
         for row, _vector in encounter["strong"]
-        if _face_on_track(json.loads(row["face_bbox_json"]), json.loads(row["track_bbox_json"]))
+        if face_on_track(json.loads(row["face_bbox_json"]), json.loads(row["track_bbox_json"]))
     }
 
 

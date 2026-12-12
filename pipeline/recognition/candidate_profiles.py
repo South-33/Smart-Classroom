@@ -24,6 +24,18 @@ MIN_CAPTURE_EYE_SPAN_PX = 32
 MIN_CAPTURE_LANDMARK_CONFIDENCE = 0.8
 
 
+def face_on_track(face: Sequence[int] | None, body: Sequence[int] | None) -> bool:
+    """Allow clipped edges, but never seed a track from a bystander's face."""
+    if face is None or body is None or len(face) != 4 or len(body) != 4:
+        return False
+    left, top, right, bottom = face
+    return (
+        left < right and top < bottom
+        and body[0] <= (left + right) / 2 < body[2]
+        and body[1] <= (top + bottom) / 2 < body[3]
+    )
+
+
 def sample_quality(
     metrics: Mapping[str, Any],
     face_bbox: Sequence[int] | None,
