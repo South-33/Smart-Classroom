@@ -391,8 +391,18 @@ def build_staged_encounters(
     return result
 
 
-def _score(query: np.ndarray, references: list[np.ndarray]) -> float:
-    return float((query @ np.stack(references).T).max())
+def _score(query: np.ndarray, references: np.ndarray) -> float:
+    return float((query @ references.T).max())
+
+
+def _top_two(
+    query: np.ndarray, matrices: Mapping[str, np.ndarray]
+) -> list[tuple[str, float]]:
+    # Both strict routing and consensus need the same winner and runner-up.
+    return sorted(
+        ((key, _score(query, refs)) for key, refs in matrices.items()),
+        key=lambda item: (-item[1], item[0]),
+    )[:2]
 
 
 def _enrich_locked_view_references(
@@ -447,6 +457,8 @@ def route_half_lifecycle(
         )
 
     encounters = build_staged_encounters(datasets, rules=rules)
+    full_matrices = {key: np.stack(refs) for key, refs in full_references.items()}
+    half_matrices: dict[str, np.ndarray] = {}
     half: dict[str, HalfProfile] = {}
     next_half = 1
     trace: list[dict[str, Any]] = []
@@ -466,20 +478,8 @@ def route_half_lifecycle(
         created_here = False
 
         if query is not None:
-            full_ranked = sorted(
-                (
-                    (route_id, _score(query, refs))
-                    for route_id, refs in full_references.items()
-                ),
-                key=lambda item: (-item[1], item[0]),
-            )
-            half_ranked = sorted(
-                (
-                    (profile_id, _score(query, profile.all_references()))
-                    for profile_id, profile in half.items()
-                ),
-                key=lambda item: (-item[1], item[0]),
-            )
+            full_ranked = _top_two(query, full_matrices)
+            half_ranked = _top_two(query, half_matrices)
             competitors = [
                 (f"full:{route_id}", value, rules.full_match)
                 for route_id, value in full_ranked
@@ -498,11 +498,9 @@ def route_half_lifecycle(
                 for profile_id, value in half_ranked
             ]
             competitors.sort(key=lambda item: (-item[1], item[0]))
+            second_value = competitors[1][1] if len(competitors) > 1 else -1.0
             if competitors:
                 best_id, best_value, best_threshold = competitors[0]
-                second_value = (
-                    competitors[1][1] if len(competitors) > 1 else -1.0
-                )
                 if (
                     best_value >= best_threshold
                     and best_value - second_value >= rules.margin
@@ -580,24 +578,10 @@ def route_half_lifecycle(
                 full_best = full_ranked[0][1] if full_ranked else -1.0
                 half_best = half_ranked[0][1] if half_ranked else -1.0
                 rescued_half = False
-                all_competitors = [
-                    (f"full:{route_id}", value)
-                    for route_id, value in full_ranked
-                ] + [
-                    (profile_id, value)
-                    for profile_id, value in half_ranked
-                ]
-                all_competitors.sort(key=lambda item: (-item[1], item[0]))
-                second_value = (
-                    all_competitors[1][1]
-                    if len(all_competitors) > 1
-                    else -1.0
-                )
                 if (
                     rules.full_consensus_min_strong >= 2
                     and full_ranked
-                    and all_competitors
-                    and all_competitors[0][0].startswith("full:")
+                    and competitors[0][0].startswith("full:")
                     and len(strong) >= rules.full_consensus_min_strong
                     and rules.full_consensus_peak is not None
                     and rules.full_consensus_per_crop is not None
@@ -608,7 +592,7 @@ def route_half_lifecycle(
                     full_per_crop = [
                         _score(
                             vector.reshape(1, -1),
-                            full_references[full_route_id],
+                            full_matrices[full_route_id],
                         )
                         for _row, vector in strong
                     ]
@@ -627,7 +611,7 @@ def route_half_lifecycle(
                     per_crop = [
                         _score(
                             vector.reshape(1, -1),
-                            rescue_profile.all_references(),
+                            half_matrices[rescue_id],
                         )
                         for _row, vector in strong
                     ]
@@ -700,6 +684,11 @@ def route_half_lifecycle(
                     action = "create_provisional"
                     reason = "consistent_novel_capture_bundle"
 
+        # Only the selected half profile can have changed its references.
+        # Restacking all prior profiles on every encounter is quadratic work.
+        if target is not None and target in half:
+            half_matrices[target] = np.stack(half[target].all_references())
+
         trace.append(
             {
                 "dataset_index": int(encounter["dataset_index"]),
@@ -709,8 +698,8 @@ def route_half_lifecycle(
                 "target": target,
                 "created_here": created_here,
                 "reason": reason,
-                "full_best": full_ranked[:2],
-                "half_best": half_ranked[:2],
+                "full_best": full_ranked,
+                "half_best": half_ranked,
             }
         )
 
