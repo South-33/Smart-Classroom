@@ -118,6 +118,37 @@ function Meter({
   );
 }
 
+function SceneLuma({ value, target, held }: { value: unknown; target: unknown; held: boolean }) {
+  const position = (v: number) => Math.max(0, Math.min(1, v / 255)) * 100 + "%";
+  const available = typeof value === "number" && Number.isFinite(value);
+  const aiming = available && typeof target === "number" && Number.isFinite(target);
+  return (
+    <div className="adjustment luma" data-available={available}>
+      <span title={held ? "Scene metering pauses in manual mode" : undefined}>
+        {held ? "Last luma" : "Scene luma"}
+      </span>
+      <div
+        className="tonal-scale"
+        title={
+          available
+            ? "Scene brightness on a 0–255 scale" + (aiming ? " · Adaptive target " + reading(target) : "")
+            : "Scene reading unavailable"
+        }
+      >
+        {aiming && <i className="luma-target" style={{ left: position(target) }} />}
+        {available && <i className="luma-reading" style={{ left: position(value) }} />}
+      </div>
+      <output>
+        {available ? reading(value) : "—"}
+        {aiming && <small>Target {reading(target)}</small>}
+      </output>
+    </div>
+  );
+}
+
+type Edit = { name: Setting; value: number } | { name: "adaptive"; enabled: boolean };
+type LocalValues = Partial<Record<Setting, number>>;
+
 function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
   const { live, label } = cameraState(status, slot);
   const exp = status?.streams?.[slot]?.exposure;
@@ -128,7 +159,12 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
   const [controls, load] = useState<CameraControl[]>([]);
   const [failure, fail] = useState("");
   const [revision, retry] = useState(0);
-  const mounted = useRef(false);
+  // Keep one write in flight per camera. Repeated edits replace only the
+  // queued value for that control, leaving the other control's edit intact.
+  const queue = useRef(new Map<Edit["name"], Edit>());
+  const sending = useRef(false);
+  const generation = useRef(0);
+  const [local, display] = useState<LocalValues>({});
   const title = slot === "A" ? "Inside" : "Outside";
   const adaptive = pending ?? auto;
   const read = useCallback(
@@ -137,92 +173,124 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
     [slot],
   );
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  useEffect(() => {
-    if (!live || busy) return;
-    let current = true;
+    if (!live || sending.current) return;
+    const current = ++generation.current;
     read()
       .then((next) => {
-        if (current) {
+        if (current === generation.current) {
           load(next);
           fail("");
         }
       })
       .catch((e) => {
-        if (current) fail(message(e));
+        if (current === generation.current) fail(message(e));
       });
     return () => {
-      current = false;
+      generation.current++;
     };
-  }, [auto, live, read, revision, busy]);
+  }, [auto, firmware, live, read, revision]);
   useEffect(() => {
     if (pending == null || busy) return;
     if (auto === pending) {
       request(undefined);
+      display({});
       return;
     }
     const timeout = setTimeout(() => {
+      retry((n) => n + 1);
       request(undefined);
+      display({});
       notify(title + " exposure change could not be verified.");
     }, 8000);
     return () => clearTimeout(timeout);
   }, [pending, auto, busy, notify, title]);
 
-  async function change(enabled: boolean, setting?: { name: Setting; value: number }) {
-    if (busy || !live || pending != null) return;
+  async function change(edit: Edit) {
+    if (!live) return;
+    const edits = queue.current;
+    if (edit.name === "adaptive") {
+      edits.clear();
+      request(edit.enabled);
+      display({});
+    } else {
+      edits.delete("adaptive");
+      request(false);
+      display((old) => ({ ...old, [edit.name]: edit.value }));
+    }
+    edits.set(edit.name, edit);
+    if (sending.current) return;
+    sending.current = true;
     save(true);
-    request(enabled);
+    generation.current++;
+    let releaseFirmware = firmware;
+    let refresh = false;
     try {
-      // A direct write already disables adaptive exposure. Camera B can also
-      // be in firmware auto mode, whose asynchronous release must finish first.
-      if (!setting || firmware) {
-        await sendControl("camera.exposure.set_enabled", { slot_id: slot, enabled });
-      }
-      if (setting) {
-        if (firmware) {
-          let ready = false;
-          for (let i = 0; i < 10 && mounted.current; i++) {
+      while (edits.size) {
+        const next = edits.values().next().value!;
+        if (next.name === "adaptive") {
+          refresh = true;
+          edits.delete(next.name);
+          await sendControl("camera.exposure.set_enabled", { slot_id: slot, enabled: next.enabled });
+          continue;
+        }
+        // Normal manual writes already switch off Adaptive. Firmware control
+        // on the outside camera must release the shutter before a write.
+        if (releaseFirmware) {
+          refresh = true;
+          await sendControl("camera.exposure.set_enabled", { slot_id: slot, enabled: false });
+          for (let attempt = 0; attempt < 10; attempt++) {
             await new Promise((resolve) => setTimeout(resolve, 120));
-            const result = await read();
-            const shutter = result.find((c) => c.name === "exposure_time_absolute");
+            const shutter = (await read()).find((c) => c.name === "exposure_time_absolute");
             if (shutter && !shutter.inactive) {
-              ready = true;
+              releaseFirmware = false;
               break;
             }
           }
-          if (!mounted.current) return;
-          if (!ready) throw new Error("Camera still adjusting. Try again.");
+          if (releaseFirmware) throw new Error("Camera still adjusting. Try again.");
+          continue;
         }
+        edits.delete(next.name);
         const { readback } = await sendControl<{ readback: number }>("camera.controls.set", {
           slot_id: slot,
-          ...setting,
+          ...next,
         });
-        load((old) => old.map((c) => (c.name === setting.name ? { ...c, value: readback } : c)));
-        if (readback !== setting.value) notify(title + " adjusted to the nearest supported value.");
+        if (!Number.isFinite(readback)) throw new Error(title + " camera did not confirm the setting.");
+        load((old) => old.map((c) => (c.name === next.name ? { ...c, value: readback } : c)));
+        if (!edits.has(next.name) && !edits.has("adaptive")) {
+          display((old) => ({ ...old, [next.name]: readback }));
+          if (readback !== next.value) notify(title + " adjusted to the nearest supported value.");
+        }
       }
     } catch (e) {
+      refresh = true;
+      edits.clear();
       request(undefined);
+      display({});
       notify(message(e));
     } finally {
+      sending.current = false;
       save(false);
+      // A normal write already returned the camera's actual value.
+      if (refresh) retry((n) => n + 1);
     }
   }
 
   return (
-    <section className="channel" aria-label={title}>
+    <section className="channel" aria-label={title} aria-busy={busy}>
       <header>
         <b>{title}</b>
         <span>{label}</span>
+        {failure && (
+          <button className="retry-camera" title={failure} onClick={() => retry((n) => n + 1)}>
+            Retry controls
+          </button>
+        )}
         <Switch
           label="Adaptive"
           ariaLabel={title + " adaptive exposure"}
           checked={adaptive === true}
-          disabled={!live || busy || pending != null || typeof auto !== "boolean"}
-          onChange={(v) => change(v)}
+          disabled={!live || typeof auto !== "boolean"}
+          onChange={(enabled) => change({ name: "adaptive", enabled })}
         />
       </header>
       {(["exposure_time_absolute", "gain"] as const).map((name) => {
@@ -236,7 +304,7 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
           : firmware
             ? exp?.adaptive_exposure_firmware_exposure
             : exp?.adaptive_exposure_exposure;
-        const value = auto === false ? control?.value : (measured ?? control?.value);
+        const value = local[name] ?? (auto === false ? control?.value : (measured ?? control?.value));
         const cap = shutter ? exp?.adaptive_exposure_max_shutter_exposure : exp?.adaptive_exposure_max_exposure;
         const range = control && typeof value === "number" ? bounds(control, cap, value) : undefined;
         if (!range || !control || typeof value !== "number" || !live)
@@ -259,27 +327,21 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
             value={value}
             shutter={shutter}
             disabled={
-              busy ||
-              pending != null ||
-              !!failure ||
-              typeof auto !== "boolean" ||
-              !!control.read_only ||
-              (!!control.inactive && !firmware)
+              !!failure || typeof auto !== "boolean" || !!control.read_only || (!!control.inactive && !firmware)
             }
-            write={(value) => change(false, { name, value })}
+            write={(value) => change({ name, value })}
           />
         );
       })}
-      <footer>
-        <span>
-          Scene luma <b>{live ? reading(exp?.adaptive_exposure_scene_luma) : "—"}</b>
-        </span>
-        {failure && (
-          <button title={failure} onClick={() => retry((n) => n + 1)}>
-            Retry controls
-          </button>
-        )}
-      </footer>
+      <SceneLuma
+        held={live && (adaptive === false || auto === false || exp?.adaptive_exposure_source === "idle")}
+        value={live ? exp?.adaptive_exposure_scene_luma : null}
+        target={
+          adaptive === true && exp?.adaptive_exposure_source === "scene"
+            ? exp?.adaptive_exposure_target_luma
+            : null
+        }
+      />
     </section>
   );
 }

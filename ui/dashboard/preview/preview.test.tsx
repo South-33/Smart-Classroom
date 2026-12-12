@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { markers, timeWindow } from "./Timeline";
 import { footageTime } from "./FindFootage";
-import { bounds as cameraBounds } from "./Cameras";
+import { bounds as cameraBounds, Cameras } from "./Cameras";
 import { cameraRate, storage, loadWindow } from "./Health";
 import { useDay } from "./Attendance";
 import { Enrollment } from "./Enrollment";
@@ -160,5 +160,84 @@ it("cancels inline rename on blur and rolls back a rejected role edit", async ()
   } finally {
     await act(async () => root.unmount());
     host.remove();
+  }
+});
+
+it("keeps manual edits responsive through a slow write, coalesces repeats and recovers after rejection", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const control = vi.mocked(sendControl);
+  const notify = vi.fn();
+  let acknowledge!: (value: { readback: number }) => void;
+  const first = new Promise<{ readback: number }>((done) => {
+    acknowledge = done;
+  });
+  const writes: number[] = [];
+  const controls = [
+    { name: "exposure_time_absolute", minimum: 1, maximum: 170, value: 80 },
+    { name: "gain", minimum: 0, maximum: 100, value: 50 },
+  ];
+  control.mockReset().mockImplementation(async (action, params) => {
+    if (action === "camera.controls.get") return { controls };
+    const n = Number(params?.value);
+    writes.push(n);
+    if (writes.length === 1) return first;
+    if (n === 42) throw new Error("Camera rejected gain");
+    return { readback: n };
+  });
+  function camera(adaptive: boolean) {
+    const exposure = {
+      adaptive_exposure_enabled: adaptive,
+      adaptive_exposure_scene_luma: 74,
+      adaptive_exposure_source: "scene",
+      adaptive_exposure_target_luma: 98,
+    };
+    return (
+      <Cameras
+        status={{ state: "running", streams: { A: { processed: { current_2s: 30 }, exposure } } }}
+        notify={notify}
+      />
+    );
+  }
+  const input = (name: string) => host.querySelector<HTMLInputElement>('[aria-label="Inside ' + name + '"]')!;
+  const drag = async (name: string, n: number) => {
+    const bar = input(name);
+    expect(bar.disabled).toBe(false);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(bar, String(n));
+      bar.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      bar.dispatchEvent(new Event("pointerup", { bubbles: true }));
+    });
+  };
+  try {
+    await act(async () => root.render(camera(true)));
+    expect(host.textContent).toContain("Target 98");
+    await drag("Exposure", 90);
+    expect(input("adaptive exposure").checked).toBe(false);
+    expect(input("Exposure").value).toBe("90");
+    await drag("Exposure", 100);
+    await drag("Exposure", 111);
+    await drag("Gain", 60);
+    expect(input("Exposure").value).toBe("111");
+    expect(input("Gain").value).toBe("60");
+    expect(writes).toEqual([90]);
+    await act(async () => {
+      acknowledge({ readback: 90 });
+    });
+    expect(writes).toEqual([90, 111, 60]);
+    controls[0].value = 111;
+    controls[1].value = 60;
+    await act(async () => root.render(camera(false)));
+    expect(host.textContent).toContain("Last luma");
+    await drag("Gain", 42);
+    expect(input("Gain").value).toBe("60");
+    expect(notify).toHaveBeenCalledWith("Camera rejected gain");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    control.mockReset();
   }
 });
