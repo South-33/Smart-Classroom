@@ -110,7 +110,7 @@ def test_independent_audit_rate_uses_unique_source_frames_not_encoded_fps(
     assert item["source_fps"] == {"inside": 15.0, "outside": 15.0}
     assert item["aggregate_rate_eligible"] is expected_rate
     assert item["independent_audit_eligible"] is expected_audit_eligible
-    assert item["source_rate_basis"] == "distinct_frame_keys_per_recorder_elapsed_time"
+    assert item["source_rate_basis"] == "distinct_frame_keys_per_pair_source_elapsed_time"
     assert item["measured_source_fps"]["inside"] == pytest.approx(15, abs=0.01)
     if outside_repeat == 3:
         assert item["measured_source_fps"]["outside"] < 6

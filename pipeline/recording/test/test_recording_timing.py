@@ -43,6 +43,33 @@ def test_measured_audit_cadence_counts_distinct_camera_frames() -> None:
     assert verified_audit_source_fps({**capture, "source_cadence": {"verified": True}}) is None
 
 
+def test_buffered_lookback_uses_pair_capture_time_not_writer_speed() -> None:
+    rows = [
+        {
+            "recorded_monotonic_offset_ms": index * 5,
+            "pair_source_offset_ms": index * 125 - 8000,
+            "cameras": {
+                side: {"source_offset_ms": index * 125 - 8000, "frame_key": f"{side}:{index}"}
+                for side in ("A", "B")
+            },
+        }
+        for index in range(64)
+    ]
+    cadence = measured_source_cadence(rows)
+    assert cadence["verified"] is True
+    assert cadence["cameras"]["A"]["measured_fps"] == pytest.approx(8)
+    assert cadence["elapsed_seconds"] == pytest.approx(7.875)
+    for row in rows[-5:]:
+        row["cameras"]["B"] = rows[-6]["cameras"]["B"]
+    stale = measured_source_cadence(rows)
+    assert stale["cameras"]["B"]["trailing_source_gap_ms"] == 625
+    assert not audit_source_gap_eligible(stale)
+    rows[2]["pair_source_offset_ms"] = rows[1]["pair_source_offset_ms"]
+    assert not measured_source_cadence(rows)["verified"]
+    rows[2].pop("pair_source_offset_ms")
+    assert not measured_source_cadence(rows)["verified"]
+
+
 def test_audit_source_cadence_rejects_missing_or_reused_clock_keys() -> None:
     rows = [
         {

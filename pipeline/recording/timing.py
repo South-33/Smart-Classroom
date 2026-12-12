@@ -16,21 +16,30 @@ MAX_AUDIT_SOURCE_GAP_MS = 500.0
 
 
 def measured_source_cadence(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Measure unique camera frames per elapsed recorder time, not MP4 header FPS.
+    """Measure distinct frames on the shared capture clock, including stale tails.
 
-    A constant-frame-rate MP4 can contain repeated/stale source frames. Keep
-    missing timing or camera provenance unknown rather than declaring it high-rate.
+    Lookback can write eight seconds of frames in under a second. Writer time
+    is still checked for integrity, but is a rate clock only for legacy rows
+    without a paired source timestamp.
     """
+    def valid_clock(values: list[Any]) -> bool:
+        return (
+            len(values) >= 2
+            and all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                    and math.isfinite(value) for value in values)
+            and all(left < right for left, right in zip(values, values[1:]))
+        )
+
     result: dict[str, Any] = {"basis": "distinct_frame_keys_per_recorder_elapsed_time", "cameras": {}}
-    recorded = [row.get("recorded_monotonic_offset_ms") for row in rows]
-    if len(rows) < 2 or any(
-        not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value)
-        for value in recorded
-    ) or any(right <= left for left, right in zip(recorded, recorded[1:])):
-        result["verified"] = False
-        result["reason"] = "missing_or_nonmonotonic_recorder_clock"
-        return result
-    elapsed_ms = float(recorded[-1]) - float(recorded[0])
+    clock = [row.get("recorded_monotonic_offset_ms") for row in rows]
+    if not valid_clock(clock):
+        return {**result, "verified": False, "reason": "missing_or_nonmonotonic_recorder_clock"}
+    if any("pair_source_offset_ms" in row for row in rows):
+        result["basis"] = "distinct_frame_keys_per_pair_source_elapsed_time"
+        clock = [row.get("pair_source_offset_ms") for row in rows]
+        if not valid_clock(clock):
+            return {**result, "verified": False, "reason": "missing_or_nonmonotonic_pair_clock"}
+    elapsed_ms = float(clock[-1]) - float(clock[0])
     for side in ("A", "B"):
         samples: list[tuple[float, str]] = []
         for row in rows:
@@ -65,7 +74,7 @@ def measured_source_cadence(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]
             distinct.append((offset, key))
             last_unique_index = sample_index
         gaps = [b[0] - a[0] for a, b in zip(distinct, distinct[1:])]
-        trailing_gap_ms = float(recorded[-1]) - float(recorded[last_unique_index]) if valid else None
+        trailing_gap_ms = float(clock[-1]) - float(clock[last_unique_index]) if valid else None
         result["cameras"][side] = {
             # Preserve full precision across the 10 FPS qualification boundary.
             "measured_fps": 1000.0 * (len(distinct) - 1) / elapsed_ms if valid else None,

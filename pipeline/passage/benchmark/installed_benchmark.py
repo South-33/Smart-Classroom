@@ -542,7 +542,13 @@ def audit_installed_suite(
         minimum_source_fps = minimum_encoded_source_fps
         audit_capture = truth.get("audit_capture") if isinstance(truth.get("audit_capture"), Mapping) else None
         audit_provenance_valid = True
+        source_rate_basis = "encoded_video_header_legacy"
         if audit_capture is not None:
+            cadence = audit_capture.get("source_cadence")
+            source_rate_basis = (
+                cadence.get("basis", "distinct_frame_keys_per_recorder_elapsed_time")
+                if isinstance(cadence, Mapping) else "unknown"
+            )
             minimum_source_fps = verified_audit_source_fps(audit_capture)
             audit_provenance_valid = minimum_source_fps is not None
         tags = {str(tag) for tag in (raw.get("source_tags") or [])}
@@ -657,10 +663,7 @@ def audit_installed_suite(
             "aggregate_quality_issues": aggregate_quality_issues,
             "minimum_source_fps": minimum_source_fps,
             "minimum_encoded_source_fps": minimum_encoded_source_fps,
-            "source_rate_basis": (
-                "distinct_frame_keys_per_recorder_elapsed_time"
-                if audit_capture is not None else "encoded_video_header_legacy"
-            ),
+            "source_rate_basis": source_rate_basis,
             "ground_truth": str(ground_truth),
             "ground_truth_sha256": sha256_file(ground_truth),
             "source_hashes_present": len(expected_hashes) == 2,
