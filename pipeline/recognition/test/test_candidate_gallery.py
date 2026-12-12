@@ -81,6 +81,59 @@ def _store(path) -> CandidateFaceStore:
     )
 
 
+def test_frozen_yield_counts_only_distinct_on_body_identity_pairs(tmp_path, monkeypatch, capsys) -> None:
+    from datetime import datetime, timezone
+    import sys
+    from pipeline.recognition.capture_yield import main, measure_capture_yield
+    from pipeline.recognition.freeze_half_sample import freeze_half_sample
+
+    path = tmp_path / "source.sqlite3"
+    store = _store(path)
+    for track in range(1, 7):
+        for offset in (0, 1):
+            assert _record(
+                store, track_id=track, frame_index=track * 10 + offset,
+                timestamp_ms=1000 + 1200 * offset, vector=[1, 0],
+                face_value=60 + track + (offset if track != 2 else 0),
+            )
+    store.close()
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE captures SET created_at=100")
+        db.execute("UPDATE captures SET embedding_norm=18 WHERE track_id=3")
+        db.execute("UPDATE captures SET track_bbox_json='[100,0,200,200]' WHERE frame_index=41")
+        db.execute("UPDATE captures SET created_at=99 WHERE frame_index=50")
+        db.execute("UPDATE captures SET created_at=120 WHERE frame_index=61")
+    registry = tmp_path / "registry.json"
+    registry.write_text('{"stores":[]}', encoding="utf-8")
+    status = tmp_path / "status.json"
+    status.write_text("{}", encoding="utf-8")
+    packet = tmp_path / "frozen"
+    freeze_half_sample(
+        source_gallery=path, registry_path=registry, status_path=status, output_dir=packet,
+        start=datetime.fromtimestamp(100, timezone.utc), end=datetime.fromtimestamp(120, timezone.utc),
+    )
+    before = {p.name: p.read_bytes() for p in packet.iterdir()}
+    monkeypatch.setattr(sys, "argv", ["capture_yield", str(packet)])
+    main()
+    output = capsys.readouterr().out
+    assert "run-1" not in output and str(packet) not in output
+    counts = json.loads(output)
+    assert counts["boundary_epochs_excluded"] == 2
+    assert counts["by_camera_role"]["inside"] == {
+        "epochs": 4, "raw_pairs": 4, "no_usable_crop": 1, "usable_pairs": 1,
+        "usable_pair_fraction": .25, "first_to_second_fraction": pytest.approx(1 / 3),
+    }
+    assert counts["by_camera_role"]["outside"]["usable_pair_fraction"] is None
+    assert before == {p.name: p.read_bytes() for p in packet.iterdir()}
+    wal = packet / "gallery-full.sqlite3-wal"
+    wal.write_bytes(b"later write")
+    with pytest.raises(ValueError, match="nonempty WAL"):
+        measure_capture_yield(packet)
+    (packet / "gallery-full.sqlite3").write_bytes(b"replaced backup")
+    with pytest.raises(ValueError, match="digest mismatch"):
+        measure_capture_yield(packet)
+
+
 def _write_registry(path, vectors: list[list[float]]) -> None:
     path.write_text(
         json.dumps({
