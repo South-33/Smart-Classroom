@@ -149,6 +149,50 @@ def test_truth_does_not_select_routing_inputs_or_targets() -> None:
     assert with_truth["truth_used_for_routing"] is False
 
 
+def test_conflicting_view_can_defer_creation_but_never_assign_an_identity() -> None:
+    _, v5 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v5.json"))
+    _, v6 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v6.json"))
+    roots = [_row(i, 0, encounter="root") for i in (1, 2)]
+    # Two consistent views look novel. The third passes acquisition but
+    # fails consistency with the first seed, and resembles an existing root.
+    suspect = [
+        _row(3, 80, encounter="suspect"),
+        _row(4, 79, encounter="suspect"),
+        _row(5, 21, encounter="suspect"),
+    ]
+    clean = [_row(i, 0, encounter="clean") for i in (6, 7, 8)]
+    rows = roots + suspect + clean
+    baseline = replay_staged_half_enrollment([rows], {}, rules=v5)
+    guarded = replay_staged_half_enrollment([rows], {}, rules=v6)
+    assert baseline["half_profiles"] == 2
+    assert guarded["half_profiles"] == 1
+    assert _routing(guarded) == [
+        ("root", "half:0001", "consistent_novel_capture_bundle"),
+        ("suspect", None, "conflicting_novelty_evidence"),
+        ("clean", "half:0001", "strict_return_supplies_mature_reference"),
+    ]
+    assert guarded["trace"][1]["strong"] == 2
+    # No half identity exists in this replay. A full reference should block
+    # novelty on the exact same evidence, not turn it into a full admission.
+    full = {"known": [np.array([1.0, 0.0], dtype=np.float32)]}
+    assert _routing(replay_staged_half_enrollment([suspect], full, rules=v6)) == [
+        ("suspect", None, "conflicting_novelty_evidence"),
+    ]
+
+
+def test_novelty_guard_ignores_weak_or_unrelated_views_and_never_overrides_a_match() -> None:
+    _, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v6.json"))
+    roots = [_row(i, 0, encounter="root") for i in (1, 2)]
+    new = [_row(i, 80, encounter="new") for i in (3, 4)]
+    for extra in (_row(5, 21, encounter="new", norm=19), _row(5, 139, encounter="new")):
+        result = replay_staged_half_enrollment([roots + new + [extra]], {}, rules=rules)
+        assert result["trace"][-1]["action"] == "create_provisional"
+    known = [_row(i, 0, encounter="return") for i in (5, 6)]
+    known.append(_row(7, 60, encounter="return"))
+    result = replay_staged_half_enrollment([roots + new + known], {}, rules=rules)
+    assert _routing(result)[-1] == ("return", "half:0001", "clear_half_match")
+
+
 def test_competing_full_identities_stay_unresolved() -> None:
     rows = [
         _row(1, 0, encounter="visit"),

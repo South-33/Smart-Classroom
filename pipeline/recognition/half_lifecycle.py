@@ -51,6 +51,7 @@ class StagedRules:
     preserve_founding_on_lock: bool = False
     locked_view_root_anchor_floor: float | None = None
     locked_view_score_improvement: float = SAMPLE_IMPROVEMENT
+    veto_conflicting_novelty: bool = False
 
 
 @dataclass(slots=True)
@@ -190,6 +191,7 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
         novelty_ceiling=float(full["novelty_ceiling"]),
         norm_floor=float(evidence["embedding_norm_min"]),
         consistency=float(evidence["chronological_same_track_consistency"]),
+        veto_conflicting_novelty=evidence.get("veto_conflicting_novelty") is True,
         provisional_creation_min=int(half["provisional_creation_min_strong"]),
         mature_min=int(half["mature_single_encounter_min_strong"]),
         locked_consensus_min_strong=int(
@@ -351,23 +353,25 @@ def build_staged_encounters(
                     int(row["capture_sequence"]),
                 )
             )
-            accepted: list[tuple[Mapping[str, Any], np.ndarray]] = []
+            seeds: list[np.ndarray] = []
+            strong: list[tuple[Mapping[str, Any], np.ndarray]] = []
+            conflicts: list[np.ndarray] = []
             for row in encounter_rows:
                 if not capture_quality(row)["eligible"]:
                     continue
                 vector = row_vector(row)
-                if any(
-                    float(seed_vector @ vector) < rules.consistency
-                    for _seed_row, seed_vector in accepted[:2]
-                ):
+                norm = row["embedding_norm"]
+                strong_norm = norm is not None and float(norm) >= rules.norm_floor
+                if any(float(seed @ vector) < rules.consistency for seed in seeds):
+                    if rules.veto_conflicting_novelty and strong_norm:
+                        conflicts.append(vector)
                     continue
-                accepted.append((row, vector))
-            strong = [
-                (row, vector)
-                for row, vector in accepted
-                if row["embedding_norm"] is not None
-                and float(row["embedding_norm"]) >= rules.norm_floor
-            ]
+                # Preserve chronological seeding even for a low-norm first
+                # view. Only norm-qualified consistent views can route.
+                if len(seeds) < 2:
+                    seeds.append(vector)
+                if strong_norm:
+                    strong.append((row, vector))
             result.append(
                 {
                     "dataset_index": dataset_index,
@@ -377,6 +381,7 @@ def build_staged_encounters(
                     ),
                     "rows": encounter_rows,
                     "strong": strong,
+                    "conflicts": conflicts,
                 }
             )
     if len(dimensions) > 1:
@@ -403,6 +408,23 @@ def _top_two(
         ((key, _score(query, refs)) for key, refs in matrices.items()),
         key=lambda item: (-item[1], item[0]),
     )[:2]
+
+
+def _conflicts_with_novelty(
+    conflicts: list[np.ndarray],
+    full: Mapping[str, np.ndarray],
+    half: Mapping[str, np.ndarray],
+    rules: StagedRules,
+) -> bool:
+    """Rejected views can veto novelty, never vote for a match or a reference."""
+    if not conflicts:
+        return False
+    query = np.stack(conflicts)
+    return any(
+        _score(query, refs) > rules.novelty_ceiling for refs in full.values()
+    ) or any(
+        _score(query, refs) >= rules.mature_match for refs in half.values()
+    )
 
 
 def _enrich_locked_view_references(
@@ -658,6 +680,10 @@ def route_half_lifecycle(
                     reason = "half_identity_gray_zone"
                 elif len(strong) < creation_min:
                     reason = "insufficient_creation_evidence"
+                elif _conflicts_with_novelty(
+                    encounter["conflicts"], full_matrices, half_matrices, rules
+                ):
+                    reason = "conflicting_novelty_evidence"
                 else:
                     profile_id = f"half:{next_half:04d}"
                     next_half += 1
@@ -714,6 +740,7 @@ def route_half_lifecycle(
             "novelty_ceiling": rules.novelty_ceiling,
             "norm_floor": rules.norm_floor,
             "creation_consistency": rules.consistency,
+            **({"veto_conflicting_novelty": True} if rules.veto_conflicting_novelty else {}),
             "creation_min": creation_min,
             "mature_min": rules.mature_min,
             "locked_consensus_min_strong": rules.locked_consensus_min_strong,
