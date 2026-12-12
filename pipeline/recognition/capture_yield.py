@@ -14,15 +14,10 @@ from pipeline.recognition.freeze_half_sample import _parse_time, _sha256
 from pipeline.recognition.half_lifecycle import DEFAULT_CANDIDATE_PATH
 
 
-def measure_capture_yield(packet: Path) -> dict:
-    """Use the verified full backup so boundary fragments cannot look like singletons."""
+def verified_gallery(packet: Path) -> tuple[dict, str]:
+    """Return the manifest and a read-only URI for its sealed full-history backup."""
     manifest_path = packet / "freeze-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
-    selection = manifest["selection"]
-    start = _parse_time(selection["start_local_inclusive"]).timestamp()
-    end = _parse_time(selection["end_local_exclusive"]).timestamp()
-    if end <= start:
-        raise ValueError("invalid freeze interval")
     gallery = packet / "gallery-full.sqlite3"
     if _sha256(gallery) != manifest["files"][gallery.name]["sha256"]:
         raise ValueError("frozen gallery digest mismatch")
@@ -31,7 +26,17 @@ def measure_capture_yield(packet: Path) -> dict:
     wal = gallery.with_name(gallery.name + "-wal")
     if wal.exists() and wal.stat().st_size:
         raise ValueError("frozen gallery has a nonempty WAL")
-    uri = gallery.resolve().as_uri() + "?mode=ro&immutable=1"
+    return manifest, gallery.resolve().as_uri() + "?mode=ro&immutable=1"
+
+
+def measure_capture_yield(packet: Path) -> dict:
+    """Use the verified full backup so boundary fragments cannot look like singletons."""
+    manifest, uri = verified_gallery(packet)
+    selection = manifest["selection"]
+    start = _parse_time(selection["start_local_inclusive"]).timestamp()
+    end = _parse_time(selection["end_local_exclusive"]).timestamp()
+    if end <= start:
+        raise ValueError("invalid freeze interval")
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.row_factory = sqlite3.Row
         rows = _capture_rows(db)
@@ -39,7 +44,7 @@ def measure_capture_yield(packet: Path) -> dict:
     if any(counts[key] != selection[key] for key in ("captures", "encounters")):
         raise ValueError("freeze counts disagree with the verified gallery")
     return {
-        "manifest_sha256": _sha256(manifest_path),
+        "manifest_sha256": _sha256(packet / "freeze-manifest.json"),
         "candidate_sha256": _sha256(DEFAULT_CANDIDATE_PATH),
         "start_local_inclusive": selection["start_local_inclusive"],
         "end_local_exclusive": selection["end_local_exclusive"],

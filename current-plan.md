@@ -165,6 +165,17 @@ Run `python -m pipeline.recognition.staged_half_eval --gallery <snapshot> --regi
 for counts without identifiers. Add `--candidate pipeline/recognition/staged_half_candidate_v7.json`
 for the development comparison.
 
+### Reuse existing recordings first
+
+Replay the [six archived cases](jetson/receipts/half-enrollment-recorded-pairs-20261212.json)
+with `python -m pipeline.recognition.recorded_pairs <freeze-dir> <recordings-root> --reference jetson/receipts/half-enrollment-recorded-pairs-20261212.json`.
+Omit `--reference` to scan matching runs and nominate cases. The six include
+up to 18 simultaneous track boxes, 1,900 sampled decisions and 200 paired choices.
+Both changes toward a due, usable image were inside; neither proves another
+identity-grade save. Use original crops and vectors for matching. On 69 exact
+source frames, video reconstruction alone failed sharpness on eight native passes.
+The case list verifies existing files; it neither copies nor pins recordings.
+
 ### Next authorized window
 
 1. Run `python -m pipeline.recognition.capture_yield <freeze-dir>` on the sealed

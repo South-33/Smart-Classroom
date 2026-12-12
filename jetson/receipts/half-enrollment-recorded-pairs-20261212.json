@@ -1,0 +1,115 @@
+{
+  "purpose": "Repeatable development cases, not an accuracy holdout. Keep footage, tracks, labels and identities out of Git. These hashes do not change retention or keep recordings alive.",
+  "source": "Full backup in pipeline/recognition/output/half-enrollment-20261102-1400-1600; linked Oct 26–27 runs under pipeline/recording/data. The full backup spans more than the nominal freeze window.",
+  "gallery_sha256": "d3053a3ada554bb8cd8768743b3e35686bcda5cee2005b9976cdb886d5372d95",
+  "cases": {
+    "2f79c8892fe5853eccea09e4f87777e2014c5be33023c99ddb380552b1b9f701": {
+      "samples_sha256": "ade61073d644df5335d33d672d7ba9864a859060a12a289b0164d54acca2b776",
+      "why": "A_singleton_opportunities"
+    },
+    "6deafc0e9420096ef6b24b28457297401cae617f30b1c625a0e6b34672295917": {
+      "samples_sha256": "6a434d97d472c204dfc027db26a1ab5eb2022ef1a9a80c79448d01dfd8099c40",
+      "why": "pose_controls"
+    },
+    "a441612c3c9460f5ce965d16cf5f045878b56e43c3ffa1543e134f9113fe83b1": {
+      "samples_sha256": "02057febb1cd2fe3b220ebf00c152f530f20ebd29af615106a0c808e3b217da0",
+      "why": "B_singleton_opportunities"
+    },
+    "bfac5108735ffa1447c97f547b605130d1d64e7d870713d22f0a5e87ce0a80fa": {
+      "samples_sha256": "09b588fee128b5343fa27db33a0a56f761f30cccd880550f90671435d7547854",
+      "why": "gains"
+    },
+    "c37726cf37fb7cbd0dc9fb5a8ddaf530292ba25a688ded8da82f53bc07953bec": {
+      "samples_sha256": "940c005e26a95d8beb74c8496881c013f64e3dbe2e8db73a900463423fb9d7ee",
+      "why": "peak_tracks"
+    },
+    "e38a869c3f28d81c31434fb75994e97d64137714b9a58e253d83f0b781ba22ad": {
+      "samples_sha256": "407447dc004057bbb9a558e16850cff463b7e699bb0cbca61b67b252b4ab953f",
+      "why": "decisions"
+    }
+  },
+  "comparison": "Same run, camera, tracker epoch and original source. Within each session compare adjacent decisions no more than 100.1 ms apart, with both recorded poses, no intervening save and at most one preceding saved crop. Compare preference-then-score against the current pending-slot rank. Count only differences in recorded PAD-live image-quality eligibility plus current spacing. Not actual queue residency or a new saved face.",
+  "full": {
+    "sessions": 81,
+    "peak_simultaneous_track_boxes": 18,
+    "losses": 0,
+    "by_slot": {
+      "A": {
+        "decisions": 9935,
+        "with_source_pose": 3929,
+        "queued": 106,
+        "confirmed_saved": 106,
+        "saved_with_pose": 52,
+        "pose_controls": 52,
+        "compared_pairs": 847,
+        "rate_in_burst_window": 57,
+        "burst_epochs": 31,
+        "singleton_epochs": 8,
+        "singleton_opportunities": 15,
+        "gains": 2
+      },
+      "B": {
+        "decisions": 1123,
+        "with_source_pose": 534,
+        "compared_pairs": 112,
+        "queued": 24,
+        "confirmed_saved": 24,
+        "saved_with_pose": 12,
+        "pose_controls": 12,
+        "rate_in_burst_window": 10,
+        "burst_epochs": 7,
+        "singleton_epochs": 3,
+        "singleton_opportunities": 4
+      }
+    }
+  },
+  "subset": {
+    "sessions": 6,
+    "losses": 0,
+    "by_slot": {
+      "A": {
+        "decisions": 1810,
+        "with_source_pose": 899,
+        "compared_pairs": 193,
+        "queued": 30,
+        "confirmed_saved": 30,
+        "rate_in_burst_window": 14,
+        "burst_epochs": 8,
+        "singleton_epochs": 2,
+        "gains": 2,
+        "saved_with_pose": 20,
+        "pose_controls": 20,
+        "singleton_opportunities": 4
+      },
+      "B": {
+        "decisions": 90,
+        "with_source_pose": 44,
+        "queued": 3,
+        "confirmed_saved": 3,
+        "saved_with_pose": 2,
+        "pose_controls": 2,
+        "rate_in_burst_window": 2,
+        "burst_epochs": 1,
+        "singleton_epochs": 1,
+        "singleton_opportunities": 2,
+        "compared_pairs": 7
+      }
+    }
+  },
+  "video_check": {
+    "method": "For every retained source with a matching run/camera/frame timing key, decode the exact video index. Reapply the saved native eye/nose transform using pixel-center scaling from 960x540 back to 1920x1080. Replace only aligned pixel metrics, retain the original geometry. All 69 native PNG hashes and archived quality metrics agreed.",
+    "matched_camera_files": 43,
+    "inside": {
+      "native_pass": 57,
+      "video_pass": 54
+    },
+    "outside": {
+      "native_pass": 12,
+      "video_pass": 7
+    },
+    "median_sharpness_native": 81.04,
+    "median_sharpness_video": 69.74,
+    "interpretation": "All eight image-gate reversals were low sharpness. This is a selected set of retained examples, not an estimate for all faces. Never treat re-encoded video as native input."
+  },
+  "limits": "A is inside, B outside. Both observed gains were inside. Rate rejections lack the vectors needed to score new identity admissions. Frames, people and misses absent from the recording remain unknown; no hardware timing or population claims."
+}
