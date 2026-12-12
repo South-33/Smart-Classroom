@@ -5,15 +5,12 @@ function parseDisplayDay(value: string): Date | null {
   return start == null ? null : new Date(start);
 }
 
-export function formatDayValue(value: string): string {
+const dayFormatter = new Intl.DateTimeFormat(undefined, {
+  timeZone: "Asia/Phnom_Penh", day: "numeric", month: "short", year: "numeric",
+});
+export function formatDayValue(value: string) {
   const date = parseDisplayDay(value);
-  if (!date) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone: "Asia/Phnom_Penh",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  return date ? dayFormatter.format(date) : value;
 }
 
 function monthValue(value = siteDayValue()): string {

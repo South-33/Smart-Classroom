@@ -139,6 +139,7 @@ it("starts an exact attendance frame before its recording catalog finishes loadi
     true,
     { boxes: false, pose: false, labels: false },
     expect.any(Function),
+    expect.any(AbortSignal),
   );
   resolveCatalog({
     available: true,

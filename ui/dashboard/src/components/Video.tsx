@@ -59,7 +59,7 @@ export function Video({
       </button>
     );
   }
-  const [pending, setPending] = useState<Layer>();
+  const [pending, setPending] = useState<{ name: Layer; value: boolean; sent?: boolean }>();
   const [zoom, setZoom] = useState("");
   useEffect(() => {
     const media = matchMedia("(max-width: 899px)");
@@ -88,18 +88,28 @@ export function Video({
   }, []);
   const live = record(status?.health?.preview_overlays);
   const enabled = (name: Layer) => (review ? name !== "diagnostics" && saved[name] : live[name] === true);
+  const confirmed = pending && live[pending.name] === pending.value;
+  useEffect(() => {
+    if (!pending?.sent) return;
+    if (confirmed) return setPending(undefined);
+    const timer = window.setTimeout(() => {
+      setPending(undefined);
+      notify("Live overlay change could not be verified.");
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [pending, confirmed, notify]);
   async function toggle(name: Layer) {
     const value = !enabled(name);
     if (review) {
       setSaved({ ...saved, [name]: value });
       return;
     }
-    setPending(name);
+    setPending({ name, value });
     try {
       await sendControl("preview.overlay.set", { name, enabled: value });
+      setPending({ name, value, sent: true });
     } catch (e) {
       notify(message(e));
-    } finally {
       setPending(undefined);
     }
   }
@@ -112,7 +122,8 @@ export function Video({
         disabled={!review && (!!pending || status?.state !== "running")}
         onClick={() => toggle(name)}
         aria-pressed={enabled(name)}
-        aria-busy={name === pending}
+        aria-busy={!review && name === pending?.name}
+        data-intent={!review && name === pending?.name ? pending.value : undefined}
       >
         <Icon name={name === "boxes" ? "box" : name === "labels" ? "names" : name} size={18} />
       </button>

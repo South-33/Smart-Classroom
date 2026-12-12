@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { apiGet } from "./api";
+import { apiGet, prefetchGet } from "./api";
 import { record, text } from "./lib/data";
 import { SITE_TIME_ZONE } from "./lib/siteTime";
 import { useRemoteQuery } from "./lib/useRemoteQuery";
@@ -62,7 +62,11 @@ export function useSnapshot<T extends Snapshot>(path: string, active: boolean, i
     if (previous.current.size > 10) previous.current.delete(previous.current.keys().next().value!);
     return next;
   }, []);
-  return useRemoteQuery(path, read, { active, intervalMs, cacheSize: 10 });
+  const query = useRemoteQuery(path, read, { active, intervalMs, cacheSize: 10 });
+  const warm = (key: string) => {
+    if (active && key !== path && !previous.current.has(key)) prefetchGet(key);
+  };
+  return { ...query, warm };
 }
 
 const paths = {

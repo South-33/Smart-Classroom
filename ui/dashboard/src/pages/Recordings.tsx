@@ -77,11 +77,12 @@ function formatCoverageGap(milliseconds: number): string {
 function recordingError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const lower = raw.toLowerCase();
+  if (lower.includes("no recording frame")) return FOOTAGE_GAP;
   if (lower.includes("404") || lower.includes("route unavailable")) {
-    return "The connected Jetson does not expose this recording API yet. Restart the remote service after deployment and this page will recover automatically.";
+    return "Recording service unavailable. Retrying.";
   }
   if (lower.includes("unauthorized") || lower.includes("forbidden")) {
-    return "The Jetson rejected this dashboard connection. Check the remote access token.";
+    return "Recording access unavailable.";
   }
   if (
     lower.includes("timed out")
@@ -89,7 +90,7 @@ function recordingError(error: unknown): string {
     || lower.includes("error sending request")
     || lower.includes("request failed")
   ) {
-    return "The recording library could not be reached. It will retry automatically when the Jetson connection returns.";
+    return "Connection interrupted. Retrying.";
   }
   return raw;
 }
@@ -133,67 +134,28 @@ function eventLocationLabel(event: TimelineEvent): string {
   return "Crossing not confirmed";
 }
 
-function cachedCatalog(
-  cache: Map<string, RecordingsPayload>,
-  day: string,
-): RecordingsPayload | undefined {
-  const cached = cache.get(day);
-  if (!cached) return undefined;
-  cache.delete(day);
-  cache.set(day, cached);
-  return cached;
-}
-
-function rememberCatalog(
-  cache: Map<string, RecordingsPayload>,
-  day: string,
-  payload: RecordingsPayload,
-): void {
-  cache.delete(day);
-  cache.set(day, payload);
-  while (cache.size > CATALOG_CACHE_SIZE) {
-    const oldest = cache.keys().next().value as string | undefined;
-    if (!oldest) break;
-    cache.delete(oldest);
+function cached<T>(cache: Map<string, T>, key: string) {
+  const value = cache.get(key);
+  if (value !== undefined) {
+    cache.delete(key);
+    cache.set(key, value);
   }
+  return value;
 }
 
-function recordingFrameCacheKey(
-  sessionId: string,
-  localSeconds: number,
-  includeA: boolean,
-  includeB: boolean,
-  showBoxes: boolean,
-  showPose: boolean,
-  showLabels: boolean,
-): string {
-  const frameIndex = Math.max(0, Math.round(localSeconds * 1000));
-  return `${sessionId}:${frameIndex}:${includeA ? 1 : 0}${includeB ? 1 : 0}:${showBoxes ? 1 : 0}${showPose ? 1 : 0}${showLabels ? 1 : 0}`;
-}
-
-function cachedFrame(
-  cache: Map<string, RecordingFramePairPacket>,
-  key: string,
-): RecordingFramePairPacket | undefined {
-  const packet = cache.get(key);
-  if (!packet) return undefined;
+function remember<T>(cache: Map<string, T>, key: string, value: T, limit: number) {
   cache.delete(key);
-  cache.set(key, packet);
-  return packet;
+  cache.set(key, value);
+  if (cache.size > limit) cache.delete(cache.keys().next().value!);
 }
 
-function rememberFrame(
-  cache: Map<string, RecordingFramePairPacket>,
-  key: string,
-  packet: RecordingFramePairPacket,
-): void {
-  cache.delete(key);
-  cache.set(key, packet);
-  while (cache.size > FRAME_CACHE_SIZE) {
-    const oldest = cache.keys().next().value as string | undefined;
-    if (!oldest) break;
-    cache.delete(oldest);
-  }
+// Decode each camera as it arrives, but publish the pair together. A slow
+// outside camera must never leave two different moments side by side.
+async function decodeFrame(_: string, frame: RecordingFramePairPacket["cameraA"]) {
+  if (!frame) return;
+  const image = new Image();
+  image.src = frame.dataUrl;
+  await image.decode();
 }
 
 export function RecordingsPage({
@@ -238,8 +200,7 @@ export function RecordingsPage({
   const [payload, setPayload] = useState<RecordingsPayload | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState("");
-  const [frameA, setFrameA] = useState<string | null>(null);
-  const [frameB, setFrameB] = useState<string | null>(null);
+  const [frames, setFrames] = useState<RecordingFramePairPacket>();
   const [positionMs, setPositionMs] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [seeking, setSeeking] = useState(false);
@@ -254,6 +215,13 @@ export function RecordingsPage({
 
   const catalogRequest = useRef(0);
   const frameRequest = useRef(0);
+  const controller = useRef<AbortController | null>(null);
+  const cancelFrame = useCallback(() => {
+    controller.current?.abort();
+    controller.current = null;
+    return ++frameRequest.current;
+  }, []);
+  useEffect(() => () => { cancelFrame(); }, [cancelFrame]);
   const positionRef = useRef(0);
   const initializedDate = useRef("");
   const seekingRef = useRef(false);
@@ -263,6 +231,21 @@ export function RecordingsPage({
   const dayNavigationPending = useRef(false);
   const overlayState = useRef(`${showBoxes}:${showPose}:${showLabels}`);
   const frameCache = useRef(new Map<string, RecordingFramePairPacket>());
+  const readPair = useCallback(async (session: string, seconds: number, a = true, b = true) => {
+    const key = [session, Math.round(seconds * 1000), a, b, showBoxes, showPose, showLabels].join(":");
+    const found = cached(frameCache.current, key);
+    if (found) return found;
+    if (!a && !b) throw new Error(FOOTAGE_GAP);
+    const owner = new AbortController();
+    controller.current = owner;
+    const packet = await recordingFramePair(session, seconds, a, b,
+      { boxes: showBoxes, pose: showPose, labels: showLabels }, decodeFrame, owner.signal);
+    if (!owner.signal.aborted) {
+      controller.current = null;
+      remember(frameCache.current, key, packet, FRAME_CACHE_SIZE);
+    }
+    return packet;
+  }, [showBoxes, showPose, showLabels]);
   const catalogCache = useRef(new Map<string, RecordingsPayload>());
   const calendarCache = useRef<RecordingCalendarPayload | null>(null);
   const fetchCalendar = useCallback(async (path: string) => {
@@ -343,9 +326,9 @@ export function RecordingsPage({
     : "";
 
   const loadCatalog = useCallback(async (force = false, silent = false): Promise<boolean> => {
-    const cached = cachedCatalog(catalogCache.current, date);
-    if (!force && cached) {
-      setPayload(cached);
+    const saved = cached(catalogCache.current, date);
+    if (!force && saved) {
+      setPayload(saved);
       if (!shared) setCatalogError(null);
       setCatalogLoading(false);
       silent = true;
@@ -353,37 +336,37 @@ export function RecordingsPage({
     const requestId = ++catalogRequest.current;
     if (!silent) setCatalogLoading(true);
     try {
-      const revision = cached?.revision ? `&revision=${encodeURIComponent(cached.revision)}` : "";
+      const revision = saved?.revision ? `&revision=${encodeURIComponent(saved.revision)}` : "";
       const focus = focusedSession ? `&focus=${encodeURIComponent(focusedSession)}` : "";
       const next = await apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false&view=review${focus}${revision}`);
       if (catalogRequest.current !== requestId) return false;
       if (shared && (next.error || next.available === false)) throw new Error("Recordings unavailable");
-      if (next.unchanged && cached) {
+      if (next.unchanged && saved) {
         const merged: RecordingsPayload = {
-          ...cached,
-          revision: next.revision ?? cached.revision,
+          ...saved,
+          revision: next.revision ?? saved.revision,
           recorder: next.recorder ?? null,
         };
-        rememberCatalog(catalogCache.current, date, merged);
+        remember(catalogCache.current, date, merged, CATALOG_CACHE_SIZE);
         setPayload(merged);
         setCatalogError(null);
         if (!silent) setCatalogLoading(false);
         return true;
       }
       const incoming = next.recordings ?? [];
-      const previous = cached?.recordings ?? [];
-    // Drop older cached pages when server inventory revision changes.
-      const merged = cached?.revision === next.revision && previous.length > incoming.length
+      const previous = saved?.recordings ?? [];
+      // Drop older cached pages when the server inventory revision changes.
+      const merged = saved?.revision === next.revision && previous.length > incoming.length
         ? {
             ...next,
             recordings: [
               ...incoming,
               ...previous.filter((oldItem) => !incoming.some((newItem) => newItem.session_id === oldItem.session_id)),
             ],
-            next_before: cached?.next_before ?? next.next_before,
+            next_before: saved?.next_before ?? next.next_before,
           }
         : next;
-      rememberCatalog(catalogCache.current, date, merged);
+      remember(catalogCache.current, date, merged, CATALOG_CACHE_SIZE);
       setPayload(merged);
       setCatalogError(null);
       if (!silent) setCatalogLoading(false);
@@ -407,7 +390,7 @@ export function RecordingsPage({
       );
       if (catalogRequest.current !== requestId) return;
       if (older.date !== date) throw new Error("Recording catalog returned a different day");
-      const current = cachedCatalog(catalogCache.current, date) ?? payload;
+      const current = cached(catalogCache.current, date) ?? payload;
       const currentItems = current?.recordings ?? [];
       const olderItems = older.recordings ?? [];
       const merged: RecordingsPayload = {
@@ -419,7 +402,7 @@ export function RecordingsPage({
           ...olderItems.filter((item) => !currentItems.some((existing) => existing.session_id === item.session_id)),
         ],
       };
-      rememberCatalog(catalogCache.current, date, merged);
+      remember(catalogCache.current, date, merged, CATALOG_CACHE_SIZE);
       setPayload(merged);
       setCatalogError(null);
     } catch (error) {
@@ -433,7 +416,8 @@ export function RecordingsPage({
   const needsCatalogWhilePlaying = playing && payload?.date !== date;
 
   useEffect(() => {
-    const pendingOpenRequest = Boolean(openRequest && handledOpenRequest.current !== openRequest.id);
+    const pendingOpenRequest = openRequest && handledOpenRequest.current !== openRequest.id;
+    if (pendingOpenRequest && siteDayValue(new Date(openRequest.atMs)) !== date) return;
     if (!active || (playing && !pendingOpenRequest && !needsCatalogWhilePlaying) || (!catalogActive && !pendingOpenRequest)) return;
     let initial = true;
     let failed = false;
@@ -445,12 +429,10 @@ export function RecordingsPage({
       stop();
       catalogRequest.current += 1;
     };
-  }, [active, catalogActive, date, loadCatalog, needsCatalogWhilePlaying, openRequest, playing]);
+  }, [active, catalogActive, date, loadCatalog, needsCatalogWhilePlaying, playing]);
 
   useEffect(() => {
-    frameRequest.current += 1;
-    setFrameA(null);
-    setFrameB(null);
+    cancelFrame();
     setViewerError(null);
     setFrameLoading(false);
     positionRef.current = 0;
@@ -462,15 +444,15 @@ export function RecordingsPage({
     const currentDay = siteDayValue();
     if (date === currentDay) return;
     initializedDate.current = "";
-    frameRequest.current += 1;
+    cancelFrame();
     setPlaying(false);
     seekingRef.current = false;
     setSeeking(false);
     seekRequest.current += 1;
     setSelectedEventId("");
-    const cached = cachedCatalog(catalogCache.current, currentDay);
-    if (cached) {
-      setPayload(cached);
+    const saved = cached(catalogCache.current, currentDay);
+    if (saved) {
+      setPayload(saved);
       setCatalogLoading(false);
       setCatalogError(null);
     } else {
@@ -502,44 +484,16 @@ export function RecordingsPage({
     initializedDate.current = requestDate;
     setSelectedEventId("");
     const seekId = ++seekRequest.current;
-    const requestId = ++frameRequest.current;
+    const requestId = cancelFrame();
     const requestedLocal = Math.max(0, Number(openRequest.atSeconds));
     positionRef.current = openRequest.atMs;
     setPositionMs(openRequest.atMs);
-    setFrameA(null);
-    setFrameB(null);
+    setViewerError(null);
     setFrameLoading(true);
-    const cacheKey = recordingFrameCacheKey(
-      openRequest.sessionId,
-      requestedLocal,
-      true,
-      true,
-      showBoxes,
-      showPose,
-      showLabels,
-    );
-    const cached = cachedFrame(frameCache.current, cacheKey);
-    const request = cached
-      ? Promise.resolve(cached)
-      : recordingFramePair(
-          openRequest.sessionId,
-          requestedLocal,
-          true,
-          true,
-          { boxes: showBoxes, pose: showPose, labels: showLabels },
-          (slot, frame) => {
-            if (frameRequest.current !== requestId || !frame) return;
-            if (slot === "A") setFrameA(frame.dataUrl);
-            else setFrameB(frame.dataUrl);
-          },
-        ).then((packet) => {
-          rememberFrame(frameCache.current, cacheKey, packet);
-          return packet;
-        });
-    void request.then((packet) => {
+    const cameras = segmentsRef.current.find((s) => s.item.session_id === openRequest.sessionId)?.item.videos;
+    void readPair(openRequest.sessionId, requestedLocal, cameras?.A !== false, cameras?.B !== false).then((packet) => {
       if (frameRequest.current !== requestId) return;
-      setFrameA(packet.cameraA?.dataUrl ?? null);
-      setFrameB(packet.cameraB?.dataUrl ?? null);
+      setFrames(packet);
       const actualLocal = Number.isFinite(packet.atSeconds) ? packet.atSeconds : requestedLocal;
       const actualMs = openRequest.atMs + (actualLocal - requestedLocal) * 1000;
       positionRef.current = actualMs;
@@ -556,19 +510,18 @@ export function RecordingsPage({
         setSeeking(false);
       }
     });
-  }, [active, date, openRequest, showBoxes, showLabels, showPose]);
+  }, [active, date, openRequest, readPair, cancelFrame]);
 
   const showAt = useCallback(async (
     requestedMs: number,
     direction: "nearest" | "forward" | "exact" = "nearest",
     stopPlaybackOnError = true,
-    preferredSessionId?: string,
   ): Promise<{ segment: TimelineSegment; timeMs: number } | null> => {
-    const requestId = ++frameRequest.current;
+    const requestId = cancelFrame();
     let currentSegments = segmentsRef.current;
+    let preferredSessionId: string | undefined;
     const containsRequestedTime = currentSegments.some((segment) => (
       requestedMs >= segment.startMs && requestedMs <= segment.endMs
-      && (!preferredSessionId || segment.item.session_id === preferredSessionId)
     ));
     if (!containsRequestedTime) {
       setFrameLoading(true);
@@ -588,7 +541,7 @@ export function RecordingsPage({
         );
         if (frameRequest.current !== requestId) return null;
         if (next.date !== requestedDay) throw new Error("Recording catalog returned a different day");
-        const previous = cachedCatalog(catalogCache.current, requestedDay);
+        const previous = cached(catalogCache.current, requestedDay);
         const incoming = next.recordings ?? [];
         const merged = {
           ...next,
@@ -597,7 +550,7 @@ export function RecordingsPage({
             ...(previous?.recordings ?? []).filter((item) => !incoming.some((value) => value.session_id === item.session_id)),
           ],
         };
-        rememberCatalog(catalogCache.current, requestedDay, merged);
+        remember(catalogCache.current, requestedDay, merged, CATALOG_CACHE_SIZE);
         currentSegments = buildTimelineSegments(merged.recordings, siteDayStartMs(requestedDay) ?? undefined);
         segmentsRef.current = currentSegments;
         setPayload(merged);
@@ -640,38 +593,11 @@ export function RecordingsPage({
     ));
     const includeA = segment.item.videos?.A !== false;
     const includeB = segment.item.videos?.B !== false;
-    if (!includeA && !includeB) return null;
-
-    const cacheKey = recordingFrameCacheKey(
-      segment.item.session_id,
-      localSeconds,
-      includeA,
-      includeB,
-      showBoxes,
-      showPose,
-      showLabels,
-    );
     setFrameLoading(true);
     try {
-      let packet = cachedFrame(frameCache.current, cacheKey);
-      if (!packet) {
-        packet = await recordingFramePair(
-          segment.item.session_id,
-          localSeconds,
-          includeA,
-          includeB,
-          { boxes: showBoxes, pose: showPose, labels: showLabels },
-          (slot, frame) => {
-            if (frameRequest.current !== requestId || !frame) return;
-            if (slot === "A") setFrameA(frame.dataUrl);
-            else setFrameB(frame.dataUrl);
-          },
-        );
-        rememberFrame(frameCache.current, cacheKey, packet);
-      }
+      const packet = await readPair(segment.item.session_id, localSeconds, includeA, includeB);
       if (frameRequest.current !== requestId) return null;
-      setFrameA(includeA ? packet.cameraA?.dataUrl ?? null : null);
-      setFrameB(includeB ? packet.cameraB?.dataUrl ?? null : null);
+      setFrames(packet);
       const actualLocal = Number.isFinite(packet.atSeconds) ? packet.atSeconds : localSeconds;
       const recordingStart = recordingStartMs(segment.item) ?? segment.startMs - mediaStartSeconds * 1000;
       const actualMs = recordingStart + Math.max(0, actualLocal) * 1000;
@@ -688,15 +614,16 @@ export function RecordingsPage({
     } finally {
       if (frameRequest.current === requestId) setFrameLoading(false);
     }
-  }, [showBoxes, showLabels, showPose]);
+  }, [readPair, cancelFrame]);
 
   useEffect(() => {
-    if (!active || !viewerError || viewerError === ATTENDANCE_FOOTAGE_UNAVAILABLE || viewerError === FOOTAGE_GAP || playing || seeking) return;
+    if (!active || live || !viewerError || viewerError === ATTENDANCE_FOOTAGE_UNAVAILABLE || viewerError === FOOTAGE_GAP || playing || seeking) return;
     const stop = startSerialPoll(async () => {
-      await showAt(positionRef.current || segmentsRef.current[0]?.startMs || 0, "nearest", false);
+      const target = positionRef.current || segmentsRef.current[0]?.startMs;
+      if (target) await showAt(target, "exact", false);
     }, 1500);
     return stop;
-  }, [active, playing, seeking, showAt, viewerError]);
+  }, [active, live, playing, seeking, showAt, viewerError]);
 
   const jumpToEvent = useCallback(async (event: TimelineEvent) => {
     setSelectedEventId(event.id);
@@ -712,7 +639,7 @@ export function RecordingsPage({
     seekingRef.current = true;
     setSeeking(true);
     setSelectedEventId(event.id);
-    frameRequest.current += 1;
+    cancelFrame();
     if (eventJumpTimer.current !== null) window.clearTimeout(eventJumpTimer.current);
     eventJumpTimer.current = window.setTimeout(() => {
       eventJumpTimer.current = null;
@@ -736,7 +663,7 @@ export function RecordingsPage({
     if (overlayState.current === next) return;
     overlayState.current = next;
     if (!active || live || playing || seeking || !segmentsRef.current.length || !positionRef.current) return;
-    frameRequest.current += 1;
+    cancelFrame();
     void showAt(positionRef.current, "nearest");
   }, [active, live, playing, seeking, showAt, showBoxes, showLabels, showPose]);
 
@@ -804,30 +731,15 @@ export function RecordingsPage({
       return;
     }
     setSelectedEventId("");
-    let targetMs = openRequest.atMs;
-    let preferredSessionId: string | undefined;
-    if (openRequest.sessionId && Number.isFinite(openRequest.atSeconds)) {
-      const item = recordings.find((recording) => recording.session_id === openRequest.sessionId);
-      if (!item) {
-        setViewerError(ATTENDANCE_FOOTAGE_UNAVAILABLE);
-        return;
-      }
-      const startMs = recordingStartMs(item);
-      if (startMs === null) {
-        setViewerError(ATTENDANCE_FOOTAGE_UNAVAILABLE);
-        return;
-      }
-      targetMs = startMs + Math.max(0, Number(openRequest.atSeconds)) * 1000;
-      preferredSessionId = item.session_id;
-    }
+    const targetMs = openRequest.atMs;
     positionRef.current = targetMs;
     setPositionMs(targetMs);
-    void showAt(targetMs, exactRequest ? "exact" : "nearest", true, preferredSessionId).finally(() => {
+    void showAt(targetMs, exactRequest ? "exact" : "nearest").finally(() => {
       if (handledOpenRequest.current !== openRequest.id) return;
       seekingRef.current = false;
       setSeeking(false);
     });
-  }, [active, date, openRequest, payload?.date, recordings, segments, showAt]);
+  }, [active, date, openRequest, payload?.date, segments, showAt]);
 
   useEffect(() => {
     if (!live) return;
@@ -835,8 +747,9 @@ export function RecordingsPage({
     seekingRef.current = false;
     setSeeking(false);
     seekRequest.current += 1;
-    frameRequest.current += 1;
+    cancelFrame();
     setViewerError(null);
+    setFrames(undefined);
     const now = Date.now();
     positionRef.current = now;
     setPositionMs(now);
@@ -851,13 +764,15 @@ export function RecordingsPage({
 
   useEffect(() => {
     if (active) return;
-    if (!frameA && !frameB) initializedDate.current = "";
+    if (frameLoading && openRequest?.sessionId && openRequest.atMs === positionRef.current)
+      handledOpenRequest.current = 0;
+    if (!frames) initializedDate.current = "";
     setFrameLoading(false);
     setPlaying(false);
     seekingRef.current = false;
     setSeeking(false);
     seekRequest.current += 1;
-    frameRequest.current += 1;
+    cancelFrame();
     if (eventJumpTimer.current !== null) {
       window.clearTimeout(eventJumpTimer.current);
       eventJumpTimer.current = null;
@@ -906,7 +821,7 @@ export function RecordingsPage({
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
-      frameRequest.current += 1;
+      cancelFrame();
     };
   }, [active, date, playbackSpeed, playing, seeking, showAt, showBoxes, showLabels, showPose]);
 
@@ -915,7 +830,7 @@ export function RecordingsPage({
     if (live) onReviewDay?.();
     initializedDate.current = "";
     catalogRequest.current += 1;
-    frameRequest.current += 1;
+    cancelFrame();
     if (playing) {
       dayNavigationPending.current = true;
       seekingRef.current = true;
@@ -931,9 +846,9 @@ export function RecordingsPage({
       eventJumpTimer.current = null;
     }
     setSelectedEventId("");
-    const cached = cachedCatalog(catalogCache.current, nextDate);
-    if (cached) {
-      setPayload(cached);
+    const saved = cached(catalogCache.current, nextDate);
+    if (saved) {
+      setPayload(saved);
       setCatalogLoading(false);
       setCatalogError(null);
     } else {
@@ -962,7 +877,7 @@ export function RecordingsPage({
       eventJumpTimer.current = null;
     }
     seekRequest.current += 1;
-    frameRequest.current += 1;
+    cancelFrame();
     seekingRef.current = true;
     setSeeking(true);
   };
@@ -1007,7 +922,7 @@ export function RecordingsPage({
     const seekId = ++seekRequest.current;
     seekingRef.current = true;
     setSeeking(true);
-    frameRequest.current += 1;
+    cancelFrame();
     const baseMs = live ? timelineEndMs : positionRef.current;
     const nextMs = Math.max(timelineStartMs, Math.min(timelineEndMs, baseMs + seconds * 1000));
     if (playing && playerDate === today && nextMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
@@ -1039,7 +954,7 @@ export function RecordingsPage({
     const seekId = ++seekRequest.current;
     seekingRef.current = true;
     setSeeking(true);
-    frameRequest.current += 1;
+    cancelFrame();
     setSelectedEventId("");
     if (live) {
       seekingRef.current = false;
@@ -1117,12 +1032,19 @@ export function RecordingsPage({
     }
   };
 
+  const exact = !!focusedSession;
+  const switching = !!(openRequest && handledOpenRequest.current !== openRequest.id)
+    || (frameLoading && (!playing || seeking)) || (seeking && !live)
+    || (!segments.length && catalogLoading && !exact)
+    || (!!segments.length && initializedDate.current !== date && !live);
+  const showFrames = !live && !viewerError && (segments.length > 0 || (frames && switching) || (exact && (frameLoading || frames)));
+  const gap = viewerError === FOOTAGE_GAP || viewerError === ATTENDANCE_FOOTAGE_UNAVAILABLE;
   const recordingRailPreview = (
     <div className={`recording-rail-preview ${live ? "is-live" : ""}`}>
-      {!live && segments.length ? (
+      {showFrames ? (
         <div className="cams">
           {(["A", "B"] as const).map((slot) => {
-            const source = slot === "A" ? frameA : frameB;
+            const source = (slot === "A" ? frames?.cameraA : frames?.cameraB)?.dataUrl;
             const missing = currentSegment?.item.videos?.[slot] === false;
             return (
               <div className="cam-wrap" data-cam={slot} key={slot}>
@@ -1132,11 +1054,11 @@ export function RecordingsPage({
                     active
                     role={slot === "A" ? "Inside" : "Outside"}
                     showCaption={false}
-                    statusLabel={frameLoading && !playing ? "Loading selected moment…" : viewerError ? "Preview unavailable" : slot === "A" ? "Inside" : "Outside"}
-                    src={source}
-                    notice={viewerError ?? undefined}
-                    emptyLabel={missing ? "No footage from this camera here." : viewerError ? "Preview unavailable. Retrying…" : "Loading recording..."}
-                    className="design-camera"
+                    src={source ?? null}
+                    notice={source && switching ? "Previous moment · loading selection" : undefined}
+                    emptyLabel={missing || (frames && !switching)
+                      ? "No footage from this camera here." : "Loading recording…"}
+                    className={switching ? "is-switching" : ""}
                   />
                 </div>
               </div>
@@ -1145,8 +1067,13 @@ export function RecordingsPage({
         </div>
       ) : null}
 
-      {!live && !segments.length ? (
-        <div className="recording-rail-empty">
+      {!live && viewerError ? (
+        <div className="recording-rail-empty" role="status">
+          <strong>{gap ? viewerError : "Footage unavailable"}</strong>
+          <span>{gap ? "Choose another moment or return to Live." : viewerError}</span>
+        </div>
+      ) : !live && !showFrames ? (
+        <div className="recording-rail-empty" role="status">
           <strong>{catalogLoading ? "Loading recordings" : catalogError ? "Recordings unavailable" : currentRecorder?.recording ? "Recording now" : "No recorded footage"}</strong>
           <span>{catalogLoading ? `Checking ${formatDayValue(date)}.` : catalogError ? "The library is unavailable. Retrying automatically." : currentRecorder?.recording ? "The current segment will appear after it closes." : "Choose another date to review saved footage."}</span>
         </div>
@@ -1244,7 +1171,7 @@ export function RecordingsPage({
     </div>
   );
 
-  const player = active && previewHost ? createPortal(recordingRailPreview, previewHost) : null;
+  const player = previewHost ? createPortal(recordingRailPreview, previewHost) : null;
   if (!showArchive) return player;
 
   return (

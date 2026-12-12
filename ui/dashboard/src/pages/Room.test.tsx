@@ -17,7 +17,7 @@ function RoomPage({active}:{active:boolean}){
   return <>
     <Room room={room} notify={notify}/>
     <Home room={room} status={null} admin notify={notify} go={vi.fn()} attendance={vi.fn()}
-    day={{rows:[],students:new Set(),count:undefined,crossings:undefined,activity:undefined,movement:undefined,loading:false,notice:undefined}}/>
+    day={{students:new Set(),count:undefined,movement:undefined}}/>
   </>;
 }
 

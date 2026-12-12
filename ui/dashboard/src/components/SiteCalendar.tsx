@@ -66,6 +66,7 @@ export function SiteCalendar({
                 className={`cal-day ${loading ? "" : value.tone ?? ""}`}
                 type="button"
                 key={entry.day}
+                data-day={entry.day}
                 disabled={future}
                 aria-pressed={entry.day === selectedDay}
                 aria-label={`${formatDayValue(entry.day)}, ${value.aria}`}

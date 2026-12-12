@@ -21,12 +21,10 @@ export type Moment = {
   seconds?: number | null;
 };
 export function useDay(date: string, active: boolean, status: Status, interval = 15000) {
-  const named = useSnapshot<AttendanceDayPayload>("/api/v1/attendance?date=" + date, active, interval);
-  const unknown = useSnapshot<AttendanceUnnamedPayload>(
-    "/api/v1/attendance/unnamed?date=" + date,
-    active,
-    interval,
-  );
+  const namedPath = "/api/v1/attendance?date=";
+  const unknownPath = "/api/v1/attendance/unnamed?date=";
+  const named = useSnapshot<AttendanceDayPayload>(namedPath + date, active, interval);
+  const unknown = useSnapshot<AttendanceUnnamedPayload>(unknownPath + date, active, interval);
   const students = new Set(
     roster(status)
       .filter((p) => p.roles.includes("student"))
@@ -34,12 +32,14 @@ export function useDay(date: string, active: boolean, status: Status, interval =
   );
   const data = named.data?.date === date && !named.error ? named.data : undefined;
   const evidence = data && (data.journal_available || data.recording_available);
-  const rows = deriveAttendanceSubjects(eventsForDay(data?.events ?? [], date), status, students)
+  const events = useMemo(() => eventsForDay(data?.events ?? [], date), [data, date]);
+  const today = date === siteDayValue();
+  const rows = students.size ? deriveAttendanceSubjects(events, today ? status : null, students)
     .filter((s) => students.has(s.label))
     .map((s) => ({
       ...s,
-      ...attendanceDayState(s, s.events, date === siteDayValue(), !!evidence),
-    }));
+      ...attendanceDayState(s, s.events, today, !!evidence),
+    })) : [];
   const count =
     evidence && Array.isArray(status?.enrollment?.identity_states) ? rows.filter((s) => s.seen).length : undefined;
   const crossings =
@@ -66,6 +66,10 @@ export function useDay(date: string, active: boolean, status: Status, interval =
     return result.sort((a, b) => a.at - b.at);
   }, [data, crossings]);
   return {
+    warm(target: string) {
+      named.warm(namedPath + target);
+      unknown.warm(unknownPath + target);
+    },
     rows,
     students,
     count,
@@ -223,7 +227,7 @@ function Column({
           <button
             key={item.id}
             aria-pressed={item.id === selected}
-            style={{ animationDelay: Math.min(i, 7) * 24 + "ms" }}
+            style={{ animationDelay: Math.min(i, 4) * 12 + "ms" }}
             onClick={(e) => {
               onSelect(item);
               if (!item.play && matchMedia("(max-width:640px)").matches) {
@@ -446,6 +450,18 @@ export function Attendance({
   if (day.count != null) counts.set(selected, day.count);
   const [expanded, expand] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
+  const intent = useRef(0);
+  const cancelWarm = () => window.clearTimeout(intent.current);
+  useEffect(() => cancelWarm, []);
+  function anticipate(target: EventTarget) {
+    cancelWarm();
+    const button = (target as Element).closest<HTMLButtonElement>("button[data-day]");
+    const date = button?.dataset.day;
+    if (date && !button?.disabled && date !== selected)
+      intent.current = window.setTimeout(() => {
+        if (!document.hidden) day.warm(date);
+      }, 150);
+  }
   const today = siteDayValue();
   const shift = (amount: number) => new Date(Date.parse(selected) + amount * 86400000).toISOString().slice(0, 10);
   const weekday = (new Date(selected).getUTCDay() + 6) % 7;
@@ -459,6 +475,7 @@ export function Attendance({
   for (const row of extra.data?.days ?? [])
     counts.set(row.date, new Set(row.labels.filter((s) => day.students.has(s))).size);
   function choose(date: string) {
+    cancelWarm();
     change(date.slice(0, 7));
     select(date);
     expand(false);
@@ -497,12 +514,12 @@ export function Attendance({
     };
   }
   return (
-    <div className="sheet attendance">
+    <div className="sheet attendance" onPointerOver={(e) => anticipate(e.target)}
+      onFocus={(e) => anticipate(e.target)} onPointerLeave={cancelWarm} onBlur={cancelWarm}>
       <div className="date-summary">
         <div ref={calendarRef}>
           <button className="date-picker" aria-expanded={expanded} onClick={() => expand(!expanded)}>
             {formatDayValue(selected)}
-            <Icon name="down" size={14} />
           </button>
           {expanded && (
             <SiteCalendar
@@ -513,7 +530,7 @@ export function Attendance({
               ariaLabel="Attendance calendar"
               loading={calendar.loading}
               meta={
-                <button className="today-link" onClick={() => choose(today)}>
+                <button className="today-link" data-day={today} onClick={() => choose(today)}>
                   Today
                 </button>
               }
@@ -535,7 +552,7 @@ export function Attendance({
           </button>
         </div>
         {today !== selected && (
-          <button className="today-link" onClick={() => choose(today)}>
+          <button className="today-link" data-day={today} onClick={() => choose(today)}>
             Today
           </button>
         )}
@@ -549,6 +566,7 @@ export function Attendance({
           return (
             <button
               key={date}
+              data-day={date}
               aria-pressed={date === selected}
               disabled={date > today}
               onClick={() => choose(date)}

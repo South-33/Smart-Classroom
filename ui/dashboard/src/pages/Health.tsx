@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { record } from "../lib/data";
 import { cameraState, reading, type Status } from "../common";
 
@@ -20,7 +21,7 @@ export function cameraRate(status: Status) {
 }
 // Each strand represents one processed frame per second. Paths converge on
 // the effective recording cadence. This is a rate comparison, not a frame trace.
-function FrameFlow({ input, output }: { input: number; output: number }) {
+const FrameFlow = memo(function FrameFlow({ input, output }: { input: number; output: number }) {
   const count = Math.min(60, Math.round(input));
   const ends = Math.min(count, Math.round(output));
   if (count < 1 || ends < 1) return <div />;
@@ -47,7 +48,7 @@ function FrameFlow({ input, output }: { input: number; output: number }) {
       })}
     </svg>
   );
-}
+});
 
 type Sample = { at: number; cpu?: number; gpu?: number };
 // Sample timestamps are from the Jetson. Repeated HTTP responses carry the same timestamp.
@@ -70,7 +71,7 @@ function average(samples: Sample[], metric: "cpu" | "gpu", current: unknown) {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : current;
 }
 
-function Dial({ value }: { value: number }) {
+const Dial = memo(function Dial({ value }: { value: number }) {
   return (
     <svg viewBox="0 0 100 100" className="dial" aria-hidden="true">
       <circle
@@ -93,32 +94,36 @@ function Dial({ value }: { value: number }) {
       ))}
     </svg>
   );
-}
+});
 
 function Capacity({ status }: { status: Status }) {
   const { total, free, reserve, available, pressure } = storage(status);
-  const used = typeof total === "number" && typeof free === "number" ? total - free : undefined;
+  // Shared viewers know the free pool, never the size of the whole disk.
+  const wholeDisk = typeof total === "number" && typeof free === "number" && total >= free && total > 0;
+  const used = wholeDisk ? total - free : undefined;
+  const pool = wholeDisk ? total : free;
   return (
     <section className="capacity">
       <header>
         <h2>Storage</h2>
-        <span>{pressure ? "Storage pressure" : typeof total === "number" ? bytes(total) + " total" : null}</span>
+        <span className="capacity-total">
+          {pressure && <b className="is-warn">Storage pressure</b>}
+          {wholeDisk ? bytes(total) + " total" : <>Free<b>{bytes(free)}</b></>}
+        </span>
       </header>
-      {typeof total === "number" && total > 0 && used != null && available != null && (
+      {typeof pool === "number" && pool > 0 && available != null && (
         <div className="allocation" aria-hidden="true">
-          <i style={{ width: (used / total) * 100 + "%" }} />
-          <i style={{ width: (available / total) * 100 + "%" }} />
-          <i />
+          {used != null && used > 0 && <i style={{ width: (used / pool) * 100 + "%" }} />}
+          {available > 0 && <i className="recordable" style={{ width: (available / pool) * 100 + "%" }} />}
+          {typeof reserve === "number" && reserve > 0 && <i className="reserve" />}
         </div>
       )}
       <div className="breakdown">
-        <span>
-          {used == null ? "Free" : "Used"}<b>{bytes(used ?? free)}</b>
-        </span>
-        <span className={pressure ? "is-warn" : ""}>
+        {used != null && <span>Used<b>{bytes(used)}</b></span>}
+        <span className={pressure ? "recordable is-warn" : "recordable"}>
           For recording<b>{bytes(available)}</b>
         </span>
-        <span>
+        <span className="reserve">
           Reserve target<b>{bytes(reserve)}</b>
         </span>
       </div>
@@ -174,16 +179,16 @@ export function Health({ status, samples }: { status: Status; samples: Sample[] 
     typeof recorder?.effective_fps === "number" && (state === "Event" || state === "Background")
       ? recorder.effective_fps
       : 0;
-  const split = cameraRate(status).startsWith("Inside");
+  const rate = cameraRate(status);
   return (
     <div className="sheet health">
       <section className="rates">
         <div className="pipeline-rate">
           <div>
-            Cameras<b data-split={split}>{cameraRate(status)}</b>
+            Cameras<b data-split={rate.startsWith("Inside")}>{rate}</b>
             <small>{!input ? "Check signal" : a.dark || b.dark ? "Low light" : "Online"}</small>
           </div>
-          <FrameFlow input={input} output={output} />
+          <FrameFlow input={Math.round(input)} output={Math.round(output)} />
           <div>
             Recording<b>{reading(recorder?.effective_fps, " FPS")}</b>
             <small>{state}</small>
@@ -206,7 +211,7 @@ export function Health({ status, samples }: { status: Status; samples: Sample[] 
           {resources.map((item) => (
             <div className="load" key={item.name}>
               <div>
-                <Dial value={typeof item.load === "number" ? item.load : 0} />
+                <Dial value={typeof item.load === "number" ? Math.round(item.load) : 0} />
                 <b>{reading(item.load, "%")}</b>
               </div>
               <span title={item.name === "Memory" || !samples.length ? undefined : "Average load over the last 12 seconds"}>

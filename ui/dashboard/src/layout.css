@@ -12,6 +12,11 @@
 }
 body { font-size:clamp(13px,.92vw,17px); font-variant-numeric:tabular-nums; letter-spacing:-.012em }
 button,input,select { border-radius:0 }
+@media (forced-colors:none) {
+  :root { scrollbar-color:#7c9482 transparent }
+  .workspace,.workspace * { scrollbar-width:thin }
+  :is(.desk,.lane-list,.list,.contacts,.evidence):hover { scrollbar-color:var(--accent) transparent }
+}
 button { transition:color .2s,background-color .2s,opacity .2s,transform .23s var(--ease) }
 button:active:not(:disabled) { transform:scale(.975) }
 button:disabled { cursor:default }
@@ -29,6 +34,10 @@ p { color:var(--ink-3); line-height:1.55 }
 #root,.workspace { height:100%; min-height:0 }
 .workspace { display:grid; grid-template-columns:min(47%,var(--feed) + 2*var(--gutter)) minmax(0,1fr);
   grid-template-rows:var(--bar) minmax(0,1fr) var(--foot); position:relative; isolation:isolate }
+.workspace[data-paused=true]>:not(.resume-status,.topbar) { visibility:hidden }
+.workspace[data-paused=true] .utilities { visibility:hidden }
+.workspace[data-paused=true]::before { content:""; grid-area:1/1/3/2; background:var(--rail) }
+.resume-status { position:absolute; grid-area:2/2; inset:0; display:grid; place-items:center; color:var(--ink-2); animation:fade-in .16s .18s backwards }
 .topbar,.brand,.utilities,.utilities button,.feed-tools,.choice,.choice button,.cam-label b,.cam-label span,
 .line,.jump,.device,.date-summary,.attendance-tools,.profiles header,.channel header,.channel header b,footer {
   display:flex; align-items:center; gap:.65em;
@@ -65,11 +74,22 @@ i.warn,.metric i.warn { background:var(--warn) }
 .choice button { padding:0 .85em; height:clamp(30px,3.7dvh,40px); font-weight:500; font-size:.9em; color:var(--ink-2); gap:.55em }
 .choice button:hover,.choice button[aria-expanded=true] { background:#ffffff8a }
 .choice button[aria-pressed=true] { background:var(--raised); color:var(--accent) }
-.choice button[aria-busy=true] { opacity:.6 }
+.choice button[aria-busy=true] { box-shadow:inset 0 -3px #a9cdad; cursor:progress }
+.layers button[aria-busy=true][data-intent=true] { background:var(--accent-3); color:var(--accent) }
+.layers button[data-intent=false] { opacity:.7 }
 .monitor .cams { flex:1; min-height:0; justify-content:center; gap:calc(var(--gutter)*.5) }
 .monitor .cam-wrap { flex:0 1 auto; min-height:0; width:100% }
 .monitor .cam-frame { width:100%; max-height:100%; border-radius:0 }
-.cam-frame .camera-image-wrap { border-radius:0 }
+.cam-frame .camera-image-wrap { border-radius:0; background:radial-gradient(ellipse at 60% 40%,#2e493d,#172d25) }
+.cam-frame .camera-image-wrap :is(img,video):not([hidden]) { background:#101712; animation:fade-in .18s ease-out }
+.cam-frame .camera-empty { color:#cedfd3; font-size:.95em; animation:fade-in .18s ease-out .12s backwards }
+.cam-frame .is-switching img { opacity:.76; transition:opacity .12s }
+.cam-frame .camera-notice { left:10px; right:auto; bottom:10px; padding:5px 9px; font-size:.88em; color:white; background:#11231ed9 }
+.cam-frame .camera-image-wrap img { transition:opacity .12s }
+.cam-frame:has(.camera-error,.camera-stale,.camera-notice,.camera-empty) .feed-notice,
+.cam-frame:has(.camera-stale) .camera-error { display:none }
+.recording-rail-empty { flex:1; gap:.55em; font-size:.95em; color:var(--ink-2); animation:fade-in .2s ease-out }
+.recording-rail-empty strong { font-size:1.18em; color:var(--ink) }
 .cam-frame .camera-image-wrap :is(video,img) { object-fit:contain }
 .monitor .cam-label { display:none }
 .channel strong { display:grid; place-items:center; background:var(--ink); color:var(--bg); width:1.56em; height:1.56em; font:600 .9em var(--font-mono) }
@@ -79,7 +99,7 @@ i.warn,.metric i.warn { background:var(--warn) }
 .monitor[data-zoom=A] [data-cam=A] .cam-frame,.monitor[data-zoom=B] [data-cam=B] .cam-frame {
   position:absolute; inset:0 0 var(--foot); height:auto; max-height:none; aspect-ratio:auto; z-index:8 }
 .player,.player .recording-rail-preview { display:contents }
-.desk { grid-area:2/2; min-width:0; min-height:0; overflow:auto; scrollbar-width:none; container-type:inline-size }
+.desk { grid-area:2/2; min-width:0; min-height:0; overflow:auto; container-type:inline-size }
 .sheet,.home { padding:var(--space); display:flex; flex-direction:column; gap:var(--gap); min-height:100%; animation:fade-in .22s var(--ease) both }
 @keyframes fade-in { from { opacity:0 } }
 .sheet { padding-block:clamp(18px,3.1dvh,44px) }
@@ -113,6 +133,7 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   :root { --space:16px; --pad:14px; --gap:12px; --bar:54px; --ctl:38px }
   body { font-size:14px }
   .workspace { display:flex; flex-direction:column; overflow:auto; scroll-padding-top:var(--bar) }
+  .workspace[data-paused=true]::before { display:none }
   .topbar { position:sticky; top:0; min-height:var(--bar); flex:none }
   .topbar .brand { font-size:1.1em }
   .topbar nav { position:absolute; left:0; top:100%; width:100%; height:auto; padding:10px var(--space); background:var(--bg);
@@ -220,8 +241,6 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   bottom:calc(var(--foot) + 10px); right:auto; width:max-content; max-width:min(400px,90vw);
   font-size:13px; pointer-events:none;
 }
-[data-profile=shared] .cam-frame:has(.camera-error,.camera-stale,.camera-notice) .feed-notice,
-[data-profile=shared] .cam-frame:has(.camera-stale) .camera-error { display:none }
 /* The same physical switch has one footprint throughout the dashboard. */
 .switch input { z-index:1 }
 .switch i,.lcd-power-switch i { pointer-events:none; width:38px; height:22px; border-radius:0; background:var(--sunk); transition:background .22s }
@@ -240,15 +259,15 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 .lcd-modal .lcd-mode-button[aria-pressed=true],.lcd-modal .lcd-mode-button:enabled:hover,.lcd-modal .lcd-close-button:hover { color:#fff; background:#365841 }
 /* Only the workspace panel changes pages. The two decoders and transport stay live. */
 @supports (view-transition-name:panel) {
-  @media (min-width:900px) and (prefers-reduced-motion:no-preference) {
+  @media (prefers-reduced-motion:no-preference) {
     :root { view-transition-name:none }
     .desk { view-transition-name:panel }
     .desk>.sheet,.desk>.home { animation:none }
     ::view-transition { pointer-events:none }
-    ::view-transition-group(panel) { animation-duration:.22s }
-    ::view-transition-old(panel) { animation:panel-out .15s ease-in both }
-    ::view-transition-new(panel) { animation:panel-in .25s var(--ease) both }
+    ::view-transition-group(panel) { animation-duration:.18s }
+    ::view-transition-old(panel) { animation:panel-out .12s ease-in both }
+    ::view-transition-new(panel) { animation:panel-in .18s var(--ease) both }
   }
 }
 @keyframes panel-out { to {opacity:0} }
-@keyframes panel-in { from {opacity:0;clip-path:inset(0 0 12%)} to {opacity:1;clip-path:inset(0)} }
+@keyframes panel-in { from {opacity:0;transform:translateY(4px)} }

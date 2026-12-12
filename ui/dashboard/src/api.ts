@@ -88,10 +88,20 @@ let token = window.sessionStorage.getItem(TOKEN_KEY) ?? "";
 const pendingGets = new Map<string, Promise<unknown>>();
 const prefetchedGets = new Map<string, { expiresAt: number; promise: Promise<unknown> }>();
 const PREFETCH_TTL_MS = 4_000;
-const MAX_PREFETCH_ENTRIES = 12;
+const MAX_PREFETCH_ENTRIES = 4;
 const faceImageCache = new Map<string, string>();
 const pendingFaceImages = new Map<string, Promise<string>>();
 const MAX_FACE_IMAGE_CACHE = 128;
+
+// A second sign-in must not adopt another viewer's pending or warmed requests.
+let session = 0;
+function clearSessionData() {
+  session++;
+  pendingGets.clear();
+  prefetchedGets.clear();
+  faceImageCache.clear();
+  pendingFaceImages.clear();
+}
 
 export async function getLaunchConfig(): Promise<LaunchConfig> {
   return { remoteUrl: window.location.origin, token };
@@ -112,6 +122,7 @@ export async function unlockSharedViewer(code: string): Promise<void> {
     if (response.status === 403) throw new Error("Open this page directly from the SmartCampus website.");
     throw new Error("Could not connect. Please try again.");
   }
+  clearSessionData();
 }
 
 export async function setConnection(remoteUrl: string, nextToken: string): Promise<LaunchConfig> {
@@ -122,10 +133,7 @@ export async function setConnection(remoteUrl: string, nextToken: string): Promi
   const previousToken = token;
   const candidate = nextToken.trim();
   token = candidate;
-  pendingGets.clear();
-  prefetchedGets.clear();
-  faceImageCache.clear();
-  pendingFaceImages.clear();
+  clearSessionData();
   try {
     await request("/api/v1/ping");
     if (candidate) window.sessionStorage.setItem(TOKEN_KEY, candidate);
@@ -133,10 +141,7 @@ export async function setConnection(remoteUrl: string, nextToken: string): Promi
     return { remoteUrl: window.location.origin, token: candidate };
   } catch (error) {
     token = previousToken;
-    pendingGets.clear();
-    prefetchedGets.clear();
-    faceImageCache.clear();
-    pendingFaceImages.clear();
+    clearSessionData();
     throw error;
   }
 }
@@ -170,16 +175,26 @@ async function responseError(response: Response): Promise<HttpError> {
 
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   if (!path.startsWith("/api/v1/")) throw new Error("Dashboard API paths must stay under /api/v1/");
+  const current = session;
   const response = await fetch(path, {
     ...init,
     cache: "no-store",
     headers: authHeaders(init.headers),
   });
+  if (current !== session) throw new DOMException("Session changed", "AbortError");
+  if (response.status === 401) {
+    clearSessionData();
+    window.dispatchEvent(new Event("dashboard:expired"));
+  }
   if (!response.ok) throw await responseError(response);
   return response;
 }
 
-export async function apiGet<T = JsonObject>(path: string): Promise<T> {
+export async function apiGet<T = JsonObject>(path: string, fresh = false): Promise<T> {
+  if (fresh) {
+    pendingGets.delete(path);
+    prefetchedGets.delete(path);
+  }
   const prefetched = prefetchedGets.get(path);
   if (prefetched) {
     prefetchedGets.delete(path);
@@ -205,9 +220,11 @@ export function prefetchGet(path: string): void {
   const existing = prefetchedGets.get(path);
   if (existing && existing.expiresAt > Date.now()) return;
   const promise = apiGet(path);
-  void promise.catch(() => {
+  const discard = () => {
     if (prefetchedGets.get(path)?.promise === promise) prefetchedGets.delete(path);
-  });
+  };
+  void promise.catch(discard);
+  window.setTimeout(discard, PREFETCH_TTL_MS);
   prefetchedGets.set(path, { expiresAt: Date.now() + PREFETCH_TTL_MS, promise });
   while (prefetchedGets.size > MAX_PREFETCH_ENTRIES) {
     const oldest = prefetchedGets.keys().next().value;
@@ -235,6 +252,7 @@ export async function getFaceGalleryCaptureImage(captureId: string): Promise<str
         reader.readAsDataURL(blob);
       }))
       .then((dataUrl) => {
+        if (pendingFaceImages.get(key) !== pending) return dataUrl;
         faceImageCache.delete(key);
         faceImageCache.set(key, dataUrl);
         while (faceImageCache.size > MAX_FACE_IMAGE_CACHE) {
@@ -493,6 +511,7 @@ async function recordingFrame(
   slot: "A" | "B",
   atSeconds: number,
   overlays: RecordingOverlayOptions,
+  signal: AbortSignal,
 ): Promise<RecordingFramePacket | null> {
   const query = new URLSearchParams({
     at: String(atSeconds),
@@ -503,7 +522,7 @@ async function recordingFrame(
   try {
     const response = await request(
       `/api/v1/recordings/${encodeURIComponent(sessionId)}/frame/${slot}?${query}`,
-      { headers: { Accept: "image/jpeg" }, signal: AbortSignal.timeout(10_000) },
+      { headers: { Accept: "image/jpeg" }, signal },
     );
     return {
       dataUrl: await blobDataUrl(await response.blob()),
@@ -535,11 +554,14 @@ export async function recordingFramePair(
   includeA: boolean,
   includeB: boolean,
   overlays: RecordingOverlayOptions,
-  onFrame?: (slot: "A" | "B", frame: RecordingFramePacket | null) => void,
+  onFrame?: (slot: "A" | "B", frame: RecordingFramePacket | null) => void | Promise<void>,
+  cancel?: AbortSignal,
 ): Promise<RecordingFramePairPacket> {
+  const timeout = AbortSignal.timeout(10_000);
+  const signal = cancel ? AbortSignal.any([timeout, cancel]) : timeout;
   const load = (slot: "A" | "B", included: boolean) => included
-    ? recordingFrame(sessionId, slot, atSeconds, overlays).then((frame) => {
-        onFrame?.(slot, frame);
+    ? recordingFrame(sessionId, slot, atSeconds, overlays, signal).then(async (frame) => {
+        await onFrame?.(slot, frame);
         return frame;
       })
     : Promise.resolve(null);

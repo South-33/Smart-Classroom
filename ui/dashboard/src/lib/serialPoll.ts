@@ -12,7 +12,7 @@ export function startSerialPoll(
   const run = async () => {
     if (!active) return;
     try {
-      await task(isCurrent);
+      if (!globalThis.document?.hidden) await task(isCurrent);
     } catch {
       // Poll tasks own their visible error state. A failed request must not
       // terminate future recovery attempts.

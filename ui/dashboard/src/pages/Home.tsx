@@ -177,7 +177,7 @@ export function Home({
   admin: boolean;
   room: RoomQuery;
   go: (p: Page) => void;
-  day: ReturnType<typeof useDay>;
+  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students">;
   attendance: () => void;
   notify: (s: string) => void;
   statusIssue?: string;

@@ -206,7 +206,10 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const [status, setStatus] = useState<Status>(profile.initial_status ?? null);
   const [loads, setLoads] = useState(() => loadWindow([], profile.initial_status ?? null));
   const [statusIssue, setStatusIssue] = useState<"Offline" | "Status delayed">();
-  const [visible, setVisible] = useState(!document.hidden);
+  const [phase, setPhase] = useState(document.hidden ? "away" : "ready");
+  const visible = phase === "ready";
+  const pollStatus = phase !== "away";
+  const statusAt = useRef(profile.initial_status ? Date.now() : 0);
   const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState<"lcd" | "engine" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -238,20 +241,35 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     [page, review, playerDate],
   );
   const date = page === "attendance" ? selected : page === "home" ? today : playerDate;
-  const day = useDay(date, visible, status);
+  const day = useDay(date, visible, page === "attendance" || page === "home" ? status : null);
   const otherDay = useDay(playerDate, visible && date !== playerDate, null);
   const rosterNotice = !admin && !Array.isArray(status?.enrollment?.identity_states)
     ? !status && !statusIssue ? "Checking the student list…" : "Student list unavailable. Retrying…"
     : undefined;
 
   useEffect(() => {
+    // Avoid decoder and catalog churn on a quick tab switch. After a longer
+    // absence, check the session before showing any previous review pixels.
+    let pause = 0;
+    let hiddenAt = 0;
     const update = () => {
-      setVisible(!document.hidden);
-      if (!admin && document.hidden) setStatus(null);
+      window.clearTimeout(pause);
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        pause = window.setTimeout(() => setPhase("away"), 900);
+      } else {
+        if (Date.now() - statusAt.current >= 4000) setStatus(null);
+        if (Date.now() - hiddenAt >= 900) setPhase("returning");
+      }
     };
     document.addEventListener("visibilitychange", update);
-    return () => document.removeEventListener("visibilitychange", update);
-  }, [admin]);
+    window.addEventListener("dashboard:expired", expire);
+    return () => {
+      window.clearTimeout(pause);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("dashboard:expired", expire);
+    };
+  }, [expire]);
   // A stalled status request must not keep a frozen count on screen.
   useEffect(() => {
     if (admin || !status) return;
@@ -262,17 +280,21 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     return () => window.clearTimeout(timer);
   }, [admin, status]);
   useEffect(() => {
-    if (!visible) return;
+    if (!pollStatus) return;
+    let revalidating = !visible;
     return startSerialPoll(async (current) => {
       const started = Date.now();
       try {
-        const fresh = await apiGet<SmartCampusStatus>("/api/v1/status");
+        const fresh = await apiGet<SmartCampusStatus>("/api/v1/status", revalidating);
+        revalidating = false;
         if (current()) {
+          setPhase("ready");
           if (!admin && Date.now() - started > 3000) {
             setStatus(null);
             setStatusIssue("Status delayed");
             return;
           }
+          statusAt.current = Date.now();
           setStatus(fresh);
           setLoads((previous) => loadWindow(previous, fresh));
           setStatusIssue(undefined);
@@ -283,9 +305,10 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         setStatus(null);
         setStatusIssue(!admin && code === 503 ? "Status delayed" : "Offline");
         if (code === 401) expire();
+        else if (code === 503) setPhase("ready");
       }
     }, 1000);
-  }, [admin, visible, expire]);
+  }, [admin, pollStatus, expire]);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => notify(""), 4500);
@@ -354,7 +377,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     if (
       target === page ||
       !document.startViewTransition ||
-      !matchMedia("(min-width:900px) and (prefers-reduced-motion:no-preference)").matches
+      !matchMedia("(prefers-reduced-motion:no-preference)").matches
     )
       activate();
     else document.startViewTransition(() => flushSync(activate));
@@ -391,7 +414,8 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   }
   const running = status?.state === "running";
   return (
-    <div className="workspace" ref={workspace} data-review={review} data-profile={profile.profile}>
+    <div className="workspace" ref={workspace} data-review={review} data-profile={profile.profile} data-paused={!visible}>
+      {!visible && <div role="status" className="resume-status">{statusIssue === "Offline" ? "Offline. Retrying…" : "Reconnecting…"}</div>}
       <header className="topbar">
         <nav ref={nav} data-open={menu} aria-label="Dashboard">
           {primary.map((p) => (
