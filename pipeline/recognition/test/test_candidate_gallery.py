@@ -297,6 +297,74 @@ def test_writer_persists_stable_half_lifecycle_across_restart_and_registry_chang
     reopened.close()
 
 
+@pytest.mark.parametrize("reviewed", [False, True])
+def test_review_and_automatic_protection_survive_supersession_independently(tmp_path, reviewed) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [])
+    store = CandidateFaceStore(
+        path, backend_id="adaface-test-rgb-v1", max_captures=4,
+        max_captures_per_encounter=2, lifecycle_refresh_seconds=0.0,
+    )
+    for track in (1, 2):
+        for offset in (0, 1):
+            assert _record(
+                store, track_id=track, frame_index=track * 10 + offset,
+                timestamp_ms=track * 10000 + offset * 2000, face_value=70 + track * 2 + offset,
+                vector=[1, 0] if track == 1 else [0, 1],
+            )
+    store.flush()
+    assert store.status()["protected_encounters"] == 2
+    if reviewed:
+        ids = [row["encounter_id"] for row in candidate_review_payload(path)["encounters"]]
+        apply_candidate_review_action(path, "cannot_link", *ids)
+        store.flush(force_lifecycle=True)
+        assert store.initial_capture_interval(3, 103, run_id="run-1", slot_id="A") is None
+
+    _write_registry(registry, [[1, 0], [0, 1]])
+    store.flush(force_lifecycle=True)
+    assert store.status()["lifecycle"]["half_profiles"] == 0
+    assert store.status()["protected_encounters"] == (2 if reviewed else 0)
+    accepted = _record(
+        store, track_id=3, frame_index=30, timestamp_ms=30000,
+        face_value=90, vector=[-1, 0],
+    )
+    assert accepted.status == ("capacity" if reviewed else "queued")
+    store.close()
+    with closing(sqlite3.connect(path)) as db:
+        tracks = {r[0] for r in db.execute("SELECT DISTINCT track_id FROM captures")}
+        assert (tracks == {1, 2}) if reviewed else (3 in tracks)
+
+
+def test_registry_change_during_routing_cannot_relabel_an_old_projection(tmp_path, monkeypatch) -> None:
+    from pipeline.recognition import candidate_gallery as gallery
+
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [])
+    store = _store(path)
+    for n in (1, 2):
+        assert _record(
+            store, track_id=1, frame_index=n, timestamp_ms=n * 2000,
+            vector=[1, 0], face_value=80 + n,
+        )
+    original = gallery._derive_lifecycle_state
+
+    def name_during_replay(rows, registry_path):
+        result = original(rows, registry_path)
+        _write_registry(registry, [[1, 0]])
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gallery, "_derive_lifecycle_state", name_during_replay)
+        store.flush(force_lifecycle=True)
+    assert candidate_review_payload(path)["lifecycle"]["half_profiles"] == 0
+    store.flush(force_lifecycle=True)
+    assert candidate_review_payload(path)["lifecycle"]["persisted"] is True
+    assert store.status()["lifecycle"]["half_profiles"] == 0
+    store.close()
+
+
 def test_empty_wal_from_read_only_access_does_not_rebuild_lifecycle(tmp_path) -> None:
     path = tmp_path / "candidate_faces.sqlite3"
     _write_registry(tmp_path / "enrollment_registry.json", [])

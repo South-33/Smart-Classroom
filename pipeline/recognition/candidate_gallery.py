@@ -449,6 +449,15 @@ def _read_actions(database: sqlite3.Connection) -> list[ReviewAction]:
     ]
 
 
+def _reviewed_encounters(actions: Iterable[ReviewAction]) -> set[str]:
+    return {
+        encounter_id
+        for action in actions
+        for encounter_id in (action.encounter_id, action.other_encounter_id)
+        if encounter_id is not None
+    }
+
+
 def _existing_encounter_ids(database: sqlite3.Connection) -> set[str]:
     return {
         str(row[0])
@@ -686,6 +695,15 @@ class CandidateFaceStore:
             database.commit()
         _tighten_private_permissions(self.path)
 
+    def _update_protections(self, reviewed: set[str]) -> None:
+        """Rebuild under the store lock. A root can also be under human review."""
+        self._protected_encounters = self._encounter_counts.keys() & (
+            reviewed | self._lifecycle_protected_encounters
+        )
+        self._non_evictable_encounters = self._protected_encounters - (
+            self._lifecycle_reclaimable_provisionals - reviewed
+        )
+
     def _refresh_runtime_state(self) -> None:
         with self._lock:
             prepared = {sample["capture_id"]: sample
@@ -718,28 +736,7 @@ class CandidateFaceStore:
                         "SELECT encounter_id FROM deleted_encounters"
                     ).fetchall()
                 }
-                actions = _read_actions(database)
-                protected = {
-                    encounter_id
-                    for action in actions
-                    for encounter_id in (
-                        action.encounter_id,
-                        action.other_encounter_id,
-                    )
-                    if encounter_id is not None
-                }
-                protected.update(self._lifecycle_protected_encounters)
-                non_evictable = set(protected) - (
-                    self._lifecycle_reclaimable_provisionals - {
-                        encounter_id
-                        for action in actions
-                        for encounter_id in (
-                            action.encounter_id,
-                            action.other_encounter_id,
-                        )
-                        if encounter_id is not None
-                    }
-                )
+                reviewed = _reviewed_encounters(_read_actions(database))
                 persisted = len(rows)
             signature = _database_signature(self.path)
             if before == signature or attempt == 1:
@@ -767,8 +764,7 @@ class CandidateFaceStore:
             }
             self._last_by_encounter = last_by_encounter
             self._deleted_encounters = deleted
-            self._protected_encounters = protected
-            self._non_evictable_encounters = non_evictable
+            self._update_protections(reviewed)
             self._persisted = persisted
             self._storage_signature = signature
 
@@ -827,13 +823,19 @@ class CandidateFaceStore:
             database.execute("BEGIN")
             _require_candidate_schema(database)
             rows = _capture_rows(database)
+            reviewed = _reviewed_encounters(_read_actions(database))
+        # Bind the projection to the registry it actually read. An admin may
+        # finish naming someone while the full-history replay is running.
+        registry_sha256 = _sha256_file(self.registry_path)
         lifecycle, protected = _derive_lifecycle_state(rows, self.registry_path)
+        if _file_signature(self.registry_path) != revision[2]:
+            raise RuntimeError("Enrollment registry changed during lifecycle refresh")
         payload = {
             "schema_version": LIFECYCLE_STATE_SCHEMA_VERSION,
             "generated_at": time.time(),
             "source": {
                 "gallery_revision": _gallery_revision(rows),
-                "registry_sha256": _sha256_file(self.registry_path),
+                "registry_sha256": registry_sha256,
                 "candidate_sha256": _sha256_file(DEFAULT_CANDIDATE_PATH),
             },
             "lifecycle": lifecycle,
@@ -847,12 +849,7 @@ class CandidateFaceStore:
                 if str(state.get("state")) == "provisional"
                 and len(state.get("encounter_ids") or []) == 1
             }
-            review_only = self._protected_encounters - self._lifecycle_protected_encounters
-            self._protected_encounters.update(protected)
-            self._non_evictable_encounters = (
-                set(self._protected_encounters)
-                - (self._lifecycle_reclaimable_provisionals - review_only)
-            )
+            self._update_protections(reviewed)
             self._lifecycle_source_signature = revision
             self._lifecycle_last_refresh_at = now
             self._lifecycle_status = {
@@ -1362,15 +1359,7 @@ class CandidateFaceStore:
                     [row for _item, row in retained],
                 )
                 actions = _read_actions(database)
-                protected = {
-                    encounter_id
-                    for action in actions
-                    for encounter_id in (
-                        action.encounter_id,
-                        action.other_encounter_id,
-                    )
-                    if encounter_id is not None
-                }
+                protected = _reviewed_encounters(actions)
                 excess = int(database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]) - self.max_captures
                 review_protected = set(protected)
                 derived_lifecycle: dict[str, Any] | None = None
