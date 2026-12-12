@@ -64,7 +64,8 @@ VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_BATCH_SOURCE_BYTES = 96 * 1024 * 1024
 CANDIDATE_BLIND_BATCH_SOURCE_BYTES = 384 * 1024 * 1024
 DEFAULT_SIGNALS = ("pose", "event", "id", "track")
-REVIEW_VERSION = 12
+REVIEW_VERSION = 13
+SUSTAINED_CONTACT_PAIR_SECONDS = 2.5
 CANONICAL_REVIEW_SESSION_RE = re.compile(r"^\d{8}_\d{6}_[0-9A-Fa-f]{8}$")
 
 
@@ -575,6 +576,16 @@ def _contact_quality(item: Mapping[str, Any], index_file: str) -> dict[str, Any]
     }
 
 
+def _review_duration_seconds(manifest: Mapping[str, Any]) -> float | None:
+    """Event offsets refer to capture coverage; legacy clips only have writer elapsed."""
+    timing = manifest.get("timing")
+    coverage = timing.get("coverage_duration_seconds") if isinstance(timing, Mapping) else None
+    if isinstance(coverage, (int, float)) and math.isfinite(coverage) and coverage > 0:
+        return float(coverage)
+    elapsed = manifest.get("duration_seconds")
+    return float(elapsed) if isinstance(elapsed, (int, float)) and math.isfinite(elapsed) else None
+
+
 def catalog(
     root: Path,
     *,
@@ -583,6 +594,7 @@ def catalog(
     limit: int | None = None,
     date: str | None = None,
     quality: bool = False,
+    include_events: bool = False,
 ) -> dict[str, Any]:
     """Fast many-recording inventory with a candidate-blind activity mode."""
     if mode not in {"discovery", "blind"}:
@@ -612,17 +624,7 @@ def catalog(
             try:
                 manifest = _json(manifest_path)
                 summary = manifest.get("review_summary") or {}
-                timing_for_duration = (
-                    manifest.get("timing")
-                    if isinstance(manifest.get("timing"), Mapping)
-                    else {}
-                )
-                coverage_duration = timing_for_duration.get("coverage_duration_seconds")
-                duration = (
-                    coverage_duration
-                    if isinstance(coverage_duration, (int, float)) and float(coverage_duration) > 0
-                    else manifest.get("duration_seconds")
-                )
+                duration = _review_duration_seconds(manifest)
             except (OSError, ValueError, TypeError):
                 manifest = {}
                 summary = {}
@@ -738,13 +740,9 @@ def catalog(
         if quality:
             timing_files[session.name] = timing.get("index_file") or "timing.jsonl"
         if mode == "discovery":
-            in_clip_events = [
-                event for event in summary.get("passage_events", [])
-                if isinstance(event, Mapping)
-                and isinstance(event.get("at_seconds"), (int, float))
-                and float(event["at_seconds"]) >= -2.0
-                and (duration is None or float(event["at_seconds"]) <= float(duration) + 2.0)
-            ]
+            in_clip_events = _in_clip_passage_events(manifest)
+            if include_events:
+                row["passage_events"] = in_clip_events
             row.update({
                 "known_labels": list(summary.get("known_labels") or []),
                 "known_count": int(summary.get("known_count") or 0),
@@ -865,15 +863,15 @@ def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]
     are useful operational history, but they are noise for a day-review queue.
     """
     summary = manifest.get("review_summary") if isinstance(manifest.get("review_summary"), Mapping) else {}
-    duration = manifest.get("duration_seconds")
+    duration = _review_duration_seconds(manifest)
     rows: list[dict[str, Any]] = []
     for raw in summary.get("passage_events") or []:
         if not isinstance(raw, Mapping) or not isinstance(raw.get("at_seconds"), (int, float)):
             continue
         at_seconds = float(raw["at_seconds"])
-        if at_seconds < -2.0:
+        if not math.isfinite(at_seconds) or at_seconds < -2.0:
             continue
-        if isinstance(duration, (int, float)) and at_seconds > float(duration) + 2.0:
+        if duration is not None and at_seconds > duration + 2.0:
             continue
         rows.append({
             "event_id": str(raw.get("event_id") or ""),
@@ -1164,7 +1162,9 @@ def day_plan(
         raise ValueError(f"unsupported selection_integrity filter: {selection_integrity!r}")
     blind_navigation = selection_integrity == "candidate_blind_navigation"
     root = root.resolve()
-    catalog_result = catalog(root, mode="blind" if blind_navigation else "discovery", date=date)
+    catalog_result = catalog(
+        root, mode="blind" if blind_navigation else "discovery", date=date, include_events=not blind_navigation,
+    )
     certified: set[str] = set()
     if benchmark_manifest is not None and benchmark_manifest.is_file():
         manifest = _json(benchmark_manifest)
@@ -1187,10 +1187,8 @@ def day_plan(
     metadata_cache_misses = 0
     for row in catalog_result["sessions"]:
         session = Path(str(row["path"]))
-        manifest = session / "manifest.json"
-        recorded_events = [] if blind_navigation or not manifest.is_file() else _in_clip_passage_events(_json(manifest))
         events = []
-        for event in recorded_events:
+        for event in row.get("passage_events", ()):
             event_id = str(event.get("event_id") or "")
             if event_id and event_id in seen_event_ids:
                 continue
@@ -2078,6 +2076,8 @@ def _timed_samples(
     previous_ns = None
     for index, line in enumerate(line for line in lines if line.strip()):
         row = decode(line)
+        if not isinstance(row, dict):
+            raise ValueError("recording sample must be an object")
         ns = sample_capture_ns(row, legacy_fallback=False)
         if origin_ns is None:
             use_capture = ns is not None
@@ -2182,7 +2182,7 @@ def plan_from_samples(
             if "event" in wanted:
                 passage = tracks_root.get("passage") if isinstance(tracks_root, Mapping) else None
                 if isinstance(passage, Mapping):
-                    for event in passage.get("events") or []:
+                    for event in passage.get("events") or (passage.get("last_event"),):
                         if not isinstance(event, Mapping):
                             continue
                         event_id = str(event.get("event_id") or "")
@@ -2273,7 +2273,7 @@ def _safe_session_facts(session: Path) -> dict[str, Any]:
         "session_id": str(manifest.get("session_id") or session.name),
         "started_at": manifest.get("started_at"),
         "state": manifest.get("state"),
-        "duration_seconds": manifest.get("duration_seconds"),
+        "duration_seconds": _review_duration_seconds(manifest),
         "target_fps": manifest.get("target_fps"),
         "saved_video_size": manifest.get("saved_video_size"),
         "paired_samples": manifest.get("paired_samples"),
@@ -2579,6 +2579,7 @@ def plan_from_safe_samples(
     sample_count = 0
     last_time = 0.0
     max_capture_skew_ms = 0.0
+    source_clock = "legacy_recorder"
 
     def add_cue(
         time_seconds: float, reason: str, priority: int, detail: str = "", *, min_gap: float = 0.35
@@ -2591,6 +2592,8 @@ def plan_from_safe_samples(
 
     with open_jsonl_text(samples_path) as handle:
         for row, t, source_t, _, cut in _timed_samples(handle, blind=True, media_fps=media_fps):
+            if not sample_count and sample_capture_ns(row, legacy_fallback=False) is not None:
+                source_clock = "pair_capture"
             sample_count += 1
             last_time = t
             capture_skew = abs(float(row.get("capture_skew_ms") or 0.0))
@@ -2792,7 +2795,8 @@ def plan_from_safe_samples(
 
             a_touch = last_bottom_touch_run_at["A"]
             b_touch = last_bottom_touch_run_at["B"]
-            if new_touch and a_touch is not None and b_touch is not None and abs(a_touch - b_touch) <= 2.5:
+            if (new_touch and a_touch is not None and b_touch is not None
+                    and abs(a_touch - b_touch) <= SUSTAINED_CONTACT_PAIR_SECONDS):
                 add_cue(
                     t,
                     "safe_bottom_proximity:both",
@@ -3014,6 +3018,7 @@ def plan_from_safe_samples(
             "timeline_bin_seconds": timeline_bin_seconds,
             "duration_seconds": round(last_time, 3),
             "max_capture_skew_ms": round(max_capture_skew_ms, 3),
+            "source_clock": source_clock,
             "source_discontinuities": sum(row.get("source_discontinuities", 0) for row in timeline_rows),
             "evidence_unavailable_samples": unavailable_samples,
             "evidence_unavailable_fraction": {
@@ -3027,6 +3032,77 @@ def plan_from_safe_samples(
         "evidence_boundary": (
             "Counts, camera-local track endpoints/lifecycle, pose presence, association ambiguity, detector signal, motion and timing are navigation cues only. Explicit recording/detector unavailability is unknown evidence and never a track loss, hard negative, or no-crossing cue. "
             "Track IDs are camera-local evidence handles, never cross-camera identity. No Passage event/score/reason or identity/recognition field is read. Pixels decide labels."
+        ),
+    }
+
+
+def _unconfirmed_hint(row: Mapping[str, Any]) -> str:
+    """Classify displayed review cues on the capture clock, never the person's identity."""
+    try:
+        path = _samples_path(Path(row["path"]))
+        plan = plan_from_safe_samples(path, max_contrast_windows=0)
+    except (OSError, EOFError, ValueError, RuntimeError, TypeError, KeyError):
+        return "unreadable_samples"
+    summary = plan["summary"]
+    if summary["source_clock"] != "pair_capture":
+        return "unknown_capture_clock"
+    if (summary["sample_count"] != row["paired_samples"] or summary["source_discontinuities"]
+            or any(summary["evidence_unavailable_samples"].values())):
+        return "evidence_gap"
+
+    duration = summary["duration_seconds"]
+    hints = [cue for window in plan["windows"] for cue in window["cue_hints"]]
+    contacts = [cue["time_seconds"] for cue in hints if cue["reason"] == "safe_bottom_proximity:both"]
+    if not contacts:
+        return "no_paired_cue"
+    near_edge = False
+    interior = set()
+    for cue in hints:
+        if not cue["reason"].startswith("safe_transfer_like:"):
+            continue
+        for at in contacts:
+            if abs(at - cue["time_seconds"]) > SUSTAINED_CONTACT_PAIR_SECONDS:
+                continue
+            if min(at, duration - at) < 2.0:
+                near_edge = True
+            else:
+                interior.add(cue["reason"])
+    if interior:
+        return "interior_both_directions" if len(interior) > 1 else "interior_transfer"
+    return "edge_transfer" if near_edge else "paired_without_transfer"
+
+
+def unconfirmed_activity(root: Path, *, date: str) -> dict[str, Any]:
+    """Development-only aggregate. Do not expose model-selected session IDs to blind reviewers."""
+    inventory = catalog(root, mode="discovery", date=date, quality=True, include_events=True)
+    hints: Counter[str] = Counter()
+    ready = confirmed = confirmations = seam_gaps = 0
+    for row in inventory["sessions"]:
+        quality = row.get("contact_quality") or {}
+        if not (row["paired_bottom_contact"] and quality.get("within_file_gap_ok")
+                and quality.get("minimum_fps", 0) >= 10):
+            continue
+        ready += 1
+        saved = sum(event["status"] == "confirmed" for event in row["passage_events"])
+        if saved:
+            confirmed += 1
+            confirmations += saved
+        else:
+            seam_gaps += int(quality["status"] == "seam_gap")
+            hints[_unconfirmed_hint(row)] += 1
+    return {
+        "date": date,
+        "selection_integrity": "passage_output_selected_audit",
+        "contact_quality": inventory["summary"]["contact_quality"],
+        "paired_clips_with_usable_cadence": ready,
+        "clips_with_saved_confirmation": confirmed,
+        "saved_confirmations": confirmations,
+        "clips_without_saved_confirmation": sum(hints.values()),
+        "unconfirmed_with_contact_seam_gap": seam_gaps,
+        "unconfirmed_by_review_hint": dict(sorted(hints.items())),
+        "limits": (
+            "Top review cues in complete same-file contact clips only. Check neighboring footage at edges. "
+            "Missing confirmations are not missed crossings. No labels, claims or independent accuracy estimates."
         ),
     }
 
@@ -7243,7 +7319,7 @@ def label_review_batch(
 
 def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, Any]:
     """Keep agent stdout bounded; full packet/index data stays on disk."""
-    if command in {"save-sessions", "wire-bundle", "finish-sessions"}:
+    if command in {"save-sessions", "wire-bundle", "finish-sessions", "unconfirmed"}:
         return dict(result)
     def pages(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
         return [{key: row[key] for key in ("path", "first_time_seconds", "last_time_seconds", "sample_count")
@@ -7517,7 +7593,7 @@ def main() -> None:
     sub = parser.add_subparsers(
         dest="command",
         required=True,
-        metavar="{day,audit-reviews,audit-benchmark-labels,inspect,label,retract,resolve-defer,apply-review,resolve-deferred-by-reason}",
+        metavar="{day,unconfirmed,audit-reviews,audit-benchmark-labels,inspect,label,retract,resolve-defer,apply-review,resolve-deferred-by-reason}",
     )
     for command in ("save-sessions", "finish-sessions"):
         p = sub.add_parser(command)
@@ -7664,6 +7740,9 @@ def main() -> None:
     p = sub.add_parser("release-claims")
     p.add_argument("--review-root", type=Path, required=True)
     p.add_argument("--owner", required=True)
+    p = sub.add_parser("unconfirmed", help="aggregate unconfirmed development cues without identifying sessions")
+    p.add_argument("--root", type=Path, required=True)
+    p.add_argument("--date", required=True)
     p = sub.add_parser("catalog")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
     p.add_argument("--full", action="store_true", help="print all selected catalog rows")
@@ -7895,6 +7974,8 @@ def main() -> None:
             args.review_root,
             owner=args.owner,
         )
+    elif args.command == "unconfirmed":
+        result = unconfirmed_activity(args.root, date=args.date)
     elif args.command == "catalog":
         result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only,
                          limit=args.top, date=args.date, quality=args.quality)

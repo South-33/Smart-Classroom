@@ -332,3 +332,65 @@ def test_missing_clock_rows_cannot_bridge_a_transfer_in_either_mode(tmp_path: Pa
     assert not any(r.startswith("safe_transfer_like:") for w in safe["windows"] for r in w["reasons"])
     discovery = plan_from_samples(samples, media_fps=10.0, signals=("pose",))
     assert [r for w in discovery["windows"] for r in w["reasons"]] == ["pose:A:appeared"]
+
+
+def test_discovery_reads_compact_last_event_without_double_counting(tmp_path: Path) -> None:
+    rows = [_buffered_row(i) for i in range(12)]
+    event = {"event_id": "single", "timestamp_ms": 10_400, "status": "confirmed"}
+    rows[6]["tracks"]["passage"] = {"last_event": event}
+    rows[7]["tracks"]["passage"] = {"events": [], "last_event": event}
+    samples = tmp_path / "samples.jsonl"
+    _write_samples(samples, rows)
+    plan = plan_from_samples(samples, signals=("event",), media_fps=10, context_seconds=0.1)
+    assert plan["summary"]["cue_count"] == 1
+    assert plan["windows"][0]["start_seconds"] == 0.3
+
+
+def test_unconfirmed_audit_is_aggregate_only_and_keeps_unknowns(tmp_path: Path) -> None:
+    from pipeline.passage.review.recordings import unconfirmed_activity
+
+    def clip(name: str, *, confirmation=False, edge=False, missing=False, blackout=False):
+        directory = tmp_path / f"20261212_{name}"
+        directory.mkdir()
+        events = [{"event_id": "private-event", "status": "confirmed", "at_seconds": 3.2}]
+        metadata = {
+            "state": "complete", "paired_samples": 61, "target_fps": 10, "duration_seconds": 0.3,
+            "timing": {"sample_count": 61, "quality": "source_indexed", "coverage_duration_seconds": 6.1},
+            "cameras": {"A": {"role": "inside"}, "B": {"role": "outside"}},
+            "review_summary": {
+                "has_people": True, "known_labels": ["private-label"], "known_count": 1,
+                "passage_events": events if confirmation else [],
+                "cameras": {k: {"has_bottom_contact": True, "samples_with_people": 10} for k in "AB"},
+            },
+        }
+        (directory / "manifest.json").write_text(json.dumps(metadata))
+        _write_samples(directory / "timing.jsonl", [
+            {"sample_index": i, "video_index": i, "pair_source_offset_ms": i * 100,
+             "recorded_monotonic_offset_ms": i * 5,
+             "cameras": {k: {"frame_key": str(i), "source_offset_ms": i * 100} for k in "AB"}}
+            for i in range(61)
+        ])
+        if not missing:
+            near = dict(_track(4), bbox=[10, 10, 55, 99])
+            switch = 5 if edge else 30
+            _write_samples(directory / "samples.jsonl", [
+                _buffered_row(i, a_tracks=[near] if i < switch else [],
+                              b_tracks=[near] if i >= switch else [], a_available=not (blackout and i == 15))
+                for i in range(61)
+            ])
+
+    clip("inside")
+    clip("edge", edge=True)
+    clip("blackout", blackout=True)
+    clip("missing", missing=True)
+    clip("confirmed", confirmation=True, missing=True)
+    before = sorted(tmp_path.rglob("*"))
+    report = unconfirmed_activity(tmp_path, date="2026-12-12")
+    assert sorted(tmp_path.rglob("*")) == before
+    assert report["paired_clips_with_usable_cadence"] == 5
+    assert report["clips_with_saved_confirmation"] == report["saved_confirmations"] == 1
+    assert report["clips_without_saved_confirmation"] == 4
+    assert report["unconfirmed_by_review_hint"] == {
+        "interior_transfer": 1, "edge_transfer": 1, "unreadable_samples": 1, "evidence_gap": 1,
+    }
+    assert "private-" not in json.dumps(report) and "20261212_" not in json.dumps(report)

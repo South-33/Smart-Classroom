@@ -623,6 +623,31 @@ def test_catalog_prefers_source_indexed_coverage_duration(tmp_path: Path) -> Non
     assert result["summary"]["total_duration_seconds"] == 12.0
 
 
+@pytest.mark.parametrize("writer_seconds,coverage_seconds", [(0.8, 7.7), (20.0, 7.7)])
+def test_discovery_queue_and_catalog_agree_on_source_coverage(tmp_path: Path, writer_seconds, coverage_seconds) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260929_090000_active"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": writer_seconds,
+        "paired_samples": 113,
+        "target_fps": 15,
+        "timing": {"quality": "source_indexed", "sample_count": 113,
+                   "coverage_duration_seconds": coverage_seconds},
+        "review_summary": {"has_people": True, "passage_events": [
+            {"event_id": "during-capture", "at_seconds": 3.3},
+            {"event_id": "after-clip", "at_seconds": 13.0},
+            {"event_id": "before-clip", "at_seconds": -3.0},
+        ]},
+    }))
+    inventory = catalog(root)
+    assert inventory["sessions"][0]["passage_event_count"] == 1
+    queue = day_plan(root, date="2026-09-29", review_root=tmp_path / "reviews")
+    assert queue["summary"]["passage_event_count"] == 1
+    assert [e["event_id"] for e in queue["sessions"][0]["passage_events"]] == ["during-capture"]
+    assert queue["next_action"]["candidate_kind"] == "passage_event"
+
+
 def test_blind_quality_separates_buffered_cadence_bad_indexes_and_boundary_gaps(tmp_path: Path) -> None:
     def clip(name, *, start="12:00:00", side="AB", step=65, state="complete"):
         session = tmp_path / ("20261211_" + name)

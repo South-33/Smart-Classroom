@@ -817,6 +817,8 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
             Write-Host "  .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD [--quality]"
             Write-Host "      List retained sessions using blind metadata. --quality checks paired-contact source timing without video downloads."
+            Write-Host "  .\dev.ps1 jetson passage-review unconfirmed --date YYYY-MM-DD"
+            Write-Host "      Development-only counts of review cues without a saved confirmation. No clips pulled or claimed."
             Write-Host "  .\dev.ps1 jetson passage-review source-status --session ID [--session ID ...]"
             Write-Host "      Check original paired videos and recorder sidecars before independent review; no pixels or predictions opened."
             Write-Host "  .\dev.ps1 jetson passage-review source-geometry --session ID [--session ID ...]"
@@ -891,6 +893,14 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Output $json
             break
         }
+        if ($reviewAction -eq "unconfirmed") {
+            if ($ForwardArgs.Count -ne 3 -or $ForwardArgs[1] -ne "--date" -or $ForwardArgs[2] -notmatch '^\d{4}-\d{2}-\d{2}$') {
+                throw "Usage: .\dev.ps1 jetson passage-review unconfirmed --date YYYY-MM-DD"
+            }
+            $arguments = @("unconfirmed", "--root", $recordingArchiveRelative, "--date", $ForwardArgs[2])
+            Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" $arguments -CaptureOutput
+            break
+        }
         if ($reviewAction -eq "catalog") {
             $quality = $ForwardArgs.Count -eq 4 -and $ForwardArgs[3] -ceq "--quality"
             if (($ForwardArgs.Count -ne 3 -and -not $quality) -or $ForwardArgs[1] -ne "--date" -or $ForwardArgs[2] -notmatch '^\d{4}-\d{2}-\d{2}$') {
@@ -903,7 +913,7 @@ python jetson/deploy/check_deployment_alignment.py --summary
         }
         $inventoryOnly = $reviewAction -eq "status"
         if ($reviewAction -notin @("status", "pull", "next", "save", "refine", "inspect")) {
-            throw "passage-review supports status, catalog, pull, save, refine and inspect. See --help and pipeline/passage/passage.md#recording-review."
+            throw "passage-review supports status, catalog, unconfirmed, pull, save, refine and inspect. See --help and pipeline/passage/passage.md#recording-review."
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
