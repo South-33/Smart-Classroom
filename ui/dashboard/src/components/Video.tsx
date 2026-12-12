@@ -138,8 +138,9 @@ export function Video({
       {!review && option("diagnostics", "Diagnostics")}
     </div>
   );
+  const workView = phone && (page === "health" || page === "attendance");
   return (
-    <aside className="monitor" data-pair={review || page === "home" ? "large" : "compact"}
+    <aside className="monitor" data-pair={review || page === "home" ? "large" : workView ? "work" : "compact"}
       data-zoom={zoom} aria-label="Camera viewer">
       {phone && review && (
         <header className="review-header">

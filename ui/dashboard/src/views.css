@@ -761,6 +761,7 @@ button.line:hover { color:var(--accent) }
   .attendance .attendance-tools :is(input,select) { width:100%; font-size:16px; height:44px; min-width:0 }
   .attendance .attendance-tools input { background:var(--surface) }
   .attendance .attendance-tools>small { grid-column:1/-1; font-size:13px; color:var(--ink-2) }
+  .phone-trail>div,.phone-trail .moment,.room-tools,.health .resources details { scroll-margin-block:8px }
   .phone-trail .person-row { font-weight:550; min-height:52px; padding-inline:8px }
   .phone-trail .person-row[aria-expanded=true] { background:var(--accent-3) }
   .phone-trail .student-name { display:flex; gap:10px; align-items:center; min-width:0; overflow-wrap:anywhere }

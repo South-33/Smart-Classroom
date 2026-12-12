@@ -320,6 +320,12 @@ function Trail({
   const [second, setSecond] = useState("");
   const [playing, setPlaying] = useState("");
   const [expanded, setExpanded] = useState("");
+  // Reveal only the detail the viewer opened, never move their list on a poll.
+  const reveal = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    reveal.current?.scrollIntoView?.({ block: "nearest" });
+    reveal.current = null;
+  }, [first, expanded]);
   useLayoutEffect(() => {
     if (phone) setFirst("");
     setSecond("");
@@ -427,7 +433,8 @@ function Trail({
           return (
             <div key={row.id}>
               {canOpen ? (
-                <button className="person-row" aria-expanded={rowOpen} onClick={() => {
+                <button className="person-row" aria-expanded={rowOpen} onClick={(event) => {
+                  if (!rowOpen) reveal.current = event.currentTarget.parentElement;
                   setFirst(rowOpen ? "" : row.id);
                   setExpanded("");
                   setPlaying("");
@@ -443,7 +450,10 @@ function Trail({
                       return (
                         <button key={key} className={item.child ? "evidence-time" : undefined}
                           aria-pressed={item.play ? playing === key : undefined}
-                          aria-expanded={item.expanded} onClick={() => selectEvidence(item, key)}>
+                          aria-expanded={item.expanded} onClick={(event) => {
+                            if (item.expanded === false) reveal.current = event.currentTarget.parentElement;
+                            selectEvidence(item, key);
+                          }}>
                           <span>{item.detail}</span>
                           <time>{item.label}</time>
                           <Icon name={item.play ? "play" : "down"} size={15} />

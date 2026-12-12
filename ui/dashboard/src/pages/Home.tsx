@@ -4,7 +4,7 @@ import { storage } from "./Health";
 import { liveRoomPresence } from "../lib/presence";
 import { siteDayValue } from "../lib/siteTime";
 import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
-import { cameraState, clock, dateline, Icon, message, reading, RollProgress, shortDate, type Page, type Status } from "../common";
+import { cameraState, clock, dateline, Icon, message, reading, revealDetails, RollProgress, shortDate, type Page, type Status } from "../common";
 import type { Moment, useDay } from "./Attendance";
 
 const LightField = memo(function LightField({
@@ -326,9 +326,7 @@ export function Home({
             )}
           </section>
           {admin && (
-            <details className="room-tools" onToggle={({ currentTarget }) => {
-              if (currentTarget.open) currentTarget.scrollIntoView({ block: "nearest" });
-            }}>
+            <details className="room-tools" onToggle={revealDetails}>
               <summary>Lights &amp; AC<Icon name="down" /></summary>
               {devices}
             </details>

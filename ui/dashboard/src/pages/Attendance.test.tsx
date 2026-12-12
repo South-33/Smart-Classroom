@@ -188,11 +188,16 @@ it("expands named and unnamed phone rows in place and keeps the exact clip offse
   await act(async () => filter.dispatchEvent(new Event("change", { bubbles: true })));
   expect(host.querySelector(".person-row")).toBeNull();
   await tap(".find-toggle");
+  const reveal = vi.fn();
+  host.querySelector<HTMLElement>(".person-row")!.parentElement!.scrollIntoView = reveal;
   await tap(".person-row");
+  expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
+  await act(async () => vi.advanceTimersByTimeAsync(15000));
   expect(host.querySelector(".moment")?.textContent).toContain("12:34:56");
   await tap(".moment button");
   expect(open).toHaveBeenCalledWith({ person: "Alice", at, session: "first", seconds: null });
   await tap(".person-row");
+  expect(reveal).toHaveBeenCalledTimes(1);
   expect(host.querySelector(".moment")).toBeNull();
   await tap(".attendance-tools .seg button:nth-child(2)");
   await tap(".person-row");
@@ -258,7 +263,10 @@ it.each([false, true])("groups a cross-camera handoff without inventing a crossi
     expect(host.querySelector(".moment h3")?.textContent).toContain("Outside → inside");
     expect(host.querySelector(".moment h3")?.textContent).toContain("Unconfirmed");
     expect(group.textContent).toContain("3 times");
+    const reveal = vi.fn();
+    group.parentElement!.scrollIntoView = reveal;
     await act(async () => group.click());
+    expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
     expect(open).not.toHaveBeenCalled();
     const clips = host.querySelectorAll<HTMLButtonElement>(".moment .evidence-time");
     expect([...clips].map((el) => el.querySelector("time")?.textContent)).toEqual(["14:06:56", "14:06:59", "14:07:05"]);

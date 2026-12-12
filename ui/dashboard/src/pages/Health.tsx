@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { record } from "../lib/data";
-import { cameraState, Icon, reading, type Status } from "../common";
+import { cameraState, Icon, reading, revealDetails, type Status } from "../common";
 
 const gib = 2 ** 30;
 const bytes = (value: unknown) => (typeof value === "number" ? (value / gib).toFixed(1) + " GiB" : "—");
@@ -199,8 +199,15 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
       </section>
       <Capacity status={status} phone={phone} />
       <section className="resources">
-        {phone ? (
-          <details>
+        {!phone && instruments}
+        {unknown > 0 && <p role="status">{unknown} {unknown === 1 ? "service" : "services"} with unknown status</p>}
+        {down > 0 && (
+          <p role="alert">
+            {down} {down === 1 ? "service" : "services"} offline
+          </p>
+        )}
+        {phone && (
+          <details onToggle={revealDetails}>
             <summary>
               Device readings
               {services.length > 0 && down + unknown === 0 && (
@@ -210,12 +217,6 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
             </summary>
             {instruments}
           </details>
-        ) : instruments}
-        {unknown > 0 && <p role="status">{unknown} {unknown === 1 ? "service" : "services"} with unknown status</p>}
-        {down > 0 && (
-          <p role="alert">
-            {down} {down === 1 ? "service" : "services"} offline
-          </p>
         )}
       </section>
     </div>
