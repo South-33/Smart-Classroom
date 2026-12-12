@@ -489,6 +489,31 @@ def test_live_queue_keeps_a_usable_fallback_while_collecting(viable_first, neede
     assert selected.track is (viable if needed else weak)
 
 
+@pytest.mark.parametrize(("later_ms", "expected_frame"), [(1099, 2), (1100, 3)])
+def test_queued_early_face_yields_to_a_usable_source_at_burst_boundary(later_ms, expected_frame) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source),
+        needed_views=lambda *_: frozenset({"center"}),
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=1000)
+    first = pipeline.pop_pending_candidate()
+    assert first is not None
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=1067)
+    # The second source was queued while the first was still being processed.
+    first.evidence.record_capture({
+        "status": "queued", "source_frame_index": 1, "source_timestamp_ms": 1000,
+        "track_epoch_frame_index": first.track_epoch_frame_index, "seed_reference_count": 0,
+    }, burst_interval_ms=100)
+    points = np.asarray(_track().pose_keypoints)
+    points[1, 0], points[2, 0] = 290, 350
+    smaller = replace(_track(), pose_keypoints=tuple(map(tuple, points)))
+    pipeline.prepare(frame, [smaller], frame_index=3, timestamp_ms=later_ms)
+    selected = pipeline.pop_pending_candidate()
+    assert selected is not None and selected.frame_index == expected_frame
+
+
 def test_full_face_queue_eventually_admits_every_persistent_unknown_track() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(
@@ -595,6 +620,39 @@ def test_live_queued_crop_keeps_its_pad_and_wins_over_ambiguous_crop(tmp_path, f
     assert snapshot["face_capture"]["source_frame_index"] == candidate.frame_index
     assert snapshot["face_capture"]["pad_status"] == "live"
     assert snapshot["face_capture"]["status"] == "queued"
+    gallery.close()
+
+
+@pytest.mark.parametrize(("last_live_score", "expected_frame", "result"), [(.99, 3, "queued"), (.6, 2, "rate")])
+def test_burst_timing_still_respects_pad_in_approved_queue(tmp_path, last_live_score, expected_frame, result) -> None:
+    from pipeline.recognition.candidate_gallery import CandidateFaceStore
+
+    pipeline = _anti_spoof_pipeline()
+    gallery = CandidateFaceStore(
+        tmp_path / "faces.sqlite3", backend_id=pipeline.face_embedder.backend_id,
+        burst_interval_seconds=.1,
+    )
+    source = {"run_id": "run", "slot_id": "B"}
+    pipeline.needed_views = lambda track, epoch: gallery.needed_capture_views(track, epoch, **source)
+    frame = np.random.default_rng(771).integers(45, 211, (720, 1280, 3), dtype=np.uint8)
+    for i, (ts, live_score) in enumerate([(1000, .99), (1067, .99), (1100, last_live_score)], 1):
+        pipeline.prepare(frame, [_track()], frame_index=i, timestamp_ms=ts)
+        pad = pipeline.pop_pending_anti_spoof_candidate()
+        assert pad is not None
+        pipeline.resolve_anti_spoof(pad, AntiSpoofResult(live_score=live_score, spoof_score=.01, predicted_class=1))
+        if i == 1:
+            first = pipeline.pop_pending_candidate()
+            assert gallery.record_candidate(first, _observation(), **source, camera_role="outside", fallback_timestamp_ms=ts)
+    selected = pipeline.pop_pending_candidate()
+    assert selected.frame_index == expected_frame
+    assert gallery.record_candidate(
+        selected, replace(_observation(), embedding_norm=26.), **source, camera_role="outside", fallback_timestamp_ms=1200,
+    ).status == result
+    if result == "rate":
+        assert selected.evidence.face_capture["embedding_norm"] == 26.
+        assert selected.evidence.second_capture_due == (1, 1100)
+    else:
+        assert selected.evidence.second_capture_due is None
     gallery.close()
 
 

@@ -453,6 +453,7 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
     assert state.face_capture["quality"]["native_face_side_px"] == 80
     assert state.face_capture["seed_reference_count"] == 0
     assert state.face_capture["seed_similarity_min"] is None
+    assert state.second_capture_due == (20, (1000 if source_timestamp is None else source_timestamp) + 1000)
     assert "Already enrolled" not in json.dumps(payload)
     candidate.detection = None
     assert not store.record_candidate(candidate, observation, run_id="replay-or-live", slot_id="A",

@@ -1020,7 +1020,7 @@ class CandidateFaceStore:
             association_ambiguous=track_association_is_ambiguous(candidate.track, minimum_margin=0.0),
             scene=candidate.scene,
         )
-        state.record_capture({
+        capture = {
             "source_frame_index": candidate.frame_index,
             "source_timestamp_ms": candidate.timestamp_ms if candidate.timestamp_ms is not None else fallback_timestamp_ms,
             "track_epoch_frame_index": candidate.track_epoch_frame_index,
@@ -1030,7 +1030,13 @@ class CandidateFaceStore:
             "quality": decision.quality,
             "seed_reference_count": seed_reference_count,
             "seed_similarity_min": seed_similarity_min,
-        })
+        }
+        if decision.status == "rate" and seed_reference_count == 1:
+            # Distinguish a lost second identity-grade opportunity from an
+            # image-only pass, without storing rejected pixels or vectors.
+            norm = observation.embedding_norm
+            capture["embedding_norm"] = None if norm is None else float(norm)
+        state.record_capture(capture, burst_interval_ms=self.burst_interval_ms)
         return decision
 
     def _seed_identity_diagnostics(

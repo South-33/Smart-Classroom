@@ -52,6 +52,7 @@ class IdentityEvidence:
     last_face_rejection: str | None = None
     face_capture: dict[str, Any] | None = None
     retired_progress: dict[str, Any] | None = None
+    second_capture_due: tuple[int | None, float] | None = None
     last_match_label: str | None = None
     last_match_score: float | None = None
     last_second_label: str | None = None
@@ -74,15 +75,31 @@ class IdentityEvidence:
             for key in _CAPTURE_SOURCE_FIELDS
         }
 
-    def record_capture(self, capture: dict[str, Any]) -> None:
+    def record_capture(self, capture: dict[str, Any], *, burst_interval_ms: float) -> None:
         """Latch the last queued source even when the writer outlives its track."""
         if capture["status"] == "queued":
+            # Only the second crop has a fixed, view-independent burst gate.
+            self.second_capture_due = None if capture["seed_reference_count"] else (
+                capture["track_epoch_frame_index"],
+                capture["source_timestamp_ms"] + burst_interval_ms,
+            )
             queued = {"last_queued_" + key: capture[key] for key in _CAPTURE_SOURCE_FIELDS}
             if self.retired_progress is not None:
                 self.retired_progress.update(queued)
         else:
             queued = self.queued_source()
         self.face_capture = {**capture, **queued}
+
+    def rank_opportunity(
+        self, source: Any, bbox: tuple[int, int, int, int], score: float,
+        needed: frozenset[str] | None, epoch: int | None, timestamp_ms: float,
+    ) -> tuple[bool, int, float]:
+        tier, score = capture_rank(source, bbox, score, needed_views=needed)
+        # A pending frame can predate the last gallery decision. Compare its
+        # original capture clock, not the time the queue is drained.
+        limit = self.second_capture_due
+        too_early = limit is not None and epoch == limit[0] and timestamp_ms < limit[1]
+        return bool(needed and tier and not too_early), tier, score
 
 
 @dataclass(slots=True)
@@ -248,13 +265,11 @@ class PendingFace:
     needed_views: frozenset[str] | None = None
 
     @property
-    def capture_rank(self) -> tuple[int, float]:
+    def capture_rank(self) -> tuple[bool, int, float]:
         source = self.opportunity if self.opportunity is not None else self.detection
-        return capture_rank(
-            source,
-            self.face_bbox,
-            self.score,
-            needed_views=self.needed_views,
+        return self.evidence.rank_opportunity(
+            source, self.face_bbox, self.score, self.needed_views,
+            self.track_epoch_frame_index, self.timestamp_ms,
         )
 
 
@@ -755,7 +770,9 @@ class RecognitionPipeline:
                     existing.needed_views = needed
                 if (
                     existing is not None
-                    and capture_rank(geometry, bbox, score, needed_views=needed)
+                    and state.rank_opportunity(
+                        geometry, bbox, score, needed, state.gallery_epoch_frame_index, timestamp_ms,
+                    )
                     <= existing.capture_rank
                 ):
                     continue
