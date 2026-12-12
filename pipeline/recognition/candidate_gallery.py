@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import closing, contextmanager
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from copy import deepcopy
 from functools import lru_cache
 import hashlib
@@ -36,6 +36,7 @@ from pipeline.recognition.half_lifecycle import (
     retention_evidence_encounters,
     route_half_lifecycle,
     rules_from_candidate,
+    unit_vector,
 )
 from pipeline.recognition.candidate_profiles import (
     PROFILE_MATCH_THRESHOLD,
@@ -121,14 +122,16 @@ class _PendingCapture:
     scene: CaptureScene | None = None
 
 
-def _unit(values: np.ndarray) -> np.ndarray:
-    vector = np.asarray(values, dtype=np.float32).reshape(-1)
-    if not len(vector) or not np.isfinite(vector).all():
-        raise ValueError("embedding must be finite and nonempty")
-    norm = float(np.linalg.norm(vector))
-    if norm <= 0.0:
-        raise ValueError("embedding norm must be positive")
-    return vector / norm
+def _face_on_track(face: Sequence[int] | None, body: Sequence[int] | None) -> bool:
+    """Allow clipped edges, but never seed a track from a bystander's face."""
+    if face is None or body is None or len(face) != 4 or len(body) != 4:
+        return False
+    left, top, right, bottom = face
+    return (
+        left < right and top < bottom
+        and body[0] <= (left + right) / 2 < body[2]
+        and body[1] <= (top + bottom) / 2 < body[3]
+    )
 
 
 def _profile_id(members: Iterable[str]) -> str:
@@ -718,7 +721,7 @@ class CandidateFaceStore:
                     sample = prepared.get(capture_id)
                     if sample is None or sample.get("source") != source:
                         sample = {"capture_id": capture_id, "source": source,
-                                  "embedding": _unit(np.frombuffer(row["embedding"], dtype="<f4")),
+                                  "embedding": unit_vector(np.frombuffer(row["embedding"], dtype="<f4")),
                                   "quality": capture_quality(row)}
                     saved_samples.setdefault(encounter_id, []).append(sample)
                 deleted = {
@@ -762,7 +765,7 @@ class CandidateFaceStore:
                 metrics = json.loads(item.quality_json)
                 samples.append({
                     "capture_id": item.capture_id,
-                    "embedding": _unit(np.frombuffer(item.embedding, dtype="<f4")),
+                    "embedding": unit_vector(np.frombuffer(item.embedding, dtype="<f4")),
                     "quality": sample_quality(metrics, json.loads(item.face_bbox_json), float(metrics.get("face_confidence", 1.0))),
                 })
                 last_by_encounter[item.encounter_id] = max(
@@ -1071,7 +1074,7 @@ class CandidateFaceStore:
     ) -> tuple[int, float | None]:
         """Score one observation against existing immutable encounter seeds."""
         try:
-            normalized = _unit(embedding)
+            normalized = unit_vector(embedding)
         except ValueError:
             return 0, None
         with self._lock:
@@ -1112,12 +1115,16 @@ class CandidateFaceStore:
             with self._lock:
                 self._skipped_pad += 1
             return CaptureDecision("pad")
-        if association_ambiguous:
+        if association_ambiguous or not _face_on_track(face_bbox, track_bbox):
             with self._lock:
                 self._skipped_ambiguous += 1
             return CaptureDecision("association")
         vector = np.asarray(embedding, dtype="<f4").reshape(-1)
-        if not len(vector) or not np.isfinite(vector).all():
+        try:
+            normalized = unit_vector(vector)
+        except ValueError:
+            return CaptureDecision("invalid_embedding")
+        if embedding_norm is not None and not np.isfinite(embedding_norm):
             return CaptureDecision("invalid_embedding")
         face = np.asarray(aligned_face)
         if (
@@ -1141,7 +1148,6 @@ class CandidateFaceStore:
             self.backend_id,
         )
         timestamp = float(timestamp_ms)
-        normalized = _unit(vector)
         metrics = dict(quality_metrics or {})
         metrics.update(measure_aligned_face(face))
         metrics["capture_contract"] = CAPTURE_CONTRACT
@@ -1534,10 +1540,13 @@ def _capture_rows(database: sqlite3.Connection) -> list[sqlite3.Row]:
 def _automatic_source_ids(rows: list[sqlite3.Row]) -> set[str]:
     """Apply the router's exact evidence gate, independent of operator grouping."""
     _, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    # Legacy captures predate the writer's face-to-body check. Do not let
+    # their mismatches through or promote a later rejected crop in their place.
     return {
         str(row["capture_id"])
         for encounter in build_staged_encounters([rows], rules=rules)
         for row, _vector in encounter["strong"]
+        if _face_on_track(json.loads(row["face_bbox_json"]), json.loads(row["track_bbox_json"]))
     }
 
 
@@ -2100,7 +2109,7 @@ def candidate_profile_export(
         member_rows = database.execute(
             "SELECT rowid AS capture_sequence,capture_id,encounter_id,created_at,track_id,frame_index,"
             "timestamp_ms,backend_id,embedding,embedding_dim,embedding_norm,"
-            "face_png,face_sha256,face_bbox_json,quality_json "
+            "face_png,face_sha256,face_bbox_json,track_bbox_json,quality_json "
             f"FROM captures WHERE encounter_id IN ({placeholders}) "
             "ORDER BY encounter_id,timestamp_ms,capture_id",
             members,

@@ -82,8 +82,8 @@ def unit_vector(values: Any, *, dimension: int | None = None) -> np.ndarray:
     if dimension is not None and len(vector) != dimension:
         raise ValueError("embedding dimension changed")
     norm = float(np.linalg.norm(vector))
-    if norm <= 0.0:
-        raise ValueError("embedding norm must be positive")
+    if not np.isfinite(norm) or norm <= 0.0:
+        raise ValueError("embedding norm must be finite and positive")
     return vector / norm
 
 

@@ -44,6 +44,8 @@ def _record(
     ambiguous: bool = False,
     quality_metrics: dict | None = None,
     face: np.ndarray | None = None,
+    face_bbox=(10, 10, 90, 90),
+    track_bbox=(0, 0, 120, 280),
     scene=None,
 ) -> CaptureDecision:
     return store.record(
@@ -61,8 +63,8 @@ def _record(
         pad_live_score=0.99,
         decision_status=decision_status,
         best_score=best_score,
-        face_bbox=(10, 10, 90, 90),
-        track_bbox=(0, 0, 120, 280),
+        face_bbox=face_bbox,
+        track_bbox=track_bbox,
         quality_metrics={"inter_eye_distance_px": 40, **(quality_metrics or {})},
         association_ambiguous=ambiguous,
         scene=scene,
@@ -1058,6 +1060,37 @@ def test_better_sample_replaces_only_a_nonseed_source(tmp_path, flush_before_rep
     assert store.status()["persisted"] == 3
 
 
+def test_face_must_belong_to_its_tracked_body_before_seeding(tmp_path) -> None:
+    store = _store(tmp_path / "candidates.sqlite3")
+    # A background face above a foreground person's body must not become
+    # that track's seed. A partially clipped face centered inside is valid.
+    for face_bbox in ((10, 10, 90, 90), (10, 60, 90, 140), None):
+        decision = _record(
+            store, track_id=1, frame_index=1, timestamp_ms=1000,
+            vector=[1, 0], face_value=40, track_bbox=(0, 110, 120, 280),
+            face_bbox=face_bbox,
+        )
+        assert decision.status == "association"
+    assert store.status()["pending"] == 0
+    assert store.status()["skipped_ambiguous"] == 3
+    assert _record(
+        store, track_id=1, frame_index=2, timestamp_ms=1001,
+        vector=[0, 1], face_value=60, track_bbox=(0, 40, 120, 280),
+    )
+    store.close()
+    assert store.status()["persisted"] == 1
+
+
+@pytest.mark.parametrize("vector", [[0, 0], [float("nan"), 1], [float("inf"), 0]])
+def test_bad_embedding_cannot_abort_or_seed_collection(tmp_path, vector) -> None:
+    store = _store(tmp_path / "candidates.sqlite3")
+    assert _record(
+        store, track_id=1, frame_index=1, timestamp_ms=1000, vector=vector, face_value=40,
+    ).status == "invalid_embedding"
+    assert not store.status()["pending"]
+    store.close()
+
+
 def test_tracker_continuity_does_not_admit_a_contradictory_face(tmp_path) -> None:
     store = _store(tmp_path / "candidates.sqlite3")
     for index in (1, 2):
@@ -1232,7 +1265,8 @@ def test_persisted_lifecycle_naming_requires_its_exact_sources_without_using_rev
     store.close()
 
 
-def test_automatic_naming_uses_the_same_identity_evidence_as_routing(tmp_path) -> None:
+@pytest.mark.parametrize("legacy_mismatch", [False, True])
+def test_automatic_naming_uses_the_same_identity_evidence_as_routing(tmp_path, legacy_mismatch) -> None:
     path = tmp_path / "candidate_faces.sqlite3"
     registry = tmp_path / "enrollment_registry.json"
     _write_registry(registry, [])
@@ -1242,7 +1276,8 @@ def test_automatic_naming_uses_the_same_identity_evidence_as_routing(tmp_path) -
         max_captures=100, max_captures_per_encounter=5,
     )
     # The third view passes the 0.50 storage gate but not the 0.60
-    # chronological seed check. The fourth has a low embedding norm.
+    # chronological seed check. The fourth has a low norm or
+    # is legacy evidence assigned to the wrong tracked body.
     for index, (view, similarity) in enumerate(
         [("center", 1), ("center", 1), ("left", 0.55), ("right", 1)], start=1,
     ):
@@ -1253,7 +1288,10 @@ def test_automatic_naming_uses_the_same_identity_evidence_as_routing(tmp_path) -
         )
     store.close()
     with closing(sqlite3.connect(path)) as db:
-        db.execute("UPDATE captures SET embedding_norm=19 WHERE frame_index=4")
+        if legacy_mismatch:
+            db.execute("UPDATE captures SET track_bbox_json='[0,110,120,280]' WHERE frame_index=4")
+        else:
+            db.execute("UPDATE captures SET embedding_norm=19 WHERE frame_index=4")
         db.commit()
     # Recompute from the saved gallery, not from the writer's queue.
     reopened = CandidateFaceStore(path, backend_id="adaface-test-rgb-v1")
