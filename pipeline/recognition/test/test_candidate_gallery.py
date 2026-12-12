@@ -1232,6 +1232,60 @@ def test_persisted_lifecycle_naming_requires_its_exact_sources_without_using_rev
     store.close()
 
 
+def test_automatic_naming_uses_the_same_identity_evidence_as_routing(tmp_path) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [])
+    store = CandidateFaceStore(
+        path, backend_id="adaface-test-rgb-v1",
+        lifecycle_refresh_seconds=0, min_interval_seconds=0,
+        max_captures=100, max_captures_per_encounter=5,
+    )
+    # The third view passes the 0.50 storage gate but not the 0.60
+    # chronological seed check. The fourth has a low embedding norm.
+    for index, (view, similarity) in enumerate(
+        [("center", 1), ("center", 1), ("left", 0.55), ("right", 1)], start=1,
+    ):
+        assert _record(
+            store, track_id=1, frame_index=index, timestamp_ms=index * 1000,
+            vector=[similarity, math.sqrt(1 - similarity ** 2)],
+            face_value=30 + index * 15, quality_metrics={"capture_view": view},
+        )
+    store.close()
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("UPDATE captures SET embedding_norm=19 WHERE frame_index=4")
+        db.commit()
+    # Recompute from the saved gallery, not from the writer's queue.
+    reopened = CandidateFaceStore(path, backend_id="adaface-test-rgb-v1")
+    reopened.close()
+    report = candidate_review_payload(path)
+    [profile] = report["lifecycle_profiles"]
+    [encounter] = report["encounters"]
+    captures = encounter["captures"]
+    source_ids = [c["capture_id"] for c in captures[:2]]
+    all_ids = [c["capture_id"] for c in captures]
+    assert len(captures) == 4 and all(c["eligible"] for c in captures)
+    assert profile["usable_capture_count"] == 2
+    assert set(profile["selected_capture_ids"]) == set(source_ids)
+    assert all(slot["capture_id"] is None for slot in profile["slots"] if slot["view"] != "center")
+    assert not profile["coverage_complete"]
+    options = dict(
+        confirmed_encounter_ids=profile["encounter_ids"],
+        lifecycle_profile_id=profile["profile_id"], registry_path=registry,
+    )
+    with pytest.raises(ValueError, match="source faces changed"):
+        candidate_profile_export(path, profile["encounter_id"], capture_ids=source_ids, **options)
+    automatic = candidate_profile_export(path, profile["encounter_id"], capture_ids=all_ids, **options)
+    assert {sample["capture_id"] for sample in automatic["samples"]} == set(source_ids)
+    # The operator still reviews and confirms the full displayed snapshot.
+    assert len(automatic["reviewed_source_sha256s"]) == len(all_ids)
+    manual = candidate_profile_export(
+        path, profile["encounter_id"], confirmed_encounter_ids=profile["encounter_ids"],
+        capture_ids=all_ids,
+    )
+    assert len(manual["samples"]) == 4
+
+
 def test_naming_receipts_cover_exact_reviewed_sources_beyond_export_limit(tmp_path) -> None:
     path = tmp_path / "faces.sqlite3"
     store = _store(path)

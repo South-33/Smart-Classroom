@@ -30,6 +30,7 @@ from pipeline.recognition.gallery_ids import candidate_encounter_id
 from pipeline.recognition.face_diagnostics import measure_aligned_face
 from pipeline.recognition.half_lifecycle import (
     DEFAULT_CANDIDATE_PATH,
+    build_staged_encounters,
     gallery_embedding_namespace,
     load_full_registry_references,
     retention_evidence_encounters,
@@ -1530,9 +1531,20 @@ def _capture_rows(database: sqlite3.Connection) -> list[sqlite3.Row]:
     ).fetchall()
 
 
+def _automatic_source_ids(rows: list[sqlite3.Row]) -> set[str]:
+    """Apply the router's exact evidence gate, independent of operator grouping."""
+    _, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    return {
+        str(row["capture_id"])
+        for encounter in build_staged_encounters([rows], rules=rules)
+        for row, _vector in encounter["strong"]
+    }
+
+
 def _lifecycle_review_profiles(
     rows: list[sqlite3.Row],
     lifecycle: Mapping[str, Any],
+    source_ids: set[str],
 ) -> list[dict[str, Any]]:
     """Present derived half identities without persisting their routing state."""
     by_encounter: dict[str, list[sqlite3.Row]] = {}
@@ -1549,19 +1561,15 @@ def _lifecycle_review_profiles(
         ]
         if not captures:
             continue
-        qualities = {
-            str(row["capture_id"]): capture_quality(row)
-            for row in captures
-        }
-        selected = select_capture_ids(captures, maximum=5)
+        usable = [row for row in captures if str(row["capture_id"]) in source_ids]
+        qualities = {str(row["capture_id"]): capture_quality(row) for row in usable}
+        selected = select_capture_ids(usable, maximum=5)
         slots = []
-        slot_capture_ids: list[str] = []
         for view, label in VIEWS:
             candidates = [
                 row
-                for row in captures
-                if qualities[str(row["capture_id"])]["eligible"]
-                and qualities[str(row["capture_id"])]["view"] == view
+                for row in usable
+                if qualities[str(row["capture_id"])]["view"] == view
             ]
             best = (
                 max(
@@ -1584,15 +1592,6 @@ def _lifecycle_review_profiles(
                     else qualities[capture_id]["selection_score"]
                 ),
             })
-            if capture_id is not None:
-                slot_capture_ids.append(capture_id)
-        if not selected:
-            selected = slot_capture_ids[:1]
-        usable = [
-            row
-            for row in captures
-            if qualities[str(row["capture_id"])]["eligible"]
-        ]
         profile_id = str(state["profile_id"])
         first_encounter = encounter_ids[0]
         profiles.append({
@@ -1757,7 +1756,7 @@ def _candidate_review_payload(
             lifecycle_generated_at = persisted.get("generated_at")
         else:
             lifecycle, _protected = _derive_lifecycle_state(rows, registry)
-        lifecycle_profiles = _lifecycle_review_profiles(rows, lifecycle)
+        lifecycle_profiles = _lifecycle_review_profiles(rows, lifecycle, _automatic_source_ids(rows))
     profiles = build_candidate_profiles(rows, topology)
 
     return {
@@ -2042,6 +2041,7 @@ def candidate_profile_export(
         timeout=2.0,
     )) as database:
         database.row_factory = sqlite3.Row
+        database.execute("BEGIN")
         _require_candidate_schema(database)
         encounter_ids = _existing_encounter_ids(database)
         lifecycle_id = str(lifecycle_profile_id or "").strip()
@@ -2098,7 +2098,7 @@ def candidate_profile_export(
                 )
         placeholders = ",".join("?" for _ in members)
         member_rows = database.execute(
-            "SELECT capture_id,encounter_id,created_at,track_id,frame_index,"
+            "SELECT rowid AS capture_sequence,capture_id,encounter_id,created_at,track_id,frame_index,"
             "timestamp_ms,backend_id,embedding,embedding_dim,embedding_norm,"
             "face_png,face_sha256,face_bbox_json,quality_json "
             f"FROM captures WHERE encounter_id IN ({placeholders}) "
@@ -2128,7 +2128,13 @@ def candidate_profile_export(
         raise ValueError("these captures predate full-source alignment; wait for new native face samples")
     if any(not capture_quality(row)["eligible"] for row in rows):
         raise ValueError("these faces fail capture quality checks; wait for clearer samples before naming")
-    chosen = select_capture_ids(rows, maximum=max(1, min(int(max_samples), 64)))
+    # Confirm the exact snapshot the operator saw above. Image quality alone
+    # cannot turn a rejected identity crop into an enrollment reference.
+    candidates = rows
+    if lifecycle_id:
+        source_ids = _automatic_source_ids(member_rows)
+        candidates = [row for row in rows if str(row["capture_id"]) in source_ids]
+    chosen = select_capture_ids(candidates, maximum=max(1, min(int(max_samples), 64)))
     by_capture = {str(row["capture_id"]): row for row in rows}
     selected = [by_capture[identifier] for identifier in chosen]
     if len({str(row["face_sha256"]) for row in selected}) < 2:
