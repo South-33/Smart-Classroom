@@ -13,7 +13,7 @@ import {
 } from "../lib/attendance";
 import { siteDayValue } from "../lib/siteTime";
 import type { AttendanceCalendarPayload, AttendanceDayPayload, AttendanceEvent, AttendanceUnnamedPayload } from "../types";
-import { clock, Icon, roster, type Status, useSnapshot } from "../common";
+import { clock, Icon, RollProgress, roster, shortDate, type Status, useSnapshot } from "../common";
 
 export type Moment = {
   at: number;
@@ -540,10 +540,12 @@ export function Attendance({
 }) {
   const [query, search] = useState("");
   const [filter, setFilter] = useState("all");
+  const [finding, setFinding] = useState(false);
+  const [expanded, expand] = useState(false);
   const [month, change] = useState(selected.slice(0, 7));
   const calendar = useSnapshot<AttendanceCalendarPayload>(
     "/api/v1/attendance/calendar?month=" + month,
-    visible,
+    visible && (!phone || expanded),
     30000,
   );
   const rows = calendar.data?.days ?? [];
@@ -551,7 +553,6 @@ export function Attendance({
     rows.map((row) => [row.date, new Set(row.labels.filter((s) => day.students.has(s))).size]),
   );
   const [backward, setBackward] = useState(false);
-  const [expanded, expand] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
   const focusDay = useRef("");
   useLayoutEffect(() => {
@@ -578,7 +579,7 @@ export function Attendance({
   const adjacent = week.find((date) => !date.startsWith(selected.slice(0, 7)))?.slice(0, 7);
   const extra = useSnapshot<AttendanceCalendarPayload>(
     "/api/v1/attendance/calendar?month=" + adjacent,
-    visible && !!adjacent && adjacent <= today && !expanded,
+    visible && !phone && !!adjacent && adjacent <= today && !expanded,
     60000,
   );
   for (const row of extra.data?.days ?? [])
@@ -652,7 +653,9 @@ export function Attendance({
             if (!expanded) focusDay.current = selected;
             expand(!expanded);
           }}>
-            <span key={selected} className="change">{formatDayValue(selected)}</span>
+            <span key={selected} className="change">
+              {phone && selected === today ? "Today · " + shortDate.format(new Date()) : formatDayValue(selected)}
+            </span>
             <Icon name="down" size={15} />
           </button>
           {expanded && (
@@ -678,26 +681,26 @@ export function Attendance({
           )}
         </div>
         <div className="week-arrows">
-          <button aria-label="Previous week" onClick={() => choose(shift(-7))}>
+          <button aria-label={phone ? "Previous day" : "Previous week"} onClick={() => choose(shift(phone ? -1 : -7))}>
             <Icon name="down" />
           </button>
           <button
-            aria-label="Next week"
-            disabled={week[6] >= today}
-            onClick={() => choose(shift(7) > today ? today : shift(7))}
+            aria-label={phone ? "Next day" : "Next week"}
+            disabled={phone ? selected >= today : week[6] >= today}
+            onClick={() => choose(phone ? shift(1) : shift(7) > today ? today : shift(7))}
           >
             <Icon name="down" />
           </button>
         </div>
-        <button className="today-link" disabled={today === selected} data-day={today} onClick={() => choose(today)}>
+        {(!phone || (today !== selected && !expanded)) && <button className="today-link" disabled={today === selected} data-day={today} onClick={() => choose(today)}>
           Today
-        </button>
-        <div className="movements">
+        </button>}
+        {!phone && <div className="movements">
           <span><Icon name="entry" /><DayCount value={day.movement?.entries} loading={day.namedLoading} /> Entries</span>
           <span><Icon name="exit" /><DayCount value={day.movement?.exits} loading={day.namedLoading} /> Exits</span>
-        </div>
+        </div>}
       </div>
-      <div className="week" key={week[0]} data-back={backward}>
+      {!phone && <div className="week" key={week[0]} data-back={backward}>
         {week.map((date, i) => {
           const mark = cell(date);
           return (
@@ -716,21 +719,41 @@ export function Attendance({
             </button>
           );
         })}
-      </div>
-      {(day.notice || calendar.error) && <div role="alert">{day.notice || calendar.error}</div>}
+      </div>}
+      {(day.notice || ((!phone || expanded) && calendar.error)) && <div role="alert">{day.notice || calendar.error}</div>}
       <div className="attendance-tools">
+        {phone && !unnamed && !rosterNotice && (
+          <div className="roll-summary">
+            <div>
+              <b><DayCount value={day.count} loading={day.namedLoading} /></b>
+              {day.rosterReady && <span> / {day.students.size}</span>} confirmed
+            </div>
+            <RollProgress count={day.count} total={day.students.size} />
+          </div>
+        )}
         <div className="seg">
           <button aria-pressed={!unnamed} onClick={() => setUnnamed(false)}>
-            Students <DayCount value={day.count} loading={day.namedLoading} /> / {day.rosterReady ? day.students.size : "—"}
+            Students{!phone && <> <DayCount value={day.count} loading={day.namedLoading} /> / {day.rosterReady ? day.students.size : "—"}</>}
           </button>
           <button aria-pressed={unnamed} onClick={() => setUnnamed(true)}>
             Unnamed <DayCount value={day.crossings?.length} loading={day.unnamedLoading} />
           </button>
+          {phone && !unnamed && !rosterNotice && (
+            <button className="find-toggle" aria-expanded={finding} aria-label={finding ? "Clear and close filters" : "Find or filter students"}
+              onClick={() => {
+                setFinding(!finding);
+                search("");
+                setFilter("all");
+              }}>
+              <Icon name={finding ? "close" : "search"} size={20} />
+            </button>
+          )}
         </div>
         {unnamed && <small>Crossings, not unique people</small>}
-        {!unnamed && !rosterNotice && (
+        {!unnamed && !rosterNotice && (!phone || finding) && (
           <>
             <input
+              autoFocus={phone}
               type="search"
               aria-label="Find student"
               placeholder="Find student"

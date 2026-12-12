@@ -151,6 +151,8 @@
   .timeline-drawer .layers button { flex:1; min-width:max-content; height:50px; flex-direction:column; font-size:11px; gap:4px; padding:0 4px }
   .timeline-drawer .layers button:not([aria-pressed=true]) { background:var(--surface) }
   .workspace .toast { bottom:calc(var(--foot) + 8px) }
+  .workspace[data-review=true]::after { background:none; pointer-events:none; display:none }
+  .workspace[data-review=true] .monitor { background:linear-gradient(to top,#eeefe8 0 var(--foot),#101712 var(--foot)) }
 }
 @media (max-width:375px) {
   .monitor .tl-bar button { width:39px }

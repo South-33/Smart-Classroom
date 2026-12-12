@@ -12,6 +12,7 @@ export function CameraPreview({
   statusLabel,
   notice,
   emptyLabel,
+  retryLabel,
   resetKey,
 }: {
   slot: "A" | "B" | "TERMINAL";
@@ -23,6 +24,7 @@ export function CameraPreview({
   statusLabel?: string;
   notice?: string;
   emptyLabel?: string;
+  retryLabel?: string;
   resetKey?: string | number;
 }) {
   const [hasLiveFrame, setHasLiveFrame] = useState(false);
@@ -184,7 +186,9 @@ export function CameraPreview({
           <span>{displayStatus}</span>
         </figcaption>
       )}
-      {!supplied && error && <div className="camera-error">{error}</div>}
+      {!supplied && error && (
+        <div className="camera-error" title={retryLabel ? error : undefined}>{retryLabel ?? error}</div>
+      )}
     </figure>
   );
 }

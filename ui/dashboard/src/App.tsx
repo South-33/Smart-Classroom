@@ -22,6 +22,8 @@ import { Cameras } from "./pages/Cameras";
 import { Profiles } from "./pages/Profiles";
 
 const sharedPages: Page[] = ["home", "health", "attendance", "recordings"];
+const phonePages: Page[] = ["home", "attendance", "health"];
+const phoneIcons = { home: "home", attendance: "attendance", health: "diagnostics" } as const;
 const operatorPriority: Page[] = ["home", "health", "attendance", "cameras", "room", "enrollment", "profiles", "recordings"];
 
 function usePhoneLayout() {
@@ -226,8 +228,8 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const [more, showMore] = useState(false);
   const [limit, setLimit] = useState(8);
   const showAll = !admin || allowed.length <= limit + 1;
-  const primary = phone ? sharedPages.filter((p) => allowed.includes(p)) : showAll ? allowed : allowed.slice(0, limit);
-  const overflow = allowed.filter((p) => !primary.includes(p));
+  const primary = phone ? phonePages.filter((p) => allowed.includes(p)) : showAll ? allowed : allowed.slice(0, limit);
+  const overflow = phone && !admin ? [] : allowed.filter((p) => !primary.includes(p));
   const nav = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
@@ -238,6 +240,12 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const [request, setRequest] = useState<RecordingOpenRequest | null>(
     link && { ...link, exact: true, autoplay: false, id: 1 },
   );
+  const previousView = useRef<{ top: number; focus: Element | null } | null>(null);
+  const closeReview = useCallback(() => {
+    seq.current++;
+    setRequest(null);
+    setReview(false);
+  }, []);
   const today = siteDayValue();
   const [selected, select] = useState(today);
   const [unnamed, setUnnamed] = useState(false);
@@ -246,14 +254,17 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const syncPlayerDay = useCallback(
     (value: string) => {
       setPlayerDate(value);
-      if (value !== playerDate && page === "attendance" && review) select(value);
+      // Phone playback is a separate view. Don't change the roster the viewer left.
+      if (!phone && value !== playerDate && page === "attendance" && review) select(value);
     },
-    [page, review, playerDate],
+    [page, phone, review, playerDate],
   );
   const date = page === "attendance" ? selected : page === "home" ? today : playerDate;
-  const day = useDay(date, visible, page === "attendance" || page === "home" ? status : null);
-  const otherDay = useDay(playerDate, visible && date !== playerDate, null);
-  const rosterNotice = !admin && !Array.isArray(status?.enrollment?.identity_states)
+  const showRoster = page === "attendance" || page === "home";
+  const showPlayer = allowed.includes("recordings") && (!phone || review || page === "recordings");
+  const day = useDay(date, visible && (showRoster || showPlayer), showRoster ? status : null);
+  const otherDay = useDay(playerDate, visible && showPlayer && date !== playerDate, null);
+  const rosterNotice = (!admin || phone) && !Array.isArray(status?.enrollment?.identity_states)
     ? !status && !statusIssue ? "Checking the student list…" : "Student list unavailable. Retrying…"
     : undefined;
 
@@ -380,7 +391,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
       workspace.current?.scrollTo(0, 0);
     };
     if (
-      target === page ||
+      phone || target === page ||
       !document.startViewTransition ||
       !matchMedia("(prefers-reduced-motion:no-preference)").matches
     )
@@ -389,6 +400,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   }
   async function open({ at, person, session, seconds }: Moment, autoplay = false) {
     if (!Number.isFinite(at) || at <= 0) return;
+    if (!allowed.includes("recordings")) return notify("Recordings are not available for this viewer.");
     // The player owns exact time lookup and gap handling. Only bypass lookup
     // when the attendance record already provides a complete source offset.
     const linked = session && seconds != null && Number.isFinite(seconds) && seconds >= 0;
@@ -396,9 +408,29 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
       id: ++seq.current, person, atMs: at * 1000, exact: true, autoplay,
       ...(linked ? { sessionId: session, atSeconds: seconds } : {}),
     });
-    setReview(true);
-    workspace.current?.scrollTo(0, 0);
+    startReview();
   }
+  function startReview() {
+    if (phone && !review) previousView.current = {
+      top: workspace.current?.scrollTop ?? 0, focus: document.activeElement,
+    };
+    setReview(true);
+    if (!phone) workspace.current?.scrollTo(0, 0);
+  }
+  useLayoutEffect(() => {
+    if (phone && review) {
+      workspace.current?.querySelector<HTMLButtonElement>(".review-back")?.focus({ preventScroll: true });
+      return;
+    }
+    const previous = previousView.current;
+    previousView.current = null;
+    if (phone && previous) {
+      workspace.current?.scrollTo(0, previous.top);
+      if (previous.focus instanceof HTMLElement && previous.focus.isConnected) {
+        previous.focus.focus({ preventScroll: true });
+      }
+    }
+  }, [phone, review]);
   const running = status?.state === "running";
   const engine = admin && (
     <button className="engine-state" title="System status and controls" onClick={() => {
@@ -417,6 +449,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         <nav ref={nav} aria-label="Dashboard">
           {primary.map((p) => (
             <button key={p} aria-current={page === p ? "page" : undefined} onClick={() => go(p)}>
+              {phone && <Icon name={phoneIcons[p as keyof typeof phoneIcons]} size={21} />}
               {pages[p]}
             </button>
           ))}
@@ -430,7 +463,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
                 aria-expanded={more}
                 onClick={() => showMore(!more)}
               >
-                {phone ? <Icon name={more ? "close" : "menu"} size={20} /> : (
+                {phone ? <><Icon name={more ? "close" : "menu"} size={21} />More</> : (
                   <>
                     <span>{overflow.includes(page) ? pages[page] : "More"}</span>
                     <Icon name="down" size={14} />
@@ -455,6 +488,8 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
       <Video
         status={status}
         phone={phone}
+        returnLive={closeReview}
+        playerDate={playerDate}
         phoneTools={phoneTools}
         visible={visible && can.live}
         review={review}
@@ -462,18 +497,18 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         setHost={setHost}
         page={page}
         requestId={request?.id}
-        overlays={review ? can.recording_overlays : admin && can.live_overlays}
+        overlays={review ? can.recording_overlays : !phone && admin && can.live_overlays}
         saved={saved}
         setSaved={setSaved}
         notify={notify}
       />
       <main className="desk" aria-label={pages[page]}>
-        {page === "health" && (!admin && !status ? (
+        {page === "health" && ((!admin || phone) && !status ? (
           <section className="sheet" role="status">
             <h1>{statusIssue ?? "Checking status…"}</h1>
             {statusIssue && <p>Live readings are unavailable. Retrying automatically.</p>}
           </section>
-        ) : <Health status={status} samples={loads} />)}
+        ) : <Health status={status} samples={loads} phone={phone} />)}
         {page === "home" && (
           <Home
             {...{ status, admin, day, go, room, notify, statusIssue, rosterNotice, phone }}
@@ -492,7 +527,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         {admin && page === "room" && <Room room={room} notify={notify} />}
         {admin && page === "enrollment" && <Enrollment status={status} notify={notify} />}
         {admin && page === "profiles" && <Profiles {...{ status, visible, notify }} />}
-        {allowed.includes("recordings") && (
+        {showPlayer && (
           <div className="sheet archive" hidden={page !== "recordings"}>
             {page === "recordings" && (
               <FindFootage
@@ -511,7 +546,13 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               showArchive={page === "recordings"}
               previewHost={host}
               timeline={{
-                browse: () => go("recordings"),
+                browse: () => {
+                  if (phone && review) {
+                    previousView.current = null;
+                    closeReview();
+                  }
+                  go("recordings");
+                },
                 phoneTools: phone ? setPhoneTools : undefined,
                 onDay: syncPlayerDay,
                 open,
@@ -524,21 +565,15 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               openRequest={request}
               canEditIdentity={admin && can.recording_identity_edit}
               onRequestReview={(atMs, autoplay = true) => {
-                if (phone) workspace.current?.scrollTo(0, 0);
                 setRequest({ id: ++seq.current, atMs, exact: false, autoplay });
-                setReview(true);
+                startReview();
               }}
               onReviewDay={() => {
-                if (phone) workspace.current?.scrollTo(0, 0);
                 seq.current++;
                 setRequest(null);
-                setReview(true);
+                startReview();
               }}
-              onReturnLive={() => {
-                seq.current++;
-                setRequest(null);
-                setReview(false);
-              }}
+              onReturnLive={closeReview}
             />
           </div>
         )}
