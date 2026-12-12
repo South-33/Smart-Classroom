@@ -38,6 +38,39 @@ def _fusion():
 
 
 @pytest.mark.parametrize("producer", ["scene", "track_pair"])
+def test_fusion_preserves_only_the_confirming_tracks_through_attendance(producer, tmp_path):
+    from pipeline.attendance.store import AttendanceStore, read_attendance_events
+    from pipeline.runtime.passage_identity import PassageIdentityResolver
+
+    runtime = _fusion()
+    stream = getattr(runtime, producer)
+    stream._events.append({
+        "event_id": "support:1", "direction": "exit", "timestamp_ms": 1500., "probability": .9,
+        "source": {"slot_id": "A", "track_id": 4, "camera_role": "inside",
+                   "evidence_timestamp_ms": 1200., "identity_label": "not model evidence"},
+        "arrival": {"camera_role": "outside", "evidence_timestamp_ms": 1800.},
+    })
+    stream._event_count = 1
+    runtime._harvest_and_settle(4000., force_flush=True)
+    event, = runtime._events
+    assert "arrival" not in event
+    assert "identity_label" not in event["source"]
+    resolver = PassageIdentityResolver()
+    resolver.observe("A", [SimpleNamespace(
+        track_id=4, timestamp_ms=1180., decision_status="accepted",
+        decision_label="Sample", decision_score=.93,
+    )], now_ms=1200.)
+    store = AttendanceStore(tmp_path / "attendance.sqlite")
+    assert not store.record_passage(event)
+    resolved = resolver.resolve_event(event)
+    assert store.record_passage(resolved)
+    assert not store.record_passage(resolved)
+    assert store.flush() == 1
+    row, = read_attendance_events(path=store.path)["events"]
+    assert (row["identity_label"], row["kind"], row["track_id"]) == ("Sample", "exited", 4)
+
+
+@pytest.mark.parametrize("producer", ["scene", "track_pair"])
 def test_fusion_keeps_harvesting_after_multiple_history_wraps(producer):
     runtime = _fusion()
     source = getattr(runtime, producer)

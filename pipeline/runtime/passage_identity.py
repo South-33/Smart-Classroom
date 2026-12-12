@@ -37,6 +37,9 @@ class PassageIdentityResolver:
             raise ValueError("retention_ms must be positive")
         self.retention_ms = float(retention_ms)
         self._evidence: deque[PassageIdentityEvidence] = deque()
+        self._waiting: dict[str, set[int]] = {}
+        self._decisions: dict[str, dict[str, Any]] = {}
+        self._cutoff_ms = -math.inf
         self._lock = threading.Lock()
 
     def observe(
@@ -50,9 +53,14 @@ class PassageIdentityResolver:
         if not slot:
             return
         rows: list[PassageIdentityEvidence] = []
+        waiting = set()
         for snapshot in snapshots:
             label = str(snapshot.decision_label or "").strip()
+            if getattr(snapshot, "association_ambiguous", False):
+                continue
             if snapshot.decision_status != "accepted" or not label:
+                if getattr(snapshot, "face_work_status", None) in {"waiting_id", "waiting_pad"}:
+                    waiting.add(snapshot.track_id)
                 continue
             rows.append(
                 PassageIdentityEvidence(
@@ -68,82 +76,77 @@ class PassageIdentityResolver:
                 )
             )
         with self._lock:
-            self._prune_locked(float(now_ms))
+            self._waiting[slot] = waiting
+            self._cutoff_ms = float(now_ms) - self.retention_ms
+            self._evidence = deque(e for e in self._evidence if e.timestamp_ms >= self._cutoff_ms)
             self._evidence.extend(rows)
 
     def resolve_event(self, event: Mapping[str, Any]) -> dict[str, Any]:
-        resolved = dict(event)
-        existing = str(resolved.get("identity_label") or "").strip()
-        if existing:
-            return resolved
-        endpoints = [
-            endpoint
-            for endpoint in (
-                self._endpoint(resolved.get("source")),
-                self._endpoint(resolved.get("arrival")),
-            )
-            if endpoint is not None
-        ]
-        if not endpoints:
-            return resolved
         with self._lock:
-            endpoint_evidence = [
-                evidence
-                for endpoint in endpoints
-                for evidence in (self._nearest_locked(endpoint),)
-                if evidence is not None
-            ]
-        labels = {evidence.label for evidence in endpoint_evidence}
-        if len(labels) != 1:
-            return resolved
-        label = next(iter(labels))
-        resolved["identity_label"] = label
-        resolved["identity_source"] = "passage_endpoint_tracks"
-        scores = [
-            evidence.score
-            for evidence in endpoint_evidence
-            if evidence.score is not None
-        ]
-        resolved["identity_confidence"] = min(scores) if scores else None
-        return resolved
+            return {**event, **(self._decision_locked(event) or {})}
+
+    def _decision_locked(self, event: Mapping[str, Any]) -> dict[str, Any] | None:
+        if str(event.get("identity_label") or "").strip():
+            return {}
+        label = None
+        scores = []
+        for side in ("source", "arrival"):
+            endpoint = self._endpoint(event.get(side))
+            if endpoint is None:
+                continue
+            slot, track, timestamp = endpoint
+            if timestamp + self.retention_ms < self._cutoff_ms:
+                continue
+            if track in self._waiting.get(slot, ()):
+                return None
+            nearest = None
+            best_delta = math.inf
+            for evidence in self._evidence:
+                if evidence.slot_id != slot or evidence.track_id != track:
+                    continue
+                delta = abs(evidence.timestamp_ms - timestamp)
+                if not math.isfinite(delta) or delta > self.retention_ms:
+                    continue
+                if label is not None and evidence.label != label:
+                    return {}
+                label = evidence.label
+                if delta < best_delta:
+                    nearest, best_delta = evidence.score, delta
+            if nearest is not None:
+                scores.append(nearest)
+        if label is None:
+            return None
+        return {
+            "identity_label": label,
+            "identity_source": "passage_endpoint_tracks",
+            "identity_confidence": min(scores, default=None),
+        }
 
     def resolve_snapshot(self, passage: Mapping[str, Any]) -> dict[str, Any]:
         resolved = dict(passage)
-        raw_events = passage.get("events")
-        if isinstance(raw_events, list):
-            resolved["events"] = [
-                self.resolve_event(event) if isinstance(event, Mapping) else event
-                for event in raw_events
-            ]
-        raw_last = passage.get("last_event")
-        if isinstance(raw_last, Mapping):
-            resolved["last_event"] = self.resolve_event(raw_last)
+        retained = {}
+
+        def resolve(event: Mapping[str, Any]) -> dict[str, Any]:
+            event_id = str(event.get("event_id") or "")
+            if event.get("identity_label"):
+                return dict(event)
+            decision = self._decisions.get(event_id)
+            if decision is None:
+                decision = self._decision_locked(event)
+            # Freeze a match or conflict for this ring entry. No evidence yet can still resolve.
+            if event_id and decision is not None:
+                retained[event_id] = decision
+            return {**event, **(decision or {})}
+
+        with self._lock:
+            events = passage.get("events")
+            if isinstance(events, list):
+                resolved["events"] = [resolve(e) if isinstance(e, Mapping) else e for e in events]
+            last = passage.get("last_event")
+            if isinstance(last, Mapping):
+                resolved["last_event"] = resolve(last)
+            self._decisions = retained
         return resolved
-
-    def _prune_locked(self, now_ms: float) -> None:
-        cutoff = float(now_ms) - self.retention_ms
-        self._evidence = deque(
-            evidence
-            for evidence in self._evidence
-            if evidence.timestamp_ms >= cutoff
-        )
-
-    def _nearest_locked(
-        self,
-        endpoint: tuple[str, int, float],
-    ) -> PassageIdentityEvidence | None:
-        slot_id, track_id, timestamp_ms = endpoint
-        best: PassageIdentityEvidence | None = None
-        best_delta = math.inf
-        for evidence in self._evidence:
-            if evidence.slot_id != slot_id or evidence.track_id != track_id:
-                continue
-            delta = abs(evidence.timestamp_ms - timestamp_ms)
-            if delta > self.retention_ms or delta >= best_delta:
-                continue
-            best = evidence
-            best_delta = delta
-        return best
 
     @staticmethod
     def _endpoint(value: Any) -> tuple[str, int, float] | None:
@@ -157,7 +160,7 @@ class PassageIdentityResolver:
                 if value.get("evidence_timestamp_ms") is not None
                 else value.get("timestamp_ms")
             )
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         if slot_id not in {"A", "B"} or not math.isfinite(timestamp_ms):
             return None

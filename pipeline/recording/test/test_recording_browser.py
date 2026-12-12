@@ -791,6 +791,36 @@ def test_unnamed_passages_uses_confirmed_anonymous_passages_only(tmp_path) -> No
     assert event["occurred_at"] == pytest.approx(started + 0.5)
 
 
+def test_journal_match_removes_only_that_unnamed_crossing_and_changes_revision(tmp_path):
+    from pipeline.attendance.store import AttendanceStore
+
+    session = _make_recording(tmp_path)
+    path = session / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["metadata"].update(linked_events=[], linked_event_ids=[])
+    manifest["review_summary"].update(version=REVIEW_SUMMARY_VERSION, passage_events=[
+        dict(event_id=key, status="confirmed", direction="exit", at_seconds=.5)
+        for key in ("known", "unrelated")
+    ])
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    store = AttendanceStore(tmp_path / "attendance.sqlite")
+    library = RecordingLibrary(root=tmp_path, attendance_path=store.path)
+    try:
+        first = library.unnamed_passages("2026-08-25")
+        assert len(first["events"]) == 2
+        assert store.record_passage({
+            "event_id": "known", "status": "confirmed", "direction": "exit",
+            "identity_label": "Sample",
+            "timestamp_ms": (first["events"][0]["occurred_at"] - store._wall_clock_offset) * 1000,
+        })
+        store.flush()
+        latest = library.unnamed_passages("2026-08-25")
+        assert latest["revision"] != first["revision"]
+        assert [e["event_id"] for e in latest["events"]] == ["unrelated"]
+    finally:
+        library.close()
+
+
 def test_unnamed_passages_dedupes_recording_copies_and_prefers_best_footage(tmp_path) -> None:
     def make_copy(
         session_id: str,

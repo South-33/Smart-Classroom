@@ -82,3 +82,41 @@ def test_count_only_support_without_endpoint_track_stays_unnamed() -> None:
     resolved = resolver.resolve_event(_event(source_track=None, arrival_track=None))
 
     assert resolved["identity_label"] is None
+
+
+def test_pending_endpoint_and_conflict_cannot_turn_into_one_sided_match() -> None:
+    resolver = PassageIdentityResolver()
+    snapshot = {"events": [_event(source_track=7, arrival_track=12)]}
+    resolver.observe("B", [_snapshot(7, "First", 950.)], now_ms=1_000.)
+    pending = _snapshot(12, "Unverified", 1_520.)
+    pending.decision_status, pending.face_work_status = "hold", "waiting_id"
+    resolver.observe("A", [pending], now_ms=1_520.)
+    assert resolver.resolve_snapshot(snapshot)["events"][0]["identity_label"] is None
+    resolver.observe("A", [_snapshot(12, "Other", 1_600.)], now_ms=1_600.)
+    assert resolver.resolve_snapshot(snapshot)["events"][0]["identity_label"] is None
+    resolver.observe("B", [], now_ms=16_100.)
+    assert resolver.resolve_snapshot(snapshot)["events"][0]["identity_label"] is None
+
+
+def test_accepted_late_match_survives_evidence_expiry_only_while_retained() -> None:
+    resolver = PassageIdentityResolver()
+    event = _event(source_track=7, arrival_track=12)
+    snapshot = {"events": [event], "last_event": event}
+    assert resolver.resolve_snapshot(snapshot)["last_event"]["identity_label"] is None
+    resolver.observe("A", [_snapshot(12, "Sample", 1_800.)], now_ms=1_800.)
+    assert resolver.resolve_snapshot(snapshot)["last_event"]["identity_label"] == "Sample"
+    resolver.observe("A", [], now_ms=22_000.)
+    assert resolver.resolve_snapshot(snapshot)["events"][0]["identity_label"] == "Sample"
+    resolver.resolve_snapshot({"events": []})
+    assert resolver.resolve_snapshot(snapshot)["events"][0]["identity_label"] is None
+
+
+def test_ambiguous_or_contradictory_single_track_does_not_qualify() -> None:
+    resolver = PassageIdentityResolver()
+    event = _event(source_track=7, arrival_track=None)
+    uncertain = _snapshot(7, "Sample", 990.)
+    uncertain.association_ambiguous = True
+    resolver.observe("B", [uncertain], now_ms=990.)
+    assert resolver.resolve_event(event)["identity_label"] is None
+    resolver.observe("B", [_snapshot(7, "One", 980.), _snapshot(7, "Two", 999.)], now_ms=1_000.)
+    assert resolver.resolve_event(event)["identity_label"] is None

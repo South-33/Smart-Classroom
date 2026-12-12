@@ -13,8 +13,10 @@ from pipeline.passage.track_pair import (
     PAIR_EXTRA_DIM,
     STEP_DIM,
     SUMMARY_DIM,
+    TrackObs,
     TrackPairCrossingModel,
     TrackPairRuntime,
+    _Endpoint,
     save_track_pair_checkpoint,
 )
 from pipeline.runtime.types import PersonTrack
@@ -111,6 +113,16 @@ def test_bipartite_one_to_one_handles_close_group_without_duplicates() -> None:
     events = rt.snapshot()["events"]
     assert len(events) == 3
     assert all(e["direction"] == "entry" for e in events)
+    assert {e["source"]["track_id"] for e in events} == {10, 11, 12}
+    assert {e["arrival"]["track_id"] for e in events} == {20, 21, 22}
+    for event in events:
+        for side, slot, role, anchor in (
+            ("source", "B", "outside", "src_anchor_ms"),
+            ("arrival", "A", "inside", "dst_anchor_ms"),
+        ):
+            endpoint = event[side]
+            assert (endpoint["slot_id"], endpoint["camera_role"]) == (slot, role)
+            assert endpoint["evidence_timestamp_ms"] == event[anchor]
 
 
 def test_model_shapes() -> None:
@@ -442,11 +454,12 @@ def test_dual_passage_overflow_gates_second_corroborated_pair() -> None:
     rt_joint._harvest_and_settle(5_000.0, force_flush=True)
     assert len(rt_joint._events) == 1
     assert rt_joint._events[0]["settlement"] == "tri_flow_scene_joint"
+    assert not {"source", "arrival"}.intersection(rt_joint._events[0])
 
 
 def test_far_zone_tiny_endpoint_guard() -> None:
     """Far-background tiny endpoints are rejected symmetrically while doorway/tall tracks pass."""
-    from pipeline.passage.track_pair import _Endpoint, TrackObs, pack_tracklet
+    from pipeline.passage.track_pair import pack_tracklet
 
     def _make_ep(role: str, cx: float, h: float) -> _Endpoint:
         obs = [
@@ -456,6 +469,7 @@ def test_far_zone_tiny_endpoint_guard() -> None:
         steps, mask, summary = pack_tracklet(obs, anchor_ms=200.0, track_first_ms=100.0, camera_role=role, is_start=False)
         return _Endpoint(
             endpoint_id=f"{role}:1:end:200",
+            slot_id="A" if role == "inside" else "B",
             camera_role=role,
             track_id="1",
             kind="end",
@@ -763,8 +777,18 @@ def test_recorded_30fps_runtime_tape_parses_subframes_and_main_frames() -> None:
     assert abs(float(tape.observations[1]["timestamp_ms"]) - float(tape.observations[0]["timestamp_ms"]) - 33.3333) < 0.01
 
 
+def _endpoint(key: str, role: str, track: int, anchor: float) -> _Endpoint:
+    arrival = key.startswith("dst")
+    return _Endpoint(
+        endpoint_id=key, slot_id="A" if role == "inside" else "B", camera_role=role,
+        track_id=track, kind="start" if arrival else "end", anchor_ms=anchor,
+        ready_ms=anchor + (600. if arrival else 300.), track_first_ms=anchor if arrival else 0.,
+        anchor_obs=TrackObs(anchor, .5, .5, .2, .4, .9),
+        steps=np.empty(0), mask=np.empty(0), summary=np.empty(0),
+    )
+
+
 def test_tiered_settlement_protects_short_gap_from_long_gap_steal() -> None:
-    from pipeline.passage.track_pair import TrackObs, TrackPairRuntime, _Endpoint
 
     rt = TrackPairRuntime.__new__(TrackPairRuntime)
     rt.run_id = "test-tiered"
@@ -775,17 +799,16 @@ def test_tiered_settlement_protects_short_gap_from_long_gap_steal() -> None:
     rt._events = []
     rt._event_count = 0
     rt._tracks = {}
-    dummy_obs = TrackObs(1000.0, 0.5, 0.5, 0.2, 0.4, 0.9)
     # Old endpoint src_old (t=1000ms) has higher prob (0.95) to dst (t=5000ms, gap=4000ms)
     # than real short-gap src_new (t=4600ms, gap=400ms, prob=0.70). Pass 1 must let src_new win dst.
     rt._src_endpoints = {
-        "src_old": _Endpoint("src_old", "outside", 1, "end", 1000.0, 1300.0, 0.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
-        "src_new": _Endpoint("src_new", "outside", 2, "end", 4600.0, 4900.0, 3500.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
-        "src_solo_long": _Endpoint("src_solo_long", "outside", 3, "end", 10000.0, 10300.0, 9000.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
+        "src_old": _endpoint("src_old", "outside", 1, 1000.0),
+        "src_new": _endpoint("src_new", "outside", 2, 4600.0),
+        "src_solo_long": _endpoint("src_solo_long", "outside", 3, 10000.0),
     }
     rt._dst_endpoints = {
-        "dst_shared": _Endpoint("dst_shared", "inside", 10, "start", 5000.0, 5600.0, 5000.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
-        "dst_solo_long": _Endpoint("dst_solo_long", "inside", 11, "start", 13800.0, 14400.0, 13800.0, dummy_obs, np.zeros((1, 14), np.float32), np.ones(1, np.float32), np.zeros(6, np.float32)),
+        "dst_shared": _endpoint("dst_shared", "inside", 10, 5000.0),
+        "dst_solo_long": _endpoint("dst_solo_long", "inside", 11, 13800.0),
     }
     rt._pair_probs = {
         ("src_old", "dst_shared"): 0.95,
@@ -857,7 +880,6 @@ def test_dual_passage_long_gap_suppressed_by_prior_track_pair_in_span() -> None:
 
 def test_tiered_settlement_blocks_long_gap_steal_while_short_gap_maturing() -> None:
     from collections import deque
-    from types import SimpleNamespace
 
     rt = TrackPairRuntime.__new__(TrackPairRuntime)
     rt.run_id = "test-tier-defer"
@@ -869,11 +891,11 @@ def test_tiered_settlement_blocks_long_gap_steal_while_short_gap_maturing() -> N
     rt._event_count = 0
     rt._tracks = {}
     rt._src_endpoints = {
-        "src_old": SimpleNamespace(camera_role="inside", track_id=1, anchor_ms=1000.0, ready_ms=1300.0, consumed=False),
-        "src_new": SimpleNamespace(camera_role="inside", track_id=2, anchor_ms=4800.0, ready_ms=5100.0, consumed=False),
+        "src_old": _endpoint("src_old", "inside", 1, 1000.0),
+        "src_new": _endpoint("src_new", "inside", 2, 4800.0),
     }
     rt._dst_endpoints = {
-        "dst_shared": SimpleNamespace(camera_role="outside", track_id=3, anchor_ms=5000.0, ready_ms=5600.0, consumed=False),
+        "dst_shared": _endpoint("dst_shared", "outside", 3, 5000.0),
     }
     rt._pair_probs = {
         ("src_old", "dst_shared"): 0.96,  # gap=4000ms (long), ready earlier at 4000ms

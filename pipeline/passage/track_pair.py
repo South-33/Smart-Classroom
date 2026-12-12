@@ -589,6 +589,7 @@ class _LiveTrack:
 @dataclass(slots=True)
 class _Endpoint:
     endpoint_id: str
+    slot_id: str
     camera_role: str
     track_id: int
     kind: str  # "end" or "start"
@@ -603,6 +604,14 @@ class _Endpoint:
     last_packed_obs_count: int = 0
     last_refresh_ms: float = -1e9
     cached_embeds: torch.Tensor | list[torch.Tensor] | None = None
+
+    def evidence(self) -> dict[str, Any]:
+        return {
+            "slot_id": self.slot_id,
+            "camera_role": self.camera_role,
+            "track_id": self.track_id,
+            "evidence_timestamp_ms": round(self.anchor_ms, 3),
+        }
 
 
 def _batched_layer_norm(
@@ -906,7 +915,7 @@ class TrackPairRuntime:
         person_tracks: Sequence[PersonTrack],
         tracker_lifecycle: Mapping[str, Any],
     ) -> None:
-        del slot_id, frame_index, tracker_lifecycle
+        del frame_index, tracker_lifecycle
         role = str(camera_role)
         ts = float(timestamp_ms)
         first_camera_frame = role not in self._camera_initialized
@@ -957,6 +966,7 @@ class TrackPairRuntime:
                     )
                     self._dst_endpoints[ep_id] = _Endpoint(
                         endpoint_id=ep_id,
+                        slot_id=slot_id,
                         camera_role=role,
                         track_id=tid,
                         kind="start",
@@ -1047,6 +1057,7 @@ class TrackPairRuntime:
                 )
                 self._src_endpoints[ep_id] = _Endpoint(
                     endpoint_id=ep_id,
+                    slot_id=slot_id,
                     camera_role=role,
                     track_id=live.track_id,
                     kind="end",
@@ -1323,7 +1334,7 @@ class TrackPairRuntime:
                 cost[r, c] = -float(prob) + 0.04 * gap_s
                 prob_map[(r, c)] = float(prob)
             row_ind, col_ind = _linear_sum_assignment(cost)
-            matched: list[tuple[float, str, str, float, float, float]] = []
+            matched: list[tuple[float, _Endpoint, _Endpoint, float]] = []
             for r, c in zip(row_ind, col_ind, strict=True):
                 if (r, c) not in prob_map:
                     continue
@@ -1343,9 +1354,9 @@ class TrackPairRuntime:
                         if rev_ep is not None and not rev_ep.consumed and rev_ep.anchor_ms - dst.anchor_ms < DST_TO_SRC_COOLDOWN_MS:
                             self._remove_src_endpoint(dst_live.end_endpoint_id)
                 event_ts = 0.5 * (src.anchor_ms + dst.anchor_ms)
-                matched.append((event_ts, s_id, d_id, prob_map[(r, c)], src.anchor_ms, dst.anchor_ms))
-            matched.sort(key=lambda row: (row[0], row[1], row[2]))
-            for event_ts, s_id, d_id, prob, src_ms, dst_ms in matched:
+                matched.append((event_ts, src, dst, prob_map[(r, c)]))
+            matched.sort(key=lambda row: (row[0], row[1].endpoint_id, row[2].endpoint_id))
+            for event_ts, src, dst, prob in matched:
                 self._event_count += 1
                 self._events.append(
                     {
@@ -1353,14 +1364,16 @@ class TrackPairRuntime:
                         "direction": direction,
                         "status": "confirmed",
                         "timestamp_ms": round(float(event_ts), 3),
-                        "src_anchor_ms": round(float(src_ms), 3),
-                        "dst_anchor_ms": round(float(dst_ms), 3),
-                        "gap_ms": round(float(dst_ms - src_ms), 3),
+                        "src_anchor_ms": round(src.anchor_ms, 3),
+                        "dst_anchor_ms": round(dst.anchor_ms, 3),
+                        "gap_ms": round(dst.anchor_ms - src.anchor_ms, 3),
                         "emitted_at_ms": round(float(now_ms), 3),
                         "probability": round(float(prob), 6),
                         "confidence": round(float(prob), 6),
                         "reason": "paired",
-                        "evidence_ids": [s_id, d_id],
+                        "evidence_ids": [src.endpoint_id, dst.endpoint_id],
+                        "source": src.evidence(),
+                        "arrival": dst.evidence(),
                         "settlement": "paired",
                     }
                 )

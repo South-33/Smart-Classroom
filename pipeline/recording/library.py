@@ -11,6 +11,7 @@ import math
 import os
 from pathlib import Path
 import re
+import sqlite3
 import threading
 import time
 from typing import Any, BinaryIO, Iterable, Mapping, Sequence
@@ -866,13 +867,19 @@ class RecordingLibrary:
 
     def unnamed_passages(self, day: str) -> dict[str, Any]:
         """Return confirmed Passage crossings that still have no identity."""
+        from pipeline.attendance.store import named_passages
+
         normalized_day = self._validate_day(day)
         snapshot = self._day_snapshot(normalized_day)
         day_start, day_end = self.day_bounds(normalized_day)
-        corrections, correction_revision = self._manual_identity_state()
+        try:
+            corrections, correction_revision = self._manual_identity_state()
+        except (OSError, sqlite3.Error):
+            return {"available": False, "date": normalized_day, "events": []}
         revision = f"{snapshot.revision}:{correction_revision}"
         priorities = {"background": 0, "context": 1, "event": 2}
         selected: dict[str, tuple[tuple[int, int, float], dict[str, Any]]] = {}
+        named = set()
         for session_dir, manifest in snapshot.manifests:
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
             duration = max(0.0, self._coverage_duration(manifest))
@@ -897,6 +904,8 @@ class RecordingLibrary:
                 status = str(event.get("status") or "").casefold()
                 identity_label = str(event.get("identity_label") or "").strip()
                 at_seconds = _optional_number(event.get("at_seconds"))
+                if identity_label and status == "confirmed":
+                    named.add(event_id)
                 if (
                     not event_id
                     or status != "confirmed"
@@ -921,14 +930,21 @@ class RecordingLibrary:
                 previous = selected.get(event_id)
                 if previous is None or rank > previous[0]:
                     selected[event_id] = (rank, payload)
+        if selected and self.attendance_path is not None:
+            try:
+                rows = named_passages(self.attendance_path, day_start, day_end, corrections)
+                named.update(key for _, key, _ in rows)
+            except (OSError, sqlite3.Error):
+                return {"available": False, "date": normalized_day, "events": []}
         events = sorted(
-            (item[1] for item in selected.values()),
+            (item[1] for key, item in selected.items() if key not in named),
             key=lambda item: (float(item["occurred_at"]), str(item["event_id"])),
         )
+        fingerprint = json.dumps([revision, [e["event_id"] for e in events]])
         return {
             "available": snapshot.root_available,
             "date": normalized_day,
-            "revision": revision,
+            "revision": hashlib.sha256(fingerprint.encode()).hexdigest()[:20],
             "events": events,
         }
 

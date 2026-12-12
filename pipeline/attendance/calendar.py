@@ -3,19 +3,18 @@ from __future__ import annotations
 from collections import OrderedDict
 import hashlib
 import json
-from contextlib import closing
 import os
 from pathlib import Path
 import sqlite3
 import threading
 from typing import Any
 
+from pipeline.attendance.store import named_passages
 from pipeline.recording.library import (
     CATALOG_SEMANTICS_VERSION,
     RecordingLibrary,
 )
 from pipeline.recording.writer import load_manifest
-from pipeline.runtime.site_time import SITE_UTC_OFFSET_HOURS
 
 
 class AttendanceCalendar:
@@ -62,19 +61,12 @@ class AttendanceCalendar:
         end, _unused = self.library.day_bounds(f"{next_year:04d}-{next_month:02d}-01")
         labels: dict[str, set[str]] = {}
         errors: list[str] = []
-        # An indexed SQL projection replaces downloading an entire month's
-        # event bodies. Keep the journal live; updates/deletions need no TTL.
+        corrections, revision = {}, "none"
         if self.journal_path.exists():
             try:
-                with closing(sqlite3.connect(f"{self.journal_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)) as db:
-                    rows = db.execute(
-                        "SELECT DISTINCT date(occurred_at, 'unixepoch', ?), TRIM(identity_label) "
-                        "FROM attendance_events WHERE occurred_at >= ? AND occurred_at < ? "
-                        "AND kind IN ('entered', 'exited') AND TRIM(identity_label) != ''",
-                        (f"{SITE_UTC_OFFSET_HOURS:+d} hours", start, end),
-                    )
-                    for day, label in rows:
-                        labels.setdefault(day, set()).add(label)
+                corrections, revision = self.library._manual_identity_state(self.journal_path)
+                for timestamp, _, label in named_passages(self.journal_path, start, end, corrections):
+                    labels.setdefault(self.library.site_day(timestamp), set()).add(label)
             except (OSError, sqlite3.Error):
                 errors.append("Attendance journal could not be read")
         if not root.is_dir():
@@ -82,7 +74,7 @@ class AttendanceCalendar:
         else:
             try:
                 with self._lock:
-                    saved = self._recording_labels(root, month)
+                    saved = self._recording_labels(root, month, corrections, revision)
                 for day, people in saved.items():
                     labels.setdefault(day, set()).update(people)
             except (OSError, ValueError, TypeError, KeyError):
@@ -101,12 +93,11 @@ class AttendanceCalendar:
                     self._month_cache.popitem(last=False)
         return payload
 
-    def _recording_labels(self, root: Path, month: str) -> dict[str, set[str]]:
+    def _recording_labels(
+        self, root: Path, month: str, corrections: dict[str, dict[str, Any]], correction_revision: str,
+    ) -> dict[str, set[str]]:
         root_key = hashlib.sha256(str(root).encode()).hexdigest()[:16]
         cache_file = self.cache_dir / f"{root_key}-{month}.json"
-        corrections, correction_revision = self.library._manual_identity_state(
-            self.journal_path
-        )
         previous: dict[str, Any] = {}
         try:
             stored = json.loads(cache_file.read_text(encoding="utf-8"))

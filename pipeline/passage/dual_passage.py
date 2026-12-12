@@ -466,8 +466,9 @@ class DualPassageRuntime:
         timestamp_ms: float,
         emitted_at_ms: float,
         probability: float,
-        evidence_ids: list[str],
         settlement: str,
+        support: Mapping[str, Any] | None = None,
+        evidence_ids: Sequence[str] = (),
         span_lo_ms: float | None = None,
         span_hi_ms: float | None = None,
     ) -> None:
@@ -483,9 +484,19 @@ class DualPassageRuntime:
             "probability": round(float(probability), 6),
             "confidence": round(float(probability), 6),
             "reason": settlement,
-            "evidence_ids": list(evidence_ids),
+            "evidence_ids": list((support or {}).get("evidence_ids", evidence_ids)),
             "settlement": settlement,
         }
+        if support is not None:
+            for side in ("source", "arrival"):
+                endpoint = support.get(side)
+                if not isinstance(endpoint, Mapping) or endpoint.get("track_id") is None:
+                    continue
+                rec[side] = {
+                    key: endpoint[key]
+                    for key in ("slot_id", "camera_role", "track_id", "evidence_timestamp_ms")
+                    if key in endpoint
+                }
         if span_lo_ms is not None and span_hi_ms is not None:
             rec["span_lo_ms"] = round(float(min(span_lo_ms, span_hi_ms)), 3)
             rec["span_hi_ms"] = round(float(max(span_lo_ms, span_hi_ms)), 3)
@@ -576,7 +587,8 @@ class DualPassageRuntime:
                 corroborated = (
                     p_sc >= sc_corr_th or p_df >= df_corr_th
                 )
-            if p_tp >= p_solo_th:
+            solo = p_tp >= p_solo_th
+            if solo or (p_tp >= p_corr_th and corroborated):
                 if is_long_gap and has_prior_near and not corroborated:
                     continue
                 scene_dup = (
@@ -590,27 +602,9 @@ class DualPassageRuntime:
                     direction=d,
                     timestamp_ms=ts,
                     emitted_at_ms=now_ms,
-                    probability=p_tp,
-                    evidence_ids=list(ev.get("evidence_ids", [])),
+                    probability=p_tp if solo else max(p_tp, 0.5 * (p_tp + max(p_sc, p_df))),
+                    support=ev,
                     settlement="dual_corroborated" if corroborated else "dual_track_solo",
-                    span_lo_ms=(src_ts if is_long_gap else None),
-                    span_hi_ms=(dst_ts if is_long_gap else None),
-                )
-            elif p_tp >= p_corr_th and corroborated:
-                scene_dup = (
-                    self._has_scene_emitted_in_span(d, src_ts, dst_ts, self.solo_dedup_window_ms)
-                    if is_long_gap
-                    else self._has_scene_emitted_near(d, ts, self.solo_dedup_window_ms)
-                )
-                if scene_dup:
-                    continue
-                self._emit(
-                    direction=d,
-                    timestamp_ms=ts,
-                    emitted_at_ms=now_ms,
-                    probability=max(p_tp, 0.5 * (p_tp + max(p_sc, p_df))),
-                    evidence_ids=list(ev.get("evidence_ids", [])),
-                    settlement="dual_corroborated",
                     span_lo_ms=(src_ts if is_long_gap else None),
                     span_hi_ms=(dst_ts if is_long_gap else None),
                 )
@@ -666,7 +660,7 @@ class DualPassageRuntime:
                 timestamp_ms=ts,
                 emitted_at_ms=now_ms,
                 probability=p_sc,
-                evidence_ids=list(ev.get("evidence_ids", [])),
+                support=ev,
                 settlement=settlement,
             )
         self._pending_sc = still_sc

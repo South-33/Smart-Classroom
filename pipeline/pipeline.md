@@ -75,11 +75,12 @@ One engine owns cameras, models, and live state. Recorder, dashboard, terminal, 
 ## Passage, attendance, and presence
 
 - **Passage**: consumes anonymous observations in a bounded worker ([Passage](passage/passage.md)). Names stay out of model features and settlement. After a crossing confirms, the engine attaches an accepted face identity only from the exact camera-local endpoint track that supplied causal support (one named endpoint suffices if the other has no identity; two named endpoints must agree; nearby tracks never name a crossing).
+  - Fusion preserves the winning TrackPair endpoints or lifecycle-backed SceneCrossing tracks (slot, role, local track ID, evidence time). Count-only and flow-only support cannot identify a person. A match or conflict stays settled until the event leaves the bounded history; an unresolved event can still receive late recognition.
 - **Attendance vs. presence**:
   - `status.presence` = current usable inside tracks (unavailable is unknown, not empty).
   - **Named attendance** = confirmed Passage crossings with a known student identity (journal takes precedence over recording recovery). Accepted face sightings remain openable supporting evidence but never increment attendance or the calendar.
-  - **Unnamed attendance** = confirmed Passage crossings with no resolved identity, deduplicated by stable Passage event ID across retained copies (not generic unknown tracks).
-  - Manual passage identity corrections live in the attendance journal keyed by stable passage event ID (survive footage retention; original manifests stay immutable).
+  - **Unnamed attendance** = confirmed Passage crossings with no resolved identity in the journal or retained copies, deduplicated by stable Passage event ID (not generic unknown tracks).
+  - Manual passage identity corrections live in the attendance journal keyed by stable passage event ID. Confirmed corrections count in the day and month views even after footage expires; original manifests stay immutable.
   - `attendance/store.py:read_attendance_day` resolves journal + recording evidence; `read_attendance_journal_day` reads SQLite journal + corrections only (no archive scan) for shared/stakeholder reads.
 
 ## Recording and telemetry

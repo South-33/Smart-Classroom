@@ -189,6 +189,15 @@ def test_journal_day_applies_confirmed_corrections_without_recording_owner(tmp_p
     assert [(event["identity_label"], event["kind"]) for event in payload["events"]] == [
         ("Alice", "entered")
     ]
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    calendar = AttendanceCalendar(RecordingLibrary(root=archive), path, tmp_path / "cache")
+    assert calendar.month("2026-10")["days"] == [{"date": "2026-10-08", "labels": ["Alice"]}]
+    set_manual_passage_correction(
+        path=path, passage_event_id="passage-manual", identity_label=None,
+        occurred_at=None, direction=None, status=None, camera_role=None, confidence=None,
+    )
+    assert calendar.month("2026-10")["days"] == []
 
 
 def test_journal_day_rejects_invalid_date_without_touching_recordings(tmp_path) -> None:
