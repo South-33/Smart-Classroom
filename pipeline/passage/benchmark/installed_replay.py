@@ -558,8 +558,8 @@ def replay_installed_session(
     camera_reports: dict[str, Any] = {}
     for slot_id, role in CAMERA_ROLES.items():
         with gzip.open(trace_paths[slot_id], "rt", encoding="utf-8") as handle:
-            rows = [json.loads(line) for line in handle if line.strip()]
-        tape = recorded_runtime_tape(rows, camera_roles={slot_id: role})
+            rows = (json.loads(line) for line in handle if line.strip())
+            tape = recorded_runtime_tape(rows, camera_roles={slot_id: role})
         windows, counters = lifecycle_windows(
             tape,
             sample_hz=10.0,

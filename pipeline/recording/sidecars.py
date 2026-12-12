@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
-from typing import BinaryIO, TextIO
+from typing import Any, BinaryIO, Mapping, TextIO
 
 
 SAMPLES_JSONL = "samples.jsonl"
@@ -18,6 +18,47 @@ MIN_COMPRESS_SAMPLES_BYTES = 64 * 1024
 def samples_path(session: Path) -> Path:
     plain = session / SAMPLES_JSONL
     return plain if plain.is_file() else session / SAMPLES_JSONL_GZ
+
+
+def loads_person_sample(line: str) -> dict[str, Any]:
+    """Read recorder evidence without the candidate Passage event history.
+
+    Older sidecars can devote most of a row to tracks.passage, serialized
+    last after both camera streams. Skip that tail on the recorder layout.
+    Other layouts still discard it after decoding. Callers exporting tracks
+    must separately whitelist anonymous fields.
+    """
+    text = line.rstrip()
+    tracks_at = text.find('"tracks":')
+    passage_at = text.find('"passage":', tracks_at + 9) if tracks_at >= 0 else -1
+    if passage_at >= 0 and text.endswith("}}}"):
+        comma = text.rfind(",", tracks_at, passage_at)
+        if comma >= 0 and not text[comma + 1:passage_at].strip():
+            try:
+                prefix = json.loads(text[:comma] + "}}")
+            except json.JSONDecodeError:
+                pass  # Not the recorder-tail shape.
+            else:
+                streams = prefix.get("tracks")
+                if (isinstance(streams, dict) and "A" in streams and "B" in streams
+                        and "A" in prefix and "B" in prefix):
+                    return prefix
+    row = json.loads(line)
+    if isinstance(row, dict) and isinstance(row.get("tracks"), dict):
+        row["tracks"].pop("passage", None)
+    return row
+
+
+def camera_evidence_unavailable(row: Mapping[str, Any], side: str) -> bool:
+    """Treat explicit camera/model unavailability as unknown evidence, never absence."""
+
+    camera = row.get(side)
+    if not isinstance(camera, Mapping):
+        return False
+    if camera.get("recording_available") is False:
+        return True
+    signal = camera.get("detector_signal")
+    return isinstance(signal, Mapping) and signal.get("usable") is False
 
 
 def open_jsonl_text(path: Path) -> TextIO:

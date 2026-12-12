@@ -14,6 +14,7 @@ from typing import Any, Iterable, Literal, Mapping, Sequence
 
 import torch
 
+from pipeline.recording.sidecars import camera_evidence_unavailable
 from pipeline.passage.track_sequence import TrackSequenceBuffer, TrackSequenceObservation
 from pipeline.passage.settlement import (
     BoundaryPrediction,
@@ -370,7 +371,7 @@ def recorded_runtime_tape(
     confirms that the ID is absent from both active and lost state. The decision
     timestamp is therefore the first recorded post-retirement confirmation, not
     an invented exact tracker tick. Older recordings without lifecycle snapshots,
-    clip ends, and engine-run changes remain censored.
+    clip ends, blackouts and engine-run changes remain censored.
     """
 
     observations: list[dict[str, Any]] = []
@@ -385,6 +386,17 @@ def recorded_runtime_tape(
     lifecycle_censored_births: set[tuple[str, int]] = set()
     slot_last_sample: dict[str, tuple[float, int]] = {}
 
+    def censor_open_tracks(slot: str, at_ms: float, frame: int, *, run_id: str | None = None) -> None:
+        for key, (role, _, _) in last_seen.items():
+            if key[0] != slot or key in retired_boundaries or key in censored_boundaries:
+                continue
+            if run_id is not None and track_run_ids.get(key) != run_id:
+                continue
+            censored_boundaries[key] = TrackBoundary(
+                slot_id=slot, camera_role=role, local_track_id=key[1], kind="censored",
+                timestamp_ms=at_ms, frame_index=frame,
+            )
+
     for ordinal, sample in enumerate(samples):
         root = sample.get("tracks")
         root = root if isinstance(root, Mapping) else {}
@@ -398,6 +410,17 @@ def recorded_runtime_tape(
 
         for slot_id, camera_role in camera_roles.items():
             slot_id = str(slot_id)
+            if slot_id not in sample and slot_id not in root:
+                continue  # A one-camera subframe cannot advance the other clock.
+            if camera_evidence_unavailable(sample, slot_id):
+                # Unknown is not an empty tracker snapshot. Resume from a
+                # fresh membership baseline, independent of the other camera.
+                previous_tracker_state.pop(slot_id, None)
+                slots_with_sample.discard(slot_id)
+                prior = slot_last_sample.pop(slot_id, None)
+                if prior is not None:
+                    censor_open_tracks(slot_id, *prior)
+                continue
             stream = root.get(slot_id)
             stream = stream if isinstance(stream, Mapping) else {}
             camera_root = sample.get(slot_id)
@@ -424,24 +447,7 @@ def recorded_runtime_tape(
                         (slot_id, int(track_id)) for track_id in live_ids
                     )
                     if previous is not None and stream_sample_ms is not None:
-                        old_run_id = previous[0]
-                        for key, owner_run_id in sorted(track_run_ids.items()):
-                            if (
-                                key[0] != slot_id
-                                or owner_run_id != old_run_id
-                                or key not in last_seen
-                                or key in retired_boundaries
-                                or key in censored_boundaries
-                            ):
-                                continue
-                            censored_boundaries[key] = TrackBoundary(
-                                slot_id=slot_id,
-                                camera_role=str(camera_role),
-                                local_track_id=key[1],
-                                kind="censored",
-                                timestamp_ms=float(stream_sample_ms),
-                                frame_index=stream_frame_index,
-                            )
+                        censor_open_tracks(slot_id, stream_sample_ms, stream_frame_index, run_id=previous[0])
                 else:
                     for retired_track_id in sorted(previous[1] - live_ids):
                         key = (slot_id, int(retired_track_id))
@@ -520,7 +526,10 @@ def recorded_runtime_tape(
                         )
                     track_run_ids[key] = run_id
                 observations.append(observation)
-                if first_stream_sample or key in lifecycle_censored_births:
+                # Reappearance of the same tracker ID does not erase a
+                # previously witnessed birth. A later real retirement wins.
+                censored_boundaries.pop(key, None)
+                if key not in last_seen and (first_stream_sample or key in lifecycle_censored_births):
                     censored_births.add(key)
                 last_seen[key] = (
                     str(camera_role),
@@ -584,7 +593,17 @@ def recorded_30fps_runtime_tape(
     frame_sizes: Mapping[str, Sequence[int]],
 ) -> RuntimeTape:
     """Build a RuntimeTape from a recorder tracks_30fps.jsonl(.gz) sidecar."""
-    adapted: list[dict[str, Any]] = []
+    samples = _dense_samples(rows, camera_roles=camera_roles, frame_sizes=frame_sizes)
+    return recorded_runtime_tape(samples, camera_roles=camera_roles)
+
+
+def _dense_samples(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    camera_roles: Mapping[str, str],
+    frame_sizes: Mapping[str, Sequence[int]],
+) -> Iterable[dict[str, Any]]:
+    """Adapt one subframe at a time without retaining a second full trace."""
     for ordinal, row in enumerate(rows):
         row_ns = row.get("captured_at_ns")
         if not isinstance(row_ns, int) or row_ns <= 0:
@@ -605,20 +624,16 @@ def recorded_30fps_runtime_tape(
             if fsize is None or len(fsize) != 2:
                 continue
             cam_ns = cam.get("captured_at_ns")
-            cam_entry: dict[str, Any] = {
-                "frame_index": int(cam.get("frame_index", ordinal)),
-            }
-            if isinstance(cam_ns, int) and cam_ns > 0:
-                cam_entry["captured_at_ns"] = cam_ns
-            elif row_ns is not None:
-                cam_entry["captured_at_ns"] = row_ns
-            sample_out[slot_key] = cam_entry
+            # The canonical reader already whitelists observations and
+            # consumes lifecycle/availability from the camera metadata.
+            if not isinstance(cam_ns, int) or cam_ns <= 0:
+                cam = {**cam, "captured_at_ns": row_ns}
+            sample_out[slot_key] = cam
             sample_out["tracks"][slot_key] = {
-                "frame_index": cam_entry["frame_index"],
-                "frame_size": [int(fsize[0]), int(fsize[1])],
-                "tracks": list(cam.get("tracks") or ()),
+                "frame_index": int(cam.get("frame_index", ordinal)),
+                "frame_size": fsize,
+                "tracks": cam.get("tracks") or (),
             }
-        adapted.append(sample_out)
-    return recorded_runtime_tape(adapted, camera_roles=camera_roles)
+        yield sample_out
 
 

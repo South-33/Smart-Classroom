@@ -927,3 +927,25 @@ def test_image_page_can_write_contact_sheet_without_changing_frames(tmp_path: Pa
     assert sheet.shape[1] == first.shape[1] * 4
     assert sheet.shape[0] == first.shape[0] * 2
     assert page["next"] is not None and page["next"].endswith(" --sheet")
+
+
+def test_package_omits_model_payload_and_unavailable_tracks(tmp_path: Path) -> None:
+    from pipeline.passage.review.package import _anonymous_observations, _track_fragments
+
+    track = {"track_id": 7, "bbox": [1, 2, 3, 99], "decision_label": "TEST ONLY"}
+    stream = {"tracks": [track], "frame_size": [100, 100]}
+    rows = [{
+        "sample_index": index, "A": camera, "B": {"recording_available": True},
+        "tracks": {"A": stream, "B": stream, "passage": {"events": [{"crossing": "test"}]}},
+    } for index, camera in enumerate((
+        {"detector_signal": {"usable": False}}, {"recording_available": False},
+    ))]
+    (tmp_path / "samples.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    observations = _anonymous_observations(tmp_path, [0, 1], 15.0)
+    assert len(observations) == 2
+    for row in observations:
+        assert set(row["tracks"]) == {"A", "B"}
+        assert row["tracks"]["A"]["tracks"] == []
+        assert row["tracks"]["A"]["evidence_unavailable"] is True
+        assert row["tracks"]["B"]["tracks"] == [{"track_id": 7, "bbox": [1, 2, 3, 99]}]
+    assert [fragment["camera"] for fragment in _track_fragments(observations, [])] == ["outside"]

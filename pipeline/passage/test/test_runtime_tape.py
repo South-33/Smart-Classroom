@@ -304,3 +304,54 @@ def test_identity_changes_gap_fragment_and_intermittent_pose_do_not_change_passa
     assert [window.local_track_id for window in windows] == [7]
     assert counters["censored_start"] == 1
     assert counters["censored_end"] == 2
+
+
+def test_blackout_censors_without_fabricating_retirement_or_rebirth() -> None:
+    samples = [_recording_sample(i, 1_000 + i * 100) for i in range(4)]
+    for i, (row, track_id) in enumerate(zip(samples, (4, 99, 7, None))):
+        tracks = row["tracks"]["A"]["tracks"]
+        if track_id is None:
+            tracks.clear()
+        else:
+            tracks[0]["track_id"] = track_id
+        _set_recorded_lifecycle(row, run_id="r", active=[track_id] if track_id and track_id != 99 else [],
+                                lost=[], timestamp_ms=1_000 + i * 100)
+    samples[1]["A"]["detector_signal"] = {"usable": False}
+    tape = recorded_runtime_tape(samples, camera_roles={"A": "inside"})
+    assert [sample.frame_index for sample in tape.camera_samples] == [0, 2, 3]
+    assert [obs["local_track_id"] for obs in tape.observations] == [4, 7]
+    assert tape.censored_births == frozenset({("A", 4), ("A", 7)})
+    assert [(b.local_track_id, b.kind, b.timestamp_ms) for b in tape.boundaries] == [
+        (4, "censored", 1_000), (7, "retired", 1_300),
+    ]
+
+
+def test_blackout_does_not_censor_a_previously_observed_birth() -> None:
+    samples = [_recording_sample(i, 1_000 + i * 100) for i in range(5)]
+    for i, row in enumerate(samples):
+        active = [4] if i in (1, 3) else []
+        _set_recorded_lifecycle(row, run_id="r", active=active, lost=[], timestamp_ms=1_000 + i * 100)
+        if not active:
+            row["tracks"]["A"]["tracks"].clear()
+    samples[2]["A"]["recording_available"] = False
+    tape = recorded_runtime_tape(samples, camera_roles={"A": "inside"})
+    assert not tape.censored_births
+    assert [(b.kind, b.timestamp_ms) for b in tape.boundaries] == [("retired", 1_400)]
+
+
+def test_dense_replay_does_not_advance_an_absent_camera_clock() -> None:
+    from pipeline.passage.training.runtime_tape import recorded_30fps_runtime_tape
+
+    roles = {"A": "inside", "B": "outside"}
+    sizes = {key: (100, 100) for key in roles}
+    track = {"track_id": 4, "bbox": [0, 0, 10, 99], "confidence": 0.9}
+    rows = [
+        {"captured_at_ns": 1_000_000_000, "A": {"tracks": [track]}, "B": {"tracks": [track]}},
+        {"captured_at_ns": 1_033_000_000, "A": {"tracks": [track], "recording_available": False}, "B": None},
+        {"captured_at_ns": 1_067_000_000, "A": None, "B": {"tracks": [track]}},
+    ]
+    tape = recorded_30fps_runtime_tape(iter(rows), camera_roles=roles, frame_sizes=sizes)
+    assert [(sample.slot_id, sample.timestamp_ms) for sample in tape.camera_samples] == [
+        ("A", 1_000), ("B", 1_000), ("B", 1_067),
+    ]
+    assert [(b.slot_id, b.timestamp_ms) for b in tape.boundaries] == [("A", 1_000), ("B", 1_067)]

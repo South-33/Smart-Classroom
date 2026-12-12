@@ -3545,29 +3545,6 @@ def test_parallel_camera_sampler_preserves_camera_order_and_pixels(tmp_path: Pat
         )
 
 
-def test_blind_safe_sample_loader_strips_only_nested_passage_payload() -> None:
-    import pipeline.passage.review.recordings as harness
-
-    row = {
-        "sample_index": 3,
-        "recorded_at_monotonic_ns": 123,
-        "A": {"detector_signal": {"usable": True}},
-        "tracks": {
-            "A": {"frame_size": [100, 100], "tracks": [{"track_id": 7, "bbox": [1, 2, 3, 99]}]},
-            "B": {"frame_size": [100, 100], "tracks": []},
-            "passage": {
-                "events": [{"reason": "nested { braces } and \\\"quotes\\\"", "scores": [1, 2, {"x": 3}]}],
-                "huge": "x" * 5000,
-            },
-        },
-    }
-    decoded = harness._loads_blind_safe_sample(json.dumps(row))
-
-    assert decoded["sample_index"] == 3
-    assert decoded["tracks"]["A"]["tracks"][0]["bbox"] == [1, 2, 3, 99]
-    assert "passage" not in decoded["tracks"]
-
-
 def test_require_sha256_fails_closed_on_manifest_drift(tmp_path: Path) -> None:
     import hashlib
     import pipeline.passage.review.recordings as harness

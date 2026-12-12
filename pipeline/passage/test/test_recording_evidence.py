@@ -112,3 +112,25 @@ def test_evidence_reports_capture_duration_not_write_burst(tmp_path: Path) -> No
     assert report["duration_seconds"] == 0.3
     assert report["recorder_sample_gap_ms"]["p50"] == 5.0
     assert report["pair_source_gap_ms"]["p50"] == 100.0
+
+
+def test_evidence_excludes_observations_from_unknown_camera_rows(tmp_path: Path) -> None:
+    rows = [_sample(i, 1000 + i * 100) for i in range(4)]
+    rows[1]["A"]["recording_available"] = False
+    rows[2]["A"]["detector_signal"]["usable"] = False
+    (tmp_path / "samples.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    report = inspect_session(tmp_path)
+    assert report["cameras"]["A"]["track_rows"] == 2
+    assert report["cameras"]["A"]["evidence_unavailable_samples"] == 2
+    assert report["cameras"]["A"]["adjacent_track_bbox_pairs"] == 0
+    assert report["cameras"]["B"]["evidence_unavailable_samples"] == 0
+
+
+def test_legacy_absent_signal_flags_are_not_outages(tmp_path: Path) -> None:
+    row = _sample(0, 1000)
+    del row["A"]["recording_available"]
+    (tmp_path / "samples.jsonl").write_text(json.dumps(row))
+    camera = inspect_session(tmp_path)["cameras"]["A"]
+    assert camera["recording_available_fraction"] is None
+    assert camera["recording_status_samples"] == camera["evidence_unavailable_samples"] == 0
+    assert camera["track_rows"] == 1

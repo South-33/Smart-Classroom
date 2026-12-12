@@ -218,32 +218,32 @@ function Invoke-CurrentRemotePython {
     }
     # Passage review runs the current development script against retained media
     # on the Jetson, without redeploying or restarting the production runtime.
-    # Keep its pure recording-timing helpers at the same revision: otherwise
-    # the streamed review script imports the older deployed timing.py and can
-    # fail (or silently use a different audit-rate contract).
-    $timingSeparator = "__SMARTCAMPUS_CURRENT_RECORDING_TIMING_SPLIT__"
+    # Keep both pure readers at this revision, even if deployed code is older.
+    $separator = "__SMARTCAMPUS_CURRENT_RECORDING_HELPER_SPLIT__"
     if ($normalizedScript -in @("pipeline/passage/review/recordings.py", "pipeline/passage/review/package.py")) {
-        $timingPath = Join-Path $repoRoot "pipeline\recording\timing.py"
-        $timingSource = Get-Content -LiteralPath $timingPath -Raw -Encoding UTF8
-        if ($source.Contains($timingSeparator) -or $timingSource.Contains($timingSeparator)) {
-            throw "Current Passage timing source contains the reserved transport separator"
+        $parts = @(
+            $source
+            Get-Content -LiteralPath (Join-Path $repoRoot "pipeline\recording\timing.py") -Raw -Encoding UTF8
+            Get-Content -LiteralPath (Join-Path $repoRoot "pipeline\recording\sidecars.py") -Raw -Encoding UTF8
+        )
+        foreach ($part in $parts) {
+            if ($part.Contains($separator) -or $part.Contains($delimiter)) {
+                throw "Current Passage review source contains a reserved transport marker"
+            }
         }
-        $source += "`n$timingSeparator`n$timingSource"
+        $source = $parts -join "`n$separator`n"
     }
     $bootstrap = @'
 import sys
 script = sys.argv[1]
 sys.argv = sys.argv[1:]
 source = sys.stdin.read()
-separator = "\n__SMARTCAMPUS_CURRENT_RECORDING_TIMING_SPLIT__\n"
 if script in ("pipeline/passage/review/recordings.py", "pipeline/passage/review/package.py"):
-    if separator not in source:
-        raise RuntimeError("Passage review is missing its bound recording-timing helpers")
-    source, timing_source = source.split(separator, 1)
-    import pipeline.recording.timing as timing
-    # Override the module only in this short-lived review subprocess. Never
-    # change files or services in the deployed production checkout.
-    exec(compile(timing_source, timing.__file__, "exec"), timing.__dict__)
+    from pipeline.recording import timing, sidecars
+    source, timing_source, sidecar_source = source.split("\n__SMARTCAMPUS_CURRENT_RECORDING_HELPER_SPLIT__\n")
+    # Override only this short-lived subprocess. No deployed files or services change.
+    for module, code in ((timing, timing_source), (sidecars, sidecar_source)):
+        exec(compile(code, module.__file__, "exec"), module.__dict__)
 namespace = {"__name__": "__main__", "__file__": script, "__package__": None}
 exec(compile(source, script, "exec"), namespace)
 '@

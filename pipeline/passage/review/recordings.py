@@ -45,7 +45,7 @@ if str(_PIPELINE_SRC) not in sys.path:
 
 from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
-from pipeline.recording.sidecars import open_jsonl_text
+from pipeline.recording.sidecars import camera_evidence_unavailable, loads_person_sample, open_jsonl_text
 from pipeline.recording.timing import (
     MAX_AUDIT_SOURCE_GAP_MS, audit_source_gap_eligible, load_timing_rows, measured_camera_rates,
     measured_source_cadence, sample_capture_ns, verified_audit_source_fps,
@@ -114,30 +114,6 @@ def _remove_review_lease_marker(claim: Mapping[str, Any]) -> None:
 def _json(path: Path) -> dict[str, Any]:
     # Accept UTF-8 BOM written by Windows PowerShell.
     return json.loads(path.read_text(encoding="utf-8-sig"))
-
-
-def _loads_blind_safe_sample(line: str) -> dict[str, Any]:
-    """Decode one recorder row without materializing the forbidden Passage payload.
-
-    Retained recorder rows can devote ~95% of their JSON text to
-    ``tracks.passage``. Blind review does not read that field. Replace only its
-    recorder-tail member before decoding so the safe planner is both faster and
-    structurally unable to consume candidate Passage output.
-
-    Current recorder rows serialize ``tracks`` last and ``tracks.passage`` last
-    inside it. The guarded suffix cut uses C-level string search/slicing and is
-    much cheaper than decoding the large nested Passage object. If the recorder
-    schema/order ever changes, the guards fail and the normal decoder is used.
-    """
-    text = line.rstrip()
-    tracks_pos = text.find('"tracks"')
-    passage_pos = text.find('"passage":', tracks_pos + 8) if tracks_pos >= 0 else -1
-    if passage_pos < 0 or not text.endswith("}}}"):
-        return json.loads(line)
-    comma_pos = text.rfind(",", tracks_pos, passage_pos)
-    if comma_pos < 0 or text[comma_pos + 1:passage_pos].strip():
-        return json.loads(line)
-    return json.loads(text[:comma_pos] + "}}")
 
 
 def _write(path: Path, value: Mapping[str, Any]) -> None:
@@ -2096,7 +2072,7 @@ def _timed_samples(
     lines: Iterable[str], *, blind: bool, media_fps: float | None,
 ) -> Iterator[tuple[dict[str, Any], float, float, float, bool]]:
     """Select frames in video time; measure proximity on the paired capture clock."""
-    decode = _loads_blind_safe_sample if blind else json.loads
+    decode = loads_person_sample if blind else json.loads
     origin_ns = None
     use_capture = False
     previous_ns = None
@@ -2172,7 +2148,7 @@ def plan_from_samples(
             tracks_root = row.get("tracks") or {}
             all_tracks: list[Mapping[str, Any]] = []
             for side in ("A", "B"):
-                if _camera_evidence_unavailable(row, side):
+                if camera_evidence_unavailable(row, side):
                     previous_tracks[side] = set()
                     previous_pose[side] = set()
                     lifecycle_suspended[side] = True
@@ -2347,18 +2323,6 @@ def _safe_detector_signal(row: Mapping[str, Any], side: str) -> dict[str, Any] |
     if not isinstance(signal, Mapping):
         return None
     return {key: signal[key] for key in _SAFE_DETECTOR_SIGNAL_FIELDS if key in signal}
-
-
-def _camera_evidence_unavailable(row: Mapping[str, Any], side: str) -> bool:
-    """Treat explicit camera/model unavailability as unknown evidence, never absence."""
-
-    camera = row.get(side)
-    if not isinstance(camera, Mapping):
-        return False
-    if camera.get("recording_available") is False:
-        return True
-    signal = camera.get("detector_signal")
-    return isinstance(signal, Mapping) and signal.get("usable") is False
 
 
 def _safe_person_like_track(track: Mapping[str, Any], frame_size: Any) -> bool:
@@ -2701,7 +2665,7 @@ def plan_from_safe_samples(
                             )
                 if side_root.get("recording_available") is False:
                     bucket[f"{side}_recording_unavailable_samples"] += 1
-                evidence_unavailable = _camera_evidence_unavailable(row, side)
+                evidence_unavailable = camera_evidence_unavailable(row, side)
                 if evidence_unavailable:
                     bucket[f"{side}_evidence_unavailable_samples"] += 1
                     # Blackout breaks temporal continuity without fabricating a track-loss lifecycle event.
@@ -3137,7 +3101,7 @@ def metadata_inspect(
                         )
                         detector = row.get(side)
                         detector_signal = _safe_detector_signal(row, side)
-                        evidence_unavailable = _camera_evidence_unavailable(row, side)
+                        evidence_unavailable = camera_evidence_unavailable(row, side)
                         tracks = []
                         source_tracks = _safe_side_tracks(row, side)
                         for track in (() if evidence_unavailable else source_tracks):
@@ -5456,7 +5420,7 @@ def freeze_recording_observations(session: Path, truth_path: Path, output_dir: P
             for line in samples:
                 if not line.strip():
                     continue
-                sample = json.loads(line)
+                sample = loads_person_sample(line)
                 if int(sample["sample_index"]) != count:
                     raise ValueError("recorded observations are not contiguous")
                 if origin is None:
