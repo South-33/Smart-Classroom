@@ -623,6 +623,72 @@ def test_catalog_prefers_source_indexed_coverage_duration(tmp_path: Path) -> Non
     assert result["summary"]["total_duration_seconds"] == 12.0
 
 
+def test_blind_quality_separates_buffered_cadence_bad_indexes_and_boundary_gaps(tmp_path: Path) -> None:
+    def clip(name, *, start="12:00:00", side="AB", step=65, state="complete"):
+        session = tmp_path / ("20261211_" + name)
+        session.mkdir()
+        stats = {}
+        for slot in "AB":
+            index = 19 if slot == "B" else 0
+            stats[slot] = {
+                "peak_people": 3, "has_bottom_contact": slot in side, "samples_with_people": 1,
+                "bottom_contact_intervals": [{
+                    "first_sample_index": index, "last_sample_index": index,
+                    "start_seconds": index * step / 1000, "end_seconds": index * step / 1000,
+                }] if slot in side else [],
+            }
+        manifest = {
+            "state": state, "paired_samples": 20, "target_fps": 15, "dropped_pairs": int(name == "gap"),
+            "cameras": {"A": {"role": "inside"}, "B": {"role": "outside"}},
+            "timing": {"index_file": "timing.jsonl", "sample_count": 20, "quality": "source_indexed",
+                       "coverage_started_at": "2026-12-11T" + start + "+07:00", "coverage_duration_seconds": 1.3},
+            "review_summary": {
+                "has_people": True, "cameras": stats, "known_labels": ["private"],
+                "passage_events": [{"event_id": "prediction", "at_seconds": 0.5}],
+                "passage_neighborhoods": [{"first_sample_index": 0, "last_sample_index": 19}],
+                "boundary_context_required": side != "AB",
+            },
+        }
+        (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        rows = []
+        for i in range(20):
+            capture = step * i + (470 if name == "gap" and i == 19 else 0)
+            rows.append({
+                "sample_index": i, "video_index": i, "recorded_monotonic_offset_ms": 5 * i,
+                "pair_source_offset_ms": capture, "cameras": {
+                    slot: {"source_offset_ms": capture, "frame_key": str(i)} for slot in "AB"
+                },
+            })
+        if name == "invalid":
+            rows[-1]["video_index"] = 1
+        if name == "clock":
+            rows[-1]["pair_source_offset_ms"] = None
+        (session / "timing.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+
+    clip("a", side="B")
+    clip("b", start="12:00:04.533", side="A")
+    clip("clock")
+    clip("gap")
+    clip("invalid")
+    clip("slow", step=125)
+    clip("writing", state="recording")
+    default = catalog(tmp_path, mode="blind")
+    result = catalog(tmp_path, mode="blind", quality=True)
+    assert "contact_quality" not in default["summary"]
+    assert all("contact_quality" not in row and "contact_seam_ms" not in row for row in default["sessions"])
+    assert [r["session_id"] for r in result["sessions"]] == [r["session_id"] for r in default["sessions"]]
+    assert "private" not in json.dumps(result) and "prediction" not in json.dumps(result)
+    summary = result["summary"]["contact_quality"]
+    assert summary["status_counts"] == {
+        "ok": 1, "seam_gap": 1, "source_gap": 1, "incomplete_index": 1, "low_rate": 1, "unverified_clock": 1, "unfinished": 1,
+    }
+    assert summary["within_file"] == 5
+    assert summary["with_dropped_pairs"] == 1 and summary["peak_per_camera"] == 3
+    rows = {r["session_id"].split("_")[-1]: r for r in result["sessions"]}
+    assert rows["b"]["contact_seam_ms"] == 3233
+    assert rows["slow"]["contact_quality"]["minimum_fps"] == 8
+
+
 def test_catalog_can_filter_one_day_and_skip_quiet_sessions(tmp_path: Path) -> None:
     rows = {
         "20260929_090000_active": {"has_people": True, "peak_people": 2},

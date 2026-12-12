@@ -107,6 +107,28 @@ def audit_source_gap_eligible(cadence: Mapping[str, Any]) -> bool:
     return True
 
 
+def measured_camera_rates(cadence: object) -> dict[str, float] | None:
+    """Return measured rates only for a complete, verified pair of cameras."""
+    if not isinstance(cadence, Mapping) or cadence.get("verified") is not True:
+        return None
+    cameras = cadence.get("cameras")
+    if not isinstance(cameras, Mapping):
+        return None
+    rates = {}
+    for side in ("A", "B"):
+        camera = cameras.get(side)
+        if not isinstance(camera, Mapping) or camera.get("verified") is not True:
+            return None
+        rate = camera.get("measured_fps")
+        if (
+            isinstance(rate, bool) or not isinstance(rate, (int, float))
+            or not math.isfinite(rate) or rate < 0
+        ):
+            return None
+        rates[side] = float(rate)
+    return rates
+
+
 def verified_audit_source_fps(capture: Mapping[str, Any]) -> float | None:
     """Return the slower measured camera rate only for complete audit provenance."""
     digest = capture.get("timing_index_sha256")
@@ -118,27 +140,11 @@ def verified_audit_source_fps(capture: Mapping[str, Any]) -> float | None:
     ):
         return None
     cadence = capture.get("source_cadence")
-    if (
-        not isinstance(cadence, Mapping) or cadence.get("verified") is not True
-        or not audit_source_gap_eligible(cadence)
-    ):
+    rates = measured_camera_rates(cadence)
+    if not rates or not audit_source_gap_eligible(cadence):
         return None
-    cameras = cadence.get("cameras")
-    if not isinstance(cameras, Mapping):
-        return None
-    rates = []
-    for side in ("A", "B"):
-        camera = cameras.get(side)
-        if not isinstance(camera, Mapping) or camera.get("verified") is not True:
-            return None
-        rate = camera.get("measured_fps")
-        if (
-            isinstance(rate, bool) or not isinstance(rate, (int, float))
-            or not math.isfinite(rate) or rate <= 0
-        ):
-            return None
-        rates.append(float(rate))
-    return min(rates)
+    minimum = min(rates.values())
+    return minimum if minimum > 0 else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -397,7 +403,7 @@ def load_timing_rows(session_dir: Path, manifest: Mapping[str, Any]) -> list[dic
                     continue
                 if isinstance(row, dict):
                     output.append(row)
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return []
     return output
 

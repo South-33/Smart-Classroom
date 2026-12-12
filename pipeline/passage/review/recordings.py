@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import base64
 import gzip
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -46,7 +47,8 @@ from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
 from pipeline.recording.sidecars import open_jsonl_text
 from pipeline.recording.timing import (
-    load_timing_rows, measured_source_cadence, verified_audit_source_fps,
+    MAX_AUDIT_SOURCE_GAP_MS, audit_source_gap_eligible, load_timing_rows, measured_camera_rates,
+    measured_source_cadence, verified_audit_source_fps,
 )
 from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.writer import (
@@ -499,7 +501,7 @@ def _session_videos(session: Path, camera: str = "both") -> list[tuple[str, Path
     return videos
 
 
-def _filter_doorway_windows(sessions: list[dict[str, Any]]) -> None:
+def _filter_doorway_windows(sessions: list[dict[str, Any]], *, quality: bool = False) -> None:
     """Resolve two-camera contact from compact metadata, including file edges."""
     ordered = sorted(sessions, key=lambda row: row["session_id"])
     for index, row in enumerate(ordered):
@@ -554,11 +556,47 @@ def _filter_doorway_windows(sessions: list[dict[str, Any]]) -> None:
                             if gap <= PASSAGE_CONTACT_PAIR_SECONDS:
                                 matched = True
                                 needs_neighbor |= candidate is not row
+                                # A matched contact is not proof of footage between files.
+                                # Count each seam once, on the later recording.
+                                if quality and shift < 0 and row["timing_integrity"] and candidate["timing_integrity"]:
+                                    duration = candidate.get("duration_seconds")
+                                    if duration:
+                                        row["contact_seam_ms"] = round(max(0, -shift - duration) * 1000, 3)
             if matched or uncertain:
                 kept.append(window)
                 needs_neighbor |= uncertain
         row["review_windows"] = kept
         row["boundary_context_required"] = needs_neighbor
+
+
+def _contact_quality(item: Mapping[str, Any], index_file: str) -> dict[str, Any]:
+    """Cheap review triage, not a label or an independent-audit certificate."""
+    if item["state"] != "complete":
+        return {"status": "unfinished"}
+    rows = load_timing_rows(Path(item["path"]), {"timing": {"index_file": index_file}})
+    if item["timing_integrity"] is False or not rows or len(rows) != item["paired_samples"] or any(
+        row.get("sample_index") != i or row.get("video_index") != i
+        for i, row in enumerate(rows)
+    ):
+        return {"status": "incomplete_index"}
+    cadence = measured_source_cadence(rows)
+    rates = measured_camera_rates(cadence)
+    if not rates:
+        return {"status": "unverified_clock"}
+    minimum = min(rates.values())
+    gap_ok = audit_source_gap_eligible(cadence)
+    status = "low_rate" if minimum < 10.0 else ("ok" if gap_ok else "source_gap")
+    return {
+        "status": "seam_gap" if item.get("contact_seam_ms", 0) > MAX_AUDIT_SOURCE_GAP_MS else status,
+        "basis": cadence["basis"],
+        "minimum_fps": minimum,
+        "within_file_gap_ok": gap_ok,
+        "max_gap_ms": max(
+            (camera["max_source_gap_ms"] for camera in cadence["cameras"].values()
+             if camera["max_source_gap_ms"] is not None),
+            default=None,
+        ),
+    }
 
 
 def catalog(
@@ -568,6 +606,7 @@ def catalog(
     interesting_only: bool = False,
     limit: int | None = None,
     date: str | None = None,
+    quality: bool = False,
 ) -> dict[str, Any]:
     """Fast many-recording inventory with a candidate-blind activity mode."""
     if mode not in {"discovery", "blind"}:
@@ -582,6 +621,7 @@ def catalog(
             raise ValueError("date must be YYYY-MM-DD")
 
     sessions: list[dict[str, Any]] = []
+    timing_files: dict[str, str] = {}
     paths = sorted(path for path in root.iterdir() if path.is_dir())
     if date_key is not None:
         selected = [index for index, path in enumerate(paths) if path.name.startswith(date_key)]
@@ -719,6 +759,8 @@ def catalog(
             "max_wall_clock_error_ms": timing.get("max_wall_clock_error_ms"),
             "source_started_at": timing.get("coverage_started_at"),
         }
+        if quality:
+            timing_files[session.name] = timing.get("index_file") or "timing.jsonl"
         if mode == "discovery":
             in_clip_events = [
                 event for event in summary.get("passage_events", [])
@@ -734,7 +776,7 @@ def catalog(
             })
         sessions.append(row)
 
-    _filter_doorway_windows(sessions)
+    _filter_doorway_windows(sessions, quality=quality)
     if date_key is not None:
         sessions = [row for row in sessions if row["session_id"].startswith(date_key)]
 
@@ -801,6 +843,24 @@ def catalog(
             3,
         ),
     }
+    if quality:
+        paired = [
+            row for row in sessions
+            if row["paired_bottom_contact"] or (row["boundary_context_required"] and row["review_windows"])
+        ]
+        for row in paired:
+            row["contact_quality"] = _contact_quality(row, timing_files[row["session_id"]])
+        summary["contact_quality"] = {
+            "scope": "Paired or boundary contact. Full-session timing and file seams, not crossing truth.",
+            "within_file": sum(row["paired_bottom_contact"] is True for row in paired),
+            "status_counts": dict(Counter(row["contact_quality"]["status"] for row in paired)),
+            "with_dropped_pairs": sum(row["dropped_pairs"] > 0 for row in paired),
+            "needs_neighbor": sum(row["boundary_context_required"] for row in paired),
+            "peak_per_camera": max(
+                (camera["peak_people"] for row in paired for camera in row["camera_activity"].values()),
+                default=None,
+            ),
+        }
     if mode == "discovery":
         summary["sessions_with_in_clip_passage_events"] = sum(
             bool(row["passage_event_count"]) for row in sessions
@@ -7694,6 +7754,7 @@ def main() -> None:
     p = sub.add_parser("catalog")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
     p.add_argument("--full", action="store_true", help="print all selected catalog rows")
+    p.add_argument("--quality", action="store_true", help="check paired-contact source clocks without video or sample decoding")
     p = sub.add_parser("queue")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--benchmark-manifest", type=Path); p.add_argument("--min-fps", type=float, default=10.0); p.add_argument("--per-day", type=int, default=4); p.add_argument("--limit", type=int, default=40); p.add_argument("--output", type=Path)
     p = sub.add_parser("triage-queue")
@@ -7921,7 +7982,8 @@ def main() -> None:
             owner=args.owner,
         )
     elif args.command == "catalog":
-        result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only, limit=args.top, date=args.date)
+        result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only,
+                         limit=args.top, date=args.date, quality=args.quality)
         if args.output:
             _write(args.output, result)
     elif args.command == "queue":

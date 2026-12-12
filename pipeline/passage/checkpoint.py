@@ -35,4 +35,3 @@ class PassageCheckpoint:
         if not isinstance(payload, Mapping):
             raise ValueError(f"Invalid {name} in Passage checkpoint: {self.path}")
         return PassageCheckpoint(self.path, self.sha256, payload)
-

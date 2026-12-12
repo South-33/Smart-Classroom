@@ -39,7 +39,7 @@ from pipeline.recording.writer import (
 from pipeline.recording.sidecars import open_jsonl_text, samples_path
 from pipeline.recording.timing import (
     MAX_AUDIT_SOURCE_GAP_MS, audit_source_gap_eligible,
-    load_timing_rows, measured_source_cadence,
+    load_timing_rows, measured_camera_rates, measured_source_cadence,
 )
 from pipeline.recording.library import SITE_TIME_ZONE
 
@@ -1121,13 +1121,9 @@ def review_item(package_path: Path) -> dict[str, Any]:
     }
     minimum_source_fps = min(source_fps.values()) if source_fps else None
     cadence = (package.get("timing") or {}).get("source_cadence") or {}
-    measured = {
-        role: camera["measured_fps"]
-        for side, role in (("A", "inside"), ("B", "outside"))
-        for camera in [((cadence.get("cameras") or {}).get(side) or {})]
-        if camera.get("verified") and isinstance(camera.get("measured_fps"), (int, float))
-    }
-    measured_complete = bool(cadence.get("verified")) and set(measured) == {"inside", "outside"}
+    rates = measured_camera_rates(cadence)
+    measured = {"inside": rates["A"], "outside": rates["B"]} if rates else {}
+    measured_complete = bool(measured)
     minimum_measured_fps = min(measured.values()) if measured_complete else None
     gap_eligible = measured_complete and audit_source_gap_eligible(cadence)
     contract = package.get("review_contract") or {}

@@ -619,19 +619,20 @@ def test_passage_job_uses_explicit_frozen_paths_and_reports_local_completion(tmp
     assert complete["result"]["path"] == result_path.relative_to(checkout).as_posix()
 
 
-def test_review_catalog_returns_the_full_blind_day(tmp_path):
+@pytest.mark.parametrize("quality", [False, True])
+def test_review_catalog_returns_the_full_blind_day(tmp_path, quality):
     checkout = _review_checkout(tmp_path, r'''
 function Invoke-CurrentRemotePython {
     param([string]$Script, [string[]]$Arguments, [switch]$CaptureOutput)
-    if (-not $CaptureOutput -or ($Arguments -join ' ') -ne 'catalog --root pipeline/recording/data --mode blind --date 2026-11-06 --full') {
+    if (-not $CaptureOutput -or ($Arguments -join ' ') -ne 'catalog --root pipeline/recording/data --mode blind --date 2026-11-06 --full$FLAG') {
         throw 'Expected the full blind catalog'
     }
     '{"sessions":[{"session_id":"20261106_151810_abcd1234","review_windows":[]}]}'
 }
-''')
+'''.replace('$FLAG', ' --quality' if quality else ''))
     result = subprocess.run(
         [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
-         "jetson", "passage-review", "catalog", "--date", "2026-11-06"],
+         "jetson", "passage-review", "catalog", "--date", "2026-11-06", *(["--quality"] if quality else [])],
         cwd=checkout, capture_output=True, text=True, timeout=15,
     )
     assert result.returncode == 0, result.stderr

@@ -815,8 +815,8 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Host "Workflow and save examples: pipeline/passage/passage.md#recording-review"
             Write-Host "  .\dev.ps1 jetson passage-review status [--date YYYY-MM-DD]"
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
-            Write-Host "  .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD"
-            Write-Host "      List all retained sessions for one day using blind metadata, including off-filter footage. Redirect JSON to a local file."
+            Write-Host "  .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD [--quality]"
+            Write-Host "      List retained sessions using blind metadata. --quality checks paired-contact source timing without video downloads."
             Write-Host "  .\dev.ps1 jetson passage-review source-status --session ID [--session ID ...]"
             Write-Host "      Check original paired videos and recorder sidecars before independent review; no pixels or predictions opened."
             Write-Host "  .\dev.ps1 jetson passage-review source-geometry --session ID [--session ID ...]"
@@ -892,12 +892,13 @@ python jetson/deploy/check_deployment_alignment.py --summary
             break
         }
         if ($reviewAction -eq "catalog") {
-            if ($ForwardArgs.Count -ne 3 -or $ForwardArgs[1] -ne "--date" -or $ForwardArgs[2] -notmatch '^\d{4}-\d{2}-\d{2}$') {
-                throw "Usage: .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD"
+            $quality = $ForwardArgs.Count -eq 4 -and $ForwardArgs[3] -ceq "--quality"
+            if (($ForwardArgs.Count -ne 3 -and -not $quality) -or $ForwardArgs[1] -ne "--date" -or $ForwardArgs[2] -notmatch '^\d{4}-\d{2}-\d{2}$') {
+                throw "Usage: .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD [--quality]"
             }
-            Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @(
-                "catalog", "--root", $recordingArchiveRelative, "--mode", "blind", "--date", $ForwardArgs[2], "--full"
-            ) -CaptureOutput
+            $catalogArgs = @("catalog", "--root", $recordingArchiveRelative, "--mode", "blind", "--date", $ForwardArgs[2], "--full")
+            if ($quality) { $catalogArgs += "--quality" }
+            Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" $catalogArgs -CaptureOutput
             break
         }
         $inventoryOnly = $reviewAction -eq "status"

@@ -80,12 +80,13 @@ All real labels, heldout confirmation batches, and saved source-bound observatio
 
 - **Diagnostic benchmark**: `pipeline/passage/review/labels/passage_current_real_benchmark.json` (267 truths / 245 sessions).
 - **Visual review & labeling**: Visually inspect clips to verify label quality and diagnose failure modes. Left is outside; right is inside. Label one traversal per person using source frame bounds (`F N`), or `no_crossing` / `defer` when appropriate.
+- **Blind timing triage**: `catalog --quality` reads timing indexes for paired contacts and boundary candidates without decoding video. Compare distinct source frames on the paired capture clock, not the writer clock during lookback flush. A later clip can be 15 FPS yet have a `seam_gap` (>500 ms missing before it). Review both sides of a boundary; a missing crossing interval is not a negative label. On Dec 10–12, 2026, 52 of 61 complete same-file contact clips cleared the full-file cadence/gap checks; none exceeded six simultaneous tracks per camera. Keep crowded (>8), pause, retreat and file-boundary checks separate.
 - **Key commands (Laptop)**:
   ```powershell
   # Status & real review workflow
   .\dev.ps1 validate passage status
   .\dev.ps1 jetson passage-review status
-  .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD
+  .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD --quality
   .\dev.ps1 jetson passage-review pull --session SESSION_ID
   .\dev.ps1 jetson passage-review inspect --session SESSION_ID --format image --sheet
   .\dev.ps1 jetson passage-review save --decisions FILE
