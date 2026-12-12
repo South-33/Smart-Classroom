@@ -84,16 +84,23 @@ def test_recording_context_uses_exact_saved_frame_key(tmp_path) -> None:
             "timestamp_ms": 1500.0,
         }
     ]
-    events = [{"representative_capture_id": "capture-a"}]
+    # Two faces in one native frame must retain independent context links.
+    rows.append({**rows[0], "capture_id": "capture-b"})
+    rows.append({**rows[0], "capture_id": "capture-c", "frame_index": 124})
+    rows.append({**rows[0], "capture_id": "capture-d", "frame_index": 124})
+    events = [{"representative_capture_id": row["capture_id"]} for row in rows]
 
     contexts, summary = _recording_context_by_capture(rows, events, recordings)
+    assert contexts["capture-a"] == contexts["capture-b"]
+    assert contexts["capture-c"] == contexts["capture-d"]
+    assert contexts["capture-c"]["match_kind"] == "nearest"
 
     assert summary == {
         "available": True,
-        "requested": 1,
-        "found": 1,
-        "exact": 1,
-        "nearest": 0,
+        "requested": 4,
+        "found": 4,
+        "exact": 2,
+        "nearest": 2,
         "missing": 0,
         "candidate_sessions_scanned": 1,
     }

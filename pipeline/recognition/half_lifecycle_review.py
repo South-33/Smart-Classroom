@@ -165,26 +165,13 @@ def _recording_context_by_capture(
         }
 
     by_capture = {str(row["capture_id"]): row for row in rows}
-    wanted: dict[str, tuple[str, float, str, str, int, float]] = {}
-    run_ids: set[str] = set()
+    # One camera frame may contain many tracked faces. Index requests by
+    # capture, not frame, so neither an exact nor a nearby match hides one.
+    wanted: dict[str, Mapping[str, Any]] = {}
     for event in events:
         capture_id = str(event["representative_capture_id"])
-        row = by_capture.get(capture_id)
-        if row is None:
-            continue
-        run_id = str(row["run_id"])
-        slot = str(row["slot_id"]).upper()
-        frame_index = int(row["frame_index"])
-        frame_key = f"{run_id}:{slot}:{frame_index}"
-        wanted[frame_key] = (
-            capture_id,
-            float(row["created_at"]),
-            run_id,
-            slot,
-            frame_index,
-            float(row["timestamp_ms"]),
-        )
-        run_ids.add(run_id)
+        if capture_id in by_capture:
+            wanted[capture_id] = by_capture[capture_id]
     if not wanted:
         return {}, {
             "available": True,
@@ -195,7 +182,8 @@ def _recording_context_by_capture(
             "missing": len(events),
         }
 
-    request_times = sorted(created_at for _, created_at, *_ in wanted.values())
+    request_times = sorted(float(row["created_at"]) for row in wanted.values())
+    run_ids = {str(row["run_id"]) for row in wanted.values()}
     candidates: list[Path] = []
     try:
         with os.scandir(root) as sessions:
@@ -225,16 +213,10 @@ def _recording_context_by_capture(
     requested_by_source: dict[
         tuple[str, str], list[tuple[str, int, float]]
     ] = defaultdict(list)
-    for (
-        capture_id,
-        _created_at,
-        run_id,
-        slot,
-        frame_index,
-        timestamp_ms,
-    ) in wanted.values():
-        requested_by_source[(run_id, slot)].append(
-            (capture_id, frame_index, timestamp_ms)
+    for capture_id, row in wanted.items():
+        source = str(row["run_id"]), str(row["slot_id"]).upper()
+        requested_by_source[source].append(
+            (capture_id, int(row["frame_index"]), float(row["timestamp_ms"]))
         )
     for session_dir in sorted(candidates):
         manifest_path = session_dir / "manifest.json"
@@ -284,9 +266,8 @@ def _recording_context_by_capture(
                     frame_index = int(raw_frame_index)
                 except (ValueError, TypeError):
                     continue
-                exact_request = wanted.get(frame_key)
-                source_requests = requested_by_source.get((frame_run, frame_slot), [])
-                if exact_request is None and not source_requests:
+                source_requests = requested_by_source.get((frame_run, frame_slot))
+                if not source_requests or frame_slot != str(slot).upper():
                     continue
                 base_location = {
                     "session_id": session_dir.name,
@@ -328,22 +309,19 @@ def _recording_context_by_capture(
                             "wall": f"{saved_source_wall_ms:.3f}",
                         }
                     )
-                if exact_request is not None:
-                    capture_id = exact_request[0]
-                    location = {
-                        **base_location,
-                        "match_kind": "exact",
-                        "frame_delta": 0,
-                        "source_time_delta_ms": 0.0,
-                    }
-                    current = found.get(capture_id)
-                    if current is None or location["target_fps"] > current["target_fps"]:
-                        found[capture_id] = location
-                    nearest.pop(capture_id, None)
-                if saved_source_timestamp_ms is None:
-                    continue
                 for capture_id, requested_frame, requested_timestamp_ms in source_requests:
-                    if capture_id in found:
+                    if frame_index == requested_frame:
+                        current = found.get(capture_id)
+                        if current is None or base_location["target_fps"] > current["target_fps"]:
+                            found[capture_id] = {
+                                **base_location,
+                                "match_kind": "exact",
+                                "frame_delta": 0,
+                                "source_time_delta_ms": 0.0,
+                            }
+                        nearest.pop(capture_id, None)
+                        continue
+                    if capture_id in found or saved_source_timestamp_ms is None:
                         continue
                     frame_delta = abs(frame_index - requested_frame)
                     time_delta_ms = abs(
