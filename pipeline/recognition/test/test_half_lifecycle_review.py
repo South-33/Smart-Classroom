@@ -915,6 +915,58 @@ def test_physical_return_visits_score_reuse_and_wrong_targets() -> None:
     assert result["failures"][1]["reused_expected_identity"] is False
 
 
+def test_no_crop_and_within_visit_creation_cannot_inflate_return_reuse() -> None:
+    window = {
+        "start": 100.0, "end": 200.0,
+        "half_returns": [
+            {"encounter_id": "return", "target": "half:prior"},
+            {"encounter_id": "same-visit", "target": "half:new"},
+        ],
+        "creations": [{"encounter_id": "fragment", "target": "half:new"}],
+        "unresolved": [{"encounter_id": "unassigned"}],
+    }
+    result = score_physical_return_visits(window, reviewed_visits=[
+        {"visit_id": "clear", "encounter_ids": ["return"], "accepted_targets": ["half:prior"]},
+        {"visit_id": "split", "encounter_ids": ["fragment", "same-visit"], "accepted_targets": ["half:new"]},
+        {"visit_id": "miss", "no_retained_capture": True, "encounter_ids": [],
+         "observed_at": "1970-01-01T00:01:40+00:00", "accepted_targets": ["half:prior"]},
+    ])
+    assert result["reuse_rate"] == pytest.approx(1 / 3)
+    assert result["visits_without_retained_capture"] == 1
+    assert result["visits_with_new_profiles"] == 1
+    assert result["unassigned_window_encounters"] == 1
+    assert not result["failures"][0]["reused_expected_identity"]
+    assert result["failures"][1]["wrong_automatic_targets"] == []
+
+
+def test_correct_match_does_not_erase_a_new_fragment_in_the_same_visit() -> None:
+    window = {
+        "half_returns": [{"encounter_id": "a", "target": "half:prior"}],
+        "creations": [{"encounter_id": "b", "target": "half:new"}],
+    }
+    result = score_physical_return_visits(window, reviewed_visits=[{
+        "visit_id": "return", "encounter_ids": ["a", "b"],
+        "accepted_targets": ["half:prior", "half:new"],
+    }])
+    assert result["visits"][0]["reused_expected_identity"]
+    assert result["reuse_rate"] == 0
+
+
+@pytest.mark.parametrize("extra", [
+    {},
+    {"no_retained_capture": True},
+    {"no_retained_capture": True, "observed_at": "1970-01-01T00:02:00"},
+    {"no_retained_capture": True, "observed_at": "1970-01-01T00:03:20Z"},
+    {"no_retained_capture": True, "observed_at": "1970-01-01T00:02:00Z", "encounter_ids": ["a"]},
+])
+def test_missing_visit_cannot_be_inferred_from_blank_or_invalid_input(extra) -> None:
+    with pytest.raises(ValueError):
+        score_physical_return_visits(
+            {"start": 100, "end": 200, "half_returns": [{"encounter_id": "a", "target": "half:1"}]},
+            reviewed_visits=[{"visit_id": "v", "accepted_targets": ["half:1"], **extra}],
+        )
+
+
 def test_physical_return_visits_require_disjoint_window_encounters() -> None:
     window = {
         "half_returns": [{"encounter_id": "a", "target": "half:0001"}],

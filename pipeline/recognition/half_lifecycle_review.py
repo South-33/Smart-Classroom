@@ -1845,11 +1845,12 @@ def score_physical_return_visits(
 
     Visit labels are evaluation truth only. A reviewed visit succeeds when at
     least one encounter reuses an accepted identity target and no encounter is
-    automatically assigned to a different identity. Unresolved visit labels
-    are validated and excluded from the denominator rather than forced into a
-    success or failure.
+    automatically assigned to a different identity or creates a new profile.
+    Clear visits independently observed with no retained crop count as misses.
+    Unresolved visit labels are validated and excluded from the denominator.
     """
     targets_by_encounter: dict[str, str | None] = {}
+    creations: set[str] = set()
     for key in ("half_returns", "creations", "full_matches"):
         for event in review_window.get(key) or []:
             encounter_id = str(event["encounter_id"])
@@ -1858,9 +1859,13 @@ def score_physical_return_visits(
                     f"review window contains duplicate encounter {encounter_id}"
                 )
             target = event.get("target")
+            if key == "creations" and not target:
+                raise ValueError("a creation requires its new profile target")
             targets_by_encounter[encounter_id] = (
                 None if target is None else str(target)
             )
+            if key == "creations":
+                creations.add(encounter_id)
     for event in review_window.get("unresolved") or []:
         encounter_id = str(event["encounter_id"])
         if encounter_id in targets_by_encounter:
@@ -1885,7 +1890,18 @@ def score_physical_return_visits(
         claimed_visit_ids.add(visit_id)
 
         encounter_ids = [str(value) for value in raw.get("encounter_ids") or []]
-        if not encounter_ids:
+        if raw.get("no_retained_capture") is True:
+            if encounter_ids:
+                raise ValueError("no_retained_capture conflicts with supplied encounters")
+            if not raw.get("observed_at"):
+                raise ValueError("no_retained_capture requires an independent observed_at time")
+            observed = dt.datetime.fromisoformat(str(raw["observed_at"]))
+            if observed.utcoffset() is None:
+                raise ValueError("observed_at requires a UTC offset")
+            start, end = review_window.get("start"), review_window.get("end")
+            if start is None or end is None or not start <= observed.timestamp() < end:
+                raise ValueError("no-capture visit requires observed_at in a bounded review window")
+        elif not encounter_ids:
             raise ValueError(f"physical visit {visit_id} requires encounter_ids")
         if len(set(encounter_ids)) != len(encounter_ids):
             raise ValueError(f"physical visit {visit_id} repeats an encounter")
@@ -1933,7 +1949,13 @@ def score_physical_return_visits(
             for encounter_id in encounter_ids
             if targets_by_encounter[encounter_id] is not None
         ]
-        reused = any(target in accepted_targets for target in automatic_targets)
+        created_targets = {
+            targets_by_encounter[eid] for eid in encounter_ids if eid in creations
+        }
+        reused = any(
+            target in accepted_targets and target not in created_targets
+            for target in automatic_targets
+        )
         wrong_targets = sorted(
             {
                 target
@@ -1941,13 +1963,15 @@ def score_physical_return_visits(
                 if target not in accepted_targets
             }
         )
-        success = reused and not wrong_targets
+        success = reused and not wrong_targets and not created_targets
         scored.append(
             {
                 "visit_id": visit_id,
                 "encounter_ids": encounter_ids,
                 "accepted_targets": accepted_targets,
                 "automatic_targets": automatic_targets,
+                "created_targets": sorted(created_targets),
+                "no_retained_capture": not encounter_ids,
                 "reused_expected_identity": reused,
                 "wrong_automatic_targets": wrong_targets,
                 "success": success,
@@ -1974,6 +1998,9 @@ def score_physical_return_visits(
         "successful_visits": successes,
         "failed_visits": len(failures),
         "reuse_rate": successes / len(scored) if scored else None,
+        "visits_without_retained_capture": sum(v["no_retained_capture"] for v in scored),
+        "visits_with_new_profiles": sum(bool(v["created_targets"]) for v in scored),
+        "unassigned_window_encounters": len(targets_by_encounter) - len(claimed_encounters),
         "unresolved_visits_excluded": len(excluded),
         "failures": failures,
         "visits": scored,
