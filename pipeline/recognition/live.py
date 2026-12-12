@@ -18,6 +18,9 @@ from pipeline.pose.body_pose import PoseKeypoints
 from pipeline.runtime.types import FaceObservation, PersonTrack, track_association_is_ambiguous
 
 
+_CAPTURE_SOURCE_FIELDS = ("source_frame_index", "source_timestamp_ms", "track_epoch_frame_index")
+
+
 @dataclass(slots=True)
 class IdentityEvidence:
     unknown_label: str
@@ -48,6 +51,7 @@ class IdentityEvidence:
     last_face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
     last_face_rejection: str | None = None
     face_capture: dict[str, Any] | None = None
+    retired_progress: dict[str, Any] | None = None
     last_match_label: str | None = None
     last_match_score: float | None = None
     last_second_label: str | None = None
@@ -62,6 +66,23 @@ class IdentityEvidence:
     pad_last_frame_index: int | None = None
     pad_device_overlap: float = 0.0
     pad_device_class: str | None = None
+
+    def queued_source(self) -> dict[str, Any]:
+        capture = self.face_capture or {}
+        return {
+            "last_queued_" + key: capture.get("last_queued_" + key)
+            for key in _CAPTURE_SOURCE_FIELDS
+        }
+
+    def record_capture(self, capture: dict[str, Any]) -> None:
+        """Latch the last queued source even when the writer outlives its track."""
+        if capture["status"] == "queued":
+            queued = {"last_queued_" + key: capture[key] for key in _CAPTURE_SOURCE_FIELDS}
+            if self.retired_progress is not None:
+                self.retired_progress.update(queued)
+        else:
+            queued = self.queued_source()
+        self.face_capture = {**capture, **queued}
 
 
 @dataclass(slots=True)
@@ -459,38 +480,16 @@ class RecognitionPipeline:
             if track_id in lost_track_ids:
                 continue
             state = self.states.pop(track_id)
-            face_capture = (
-                state.face_capture
-                if isinstance(state.face_capture, dict)
-                else {}
-            )
-            pending_pad = track_id in self._pending_faces
-            pending_id = track_id in self._approved_faces
-            self._recent_retirements.append(
-                {
-                    "track_id": int(track_id),
-                    "retired_at_ms": float(timestamp_ms),
-                    "confirmed": state.locked_label is not None,
-                    "first_seen_frame_index": state.first_seen_frame_index,
-                    "first_eligible_frame_index": state.first_eligible_frame_index,
-                    "first_admitted_frame_index": state.first_admitted_frame_index,
-                    "pad_frame_index": state.pad_last_frame_index,
-                    "match_frame_index": state.last_match_frame_index,
-                    "pending_pad": pending_pad,
-                    "pending_id": pending_id,
-                    "admission_rejections": state.admission_rejections,
-                    "queue_evictions": state.queue_evictions,
-                    "last_queued_source_frame_index": face_capture.get(
-                        "last_queued_source_frame_index"
-                    ),
-                    "last_queued_source_timestamp_ms": face_capture.get(
-                        "last_queued_source_timestamp_ms"
-                    ),
-                    "last_queued_track_epoch_frame_index": face_capture.get(
-                        "last_queued_track_epoch_frame_index"
-                    ),
-                }
-            )
+            state.retired_progress = {
+                "track_id": int(track_id),
+                "retired_at_ms": float(timestamp_ms),
+                "first_seen_frame_index": state.first_seen_frame_index,
+                "first_eligible_frame_index": state.first_eligible_frame_index,
+                "first_admitted_frame_index": state.first_admitted_frame_index,
+                **state.queued_source(),
+            }
+            self._refresh_retired_progress(track_id, state)
+            self._recent_retirements.append(state.retired_progress)
             if state.locked_label is not None:
                 self._unlocalize_hard_identity(
                     label=state.locked_label,
@@ -504,11 +503,8 @@ class RecognitionPipeline:
         state: IdentityEvidence,
     ) -> None:
         """Keep late PAD/ID completion visible after tracker retirement."""
-        for retired in reversed(self._recent_retirements):
-            if retired.get("track_id") != int(track_id):
-                continue
-            if retired.get("first_seen_frame_index") != state.first_seen_frame_index:
-                continue
+        retired = state.retired_progress
+        if retired is not None:
             retired["confirmed"] = state.locked_label is not None
             retired["pad_frame_index"] = state.pad_last_frame_index
             retired["match_frame_index"] = state.last_match_frame_index
@@ -516,8 +512,6 @@ class RecognitionPipeline:
             retired["pending_id"] = track_id in self._approved_faces
             retired["admission_rejections"] = state.admission_rejections
             retired["queue_evictions"] = state.queue_evictions
-            return
-
 
     def _should_check(self, state: IdentityEvidence, timestamp_ms: float, track_id: int) -> bool:
         if state.locked_label is None:
@@ -1051,7 +1045,7 @@ class RecognitionPipeline:
                 state.queue_evictions for state in self.states.values()
             ),
             "tracks": tracks,
-            "recent_retirements": list(self._recent_retirements),
+            "recent_retirements": [dict(row) for row in self._recent_retirements],
         }
 
     def pop_pending_anti_spoof_candidate(self) -> AntiSpoofCandidate | None:

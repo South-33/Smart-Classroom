@@ -459,6 +459,42 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
                                       camera_role="inside", fallback_timestamp_ms=3000)
 
 
+def test_late_capture_after_retirement_still_triggers_recorder(tmp_path) -> None:
+    from pipeline.recognition.identity import EnrollmentStore
+    from pipeline.recognition.live import FaceCandidate, RecognitionPipeline
+    from pipeline.recording.recorder import useful_face_capture_epochs
+    from pipeline.runtime.config import AppConfig
+    from pipeline.runtime.types import FaceObservation, PersonTrack
+
+    store = _store(tmp_path / "faces.sqlite3")
+    pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), SimpleNamespace(backend_id=store.backend_id))
+    track = PersonTrack(track_id=7, bbox=(0, 0, 120, 280), confidence=.9,
+                        class_id=0, class_name="person")
+    state = pipeline._state_for(track)
+    state.first_seen_frame_index = 12
+    detection = SimpleNamespace(aligned=_face(61), bbox=(10, 10, 90, 90), confidence=.95,
+                                source_landmarks=None, metrics={"inter_eye_distance_px": 40})
+    candidate = FaceCandidate(track=track, evidence=state, detection=detection,
+                              frame_index=25, track_epoch_frame_index=20, timestamp_ms=1000,
+                              pad_status="live", pad_live_score=.99)
+    observation = FaceObservation(embedding=np.asarray([1, 0], dtype=np.float32),
+                                  confidence=.95, bbox=detection.bbox,
+                                  blur_score=50, brightness_score=100, crop=detection.aligned)
+
+    def status():
+        return {"streams": {"B": {"tracks": [], "recognition_progress": pipeline.progress_snapshot(now_ms=1200)}}}
+
+    pipeline._retire_missing_tracks([], timestamp_ms=1100)
+    before = status()
+    pipeline.resolve_candidate(candidate, observation)
+    assert store.record_candidate(candidate, observation, run_id="run-1", slot_id="B",
+                                  camera_role="outside", fallback_timestamp_ms=1200)
+    assert useful_face_capture_epochs(status()) == {("B", 7, 20)}
+    assert not useful_face_capture_epochs(before)
+    assert 7 not in pipeline.states
+    store.close()
+
+
 def test_capture_decisions_explain_rejected_sources_without_saving_pixels(tmp_path) -> None:
     store = _store(tmp_path / "faces.sqlite3")
     def record(frame, timestamp, **kwargs):
