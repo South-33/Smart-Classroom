@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from "react";
 import { roomControl } from "../api";
 import { storage } from "./Health";
 import { liveRoomPresence } from "../lib/presence";
+import { SITE_TIME_ZONE, siteDayValue } from "../lib/siteTime";
 import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
 import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "../common";
 import type { useDay } from "./Attendance";
@@ -90,6 +91,18 @@ function lastDetection(status: Status) {
   return [h && h + "h", m && m + "m"].filter(Boolean).join(" ") + " ago";
 }
 
+const shortDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: SITE_TIME_ZONE, day: "numeric", month: "short",
+});
+
+function sharedDetection(status: Status, now: Date) {
+  const at = status?.presence?.last_detected_at;
+  if (typeof at !== "number" || !Number.isSafeInteger(at) || at <= 0 || at * 1000 > now.getTime()) return "";
+  const when = new Date(at * 1000);
+  const date = siteDayValue(when) === siteDayValue(now) ? "at " : shortDate.format(when) + ", ";
+  return "Last detected " + date + clock.format(when).slice(0, 5);
+}
+
 type Zone = "front" | "back";
 function Light({
   zone,
@@ -157,6 +170,8 @@ export function Home({
   day,
   attendance,
   notify,
+  statusIssue,
+  rosterNotice,
 }: {
   status: Status;
   admin: boolean;
@@ -165,6 +180,8 @@ export function Home({
   day: ReturnType<typeof useDay>;
   attendance: () => void;
   notify: (s: string) => void;
+  statusIssue?: string;
+  rosterNotice?: string;
 }) {
   const current = room.error ? undefined : room.data;
   const lights = current?.lights_error ? undefined : current?.lights;
@@ -176,21 +193,37 @@ export function Home({
   const rec = status?.recorder;
   const problem =
     !!rec?.last_error || rec?.health_allowed === false || storage(status).pressure || rec?.mode === "idle";
-  const last = lastDetection(status);
   const inside = cameraState(status, "A");
   const luma = status?.streams?.A?.exposure?.adaptive_exposure_scene_luma;
   const brightness = typeof luma === "number" ? Math.round(luma / 5) / 51 : 0;
-  const detail = live.available
-    ? admin && live.total > 0
-      ? [live.labels.join(", "), live.anonymous ? live.anonymous + " unidentified" : ""]
-          .filter(Boolean)
-          .join(" · ")
-      : admin && inside.live && last
-        ? "Last detected " + last
-        : ""
-    : admin && inside.dark
-      ? "Live count unavailable"
-      : "";
+  const total = status?.presence?.total;
+  const delayed = status?.presence?.stale === true;
+  const showCount = live.available && (admin || (
+    inside.live && !inside.dark && !delayed &&
+    typeof total === "number" && Number.isSafeInteger(total) && total >= 0
+  ));
+  function unavailable() {
+    if (!admin) {
+      if (!status) return statusIssue ?? "Checking room…";
+      if (delayed) return "Count delayed";
+      if (!inside.live) return "No signal";
+    }
+    return inside.dark ? "Low light" : "Count unavailable";
+  }
+  function roomDetail() {
+    if (!admin) {
+      if (statusIssue) return "Reconnecting…";
+      return showCount && live.total > 0 ? "" : sharedDetection(status, now);
+    }
+    if (!live.available) return inside.dark ? "Live count unavailable" : "";
+    if (live.total > 0)
+      return [live.labels.join(", "), live.anonymous ? live.anonymous + " unidentified" : ""]
+        .filter(Boolean)
+        .join(" · ");
+    const last = lastDetection(status);
+    return inside.live && last ? "Last detected " + last : "";
+  }
+  const detail = roomDetail();
 
   return (
     <div className="home">
@@ -202,21 +235,13 @@ export function Home({
           {admin && <DoorButton room={room} {...command} settings={() => go("room")} />}
         </header>
         <div className="overview">
-          <h1>
-            {live.available ? (
+          <h1 aria-live={admin ? undefined : "polite"} aria-atomic={admin ? undefined : true}>
+            {showCount ? (
               <>
                 <strong key={live.total}>{live.total}</strong>
                 <span> inside</span>
               </>
-            ) : admin ? (
-              inside.dark ? (
-                "Low light"
-              ) : (
-                "Count unavailable"
-              )
-            ) : (
-              "Room activity"
-            )}
+            ) : unavailable()}
           </h1>
           {detail && (
             <div className="room-detail" title={detail}>
@@ -243,7 +268,7 @@ export function Home({
             Attendance
             <b>
               {day.count ?? "—"}
-              <span> / {day.students.size}</span>
+              {!rosterNotice && <span> / {day.students.size}</span>}
             </b>
             <Icon name="down" size={16} />
           </button>
@@ -277,9 +302,9 @@ export function Home({
                 <Icon name="camera" size={22} />
                 <span>
                   {id === "A" ? "Inside" : "Outside"}
-                  <small>{cam.label}</small>
+                  <small>{!status ? statusIssue ?? "Checking…" : id === "A" && delayed ? "Delayed" : cam.label}</small>
                 </span>
-                <b>{reading(cam.fps, " FPS")}</b>
+                <b>{reading(id === "A" && delayed ? null : cam.fps, " FPS")}</b>
               </div>
             );
           })}

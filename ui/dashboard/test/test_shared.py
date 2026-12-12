@@ -13,6 +13,7 @@ from starlette.requests import Request
 
 from pipeline.preview.ipc import write_status
 from pipeline.recording.library import RecordingFrame
+from pipeline.runtime.presence import live_room_presence
 from ui.dashboard.server.media_ipc import EncodedVideoFragment
 from ui.dashboard.server.protocol import VIDEO_PACKET_FRAGMENT, VIDEO_PACKET_INIT, VIDEO_STREAM_HEADER
 from ui.dashboard.server.server import RemoteServer
@@ -457,6 +458,81 @@ def test_shared_status_projects_only_viewer_fields(tmp_path) -> None:
     finally:
         server.shutdown()
         thread.join(timeout=3)
+
+
+def _room_snapshot() -> dict:
+    now = time.monotonic_ns()
+    streams = {
+        "A": {
+            "camera": {"role": "inside_cam"}, "frame_index": 42,
+            "processed": {"current_2s": 30}, "captured_at_ns": now - 10_000_000,
+            "last_person_detected_at_ns": now - 70_000_000_000,
+            "tracks": [],
+        },
+        "B": {"camera": {"role": "outside_cam"}, "last_person_detected_at_ns": now},
+    }
+    return {
+        "state": "running", "published_at_monotonic_ns": now,
+        "streams": streams, "presence": live_room_presence(streams),
+    }
+
+
+def test_shared_presence_is_aggregate_only_on_authenticated_bootstrap_and_poll(tmp_path) -> None:
+    server, token = _server(tmp_path)
+    raw = _room_snapshot()
+    raw["streams"]["A"]["tracks"] = [
+        {"is_known": True, "label": "Private name", "track_id": 999},
+        {"is_known": False, "track_id": 456},
+    ]
+    raw["presence"] = live_room_presence(raw["streams"])
+    write_status(raw, ipc_dir=tmp_path)
+    thread = _start(server)
+    try:
+        port = server.httpd.server_port
+        _, _, anon = _request(port, "GET", "/api/v1/bootstrap")
+        assert "initial_status" not in json.loads(anon)
+        assert _request(port, "GET", "/api/v1/status")[0] == 401
+        for path in ("/api/v1/bootstrap", "/api/v1/status"):
+            status, _, body = _request(port, "GET", path, token=token)
+            assert status == 200
+            payload = json.loads(body)
+            projected = payload.get("initial_status", payload)["presence"]
+            last = projected["last_detected_at"]
+            assert last % 60 == 0 and 70 <= time.time() - last < 135
+            assert projected == {"available": True, "total": 2, "stale": False, "last_detected_at": last}
+            for key in (b"Private name", b"track_id", b"named", b"anonymous", b"inside_tracks",
+                        b"captured_at_ns", b"last_person_detected_at_ns", b"published_at_monotonic_ns"):
+                assert key not in body
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
+def test_shared_presence_distinguishes_zero_from_missing_unusable_and_stale() -> None:
+    raw = _room_snapshot()
+    projected = shared_status(raw)["presence"]
+    assert projected["available"] is True and projected["total"] == 0
+    for invalid in (None, False, -1, 1.5, "0", float("nan"), 2**53):
+        raw["presence"]["total"] = invalid
+        assert shared_status(raw)["presence"]["total"] is None
+    raw["presence"] = {}
+    assert shared_status(raw)["presence"]["available"] is False
+    for change in (
+        {"detector_signal": {"enabled": True, "usable": False}},
+        {"captured_at_ns": None}, {"processed": {"current_2s": 0}},
+        {"camera": {"role": "outside_cam"}},
+    ):
+        raw = _room_snapshot()
+        raw["streams"]["A"].update(change)
+        assert shared_status(raw)["presence"]["total"] is None
+    raw = _room_snapshot()
+    raw["streams"]["A"]["captured_at_ns"] -= 5_000_000_000
+    snapshot = shared_status(raw)
+    assert snapshot["streams"]["A"]["processed"]["current_2s"] is None
+    stale = snapshot["presence"]
+    assert stale["stale"] is True and stale["total"] is None and stale["last_detected_at"]
+    raw["streams"]["A"]["last_person_detected_at_ns"] = raw["published_at_monotonic_ns"] + 1
+    assert shared_status(raw)["presence"]["last_detected_at"] is None
 
 
 def test_shared_health_keeps_useful_read_only_metrics_without_private_runtime_detail() -> None:

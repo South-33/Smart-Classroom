@@ -4,6 +4,7 @@ import asyncio
 from collections import OrderedDict
 import hashlib
 import math
+import time
 from typing import Any, Awaitable, Callable, Hashable, Mapping, TypeVar
 
 
@@ -92,6 +93,44 @@ _HEALTH_METRIC_FIELDS = ("current_2s", "p50_30s", "p95_30s", "count_2s")
 _SERVICE_NAMES = ("engine", "terminal", "recorder", "media", "remote", "shared", "telemetry")
 
 
+def _shared_presence(raw: Mapping[str, Any], inside: Mapping[str, Any]) -> dict[str, Any]:
+    """Only the engine's current count and minute of last indoor activity."""
+    presence = _mapping(raw.get("presence"))
+    total = presence.get("total")
+    published = raw.get("published_at_monotonic_ns")
+    captured = inside.get("captured_at_ns")
+    last = inside.get("last_person_detected_at_ns")
+    now = time.monotonic_ns()
+    # The status document can be fresh while the inside camera is stalled.
+    timed = (
+        _mapping(inside.get("camera")).get("role") == "inside_cam"
+        and type(published) is int and type(captured) is int
+        and 0 < captured <= published <= now
+    )
+    stale = timed and now - captured > 3_000_000_000
+    signal = _mapping(inside.get("detector_signal"))
+    fps = _finite(_mapping(inside.get("processed")).get("current_2s"))
+    available = (
+        raw.get("state") == "running" and timed and not stale
+        and fps is not None and fps > 0
+        and not (signal.get("enabled") is True and signal.get("usable") is False)
+        and presence.get("source") == "inside_tracks"
+        and presence.get("available") is True
+        and type(total) is int and 0 <= total < 2**53
+    )
+    # Convert on the Jetson; neither its monotonic clock nor individual tracks
+    # belong in the viewer. A previous detection is not a current headcount.
+    detected_at = None
+    if timed and type(last) is int and 0 < last <= captured:
+        detected_at = (time.time_ns() - (now - last)) // 60_000_000_000 * 60
+    return {
+        "available": available,
+        "total": total if available else None,
+        "stale": stale,
+        "last_detected_at": detected_at,
+    }
+
+
 def shared_status(
     raw: Mapping[str, Any], *, resources: Mapping[str, Any] | None = None,
     recorder: Mapping[str, Any] | None = None,
@@ -151,10 +190,14 @@ def shared_status(
     retention = _mapping(saved.get("retention"))
     media = _mapping(transport)
     media_fps = _mapping(media.get("output_fps"))
+    presence = _shared_presence(raw, _mapping(streams.get("A")))
+    if presence["stale"]:
+        projected_streams["A"]["processed"]["current_2s"] = None
 
     return {
         "state": str(raw.get("state") or "unknown"),
         "streams": projected_streams,
+        "presence": presence,
         "health": {
             **{name: _finite(health.get(name)) for name in _HEALTH_FIELDS},
             "global_stages": {

@@ -33,7 +33,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function renderDashboard(profile: "shared" | "operator", mobile = false, authenticated = true) {
+async function renderDashboard(
+  profile: "shared" | "operator", mobile = false, authenticated = true,
+  readStatus = async (): Promise<Record<string, unknown>> => ({ state: "running", recorder: { effective_fps: 2 } }),
+) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: mobile && query.includes("max-width"),
     addEventListener() {},
@@ -54,9 +57,12 @@ async function renderDashboard(profile: "shared" | "operator", mobile = false, a
         lcd: admin,
       },
     };
-    if (path === "/api/v1/status") return { state: "running", recorder: { effective_fps: 2 } };
+    if (path === "/api/v1/status") return readStatus();
     const date = new URL(path, location.origin).searchParams.get("date");
-    return { available: true, date, days: [], events: [], recordings: [], recording_available: true, journal_available: true };
+    return {
+      available: true, date, days: [], events: [], recordings: [], recording_available: true, journal_available: true,
+      movement_summary: { entries: 0, exits: 0 },
+    };
   });
   await act(async () => root.render(<App />));
 }
@@ -70,13 +76,13 @@ const privateControl = () => host.querySelector(".engine-state, .door-link, .lay
 it.each([false, true])("keeps the shared dashboard read-only with four direct pages (mobile=%s)", async (mobile) => {
   await renderDashboard("shared", mobile);
   expect(tabNames()).toEqual(sharedPages);
+  expect(host.querySelector(".mobile-nav")).toBeNull();
   expect(privateControl()).toBeNull();
   expect(currentPage()).toBe("Home");
   await click('button[aria-label="Browse recordings"]');
   expect(currentPage()).toBe("Recordings");
   expect(host.querySelector('[aria-label="Recording calendar"]')).toBeTruthy();
   for (const [index, page] of sharedPages.entries()) {
-    if (mobile) await click(".mobile-nav");
     await click("nav button:nth-child(" + (index + 1) + ")");
     expect(currentPage()).toBe(page);
     expect(host.querySelector("nav [aria-current=page]")?.textContent).toBe(page);
@@ -94,6 +100,78 @@ it("keeps unauthenticated viewers at the PIN screen without starting data polls"
   expect(get.mock.calls.map(([path]) => path)).toEqual(["/api/v1/bootstrap"]);
 });
 
+const sharedStatus = {
+  state: "running",
+  streams: { A: { processed: { current_2s: 30 } } },
+  enrollment: { identity_states: Array.from({ length: 5 }, (_, i) => ({ label: "Student " + i, roles: ["student"] })) },
+};
+const headline = () => host.querySelector(".overview h1")?.textContent;
+const nextPoll = () => act(async () => vi.advanceTimersByTimeAsync(1000));
+
+it("shows the shared count independently of daily zeros and only dates room-wide detections in campus time", async () => {
+  vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
+  const presence = {
+    available: true, total: 0, stale: false,
+    last_detected_at: Date.parse("2026-12-12T08:40:00+07:00") / 1000,
+  };
+  let snapshot: Record<string, unknown> = { ...sharedStatus, presence };
+  await renderDashboard("shared", false, true, async () => snapshot);
+  expect(headline()).toBe("0 inside");
+  expect(host.querySelector(".room-detail")?.textContent).toBe("Last detected at 08:40");
+  expect(host.querySelector(".roll")?.textContent).toContain("0 / 5");
+  snapshot = { ...sharedStatus, presence: { ...presence, total: 3, named: ["Private name"] } };
+  await nextPoll();
+  expect(headline()).toBe("3 inside");
+  expect(host.textContent).not.toContain("Private name");
+  expect(host.textContent).not.toContain("Last detected");
+  snapshot = { ...sharedStatus, presence: { ...presence, last_detected_at: presence.last_detected_at - 86400 } };
+  await nextPoll();
+  expect(host.textContent).toContain("11 Dec, 08:40");
+  snapshot = { ...sharedStatus, presence: { ...presence, stale: true } };
+  await nextPoll();
+  expect(headline()).toBe("Count delayed");
+  snapshot = { ...sharedStatus, presence, streams: {
+    A: { processed: { current_2s: 30 }, detector_signal: { enabled: true, usable: false } },
+  } };
+  await nextPoll();
+  expect(headline()).toBe("Low light");
+  snapshot = { ...sharedStatus, presence, streams: {} };
+  await nextPoll();
+  expect(headline()).toBe("No signal");
+  for (const value of [undefined, { available: false, total: 0 }, { available: true }, { available: true, total: -1 }]) {
+    snapshot = { ...sharedStatus, presence: value };
+    await nextPoll();
+    expect(headline()).toBe("Count unavailable");
+    expect(host.querySelector(".room-detail")).toBeNull();
+  }
+});
+
+it("drops a frozen count, distinguishes a missing roster from zero and recovers automatically", async () => {
+  const healthy = { ...sharedStatus, presence: { available: true, total: 2 } };
+  let finish!: (value: typeof healthy) => void;
+  const stalled = new Promise<typeof healthy>((resolve) => { finish = resolve; });
+  const read = vi.fn().mockResolvedValueOnce(healthy).mockReturnValueOnce(stalled)
+    .mockRejectedValueOnce(new Error("Network offline")).mockResolvedValue(healthy);
+  await renderDashboard("shared", true, true, read);
+  expect(headline()).toBe("2 inside");
+  await act(async () => vi.advanceTimersByTimeAsync(4500));
+  expect(headline()).toBe("Status delayed");
+  await act(async () => finish(healthy));
+  expect(headline()).toBe("Status delayed");
+  await nextPoll();
+  expect(headline()).toBe("Offline");
+  await click("nav button:nth-child(2)");
+  expect(host.textContent).toContain("Live readings are unavailable");
+  await click("nav button:nth-child(3)");
+  expect(host.textContent).toContain("Student list unavailable");
+  expect(host.textContent).not.toContain("No matching students");
+  expect(host.textContent).not.toContain("/ 0");
+  await nextPoll();
+  expect(host.textContent).toContain("0 / 5");
+  await click("nav button:first-child");
+  expect(headline()).toBe("2 inside");
+});
+
 it("unmounts the dashboard and stops polling when the shared session expires", async () => {
   await renderDashboard("shared");
   expect(currentPage()).toBe("Home");
@@ -104,6 +182,17 @@ it("unmounts the dashboard and stops polling when the shared session expires", a
   const calls = get.mock.calls.length;
   await act(async () => vi.advanceTimersByTimeAsync(30000));
   expect(get).toHaveBeenCalledTimes(calls);
+});
+
+it("does not label failed shared recording or crossing queries as empty history", async () => {
+  await renderDashboard("shared");
+  get.mockImplementation(async (path) => path === "/api/v1/status" ? sharedStatus : { available: false });
+  await act(async () => vi.advanceTimersByTimeAsync(15000));
+  await click('button[aria-label="Browse recordings"]');
+  expect(host.textContent).toContain("Calendar unavailable");
+  expect(host.querySelector(".cal-day")?.getAttribute("aria-label")).toContain("Coverage unknown");
+  expect(host.querySelector(".hour-scale button")?.getAttribute("aria-label")).toContain("crossings unavailable");
+  expect(host.querySelector(".recordings-review-grid")?.textContent).toContain("Recordings unavailable");
 });
 
 it("keeps the approved operator pages and navigates from Home without sending device commands", async () => {

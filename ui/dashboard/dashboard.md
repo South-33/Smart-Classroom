@@ -6,7 +6,7 @@ The dashboard is the responsive React/Vite UI for both operator and shared acces
 
 The approved dashboard runs at `/`. Both listeners serve the same build. Home shares Health's read access; the server remains the authority for data and available actions.
 
-- **Shared:** Home, Health, Attendance, and Recordings, with no overflow menu. The timeline calendar opens Recordings. The viewer can change local playback overlays, not live overlays, room devices, identities, or services.
+- **Shared:** Home, Health, Attendance, and Recordings are direct tabs on desktop and mobile. The timeline calendar opens Recordings. The viewer can change local playback overlays, not live overlays, room devices, identities, or services.
 - **Operator:** also includes Cameras, Room, Enrollment, and Profiles. The header offers engine status, controls, and LCD access. Home shows current occupancy separately from daily crossings and the attendance roster.
 - **Timeline:** Day, 1 hr, and 10 min scales share the same player. Crossings are grouped by space on the ruler. Attendance opens exact footage when available; missing footage is not silently replaced by a nearby event.
 
@@ -56,7 +56,7 @@ For local development from the repository root, `./ui/dashboard/start.ps1` opens
 | --- | --- | --- |
 | Live cameras | `/api/v1/stream/{slot}` (H.264/fMP4) | Source identity/freshness; independent arrival is not synchronization. |
 | Live state | `/api/v1/status` | Rates, tracks, recognition/PAD, exposure, model/queue health; latest state only. |
-| Current presence | `status.presence` | Usable inside tracks (named/anonymous); unavailable is not empty. |
+| Current presence | `status.presence` | The engine counts usable inside tracks, never daily entries minus exits. The authenticated shared projection includes only count, availability, a stale flag, and the last indoor detection rounded to a minute (Unix seconds). No live identities, track metadata or monotonic clocks. Missing counts are null, not zero. |
 | Named attendance | `/api/v1/attendance?date=...`, `/api/v1/recordings/locate?at=...` | Confirmed named Passage crossings (journal + recording recovery); sightings remain openable supporting evidence. |
 | Month calendars | `/api/v1/attendance/calendar?month=...`, `/api/v1/recordings/calendar` | Distinct named-crossing students per day; unioned saved coverage seconds (no double-counting overlapping classes). |
 | Unnamed attendance | `/api/v1/attendance/unnamed?date=...` | Unresolved confirmed Passage crossings deduplicated by event ID (not generic unknown tracks). |
@@ -64,6 +64,8 @@ For local development from the repository root, `./ui/dashboard/start.ps1` opens
 | Profiles | `/api/v1/face-gallery/review` | `frozen-v5` persisted `half:*` naming + operator review groups (private listener only; revision-short-circuited). |
 | Room | `/api/v1/room` | Relay readback, AC virtual state, door/automation policy. |
 | Health & telemetry | Bounded telemetry + service stats | Excludes identities/pixels; shared listener uses strict allowlist. |
+
+The shared server rejects status documents older than 3 seconds and withholds the count if the inside frame itself is older than 3 seconds, stopped or unusable. A last detection is historical context, not evidence of current occupancy. The shared UI clears stalled readings after 4 seconds (one polling interval plus a 3-second response budget).
 
 ## Query costs
 

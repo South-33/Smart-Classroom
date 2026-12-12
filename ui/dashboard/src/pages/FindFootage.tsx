@@ -14,10 +14,12 @@ export function footageTime(date: string, value: string) {
 
 export function FindFootage({
   date,
+  shared = false,
   activity,
   open,
 }: {
   date: string;
+  shared?: boolean;
   activity?: Moment[];
   open: (m: Moment) => Promise<void>;
 }) {
@@ -28,6 +30,7 @@ export function FindFootage({
   const [hover, highlight] = useState<number>();
   const at = footageTime(date, time);
   const hours = Array.from({ length: 24 }, () => [] as Moment[]);
+  const unknown = shared && activity == null;
   const start = siteDayStartMs(date)!;
   for (const m of activity ?? []) hours[Math.floor((m.at * 1000 - start) / 3600000)]?.push(m);
   const max = Math.max(1, ...hours.map((h) => h.length));
@@ -70,7 +73,7 @@ export function FindFootage({
       </form>
       <div className="hour-label">
         <span>{hover == null ? "Crossings" : pad(hover) + ":00 – " + pad(hover) + ":59"}</span>
-        <b>{hover == null ? (activity?.length ?? "—") : hours[hover].length}</b>
+        <b>{unknown ? "Unavailable" : hover == null ? (activity?.length ?? "—") : hours[hover].length}</b>
       </div>
       <div className="hour-scale">
         {hours.map((h, i) => (
@@ -78,7 +81,7 @@ export function FindFootage({
             key={i}
             type="button"
             disabled={busy || start + i * 3600000 > now}
-            aria-label={pad(i) + ":00, " + h.length + " crossings"}
+            aria-label={pad(i) + ":00, " + (unknown ? "crossings unavailable" : h.length + " crossings")}
             title={h.length ? "Open first crossing" : "Select hour"}
             onMouseEnter={() => highlight(i)}
             onMouseLeave={() => highlight(undefined)}

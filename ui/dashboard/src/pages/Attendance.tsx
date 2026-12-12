@@ -420,6 +420,7 @@ export function Attendance({
   setUnnamed,
   open,
   visible,
+  rosterNotice,
 }: {
   day: Day;
   selected: string;
@@ -428,6 +429,7 @@ export function Attendance({
   setUnnamed: (v: boolean) => void;
   open: (m: Moment) => void;
   visible: boolean;
+  rosterNotice?: string;
 }) {
   const [query, search] = useState("");
   const [filter, setFilter] = useState("all");
@@ -482,6 +484,7 @@ export function Attendance({
     if (!expanded) change(selected.slice(0, 7));
   }, [expanded, selected]);
   function cell(date: string) {
+    if (rosterNotice) return { tone: "" as const, aria: "Student count unavailable", content: null };
     const n = counts.get(date);
     return {
       tone: n ? ("tone-1" as const) : ("" as const),
@@ -562,13 +565,13 @@ export function Attendance({
       <div className="attendance-tools">
         <div className="seg">
           <button aria-pressed={!unnamed} onClick={() => setUnnamed(false)}>
-            Students {day.count ?? "—"} / {day.students.size}
+            Students {day.count ?? "—"}{!rosterNotice && " / " + day.students.size}
           </button>
           <button aria-pressed={unnamed} onClick={() => setUnnamed(true)}>
             Unnamed {day.crossings?.length ?? "—"}
           </button>
         </div>
-        {!unnamed && (
+        {!unnamed && !rosterNotice && (
           <>
             <input
               type="search"
@@ -585,7 +588,9 @@ export function Attendance({
           </>
         )}
       </div>
-      <Trail key={selected + unnamed} {...{ day, unnamed, query, filter, open }} />
+      {!unnamed && rosterNotice ? <p role="status">{rosterNotice}</p> : (
+        <Trail key={selected + unnamed} {...{ day, unnamed, query, filter, open }} />
+      )}
     </div>
   );
 }

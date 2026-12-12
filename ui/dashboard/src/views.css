@@ -44,6 +44,8 @@
 button.device:hover:enabled { background:#e2e6dc }
 button.device[aria-pressed=true]:hover { background:#f2de92 }
 .shared-cams { grid-template-columns:repeat(2,minmax(0,1fr)) }
+[data-profile=shared] .room-detail { font-size:clamp(12px,1.84cqw,20px) }
+[data-profile=shared] .overview h1:not(:has(strong)) { text-wrap:balance; overflow-wrap:anywhere }
 .day-totals { grid-column:1/-1; flex-wrap:wrap; border-top:1px solid #e1ffee40; padding-top:min(2.7dvh,calc(.65 * var(--inset))); gap:clamp(18px,4cqw,56px); font-size:clamp(13px,1.8cqw,19px) }
 .day-totals>span,.roll { display:flex; align-items:center; white-space:nowrap }
 .day-totals>span { gap:.5em; color:#d5e6d9 }
@@ -209,6 +211,8 @@ button.line:hover { color:var(--accent) }
 .archive .cal-day em { font-size:.72em }
 .archive .cal-day .is-zero { display:none }
 .archive .cal-h { display:flex; align-items:center; justify-content:center; height:auto; min-height:clamp(38px,5.5vh,62px); padding:0 }
+[data-profile=shared] .archive .cal-h:has([role=status]) { flex-wrap:wrap; gap:4px; padding-block:4px }
+[data-profile=shared] .archive .cal-h [role=status] { color:var(--ink-2); font:12px var(--font-ui) }
 .archive .month-navigator { gap:1em }
 .archive .month-navigator strong { min-width:8.7em }
 .archive .finder { grid-area:1/2; display:flex; flex-direction:column; padding:var(--pad); background:#193d30; color:white; min-width:0 }
@@ -576,6 +580,22 @@ button.line:hover { color:var(--accent) }
   .pipeline-rate { grid-template-columns:28% minmax(0,1fr) 28%; gap:7px }
   .frame-flow { height:68px }
   .resources footer { font-size:12px }
+}
+@media (min-width:900px) and (max-height:670px) {
+  [data-profile=shared] .home { min-height:360px; grid-template-rows:minmax(220px,1fr) 64px; gap:12px; padding-block:12px }
+  [data-profile=shared] .health { min-height:360px; gap:10px; padding-block:12px }
+  [data-profile=shared] .health header { padding-block:.7em }
+  [data-profile=shared] .health footer { padding-block:.6em; margin-top:8px }
+  [data-profile=shared] .rates { padding-top:12px }
+  [data-profile=shared] .archive { grid-template-rows:minmax(210px,1.3fr) minmax(108px,1fr); min-height:360px }
+  [data-profile=shared] .finder { padding:12px }
+}
+@media (max-width:380px) {
+  [data-profile=shared] .pipeline-rate { grid-template-columns:36% minmax(0,1fr) 30% }
+}
+@container (max-width:365px) {
+  [data-profile=shared] .overview h1:not(:has(strong)) { font-size:clamp(16px,5cqw,18px) }
+  [data-profile=shared] .room-detail { -webkit-line-clamp:3 }
 }
 
 .date-summary { position:relative; justify-content:flex-start; z-index:3; font-size:1em }

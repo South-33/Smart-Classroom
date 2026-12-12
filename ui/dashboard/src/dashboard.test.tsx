@@ -245,7 +245,11 @@ it("keeps manual edits responsive through a slow write, coalesces repeats and re
 
 function homeProps() {
   return {
-    status: { presence: { available: true, total: 0 } },
+    status: {
+      state: "running",
+      streams: { A: { processed: { current_2s: 30 } } },
+      presence: { available: true, total: 0 },
+    },
     admin: false,
     go: vi.fn(),
     notify: vi.fn(),

@@ -198,6 +198,7 @@ function rememberFrame(
 
 export function RecordingsPage({
   active,
+  shared = false,
   pageActive,
   showArchive = true,
   status,
@@ -211,9 +212,10 @@ export function RecordingsPage({
   onRequestReview,
   onReviewDay,
   onReturnLive,
-  canEditIdentity = true,
+  canEditIdentity = !shared,
 }: {
   active: boolean;
+  shared?: boolean;
   pageActive?: boolean;
   showArchive?: boolean;
   status: SmartCampusStatus | null;
@@ -270,6 +272,7 @@ export function RecordingsPage({
       : path;
     const next = await apiGet<RecordingCalendarPayload>(query);
     if (next.error) throw new Error(next.error);
+    if (shared && next.available === false) throw new Error("Calendar unavailable");
     if (next.unchanged && cached) {
       const merged = { ...cached, ...next, unchanged: false };
       calendarCache.current = merged;
@@ -277,7 +280,7 @@ export function RecordingsPage({
     }
     calendarCache.current = next;
     return next;
-  }, []);
+  }, [shared]);
   const recordingCalendar = useRemoteQuery(
     "/api/v1/recordings/calendar",
     fetchCalendar,
@@ -343,7 +346,7 @@ export function RecordingsPage({
     const cached = cachedCatalog(catalogCache.current, date);
     if (!force && cached) {
       setPayload(cached);
-      setCatalogError(null);
+      if (!shared) setCatalogError(null);
       setCatalogLoading(false);
       silent = true;
     }
@@ -354,6 +357,7 @@ export function RecordingsPage({
       const focus = focusedSession ? `&focus=${encodeURIComponent(focusedSession)}` : "";
       const next = await apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false&view=review${focus}${revision}`);
       if (catalogRequest.current !== requestId) return false;
+      if (shared && (next.error || next.available === false)) throw new Error("Recordings unavailable");
       if (next.unchanged && cached) {
         const merged: RecordingsPayload = {
           ...cached,
@@ -390,7 +394,7 @@ export function RecordingsPage({
       if (!silent) setCatalogLoading(false);
       return false;
     }
-  }, [date, focusedSession]);
+  }, [date, focusedSession, shared]);
 
   const loadOlder = useCallback(async () => {
     const before = payload?.next_before;
@@ -1254,8 +1258,10 @@ export function RecordingsPage({
           onDayChange={changeDate}
           loading={recordingCalendar.loading}
           ariaLabel="Recording calendar"
-          meta={null}
+          meta={shared && recordingCalendar.error ? <span role="status">Calendar unavailable</span> : null}
           cell={(dayValue) => {
+            if (shared && (recordingCalendar.loading || recordingCalendar.error))
+              return { aria: "Coverage unknown", content: null };
             const total = dayCoverage.get(dayValue);
             const seconds = total ?? (dayValue === date ? coverageSeconds : 0);
             const hours = seconds / 3600;
@@ -1297,7 +1303,8 @@ export function RecordingsPage({
           </header>
           <div className="recordings-review-grid">
             <div className="list">
-              {catalogLoading ? <div className="empty">Loading footage…</div> : catalogError && !payload ? <div className="empty">Recordings unavailable</div> : mode === "all" ? (
+              {shared && catalogError && !!recordings.length && <p role="status">Showing saved results. Retrying…</p>}
+              {catalogLoading ? <div className="empty">Loading footage…</div> : catalogError && (!payload || (shared && !recordings.length)) ? <div className="empty">Recordings unavailable</div> : mode === "all" ? (
                 coveragePeriods.length ? coveragePeriods.map((period, index) => (
                   <div key={period.startMs}>
                     {index > 0 ? <div className="row row--note"><span className="muted">{formatCoverageGap(period.startMs - coveragePeriods[index - 1].endMs)}</span></div> : null}

@@ -205,7 +205,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const [page, setPage] = useState<Page>(link ? "recordings" : allowed[0]);
   const [status, setStatus] = useState<Status>(profile.initial_status ?? null);
   const [loads, setLoads] = useState(() => loadWindow([], profile.initial_status ?? null));
-  const [offline, setOffline] = useState(false);
+  const [statusIssue, setStatusIssue] = useState<"Offline" | "Status delayed">();
   const [visible, setVisible] = useState(!document.hidden);
   const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState<"lcd" | "engine" | null>(null);
@@ -240,30 +240,52 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const date = page === "attendance" ? selected : page === "home" ? today : playerDate;
   const day = useDay(date, visible, status);
   const otherDay = useDay(playerDate, visible && date !== playerDate, null);
+  const rosterNotice = !admin && !Array.isArray(status?.enrollment?.identity_states)
+    ? !status && !statusIssue ? "Checking the student list…" : "Student list unavailable. Retrying…"
+    : undefined;
 
   useEffect(() => {
-    const update = () => setVisible(!document.hidden);
+    const update = () => {
+      setVisible(!document.hidden);
+      if (!admin && document.hidden) setStatus(null);
+    };
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
-  }, []);
+  }, [admin]);
+  // A stalled status request must not keep a frozen count on screen.
+  useEffect(() => {
+    if (admin || !status) return;
+    const timer = window.setTimeout(() => {
+      setStatus(null);
+      setStatusIssue("Status delayed");
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [admin, status]);
   useEffect(() => {
     if (!visible) return;
     return startSerialPoll(async (current) => {
+      const started = Date.now();
       try {
         const fresh = await apiGet<SmartCampusStatus>("/api/v1/status");
         if (current()) {
+          if (!admin && Date.now() - started > 3000) {
+            setStatus(null);
+            setStatusIssue("Status delayed");
+            return;
+          }
           setStatus(fresh);
           setLoads((previous) => loadWindow(previous, fresh));
-          setOffline(false);
+          setStatusIssue(undefined);
         }
       } catch (e) {
         if (!current()) return;
+        const code = (e as { status?: number }).status;
         setStatus(null);
-        setOffline(true);
-        if ((e as { status?: number }).status === 401) expire();
+        setStatusIssue(!admin && code === 503 ? "Status delayed" : "Offline");
+        if (code === 401) expire();
       }
     }, 1000);
-  }, [visible, expire]);
+  }, [admin, visible, expire]);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => notify(""), 4500);
@@ -369,7 +391,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   }
   const running = status?.state === "running";
   return (
-    <div className="workspace" ref={workspace} data-review={review}>
+    <div className="workspace" ref={workspace} data-review={review} data-profile={profile.profile}>
       <header className="topbar">
         <nav ref={nav} data-open={menu} aria-label="Dashboard">
           {primary.map((p) => (
@@ -405,13 +427,13 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         <div className="utilities">
           {admin && <button className="engine-state" title="System status and controls" onClick={() => setModal("engine")}>
             <i className={running ? "ok" : "warn"} />
-            {offline ? "Offline" : running ? "Running" : text(status?.state, "Connecting")}
+            {statusIssue ?? (running ? "Running" : text(status?.state, "Connecting"))}
             <Icon name="down" size={13} />
           </button>}
-          <button className="mobile-nav" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          {admin && <button className="mobile-nav" aria-expanded={menu} onClick={() => setMenu(!menu)}>
             {pages[page]}
             <Icon name={menu ? "close" : "menu"} />
-          </button>
+          </button>}
         </div>
       </header>
       <Video
@@ -428,10 +450,15 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         notify={notify}
       />
       <main className="desk" aria-label={pages[page]}>
-        {page === "health" && <Health status={status} samples={loads} />}
+        {page === "health" && (!admin && !status ? (
+          <section className="sheet" role="status">
+            <h1>{statusIssue ?? "Checking status…"}</h1>
+            {statusIssue && <p>Live readings are unavailable. Retrying automatically.</p>}
+          </section>
+        ) : <Health status={status} samples={loads} />)}
         {page === "home" && (
           <Home
-            {...{ status, admin, day, go, room, notify }}
+            {...{ status, admin, day, go, room, notify, statusIssue, rosterNotice }}
             attendance={() => {
               select(today);
               setUnnamed(false);
@@ -440,7 +467,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
           />
         )}
         {page === "attendance" && (
-          <Attendance {...{ day, selected, select, unnamed, setUnnamed, open, visible }} />
+          <Attendance {...{ day, selected, select, unnamed, setUnnamed, open, visible, rosterNotice }} />
         )}
         {admin && page === "cameras" && <Cameras status={status} notify={notify} />}
         {admin && page === "room" && <Room room={room} notify={notify} />}
@@ -452,12 +479,14 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               <FindFootage
                 key={playerDate}
                 date={playerDate}
+                shared={!admin}
                 activity={day.activity}
                 open={(moment) => open(moment, true)}
               />
             )}
             <RecordingsPage
               status={status}
+              shared={!admin}
               active={visible}
               pageActive={visible && (review || page === "recordings")}
               showArchive={page === "recordings"}
