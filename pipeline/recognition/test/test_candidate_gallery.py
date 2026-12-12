@@ -1243,7 +1243,7 @@ def test_face_must_belong_to_its_tracked_body_before_seeding(tmp_path) -> None:
     store = _store(tmp_path / "candidates.sqlite3")
     # A background face above a foreground person's body must not become
     # that track's seed. A partially clipped face centered inside is valid.
-    for face_bbox in ((10, 10, 90, 90), (10, 60, 90, 140), None):
+    for face_bbox in ((10, 10, 90, 90), (10, 60, 90, 140), (10, 240, 90, 320), None):
         decision = _record(
             store, track_id=1, frame_index=1, timestamp_ms=1000,
             vector=[1, 0], face_value=40, track_bbox=(0, 110, 120, 280),
@@ -1251,10 +1251,15 @@ def test_face_must_belong_to_its_tracked_body_before_seeding(tmp_path) -> None:
         )
         assert decision.status == "association"
     assert store.status()["pending"] == 0
-    assert store.status()["skipped_ambiguous"] == 3
+    assert store.status()["skipped_ambiguous"] == 4
+    for body in ((0, 0, math.inf, 100), (False, 0, 90, 90), (0, 0, None, 200)):
+        assert _record(
+            store, track_id=1, frame_index=1, timestamp_ms=1000,
+            vector=[1, 0], face_value=40, track_bbox=body,
+        ).status == "association"
     assert _record(
         store, track_id=1, frame_index=2, timestamp_ms=1001,
-        vector=[0, 1], face_value=60, track_bbox=(0, 40, 120, 280),
+        vector=[0, 1], face_value=60, track_bbox=(0, 50, 120, 280),
     )
     store.close()
     assert store.status()["persisted"] == 1

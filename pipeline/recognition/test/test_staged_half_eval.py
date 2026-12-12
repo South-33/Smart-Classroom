@@ -200,7 +200,10 @@ def test_read_only_replay_does_not_create_a_missing_gallery(tmp_path) -> None:
     assert not missing.exists()
 
 
-@pytest.mark.parametrize("body", ["[56,57,150,300]", "null", None])
+@pytest.mark.parametrize(
+    "body",
+    ["[56,57,150,300]", "null", None, "[", "{}", "1234", "[0,0,Infinity,300]", "[false,0,150,300]"],
+)
 def test_unverified_association_cannot_lock_or_reseed_a_profile(body) -> None:
     _, v7 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v7.json"))
     root = [_row(i, 0, encounter="root") for i in range(1, 4)]
@@ -794,6 +797,20 @@ def test_v5_locked_view_enrichment_improves_cross_view_return_without_drift() ->
     ref_ids = result["half_profile_states"][0]["reference_capture_ids"]
     assert "S0005" in ref_ids
     assert "S0006" not in ref_ids
+
+
+@pytest.mark.parametrize("face", ["[", "[0,0]", "[1,2,3,null]", "[0,0,112,Infinity]", None])
+def test_invalid_face_bounds_do_not_abort_other_encounters(face) -> None:
+    _, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v7.json"))
+    damaged = _row(1, 0, encounter="bad")
+    if face is None:
+        del damaged["face_bbox_json"]
+    else:
+        damaged["face_bbox_json"] = face
+    rows = [damaged, _row(2, 0, encounter="valid"), _row(3, 0, encounter="valid")]
+    result = replay_staged_half_enrollment([rows], {}, rules=rules)
+    assert _routing(result)[0] == ("bad", None, "unverified_face_association")
+    assert result["trace"][1]["action"] == "create_provisional"
 
 
 def test_replaced_view_remains_replay_evidence_not_an_active_reference(tmp_path) -> None:

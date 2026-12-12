@@ -24,9 +24,34 @@ MIN_CAPTURE_EYE_SPAN_PX = 32
 MIN_CAPTURE_LANDMARK_CONFIDENCE = 0.8
 
 
-def face_on_track(face: Sequence[int] | None, body: Sequence[int] | None) -> bool:
+def source_box(value: str | Sequence[float] | None) -> Sequence[float] | None:
+    """Validate native pixel bounds at capture and when reading archived JSON."""
+    try:
+        box = json.loads(value) if isinstance(value, str) else value
+        if (
+            isinstance(box, (tuple, list)) and len(box) == 4
+            and all(not isinstance(v, bool) and math.isfinite(v) for v in box)
+            and box[0] < box[2] and box[1] < box[3]
+        ):
+            return box
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return None
+
+
+def stored_face_on_track(row: Mapping[str, Any]) -> bool:
+    try:
+        return face_on_track(row["face_bbox_json"], row["track_bbox_json"])
+    except (KeyError, IndexError):  # dict and sqlite3.Row, respectively
+        return False
+
+
+def face_on_track(
+    face: str | Sequence[float] | None, body: str | Sequence[float] | None,
+) -> bool:
     """Allow clipped edges, but never seed a track from a bystander's face."""
-    if face is None or body is None or len(face) != 4 or len(body) != 4:
+    face, body = source_box(face), source_box(body)
+    if face is None or body is None:
         return False
     left, top, right, bottom = face
     return (
@@ -38,7 +63,7 @@ def face_on_track(face: Sequence[int] | None, body: Sequence[int] | None) -> boo
 
 def sample_quality(
     metrics: Mapping[str, Any],
-    face_bbox: Sequence[int] | None,
+    face_bbox: Sequence[float] | None,
     confidence: float = 1.0,
 ) -> dict[str, Any]:
     """Apply capture floors before ranking the remaining useful samples.
@@ -177,8 +202,11 @@ def capture_rank(
 
 def capture_quality(row: Mapping[str, Any]) -> dict[str, Any]:
     metrics = json.loads(str(row["quality_json"] or "{}"))
-    bbox = json.loads(str(row["face_bbox_json"] or "null"))
+    bbox = source_box(row["face_bbox_json"])
     quality = sample_quality(metrics, bbox, float(metrics.get("face_confidence", 1.0)))
+    if bbox is None:
+        quality["defects"].append("Invalid face bounds")
+        quality["eligible"] = False
     if metrics.get("capture_contract") != CAPTURE_CONTRACT:
         quality["defects"].append("Old crop contract")
         quality["eligible"] = False

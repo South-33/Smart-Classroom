@@ -20,7 +20,7 @@ import numpy as np
 from pipeline.recognition.candidate_profiles import (
     SAMPLE_IMPROVEMENT,
     capture_quality,
-    face_on_track,
+    stored_face_on_track,
 )
 
 
@@ -361,13 +361,7 @@ def build_staged_encounters(
             conflicts: list[np.ndarray] = []
             association_conflict = False
             for row in encounter_rows:
-                if rules.require_face_on_track and (
-                    "track_bbox_json" not in row.keys()
-                    or not face_on_track(
-                        json.loads(row["face_bbox_json"] or "null"),
-                        json.loads(row["track_bbox_json"] or "null"),
-                    )
-                ):
+                if rules.require_face_on_track and not stored_face_on_track(row):
                     # Removing a bad seed can promote previously rejected crops.
                     # Quarantine the source epoch instead of silently reseeding it.
                     association_conflict = True

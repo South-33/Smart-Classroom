@@ -49,6 +49,7 @@ from pipeline.recognition.candidate_profiles import (
     face_on_track,
     sample_quality,
     select_capture_ids,
+    stored_face_on_track,
 )
 from pipeline.runtime.types import track_association_is_ambiguous
 
@@ -1505,7 +1506,7 @@ def _automatic_source_ids(rows: list[sqlite3.Row]) -> set[str]:
         str(row["capture_id"])
         for encounter in build_staged_encounters([rows], rules=rules)
         for row, _vector in encounter["strong"]
-        if face_on_track(json.loads(row["face_bbox_json"]), json.loads(row["track_bbox_json"]))
+        if stored_face_on_track(row)
     }
 
 

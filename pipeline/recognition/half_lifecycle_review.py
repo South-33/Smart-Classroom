@@ -28,7 +28,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from pipeline.recognition.candidate_gallery import _capture_rows
-from pipeline.recognition.candidate_profiles import capture_quality
+from pipeline.recognition.candidate_profiles import capture_quality, source_box
 from pipeline.recognition.half_lifecycle import (
     DEFAULT_CANDIDATE_PATH,
     gallery_embedding_namespace,
@@ -647,16 +647,10 @@ def _load_person_context(
     pixels = bytes(jpeg)
     if hashlib.sha256(pixels).hexdigest() != str(expected_hash):
         raise ValueError("saved capture scene hash changed")
-    box = json.loads(str(track_bbox_json or "null"))
-    if (
-        not isinstance(box, list)
-        or len(box) != 4
-        or not all(math.isfinite(float(value)) for value in box)
-    ):
+    box = source_box(track_bbox_json)
+    if box is None or source_width <= 0 or source_height <= 0:
         return None
-    x1, y1, x2, y2 = [float(value) for value in box]
-    if x2 <= x1 or y2 <= y1:
-        return None
+    x1, y1, x2, y2 = box
     scene = Image.open(io.BytesIO(pixels)).convert("RGB")
     native_width = float(source_width)
     native_height = float(source_height)
