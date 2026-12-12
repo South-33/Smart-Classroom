@@ -772,6 +772,79 @@ def test_event_metadata_contains_only_current_trigger_state(tmp_path):
     }
 
 
+def test_late_status_keeps_live_same_run_lookback_without_replaying_triggers(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(_policy(tmp_path, validation_audit_interval_seconds=0))
+    status = {**_status(), "engine_run_id": "run-a", "age_seconds": 0.1}
+
+    def read(**kwargs):
+        assert kwargs["max_age_seconds"] == 5.0
+        return status if status["age_seconds"] <= kwargs["max_age_seconds"] else None
+
+    monkeypatch.setattr("pipeline.recording.recorder.read_status", read)
+    recorder._poll_status(10.0)
+    now = time.monotonic_ns()
+    frames = [
+        RecordingFrame(slot, 1, 1, now, now, np.zeros((24, 32, 3), dtype=np.uint8),
+                       {"engine_run_id": "run-a", "dispatch_id": "run-a:1"})
+        for slot in ("A", "B")
+    ]
+    recorder._pending_pairs.append((12.5, *frames, status, False, 15.0))
+    status = {**_status(tracks=True), "engine_run_id": "run-a", "age_seconds": 2.61}
+    recorder._poll_status(12.61)
+    assert recorder._last_health == RecorderHealthDecision(True, 15.0, ("engine_status_delayed",))
+    assert not recorder.event_until
+    stream = recorder.latest_status["streams"]["A"]
+    assert stream["camera"]["role"] == "inside_cam"
+    assert not {"detector_signal", "tracks", "last_bottom_contact_at_ns"}.intersection(stream)
+    assert "events" not in recorder.latest_status["passage"]
+    assert len(recorder._pending_pairs) == 1
+
+    status["age_seconds"] = 0.1
+    recorder._poll_status(12.7)
+    assert recorder.event_started_at < 12.5 < recorder.event_until
+    assert len(recorder._pending_pairs) == 1
+    assert not recorder._last_health.reasons
+
+
+@pytest.mark.parametrize("condition,reason", [
+    ("missing", "engine_status_unavailable"),
+    ("expired", "engine_status_unavailable"),
+    ("old_pair", "engine_status_unavailable"),
+    ("other_run", "engine_status_unavailable"),
+    ("other_dispatch", "engine_status_unavailable"),
+    ("unavailable", "engine_status_unavailable"),
+    ("stopped", "engine_not_running"),
+    ("critical", "memory_critical"),
+])
+def test_late_status_still_fails_closed(tmp_path, monkeypatch, condition, reason):
+    recorder = AutomaticRecorder(_policy(tmp_path, validation_audit_interval_seconds=0))
+    recorder.engine_run_id = "run-a"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    status = {
+        **_status(memory="critical" if condition == "critical" else "healthy"),
+        "engine_run_id": "run-b" if condition == "other_run" else "run-a",
+        "state": "stopped" if condition == "stopped" else "running",
+        "age_seconds": 5.1 if condition == "expired" else 2.6,
+    }
+    monkeypatch.setattr("pipeline.recording.recorder.read_status",
+                        lambda **kw: status if status["age_seconds"] <= kw["max_age_seconds"] else None)
+    monkeypatch.setattr(recorder, "_flush_pending", lambda *args, **kwargs: None)
+    now = time.monotonic_ns()
+    frames = [
+        RecordingFrame(slot, 1, 1, now, now, np.zeros((24, 32, 3), dtype=np.uint8), {
+            "engine_run_id": "run-a",
+            "dispatch_id": slot if condition == "other_dispatch" else "run-a:1",
+            "recording_available": condition != "unavailable" or slot == "A",
+        })
+        for slot in ("A", "B")
+    ]
+    if condition != "missing":
+        recorder._pending_pairs.append((10 if condition == "old_pair" else 12.5, *frames, status, False, 15.0))
+    recorder._poll_status(12.6)
+    assert not recorder._last_health.allowed
+    assert recorder._last_health.reasons == (reason,)
+
+
 @pytest.mark.parametrize("old_token", [None, 99])
 def test_recorder_waits_for_requested_pair_and_shared_engine_dispatch(tmp_path, monkeypatch, old_token):
     monkeypatch.setattr("pipeline.recording.recorder.request_recording_pair", lambda _path: 100)

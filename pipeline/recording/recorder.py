@@ -131,6 +131,8 @@ PASSAGE_PROVENANCE_FIELDS = (
 )
 SOURCE_REQUEST_LEAD_SECONDS = 1.0 / 30.0
 RECORDING_LOOKBACK_SECONDS = PASSAGE_CONTACT_PAIR_SECONDS + 3.0
+STATUS_FRESH_SECONDS = 2.0
+STATUS_LIVE_PAIR_LIMIT_SECONDS = 5.0
 FACE_EVIDENCE_POST_ROLL_SECONDS = 3.0
 VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS = tuple(
     field
@@ -210,7 +212,9 @@ class RecorderHealthGate:
         now: float | None = None,
     ) -> RecorderHealthDecision:
         current = time.monotonic() if now is None else float(now)
-        if not status or status.get("state") != "running":
+        if not status:
+            return RecorderHealthDecision(False, 0.0, ("engine_status_unavailable",))
+        if status.get("state") != "running":
             return RecorderHealthDecision(False, 0.0, ("engine_not_running",))
 
         health = status.get("health") if isinstance(status.get("health"), Mapping) else {}
@@ -271,7 +275,7 @@ class RecorderHealthGate:
 
 
 def activity_from_status(status: Mapping[str, Any]) -> tuple[bool, tuple[str, ...]]:
-    """Both cameras touched bottom within two source seconds, in either order."""
+    """Both cameras touched bottom within the contact pairing window, in either order."""
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
     inside = int(streams.get("A", {}).get("last_bottom_contact_at_ns") or 0)
     outside = int(streams.get("B", {}).get("last_bottom_contact_at_ns") or 0)
@@ -1157,10 +1161,41 @@ class AutomaticRecorder:
             return 0.01
         return max(0.001, min(0.25, min(waits)))
 
+    def _has_live_pair(self, now: float, status: Mapping[str, Any]) -> bool:
+        """Only a recently advancing, paired dispatch can bridge a late status publication."""
+        if not self._pending_pairs or not self.engine_run_id or status.get("engine_run_id") != self.engine_run_id:
+            return False
+        sampled, a, b, *_ = self._pending_pairs[-1]
+        return (
+            0 <= now - sampled <= 0.5
+            and a.metadata.get("engine_run_id") == b.metadata.get("engine_run_id") == self.engine_run_id
+            and bool(a.metadata.get("dispatch_id"))
+            and a.metadata.get("dispatch_id") == b.metadata.get("dispatch_id")
+            and all(frame.age_seconds <= 1.0 and frame.metadata.get("recording_available", True) for frame in (a, b))
+        )
+
     def _poll_status(self, now: float) -> None:
-        status = read_status(ipc_dir=self.ipc_dir, max_age_seconds=2.0)
-        self.latest_status = status
+        # A slow status writer is not a stopped engine. Preserve the existing
+        # lookback only while both feeds are still advancing on the same run.
+        status = read_status(ipc_dir=self.ipc_dir, max_age_seconds=STATUS_LIVE_PAIR_LIMIT_SECONDS)
+        delayed = bool(status and status.get("age_seconds", 0.0) > STATUS_FRESH_SECONDS)
         health = self.health_gate.evaluate(status, now=now)
+        self.latest_status = None if delayed else status
+        if delayed and status and health.allowed:
+            if self._last_health.allowed and self._has_live_pair(now, status):
+                health = RecorderHealthDecision(True, health.max_fps, (*health.reasons, "engine_status_delayed"))
+                # Keep source geometry and model provenance if a clip opens
+                # here, but never replay stale contacts, names or audit signals.
+                self.latest_status = {
+                    "streams": {
+                        slot: {"camera": stream.get("camera"), "frame_size": stream.get("frame_size")}
+                        for slot, stream in (status.get("streams") or {}).items()
+                        if isinstance(stream, Mapping)
+                    },
+                    "passage": self._passage_provenance(status),
+                }
+            else:
+                health = RecorderHealthDecision(False, 0.0, ("engine_status_unavailable",))
         needed_cleanup = bool(self._storage.get("cleanup_needed"))
         try:
             root = self.policy.root
@@ -1187,10 +1222,10 @@ class AutomaticRecorder:
         if self._storage["storage_pressure"]:
             reasons = tuple(dict.fromkeys((*health.reasons, storage_reason)))
             health = RecorderHealthDecision(False, 0.0, reasons)
-        if self._last_health.allowed and health.reasons == ("engine_not_running",):
+        if self._last_health.allowed and health.reasons in (("engine_not_running",), ("engine_status_unavailable",)):
             self._flush_pending(now, drain=True)
         self._last_health = health
-        if status is None:
+        if status is None or delayed:
             return
         incoming_run_id = str(status.get("engine_run_id") or "").strip() or None
         if self.engine_run_id is not None and incoming_run_id != self.engine_run_id:
@@ -2098,6 +2133,8 @@ class AutomaticRecorder:
             for slot_id in ("A", "B")
         }
         if all(run_ids.values()) and run_ids["A"] != run_ids["B"]:
+            return
+        if self.engine_run_id and any(run and run != self.engine_run_id for run in run_ids.values()):
             return
         self._last_source_pair_at = now
         if len(self._pending_pairs) >= self._buffer_limit:
