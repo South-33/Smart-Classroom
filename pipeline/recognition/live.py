@@ -248,7 +248,7 @@ class PendingFace:
     needed_views: frozenset[str] | None = None
 
     @property
-    def capture_rank(self) -> tuple[bool, float]:
+    def capture_rank(self) -> tuple[int, float]:
         source = self.opportunity if self.opportunity is not None else self.detection
         return capture_rank(
             source,

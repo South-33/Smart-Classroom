@@ -464,6 +464,31 @@ def test_same_track_queue_prefers_capture_sized_frontal_evidence(frontal_first, 
     assert selected.frame_index == next(i for i, track in enumerate(ordered, 1) if track is expected)
 
 
+@pytest.mark.parametrize("viable_first", [True, False])
+@pytest.mark.parametrize("needed", [frozenset({"center", "right"}), frozenset({"right"}), frozenset()])
+def test_live_queue_keeps_a_usable_fallback_while_collecting(viable_first, needed) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source),
+        needed_views=lambda *_: needed,
+    )
+    # Neither view is preferred. The larger face scores higher on span x
+    # confidence but cannot pass the capture landmark floor.
+    points = np.asarray(_track().pose_keypoints)
+    points[0, 0] = 300
+    viable = replace(_track(), pose_keypoints=tuple(map(tuple, points)))
+    points[1, 0], points[2, 0] = 250, 390
+    points[:3, 2] = .70
+    weak = replace(_track(), pose_keypoints=tuple(map(tuple, points)))
+    ordered = [viable, weak] if viable_first else [weak, viable]
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    for i, track in enumerate(ordered, 1):
+        pipeline.prepare(frame, [track], frame_index=i, timestamp_ms=i * 33)
+    selected = pipeline.pop_pending_candidate()
+    assert selected is not None
+    assert selected.track is (viable if needed else weak)
+
+
 def test_full_face_queue_eventually_admits_every_persistent_unknown_track() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(
