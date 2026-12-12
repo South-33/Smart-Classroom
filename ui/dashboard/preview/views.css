@@ -47,7 +47,6 @@ button.device[aria-pressed=true]:hover { background:#f2de92 }
 .day-totals { grid-column:1/-1; flex-wrap:wrap; border-top:1px solid #e1ffee40; padding-top:min(2.7dvh,calc(.65 * var(--inset))); gap:clamp(18px,4cqw,56px); font-size:clamp(13px,1.8cqw,19px) }
 .day-totals>span,.roll { display:flex; align-items:center; white-space:nowrap }
 .day-totals>span { gap:.5em; color:#d5e6d9 }
-.day-totals .today-label { color:#b5d2c5; font-size:.95em }
 .day-totals>span svg { color:#a6e0bd }
 .day-totals b { font-weight:550; color:#f6fff3; font-size:1.52em; letter-spacing:-.04em; line-height:1.1 }
 .roll { margin-left:auto; gap:.8em }
@@ -63,7 +62,6 @@ button.device[aria-pressed=true]:hover { background:#f2de92 }
   .overview strong { font-size:1.7em }
   .room-overview .date time { display:none }
   .room-overview .date { font-size:11px }
-  .day-totals .today-label { display:none }
   .day-totals { font-size:12px; gap:1.3em }
   .day-totals>span { gap:.35em }
   .roll,.door-link { gap:.45em; padding:.55em .7em }
@@ -75,8 +73,7 @@ button.device[aria-pressed=true]:hover { background:#f2de92 }
   .roll b { font-size:1em }
 }
 @container (max-width:365px) {
-  .day-totals .today-label,.day-totals>span svg { display:block }
-  .day-totals .today-label { margin-right:auto }
+  .day-totals>span svg { display:block }
   .roll { width:100%; justify-content:center }
   .door-link { font-size:11px }
 }

@@ -231,7 +231,6 @@ export function Home({
         </div>
         <LightField front={lights?.front} back={lights?.back} brightness={brightness} />
         <footer className="day-totals" aria-label="Today">
-          <span className="today-label">Today</span>
           <span>
             <Icon name="entry" size={20} />
             <b>{entries ?? "—"}</b> {entries === 1 ? "entry" : "entries"}
