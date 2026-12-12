@@ -45,6 +45,7 @@ from pipeline.passage.training.geometry import (
 )
 from pipeline.passage.training.motion import (
     COCO_KEYPOINT_NAMES,
+    ArticulatedActorFrame,
     MotionStyle,
     articulated_actor_frame,
     style_for_actor,
@@ -652,6 +653,24 @@ class SyntheticPoseObserver:
             self._states[key] = state
         return state
 
+    def _visible_frame(self, role: str, actor_id: str, timestamp_ms: float) -> ArticulatedActorFrame | None:
+        actor = self.actors.get(str(actor_id))
+        if actor is None:
+            raise KeyError(f"unknown synthetic actor: {actor_id}")
+        frame = articulated_actor_frame(
+            actor,
+            timestamp_ms=float(timestamp_ms),
+            style=self.styles[actor.actor_id],
+        )
+        if frame is None or not self.visibility.allows(
+            str(role),
+            float(frame.center[1]),
+            actor_id=actor.actor_id,
+            actor_progress=_actor_progress(actor, timestamp_ms),
+        ):
+            return None
+        return frame
+
     def observe(
         self,
         *,
@@ -661,26 +680,16 @@ class SyntheticPoseObserver:
         bbox: Sequence[float],
         overlap_fraction: float = 0.0,
     ) -> list[list[float]]:
-        camera = self.cameras[str(role)]
-        actor = self.actors.get(str(actor_id))
-        if actor is None:
-            raise KeyError(f"unknown synthetic actor: {actor_id}")
-        frame = articulated_actor_frame(
-            actor,
-            timestamp_ms=float(timestamp_ms),
-            style=self.styles[actor.actor_id],
-        )
+        frame = self._visible_frame(role, actor_id, timestamp_ms)
         if frame is None:
             return [[0.0, 0.0, 0.0] for _ in COCO_KEYPOINT_NAMES]
-        if not self.visibility.allows(
-            str(role),
-            float(frame.center[1]),
-            actor_id=actor.actor_id,
-            actor_progress=_actor_progress(actor, timestamp_ms),
-        ):
-            return [[0.0, 0.0, 0.0] for _ in COCO_KEYPOINT_NAMES]
-        world_points = frame.keypoints
+        return self._keypoints(frame, role, actor_id, timestamp_ms, bbox, overlap_fraction)
 
+    def _keypoints(
+        self, frame: ArticulatedActorFrame, role: str, actor_id: str,
+        timestamp_ms: float, bbox: Sequence[float], overlap_fraction: float,
+    ) -> list[list[float]]:
+        camera = self.cameras[str(role)]
         state = self._state(str(role), str(actor_id))
         if state.full_dropout_remaining > 0:
             state.full_dropout_remaining -= 1
@@ -714,7 +723,7 @@ class SyntheticPoseObserver:
 
         occluders = []
         for other in self.world.actors:
-            if other.actor_id == actor.actor_id:
+            if other.actor_id == actor_id:
                 continue
             other_state = actor_state(other, timestamp_ms)
             if other_state is not None:
@@ -737,8 +746,12 @@ class SyntheticPoseObserver:
                     return True
             return False
 
+        view = (camera.origin[0] - frame.center[0], camera.origin[1] - frame.center[1])
+        view_norm = max(1e-9, math.hypot(*view))
+        facing = sum(a * b for a, b in zip(frame.body_heading, view)) / view_norm
+        side = (-frame.body_heading[1] * view[0] + frame.body_heading[0] * view[1]) / view_norm
         output: list[list[float]] = []
-        for index, point in enumerate(world_points):
+        for index, point in enumerate(frame.keypoints):
             projected = camera.project(point)
             if projected is None:
                 output.append(
@@ -753,7 +766,7 @@ class SyntheticPoseObserver:
             if self.profile.image_bounded_joint_confidence and (
                 not (0.0 <= u <= float(camera.width) and 0.0 <= v <= float(camera.height))
                 or not point_visible_to_camera(camera, point, self.scene)
-                or body_occludes(point)
+                or (occluders and body_occludes(point))
             ):
                 output.append(
                     [
@@ -773,10 +786,6 @@ class SyntheticPoseObserver:
 
             confidence = base_confidence + state.rng.gauss(0.0, self.profile.confidence_jitter)
             if index <= 4:
-                view = (camera.origin[0] - frame.center[0], camera.origin[1] - frame.center[1])
-                view_norm = max(1e-9, math.hypot(*view))
-                facing = sum(a * b for a, b in zip(frame.body_heading, view)) / view_norm
-                side = (-frame.body_heading[1] * view[0] + frame.body_heading[0] * view[1]) / view_norm
                 hidden_face = facing < -.2 or (index in (1, 3) and side < -.25) or (index in (2, 4) and side > .25)
                 if hidden_face:
                     confidence *= .15
@@ -819,35 +828,15 @@ class SyntheticPoseObserver:
         decides whether it decorates any tracker-owned person.
         """
 
-        camera = self.cameras[str(role)]
-        actor = self.actors.get(str(actor_id))
-        if actor is None:
-            raise KeyError(f"unknown synthetic actor: {actor_id}")
-        frame = articulated_actor_frame(
-            actor,
-            timestamp_ms=float(timestamp_ms),
-            style=self.styles[actor.actor_id],
-        )
+        frame = self._visible_frame(role, actor_id, timestamp_ms)
         if frame is None:
             return None
-        if not self.visibility.allows(
-            str(role),
-            float(frame.center[1]),
-            actor_id=actor.actor_id,
-            actor_progress=_actor_progress(actor, timestamp_ms),
-        ):
-            return None
+        camera = self.cameras[str(role)]
         projected = project_visible_body(camera, frame.surface_points, self.scene)
         if projected is None:
             return None
         bbox = [float(value) for value in projected.bbox]
-        pose = self.observe(
-            role=str(role),
-            actor_id=str(actor_id),
-            timestamp_ms=float(timestamp_ms),
-            bbox=bbox,
-            overlap_fraction=overlap_fraction,
-        )
+        pose = self._keypoints(frame, role, actor_id, timestamp_ms, bbox, overlap_fraction)
         state = self._state(str(role), str(actor_id))
         width = max(1.0, bbox[2] - bbox[0])
         height = max(1.0, bbox[3] - bbox[1])
