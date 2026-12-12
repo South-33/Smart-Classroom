@@ -468,6 +468,24 @@ def route_half_lifecycle(
     candidate_id: str = "staged-half",
 ) -> dict[str, Any]:
     """Derive anonymous lifecycle state without labels or persistent identity state."""
+    return route_staged_encounters(
+        build_staged_encounters(datasets, rules=rules),
+        full_references,
+        rules=rules,
+        creation_min=creation_min,
+        candidate_id=candidate_id,
+    )
+
+
+def route_staged_encounters(
+    encounters: list[dict[str, Any]],
+    full_references: Mapping[str, list[np.ndarray]],
+    *,
+    rules: StagedRules,
+    creation_min: int | None = None,
+    candidate_id: str = "staged-half",
+) -> dict[str, Any]:
+    """Route prepared evidence so evaluation can score the very same inputs."""
     creation_min = (
         rules.provisional_creation_min
         if creation_min is None
@@ -478,7 +496,6 @@ def route_half_lifecycle(
             "creation minimum cannot be looser than the frozen candidate"
         )
 
-    encounters = build_staged_encounters(datasets, rules=rules)
     full_matrices = {key: np.stack(refs) for key, refs in full_references.items()}
     half_matrices: dict[str, np.ndarray] = {}
     half: dict[str, HalfProfile] = {}
@@ -756,7 +773,7 @@ def route_half_lifecycle(
             "locked_view_root_anchor_floor": rules.locked_view_root_anchor_floor,
             "locked_view_score_improvement": rules.locked_view_score_improvement,
         },
-        "routing_input_captures": sum(len(rows) for rows in datasets),
+        "routing_input_captures": sum(len(item["rows"]) for item in encounters),
         "full_profiles_loaded": len(full_references),
         "half_profiles": len(half),
         "half_profile_states": [
