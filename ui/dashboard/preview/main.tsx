@@ -549,4 +549,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   );
 }
 
-createRoot(document.getElementById("root")!).render(<Access />);
+// Vite can reevaluate this entry when a view also exports a data helper.
+const root = import.meta.hot?.data.root ?? createRoot(document.getElementById("root")!);
+if (import.meta.hot) import.meta.hot.data.root = root;
+root.render(<Access />);
