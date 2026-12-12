@@ -80,6 +80,7 @@ One engine owns cameras, models, and live state. Recorder, dashboard, terminal, 
   - `status.presence` = current usable inside tracks (unavailable is unknown, not empty).
   - **Named attendance** = confirmed Passage crossings with a known student identity (journal takes precedence over recording recovery). Accepted face sightings remain openable supporting evidence but never increment attendance or the calendar.
   - **Unnamed attendance** = confirmed Passage crossings with no resolved identity in the journal or retained copies, deduplicated by stable Passage event ID (not generic unknown tracks).
+  - Movement totals combine confirmed journal and archived crossings by stable ID. Day boundaries use the recording coverage start plus the signed source offset, including across midnight; only the playback seek position is clamped. Legacy sidecars support both the event ring and single last event.
   - Manual passage identity corrections live in the attendance journal keyed by stable passage event ID. Confirmed corrections count in the day and month views even after footage expires; original manifests stay immutable.
   - `attendance/store.py:read_attendance_day` resolves journal + recording evidence; `read_attendance_journal_day` reads SQLite journal + corrections only (no archive scan) for shared/stakeholder reads.
 

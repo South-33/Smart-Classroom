@@ -111,15 +111,11 @@ class AttendanceCalendar:
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             pass
         current = {}
-        labels: dict[str, set[str]] = {}
-        # A direct stat avoids opening every session directory just to glob its
-        # one known manifest filename.
-        prefix = month.replace("-", "")
-        with os.scandir(root) as sessions:
-            paths = [Path(session.path) / "manifest.json" for session in sessions
-                     if session.name.startswith(prefix) and len(session.name) > 8
-                     and session.name[8] == "_" and session.name[:8].isdigit()]
-        for path in paths:
+        labels: dict[str, set[str]] = {
+            row["date"]: set() for row in self.library.list_day_summaries()
+            if row["date"].startswith(month)
+        }
+        for path in self.library.attendance_manifest_paths(root, month):
             try:
                 stat = path.stat()
             except FileNotFoundError:
@@ -129,28 +125,27 @@ class AttendanceCalendar:
             if (
                 not isinstance(cached, dict)
                 or cached.get("signature") != signature
-                or not isinstance(cached.get("date"), str)
-                or not cached["date"].startswith(month)
-                or not isinstance(cached.get("labels"), list)
-                or not all(isinstance(label, str) for label in cached["labels"])
+                or not isinstance(cached.get("days"), dict)
+                or not all(
+                    isinstance(day, str) and isinstance(values, list)
+                    and all(isinstance(label, str) for label in values)
+                    for day, values in cached["days"].items()
+                )
             ):
                 try:
                     manifest = load_manifest(path.parent)
                 except FileNotFoundError:
-                    continue  # Retention may remove a file after stat().
-                stamp = path.parent.name[:8]
-                if len(stamp) != 8 or not stamp.isdigit():
-                    raise ValueError("Recording session date is invalid")
+                    continue
                 cached = {
                     "signature": signature,
-                    "date": f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}",
-                    "labels": self.library.inside_identity_labels(
-                        manifest,
-                        manual_corrections=corrections,
+                    "days": self.library.passage_labels_by_day(
+                        path.parent, manifest, manual_corrections=corrections,
                     ),
                 }
             current[path.parent.name] = cached
-            labels.setdefault(cached["date"], set()).update(cached["labels"])
+            for day, values in cached["days"].items():
+                if day.startswith(month):
+                    labels.setdefault(day, set()).update(values)
         if current != previous:
             # Cache failure must not make otherwise readable attendance fail.
             temporary: Path | None = None

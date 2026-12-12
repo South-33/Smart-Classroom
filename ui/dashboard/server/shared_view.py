@@ -340,7 +340,7 @@ def shared_attendance(payload: Mapping[str, Any]) -> dict[str, Any]:
             "entries": int(_finite(movement.get("entries")) or 0),
             "exits": int(_finite(movement.get("exits")) or 0),
             "needs_review": int(_finite(movement.get("needs_review")) or 0),
-        },
+        } if movement else {},
         "review_events": review_events,
         **({"error": str(payload.get("error"))} if payload.get("error") else {}),
     }

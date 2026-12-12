@@ -43,6 +43,8 @@ def test_attendance_merge_keeps_journal_facts_and_fills_recording_gaps() -> None
     ]
     assert merge_attendance_evidence(journal, recording) == journal + recording[2:]
     assert merge_attendance_evidence([], recording) == recording
+    stale = {**recording[0], "identity_label": "Stale"}
+    assert merge_attendance_evidence(journal, [stale, *recording, *recording]) == journal + recording[2:]
 
 
 def test_day_query_keeps_journal_without_footage_and_reports_unavailable_sources(tmp_path) -> None:

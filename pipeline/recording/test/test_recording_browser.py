@@ -418,6 +418,44 @@ def test_source_indexed_catalog_uses_actual_footage_start_duration_and_gaps(tmp_
     ]
 
 
+@pytest.mark.parametrize("indexed", [False, True])
+def test_attendance_uses_signed_source_time_across_month_boundary(tmp_path, indexed):
+    from pipeline.attendance.calendar import AttendanceCalendar
+
+    root = tmp_path / "recordings"
+    prior = _make_recording(root, "20260831_235959_prior")
+    following = _make_recording(root, "20260901_000000_next")
+    for session, stamp, offset, label in (
+        (prior, "2026-08-31T23:59:59.500+07:00", .75, "Early"),
+        (following, "2026-09-01T00:00:00.100+07:00", -.35, "Late"),
+    ):
+        path = session / "manifest.json"
+        m = json.loads(path.read_text())
+        m.update(started_at=stamp, metadata={})
+        m["review_summary"].update(version=REVIEW_SUMMARY_VERSION, passage_events=[
+            dict(event_id=label + suffix, status="confirmed", direction="entry",
+                 identity_label=name, at_seconds=offset)
+            for suffix, name in (("-named", label), ("-unknown", None))
+        ])
+        path.write_text(json.dumps(m))
+    if indexed:
+        assert publish_recording_attendance_index(root, {prior.name, following.name})
+    lib = RecordingLibrary(root=root)
+    cal = AttendanceCalendar(lib, tmp_path / "journal", tmp_path / "calendar")
+    try:
+        for day, expected in (("2026-08-31", "Late"), ("2026-09-01", "Early")):
+            assert cal.month(day[:7])["days"] == [{"date": day, "labels": [expected]}]
+            named = lib.attendance_evidence(day)
+            assert named["movement_summary"]["entries"] == 2
+            assert [e["identity_label"] for e in named["events"]] == [expected]
+            row, = lib.unnamed_passages(day)["events"]
+            assert row["event_id"] == expected + "-unknown"
+            assert row["occurred_at"] == named["events"][0]["occurred_at"]
+            assert row["recording_at_seconds"] >= 0
+    finally:
+        lib.close()
+
+
 def test_source_indexed_recording_crossing_local_midnight_appears_on_both_days(tmp_path) -> None:
     session = _make_recording(tmp_path, "20260825_235959_crossing")
     local_start = datetime.strptime(
@@ -511,7 +549,8 @@ def test_catalog_keeps_review_timing_when_finalized_passage_has_richer_metadata(
     assert passage["at_seconds"] == pytest.approx(0.5)
 
 
-def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path) -> None:
+@pytest.mark.parametrize("ring", [False, True])
+def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path, ring) -> None:
     session = _make_recording(tmp_path)
     manifest_path = session / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -535,7 +574,11 @@ def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path) -
     for index in range(8):
         tracks = {"passage": {"last_event": None}}
         if index >= 3:
-            tracks["passage"]["last_event"] = {"event_id": "event-1"}
+            event = {"event_id": "event-1"}
+            if ring:
+                tracks["passage"]["events"] = [{"event_id": "unrelated"}, event]
+            else:
+                tracks["passage"]["last_event"] = event
         samples.append(json.dumps({"sample_index": index, "tracks": tracks}))
     (session / "samples.jsonl").write_text("\n".join(samples) + "\n", encoding="utf-8")
 
@@ -554,7 +597,7 @@ def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path) -
     assert payload["movement_summary"] == {"entries": 1, "exits": 0, "needs_review": 0}
     assert payload["review_events"] == []
     expected = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp() + 0.75
-    assert recovered["occurred_at"] == pytest.approx(expected)
+    assert recovered["occurred_at"] == pytest.approx(expected, abs=1e-6)
 
 
 def test_current_review_summary_does_not_reopen_samples_for_attendance(
@@ -635,6 +678,7 @@ def test_attendance_evidence_uses_sparse_complete_session_index(tmp_path, monkey
     try:
         payload = library.attendance_evidence("2026-08-25")
         assert [event["identity_label"] for event in payload["events"]] == ["Alice"]
+        assert library.unnamed_passages("2026-08-25")["events"] == []
         assert set(opened) == {evidence.name}
     finally:
         library.close()
@@ -1701,10 +1745,10 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
 
         manifest = json.loads((second / "manifest.json").read_text(encoding="utf-8"))
         corrections, _revision = library._manual_identity_state()
-        assert library.inside_identity_labels(
-            manifest,
+        assert library.passage_labels_by_day(
+            second, manifest,
             manual_corrections=corrections,
-        ) == ["Bob"]
+        ) == {"2026-08-25": ["Bob"]}
 
         removed = library.set_manual_passage_identity(
             second.name,

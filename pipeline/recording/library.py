@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
+from calendar import monthrange
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -632,40 +633,57 @@ class RecordingLibrary:
                 self._day_cache.popitem(last=False)
         return snapshot
 
-    def _attendance_snapshot(self, day: str) -> _DaySnapshot:
-        """Load only recordings that can contribute recovered attendance."""
+    @staticmethod
+    def attendance_manifest_paths(root: Path, period: str) -> list[Path]:
+        """File dates narrow discovery; source times decide day membership."""
+        monthly = len(period) == 7
+        first = datetime.strptime(period, "%Y-%m" if monthly else "%Y-%m-%d")
+        days = monthrange(first.year, first.month)[1] if monthly else 1
+        # The prior clip can span midnight. The next can have a signed lead-in.
+        prefixes = [period.replace("-", "")]
+        if first > datetime.min:
+            prefixes.append((first - timedelta(days=1)).strftime("%Y%m%d"))
+        if (datetime.max - first).days >= days:
+            prefixes.append((first + timedelta(days=days)).strftime("%Y%m%d"))
+        stamps = tuple(prefixes)
+        index = root / ATTENDANCE_INDEX_DIRNAME
 
-        root = self.root()
-        index_dir = root / ATTENDANCE_INDEX_DIRNAME
-        if not (index_dir / ATTENDANCE_INDEX_COMPLETE_MARKER).is_file():
-            return self._day_snapshot(day)
-        center = datetime.strptime(day, "%Y-%m-%d")
-        prefixes = {
-            (center + timedelta(days=offset)).strftime("%Y%m%d")
-            for offset in (-1, 0)
-        }
-        try:
-            with os.scandir(index_dir) as entries:
-                manifest_paths = [
+        def discover(directory: Path) -> list[Path]:
+            with os.scandir(directory) as sessions:
+                return [
                     root / entry.name / "manifest.json"
-                    for entry in entries
-                    if entry.name != ATTENDANCE_INDEX_COMPLETE_MARKER
-                    and SESSION_RE.fullmatch(entry.name)
-                    and entry.name[:8] in prefixes
+                    for entry in sessions
+                    if entry.name.startswith(stamps) and entry.name[8:9] == "_"
+                    and entry.name[:8].isdigit() and SESSION_RE.fullmatch(entry.name)
                 ]
+
+        if (index / ATTENDANCE_INDEX_COMPLETE_MARKER).is_file():
+            try:
+                return discover(index)
+            except OSError:
+                pass
+        return discover(root) if root.is_dir() else []
+
+    def _attendance_snapshot(self, day: str) -> _DaySnapshot:
+        root = self.root()
+        available = root.is_dir()
+        try:
+            paths = self.attendance_manifest_paths(root, day)
         except OSError:
-            return self._day_snapshot(day)
-        revision, inventory = self._manifest_inventory(manifest_paths)
+            paths, available = [], False
+        revision, inventory = self._manifest_inventory(paths)
         manifests: list[tuple[Path, dict[str, Any]]] = []
         for manifest_path, signature in inventory:
             try:
                 manifests.append(self._cached_manifest(manifest_path, signature=signature))
-            except (OSError, ValueError, TypeError):
+            except FileNotFoundError:
                 continue
+            except (OSError, ValueError, TypeError):
+                available = False
         return _DaySnapshot(
             generation=f"attendance-index:{revision}",
             revision=f"{root}:attendance-index:{revision}",
-            root_available=root.is_dir(),
+            root_available=available,
             manifests=tuple(manifests),
             signatures=tuple(
                 (manifest_path.parent.name, signature)
@@ -866,27 +884,28 @@ class RecordingLibrary:
         return payload
 
     def unnamed_passages(self, day: str) -> dict[str, Any]:
-        """Return confirmed Passage crossings that still have no identity."""
+        return self.crossing_index(day)[0]
+
+    def crossing_index(self, day: str) -> tuple[dict[str, Any], dict[str, str]]:
+        """Return public unnamed evidence and a private ID-to-direction index."""
         from pipeline.attendance.store import named_passages
 
         normalized_day = self._validate_day(day)
-        snapshot = self._day_snapshot(normalized_day)
+        snapshot = self._attendance_snapshot(normalized_day)
+        if not snapshot.root_available:
+            return {"available": False, "date": normalized_day, "events": []}, {}
         day_start, day_end = self.day_bounds(normalized_day)
         try:
             corrections, correction_revision = self._manual_identity_state()
         except (OSError, sqlite3.Error):
-            return {"available": False, "date": normalized_day, "events": []}
+            return {"available": False, "date": normalized_day, "events": []}, {}
         revision = f"{snapshot.revision}:{correction_revision}"
         priorities = {"background": 0, "context": 1, "event": 2}
         selected: dict[str, tuple[tuple[int, int, float], dict[str, Any]]] = {}
         named = set()
+        directions: dict[str, str] = {}
         for session_dir, manifest in snapshot.manifests:
-            started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
             duration = max(0.0, self._coverage_duration(manifest))
-            if started_at is None or duration <= 0.0:
-                continue
-            if started_at + duration <= day_start or started_at >= day_end:
-                continue
             metadata = manifest.get("metadata")
             metadata = metadata if isinstance(metadata, Mapping) else {}
             timing_quality = self._timing_quality(manifest)
@@ -904,20 +923,19 @@ class RecordingLibrary:
                 status = str(event.get("status") or "").casefold()
                 identity_label = str(event.get("identity_label") or "").strip()
                 at_seconds = _optional_number(event.get("at_seconds"))
-                if identity_label and status == "confirmed":
+                if not event_id or status != "confirmed" or direction not in {"entry", "exit"} or at_seconds is None:
+                    continue
+                occurred_at = self._passage_occurrence_epoch(session_dir, manifest, event)
+                if occurred_at is None or not day_start <= occurred_at < day_end:
+                    continue
+                directions.setdefault(event_id, direction)
+                if identity_label:
                     named.add(event_id)
-                if (
-                    not event_id
-                    or status != "confirmed"
-                    or direction not in {"entry", "exit"}
-                    or identity_label
-                    or at_seconds is None
-                ):
                     continue
-                occurred_at = started_at + at_seconds
-                if occurred_at < day_start or occurred_at >= day_end:
+                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+                if duration <= 0.0 or started_at is None:
                     continue
-                recording_at_seconds = max(0.0, min(duration, at_seconds))
+                recording_at_seconds = max(0.0, min(duration, round(occurred_at - started_at, 6)))
                 payload = {
                     "event_id": event_id,
                     "session_id": session_dir.name,
@@ -935,7 +953,7 @@ class RecordingLibrary:
                 rows = named_passages(self.attendance_path, day_start, day_end, corrections)
                 named.update(key for _, key, _ in rows)
             except (OSError, sqlite3.Error):
-                return {"available": False, "date": normalized_day, "events": []}
+                return {"available": False, "date": normalized_day, "events": []}, {}
         events = sorted(
             (item[1] for key, item in selected.items() if key not in named),
             key=lambda item: (float(item["occurred_at"]), str(item["event_id"])),
@@ -946,7 +964,7 @@ class RecordingLibrary:
             "date": normalized_day,
             "revision": hashlib.sha256(fingerprint.encode()).hexdigest()[:20],
             "events": events,
-        }
+        }, directions
 
     @staticmethod
     def compact_review_catalog(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -1063,16 +1081,7 @@ class RecordingLibrary:
         if passage is None:
             raise ValueError("passage event was not found in this recording")
 
-        occurred_at = self._passage_occurrence_epoch(
-            passage_session_dir,
-            passage_manifest,
-            normalized_event_id,
-        )
-        if occurred_at is None:
-            started_at = self._epoch_from_iso(self._coverage_started_at(passage_manifest))
-            at_seconds = _optional_number(passage.get("at_seconds"))
-            if started_at is not None and at_seconds is not None:
-                occurred_at = started_at + at_seconds
+        occurred_at = self._passage_occurrence_epoch(passage_session_dir, passage_manifest, passage)
         from pipeline.attendance.store import set_manual_passage_correction
 
         set_manual_passage_correction(
@@ -1204,6 +1213,8 @@ class RecordingLibrary:
         runs inference.
         """
 
+        from pipeline.attendance.store import movement_summary
+
         normalized_day = self._validate_day(day)
         snapshot = self._attendance_snapshot(normalized_day)
         if manual_corrections is None:
@@ -1246,13 +1257,10 @@ class RecordingLibrary:
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
             if started_at is None:
                 continue
-            presence_candidates.extend(
-                self._recording_presence_evidence(
-                    session_dir,
-                    manifest,
-                    started_at=started_at,
+            if started_at < day_end and started_at + self._coverage_duration(manifest) > day_start:
+                presence_candidates.extend(
+                    self._recording_presence_evidence(session_dir, manifest, started_at=started_at)
                 )
-            )
             group_id = str(metadata.get("event_group_id") or session_dir.name)
             for event in self._recording_passage_events(
                 manifest,
@@ -1263,23 +1271,18 @@ class RecordingLibrary:
                 status = str(event.get("status") or "").casefold()
                 event_id = str(event.get("event_id") or "").strip()
                 at_seconds = _optional_number(event.get("at_seconds"))
-                if event_id and at_seconds is not None and direction in {"entry", "exit"}:
-                    occurrence = started_at + max(0.0, at_seconds)
-                    if day_start <= occurrence < day_end:
-                        previous_movement = movement_candidates.get(event_id)
-                        if previous_movement is None or occurrence < previous_movement[3]:
-                            movement_candidates[event_id] = (
-                                session_dir,
-                                manifest,
-                                event,
-                                occurrence,
-                            )
-                if status != "confirmed" or direction not in {"entry", "exit"} or not label:
+                if not event_id or at_seconds is None or direction not in {"entry", "exit"}:
                     continue
-                if at_seconds is None:
+                occurrence = self._passage_occurrence_epoch(session_dir, manifest, event)
+                if occurrence is None or not day_start <= occurrence < day_end:
                     continue
-                occurrence = started_at + max(0.0, at_seconds)
-                if occurrence < day_start or occurrence >= day_end:
+                previous_movement = movement_candidates.get(event_id)
+                if previous_movement is None or (
+                    (status != "confirmed", occurrence)
+                    < (previous_movement[2].get("status") != "confirmed", previous_movement[3])
+                ):
+                    movement_candidates[event_id] = (session_dir, manifest, event, occurrence)
+                if status != "confirmed" or not label:
                     continue
                 key = (group_id, event_id, label, direction)
                 previous = candidates.get(key)
@@ -1287,22 +1290,9 @@ class RecordingLibrary:
                     candidates[key] = (session_dir, manifest, event, occurrence)
 
         events: list[dict[str, Any]] = []
-        for (group_id, event_id, label, direction), (session_dir, manifest, event, fallback_at) in candidates.items():
+        for (group_id, event_id, label, direction), (session_dir, manifest, event, occurred_at) in candidates.items():
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
             if started_at is None:
-                continue
-            review = manifest.get("review_summary")
-            review = review if isinstance(review, Mapping) else {}
-            if int(review.get("version") or 0) >= REVIEW_SUMMARY_VERSION:
-                occurred_at = fallback_at
-            else:
-                exact_occurrence = self._passage_occurrence_epoch(
-                    session_dir,
-                    manifest,
-                    event_id,
-                )
-                occurred_at = fallback_at if exact_occurrence is None else exact_occurrence
-            if occurred_at < day_start or occurred_at >= day_end:
                 continue
             events.append(
                 {
@@ -1334,17 +1324,13 @@ class RecordingLibrary:
                 }
             )
         events.sort(key=lambda item: float(item["occurred_at"]))
-        entries = 0
-        exits = 0
+        directions: dict[str, str] = {}
         review_events: list[dict[str, Any]] = []
         for event_id, (session_dir, _manifest, event, occurred_at) in movement_candidates.items():
             direction = str(event.get("direction") or "").casefold()
             status = str(event.get("status") or "").casefold()
             if status == "confirmed":
-                if direction == "entry":
-                    entries += 1
-                elif direction == "exit":
-                    exits += 1
+                directions[event_id] = direction
                 continue
             review_started_at = self._epoch_from_iso(self._coverage_started_at(_manifest))
             review_events.append(
@@ -1374,11 +1360,8 @@ class RecordingLibrary:
             "date": normalized_day,
             "events": events,
             "presence_events": presence_events,
-            "movement_summary": {
-                "entries": entries,
-                "exits": exits,
-                "needs_review": len(review_events),
-            },
+            "confirmed_directions": directions,
+            "movement_summary": movement_summary(directions, [], len(review_events)),
             "review_events": review_events,
         }
         with self._attendance_lock:
@@ -2312,6 +2295,24 @@ class RecordingLibrary:
     def _passage_occurrence_epoch(
         session_dir: Path,
         manifest: Mapping[str, Any],
+        event: Mapping[str, Any],
+    ) -> float | None:
+        started = RecordingLibrary._epoch_from_iso(RecordingLibrary._coverage_started_at(manifest))
+        offset = _optional_number(event.get("at_seconds"))
+        if started is None or offset is None or not math.isfinite(offset):
+            return None
+        review = manifest.get("review_summary")
+        version = _optional_number(review.get("version")) if isinstance(review, Mapping) else None
+        if (version or 0) < 3:
+            exact = RecordingLibrary._legacy_passage_epoch(session_dir, manifest, str(event["event_id"]))
+            if exact is not None and math.isfinite(exact):
+                return exact
+        return started + offset
+
+    @staticmethod
+    def _legacy_passage_epoch(
+        session_dir: Path,
+        manifest: Mapping[str, Any],
         event_id: str,
     ) -> float | None:
         samples_name = str(manifest.get("samples_file") or "samples.jsonl").strip()
@@ -2334,14 +2335,20 @@ class RecordingLibrary:
                         sample = json.loads(line)
                     except (json.JSONDecodeError, TypeError):
                         continue
+                    if not isinstance(sample, Mapping):
+                        continue
                     tracks = sample.get("tracks")
                     tracks = tracks if isinstance(tracks, Mapping) else {}
                     passage = tracks.get("passage")
                     passage = passage if isinstance(passage, Mapping) else {}
-                    last_event = passage.get("last_event")
-                    if not isinstance(last_event, Mapping):
-                        continue
-                    if str(last_event.get("event_id") or "").strip() != event_id:
+                    ring = passage.get("events")
+                    if not isinstance(ring, list) or not ring:
+                        ring = [passage.get("last_event")]
+                    matched = next((
+                        entry for entry in ring if isinstance(entry, Mapping)
+                        and str(entry.get("event_id") or "").strip() == event_id
+                    ), None)
+                    if matched is None:
                         continue
                     try:
                         sample_index = int(sample.get("sample_index", line_index))
@@ -2353,7 +2360,7 @@ class RecordingLibrary:
                         if actual_sample_time is not None
                         else max(0.0, sample_index / fps)
                     )
-                    event_monotonic_ms = _optional_number(last_event.get("timestamp_ms"))
+                    event_monotonic_ms = _optional_number(matched.get("timestamp_ms"))
                     captured_monotonic_ns = _sample_capture_ns(sample)
                     if event_monotonic_ms is not None and captured_monotonic_ns is not None:
                         return sample_wall + (
@@ -2484,13 +2491,13 @@ class RecordingLibrary:
         ]
 
     @staticmethod
-    def inside_identity_labels(
+    def passage_labels_by_day(
+        session_dir: Path,
         manifest: Mapping[str, Any],
         *,
         manual_corrections: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> list[str]:
-        """Project one recording manifest onto confirmed named Passage labels."""
-        labels: set[str] = set()
+    ) -> dict[str, list[str]]:
+        labels: dict[str, set[str]] = {}
 
         for event in RecordingLibrary._recording_passage_events(
             manifest,
@@ -2505,8 +2512,10 @@ class RecordingLibrary:
                 and status == "confirmed"
                 and direction in {"entry", "exit"}
             ):
-                labels.add(label)
-        return sorted(labels)
+                occurred = RecordingLibrary._passage_occurrence_epoch(session_dir, manifest, event)
+                if occurred is not None:
+                    labels.setdefault(RecordingLibrary.site_day(occurred), set()).add(label)
+        return {day: sorted(names) for day, names in labels.items()}
 
     @staticmethod
     def _catalog_item(

@@ -24,7 +24,7 @@ For a static-only Jetson release, test and build first. From the repository root
 - **Desktop wrapper**: `smartcampus` opens the Jetson URL in a thin Tauri window with no bundled dashboard build, API client, service worker, or PWA cache. Enlarged live and saved views fit a 16:9 frame above the timeline. The image stays uncropped; unused space falls outside the frame.
 - **Single media/model owner**: the engine owns cameras and models; the dashboard reads IPC and owner APIs (`pipeline.attendance.store.read_attendance_day`, `RecordingLibrary`). Never add another attendance ledger, video archive, or per-viewer model owner.
 - **Campus timezone**: all attendance/recording dates, event clocks, and day boundaries use `Asia/Phnom_Penh` (`UTC+07:00`), never browser local time. Midnight belongs to the new campus day; recordings spanning midnight are clipped only in the review timeline without altering source timestamps.
-- **Attendance semantics**: month cells count distinct students with confirmed named Passage crossings (not generic face sightings or inferred class schedules). Browsing months keeps the selected day until another date is chosen. Unnamed attendance shows only anonymous confirmed Passage crossings deduplicated by stable Passage event ID across retained copies.
+- **Attendance semantics**: month cells count distinct students with confirmed named Passage crossings, never sightings. Entry/exit totals include both named and unnamed confirmed crossings, once per stable Passage ID, including journal-only crossings after footage expires. Neither total estimates current occupancy. Only the operator can recover names from recording metadata; the shared day view uses journal names and an aggregate movement count. Missing shared evidence is shown as unavailable, not a measured zero.
 - **Saved-footage playback & deep links**:
   - Exact retained footage is located on demand (`/api/v1/recordings/locate?at=...`); a missing recording offset is never treated as second zero.
   - A new seek cancels the superseded frame request. Each camera decodes as it arrives; the viewer publishes one pair together, marking the previous moment during the wait. Requests time out after 10s. Missing footage is distinct from a transient error and does not loop on retries.
@@ -67,7 +67,7 @@ For a static-only Jetson release, test and build first. From the repository root
 | Named attendance | `/api/v1/attendance?date=...`, `/api/v1/recordings/locate?at=...` | Confirmed named Passage crossings (journal + recording recovery); sightings remain openable supporting evidence. |
 | Month calendars | `/api/v1/attendance/calendar?month=...`, `/api/v1/recordings/calendar` | Distinct named-crossing students per day; unioned saved coverage seconds (no double-counting overlapping classes). |
 | Unnamed attendance | `/api/v1/attendance/unnamed?date=...` | Unresolved confirmed Passage crossings deduplicated by event ID (not generic unknown tracks). |
-| Saved footage | `/api/v1/recordings?date=...&include_days=false`, `/api/v1/recordings/{session}/frame/{slot}?at=...` | Paginated 24-session catalog + on-demand MP4 decode/overlay/JPEG (<=640px, JPEG 70, source-indexed timing). |
+| Saved footage | `/api/v1/recordings?date=...&include_days=false&view=review`, `/api/v1/recordings/{session}/frame/{slot}?at=...` | Paginated 24-session catalog + on-demand MP4 decode/overlay/JPEG (<=640px, JPEG 70, source-indexed timing). |
 | Profiles | `/api/v1/face-gallery/review` | `frozen-v5` persisted `half:*` naming + operator review groups (private listener only; revision-short-circuited). |
 | Room | `/api/v1/room` | Relay readback, AC virtual state, door/automation policy. |
 | Health & telemetry | Bounded telemetry + service stats | Excludes identities/pixels; shared listener uses strict allowlist. |
@@ -76,6 +76,7 @@ The shared server rejects status documents older than 3 seconds and withholds th
 
 ## Query costs
 
+- Named, unnamed and monthly attendance readers use the recorder's completed evidence index, falling back to session discovery when it is absent. The shared listener coalesces the movement and unnamed reads. Operator warmup loads the same first 24-session review page as the player.
 - Current-day attendance and recording queries share `RecordingLibrary`'s manifest cache ([manifest reuse receipt](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json): warm catalog 1.27s→0.48s). Live revisions do not invalidate unchanged manifests; 1-minute fingerprint rechecks bound external backfill staleness, and operator corrections invalidate immediately.
 - Hovering over or focusing an Attendance date for 150 ms warms just its named and unnamed reads. Warm reads are single-use, in memory only, with at most four entries for four seconds. The viewer does not speculatively fetch footage.
 - Attendance, both calendars and both profile views share one polling implementation. Each mounted query keeps its own bounded in-memory cache. Only the last accepted response for a key supplies its next revision; late responses from superseded requests cannot replace it.

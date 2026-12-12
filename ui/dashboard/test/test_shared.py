@@ -720,6 +720,49 @@ def test_shared_identical_frames_coalesce_and_distinct_burst_sheds(tmp_path, mon
         thread.join(timeout=3)
 
 
+def test_shared_totals_reconcile_archive_and_journal_without_releasing_private_evidence(tmp_path):
+    from pipeline.attendance.store import set_manual_passage_correction
+
+    journal = tmp_path / "journal.sqlite3"
+    for key in ("overlap", "journal-only"):
+        set_manual_passage_correction(
+            path=journal, passage_event_id=key, identity_label="Student",
+            occurred_at=1793077200, direction="exit", status="confirmed",
+            camera_role=None, confidence=None,
+        )
+    session = tmp_path / "recordings" / "20261027_120000_event"
+    session.mkdir(parents=True)
+    events = [
+        dict(event_id="overlap", direction="exit", status="confirmed", at_seconds=1),
+        dict(event_id="anonymous", direction="entry", status="confirmed", at_seconds=2),
+        dict(event_id="private-key", direction="entry", status="confirmed", at_seconds=3,
+             identity_label="ArchiveOnly", source_track_id=45678),
+        dict(event_id="not-confirmed", direction="exit", status="ambiguous", at_seconds=4),
+    ]
+    (session / "manifest.json").write_text(json.dumps({
+        "started_at": "2026-10-27T12:00:00+07:00", "duration_seconds": 8,
+        "review_summary": {"version": 9, "passage_events": events},
+    }))
+    server = RemoteServer(host="127.0.0.1", port=0, ipc_dir=tmp_path,
+                          profile="shared", shared_access_path=tmp_path / "share.json",
+                          recordings_root=session.parent, attendance_path=journal)
+    token = server.shared_access.issue()
+    thread = _start(server)
+    try:
+        def get(suffix):
+            code, _, body = _request(server.httpd.server_port, "GET",
+                                    "/api/v1/attendance" + suffix + "?date=2026-10-27", token=token)
+            assert code == 200
+            assert not any(v in body for v in (b"ArchiveOnly", b"private-key", b"source_track_id", b"confirmed_directions"))
+            return json.loads(body)
+
+        assert get("")["movement_summary"] == {"entries": 2, "exits": 2, "needs_review": 0}
+        assert [row["event_id"] for row in get("/unnamed")["events"]] == ["anonymous"]
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
 def test_shared_bootstrap_authenticated_gzip_and_attendance_revision(tmp_path) -> None:
     import gzip
     import urllib.request

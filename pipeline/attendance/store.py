@@ -49,14 +49,9 @@ def merge_attendance_evidence(
     """
 
     journal = [dict(event) for event in journal_events]
-    journal_passages = {
-        (
-            str(event.get("identity_label") or ""),
-            str(event.get("kind") or ""),
-            str(event.get("passage_event_id") or "").strip(),
-        )
-        for event in journal
-        if str(event.get("passage_event_id") or "").strip()
+    passage_ids = {
+        str(event["passage_event_id"]).strip()
+        for event in journal if event.get("passage_event_id")
     }
     presence_times: dict[tuple[str, str], list[float]] = {}
     for event in journal:
@@ -77,13 +72,9 @@ def merge_attendance_evidence(
         kind = str(event.get("kind") or "")
         passage_id = str(event.get("passage_event_id") or "").strip()
         if passage_id:
-            passage_key = (
-                str(event.get("identity_label") or ""),
-                kind,
-                passage_id,
-            )
-            if passage_key in journal_passages:
+            if passage_id in passage_ids:
                 continue
+            passage_ids.add(passage_id)
         if kind in {"seen_inside", "seen_outside"}:
             subject_id = str(event.get("subject_id") or "")
             occurred_at = _event_time(event)
@@ -704,6 +695,25 @@ def named_passages(
     return result
 
 
+def movement_summary(
+    recorded: Mapping[str, str],
+    journal: Sequence[Mapping[str, Any]],
+    needs_review: int = 0,
+) -> dict[str, int]:
+    """Count each confirmed crossing once, even if only the journal survived."""
+    movements = dict(recorded)
+    for event in journal:
+        key = event.get("passage_event_id") or event.get("event_id")
+        if key and event.get("kind") in {"entered", "exited"}:
+            movements[key] = "entry" if event["kind"] == "entered" else "exit"
+    directions = list(movements.values())
+    return {
+        "entries": directions.count("entry"),
+        "exits": directions.count("exit"),
+        "needs_review": needs_review,
+    }
+
+
 def read_attendance_journal_day(day: str, *, path: Path) -> dict[str, Any]:
     """Read the indexed attendance journal without scanning saved recordings.
 
@@ -833,11 +843,9 @@ async def read_attendance_day(
         "journal_complete": journal_complete,
         "recording_available": recording_available,
         "events": events,
-        "movement_summary": recording.get("movement_summary") or {
-            "entries": 0,
-            "exits": 0,
-            "needs_review": 0,
-        },
+        "movement_summary": movement_summary(
+            recording.get("confirmed_directions", {}), events, len(recording.get("review_events") or []),
+        ),
         "review_events": recording.get("review_events") or [],
         **({"error": "; ".join(errors)} if errors and not available else {}),
     }

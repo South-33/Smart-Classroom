@@ -36,6 +36,7 @@ from pipeline.runtime.ipc_contracts import (
 )
 from pipeline.attendance.store import (
     default_attendance_path,
+    movement_summary,
     read_attendance_day,
     read_attendance_journal_day,
 )
@@ -768,6 +769,14 @@ class RemoteServer:
             })
         return self._json(payload)
 
+    async def _shared_crossings(self, day: str) -> tuple[dict[str, Any], dict[str, str]]:
+        async def load() -> tuple[dict[str, Any], dict[str, str]]:
+            async with self._shared_history_slots:
+                return await run_in_threadpool(self.recordings.crossing_index, day)
+        return await self._shared_cache.get(
+            ("attendance-crossings", day), ttl_seconds=15.0, loader=load,
+        )
+
     async def _attendance(self, request: Request) -> Response:
         if error := self._auth_error(request):
             return error
@@ -785,12 +794,14 @@ class RemoteServer:
                             day,
                             path=self.attendance_path,
                         )
-                        recording_available = await run_in_threadpool(
-                            lambda: self.recordings.root().is_dir()
-                        )
+                    anonymous, directions = await self._shared_crossings(day)
                     result = shared_attendance({
                         **raw,
-                        "recording_available": recording_available,
+                        "recording_available": anonymous["available"],
+                        "movement_summary": (
+                            movement_summary(directions, raw["events"])
+                            if anonymous["available"] and raw["available"] and raw["complete"] else None
+                        ),
                     })
                     return {**result, "revision": _payload_revision(result)}
                 payload = await self._shared_cache.get(
@@ -824,14 +835,7 @@ class RemoteServer:
         requested_revision = str(request.query_params.get("revision") or "").strip()
         try:
             if self.profile == "shared":
-                async def load() -> dict[str, Any]:
-                    async with self._shared_history_slots:
-                        return await run_in_threadpool(self.recordings.unnamed_passages, day)
-                payload = await self._shared_cache.get(
-                    ("attendance-unnamed", day),
-                    ttl_seconds=15.0,
-                    loader=load,
-                )
+                payload, _ = await self._shared_crossings(day)
             else:
                 payload = await run_in_threadpool(self.recordings.unnamed_passages, day)
         except ValueError as exc:
@@ -1473,7 +1477,7 @@ class RemoteServer:
         day = self.recordings.site_day(time.time())
         month = day[:7]
         try:
-            self.recordings.list_day(day, include_days=False)
+            self.recordings.list_day_page(day, limit=RECORDING_PAGE_SIZE)
             self.recordings.attendance_evidence(day)
             self.attendance_calendar.month(month)
         except Exception:
