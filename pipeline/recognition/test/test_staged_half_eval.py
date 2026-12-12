@@ -796,6 +796,32 @@ def test_v5_locked_view_enrichment_improves_cross_view_return_without_drift() ->
     assert "S0006" not in ref_ids
 
 
+def test_replaced_view_remains_replay_evidence_not_an_active_reference(tmp_path) -> None:
+    from pipeline.recognition.candidate_gallery import _derive_lifecycle_state
+
+    registry = tmp_path / "registry.json"
+    registry.write_text('{"stores":[]}', encoding="utf-8")
+    rows = [_row(i, 0, encounter="root") for i in (1, 2, 3)] + [
+        _row(4, 0, encounter="lock"),
+        _row(5, 45, encounter="early", view="left"),
+        _row(6, 80, encounter="return", view="left"),
+        _row(7, 0, encounter="upgrade", view="left"),
+    ]
+    improved = json.loads(rows[-1]["quality_json"])
+    improved["aligned_laplacian_var"] = 1000
+    rows[-1]["quality_json"] = json.dumps(improved)
+    lifecycle, protected = _derive_lifecycle_state(rows, registry)
+    profile = lifecycle["half_profile_states"][0]
+    assert "S0007" in profile["reference_capture_ids"]
+    assert "S0005" not in profile["reference_capture_ids"]
+    assert "return" in profile["encounter_ids"]
+    # Only the superseded 45-degree view explained the 80-degree return.
+    # Keep that update, not every match made with it.
+    assert protected == {"root", "lock", "early", "upgrade"}
+    without_early, _ = _derive_lifecycle_state(rows[:4] + rows[5:], registry)
+    assert "return" not in without_early["half_profile_states"][0]["encounter_ids"]
+
+
 def test_v5_full_consensus_rescue_reuses_enrolled_identity() -> None:
     _cid, v5_rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
     full_refs = {"registry:0000": [np.array([1.0, 0.0], dtype=np.float32)]}

@@ -312,11 +312,13 @@ def _stable_lifecycle_projection(
         if encounters:
             route_to_stable[str(state["profile_id"])] = f"half:{encounters[0]}"
 
-    traces_by_target: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    # A later upgrade can replace a view that affected intervening matches.
+    # Retain its source for chronological replay, not as an active reference.
+    changes_by_target: dict[str, set[str]] = defaultdict(set)
     for decision in lifecycle.get("trace") or []:
         target = decision.get("target")
-        if isinstance(target, str) and target.startswith("half:"):
-            traces_by_target[target].append(decision)
+        if decision.get("action") == "lock_half" or decision.get("updated_view"):
+            changes_by_target[str(target)].add(str(decision["encounter_id"]))
 
     protected: set[str] = set()
     states: list[dict[str, Any]] = []
@@ -334,11 +336,7 @@ def _stable_lifecycle_projection(
             for capture_id in references
             if capture_id in capture_encounter
         )
-        defining.update(
-            str(decision["encounter_id"])
-            for decision in traces_by_target.get(route_id, [])
-            if str(decision.get("action")) == "lock_half"
-        )
+        defining.update(changes_by_target[route_id])
         protected.update(defining)
         states.append({
             **dict(state),

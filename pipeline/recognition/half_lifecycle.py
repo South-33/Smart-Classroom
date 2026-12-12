@@ -450,11 +450,12 @@ def _enrich_locked_view_references(
     strong: Sequence[tuple[Mapping[str, Any], np.ndarray]],
     *,
     rules: StagedRules,
-) -> None:
-    """Add or upgrade bounded per-view supporting references anchored to founding roots."""
+) -> bool:
+    """Report whether this encounter changed a reference used by later queries."""
     anchor_floor = rules.locked_view_root_anchor_floor
     if anchor_floor is None or profile.state != "locked" or not profile.references:
-        return
+        return False
+    changed = False
     root_matrix = np.stack(profile.references)
     root_ids = set(profile.reference_capture_ids)
     for row, vector in strong:
@@ -475,6 +476,8 @@ def _enrich_locked_view_references(
             or score >= current[2] + rules.locked_view_score_improvement
         ):
             profile.view_references[view] = (vector, capture_id, score)
+            changed = True
+    return changed
 
 
 def route_half_lifecycle(
@@ -537,6 +540,7 @@ def route_staged_encounters(
         full_ranked: list[tuple[str, float]] = []
         half_ranked: list[tuple[str, float]] = []
         created_here = False
+        updated_view = False
 
         if query is not None:
             full_ranked = _top_two(query, full_matrices)
@@ -584,7 +588,7 @@ def route_staged_encounters(
                             profile.state = "locked"
                             action = "lock_half"
                             reason = "independent_return_confirms_mature_profile"
-                            _enrich_locked_view_references(
+                            updated_view = _enrich_locked_view_references(
                                 profile, strong, rules=rules
                             )
                         elif (
@@ -593,7 +597,7 @@ def route_staged_encounters(
                         ):
                             if rules.preserve_founding_on_lock:
                                 profile.state = "locked"
-                                _enrich_locked_view_references(
+                                updated_view = _enrich_locked_view_references(
                                     profile, strong, rules=rules
                                 )
                                 if rules.locked_view_root_anchor_floor is None:
@@ -630,7 +634,7 @@ def route_staged_encounters(
                             action = "lock_half"
                             reason = "strict_return_supplies_mature_reference"
                         elif profile.state == "locked":
-                            _enrich_locked_view_references(
+                            updated_view = _enrich_locked_view_references(
                                 profile, strong, rules=rules
                             )
                         profile.encounter_ids.append(encounter["encounter_id"])
@@ -762,6 +766,7 @@ def route_staged_encounters(
                 "action": action,
                 "target": target,
                 "created_here": created_here,
+                "updated_view": updated_view,
                 "reason": reason,
                 "full_best": full_ranked,
                 "half_best": half_ranked,

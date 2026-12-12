@@ -154,6 +154,13 @@ small to save. Late admissions now trigger recording even after retirement.
 Next, check actual second-crop yield, deferrals, and loaded recording throughput
 on a fresh authorized native run. A sampled pose comparison is not capture recall.
 
+Retention must preserve earlier reference upgrades, not only final views. Replaying
+the first 1,501 distinct crops from the Nov 3 0708-0800 and 0917-1015 backups
+at the 1,500 cap, cleanup changed three unresolved epochs into locked matches.
+Protecting 15 additional update epochs kept all survivor decisions, references
+and 42 locks stable, with the same 1,350 crops remaining. This is a local
+counterfactual, not proof that those matches were wrong or that a live run changed.
+
 Run `python -m pipeline.recognition.staged_half_eval --gallery <snapshot> --registry <registry> --aggregate-only`
 for counts without identifiers. Add `--candidate pipeline/recognition/staged_half_candidate_v7.json`
 for the development comparison.
