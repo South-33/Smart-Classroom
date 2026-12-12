@@ -222,7 +222,7 @@ function Column({
     <section className="lane">
       <h3>
         {title}
-        <small>{items.length}</small>
+        <small key={items.length} className="change">{items.length}</small>
       </h3>
       <div className="lane-list">
         {index >= 0 && <i style={{ transform: "translateY(" + index * 100 + "%)" }} />}
@@ -246,18 +246,18 @@ function Column({
             {item.seen !== undefined ? (
               <span className="student-name" title={item.detail || item.label} data-seen={item.seen}>
                 {item.label}
-                {item.detail && <small>{item.detail}</small>}
+                {item.detail && <small key={item.detail} className="change">{item.detail}</small>}
               </span>
             ) : (
               <span>
                 {item.label}
-                {item.detail && !item.count && <small>{item.detail}</small>}
+                {item.detail && !item.count && <small key={item.detail} className="change">{item.detail}</small>}
               </span>
             )}
             {item.count && (
               <>
                 <meter aria-hidden="true" value={item.count} max={largest} />
-                <small>{item.count}</small>
+                <small key={item.count} className="change">{item.count}</small>
               </>
             )}
             {item.play && <Icon name="play" size={15} />}
@@ -423,7 +423,8 @@ function Trail({
 }
 
 function DayCount({ value, loading }: { value?: number; loading: boolean }) {
-  return <span className="day-count" aria-busy={loading}>{value ?? (loading ? "…" : "—")}</span>;
+  const text = value ?? (loading ? "…" : "—");
+  return <span key={text} className="day-count change" aria-busy={loading}>{text}</span>;
 }
 
 const calendarStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
@@ -459,6 +460,7 @@ export function Attendance({
   const counts = new Map(
     rows.map((row) => [row.date, new Set(row.labels.filter((s) => day.students.has(s))).size]),
   );
+  const [backward, setBackward] = useState(false);
   const [expanded, expand] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
   const focusDay = useRef("");
@@ -494,6 +496,7 @@ export function Attendance({
   function choose(date: string) {
     cancelWarm();
     if (expanded) calendarRef.current?.querySelector<HTMLButtonElement>(".date-picker")?.focus();
+    setBackward(date < selected);
     change(date.slice(0, 7));
     select(date);
     expand(false);
@@ -559,7 +562,8 @@ export function Attendance({
             if (!expanded) focusDay.current = selected;
             expand(!expanded);
           }}>
-            {formatDayValue(selected)}
+            <span key={selected} className="change">{formatDayValue(selected)}</span>
+            <Icon name="down" size={15} />
           </button>
           {expanded && (
             <SiteCalendar
@@ -584,29 +588,26 @@ export function Attendance({
           )}
         </div>
         <div className="week-arrows">
-          {" "}
           <button aria-label="Previous week" onClick={() => choose(shift(-7))}>
-            ‹
+            <Icon name="down" />
           </button>
           <button
             aria-label="Next week"
             disabled={week[6] >= today}
             onClick={() => choose(shift(7) > today ? today : shift(7))}
           >
-            ›
+            <Icon name="down" />
           </button>
         </div>
-        {today !== selected && (
-          <button className="today-link" data-day={today} onClick={() => choose(today)}>
-            Today
-          </button>
-        )}
-        <span>
-          {day.movement?.entries ?? "—"} entries · {day.movement?.exits ?? "—"} exits
-        </span>
+        <button className="today-link" disabled={today === selected} data-day={today} onClick={() => choose(today)}>
+          Today
+        </button>
+        <div className="movements">
+          <span><Icon name="entry" /><DayCount value={day.movement?.entries} loading={day.namedLoading} /> Entries</span>
+          <span><Icon name="exit" /><DayCount value={day.movement?.exits} loading={day.namedLoading} /> Exits</span>
+        </div>
       </div>
-      <div className="week">
-        <i className="week-selection" aria-hidden="true" style={{ transform: `translateX(calc(${weekday} * (100% + 3px)))` }} />
+      <div className="week" key={week[0]} data-back={backward}>
         {week.map((date, i) => {
           const mark = cell(date);
           return (
@@ -621,7 +622,7 @@ export function Attendance({
             >
               <span>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]}</span>
               <b>{Number(date.slice(-2))}</b>
-              {mark.content}
+              <div className="week-mark">{mark.content}</div>
             </button>
           );
         })}

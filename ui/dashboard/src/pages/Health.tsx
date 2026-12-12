@@ -73,69 +73,35 @@ function average(samples: Sample[], metric: "cpu" | "gpu", current: unknown) {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : current;
 }
 
-const Dial = memo(function Dial({ value }: { value: number }) {
-  return (
-    <svg viewBox="0 0 100 100" className="dial" aria-hidden="true">
-      <circle
-        className="rim"
-        cx="50"
-        cy="50"
-        r="36"
-        pathLength="100"
-        transform="rotate(125 50 50)"
-        strokeDasharray={Math.max(0, Math.min(100, value)) * 0.805 + " 100"}
-      />
-      {Array.from({ length: 50 }, (_, i) => (
-        <path
-          key={i}
-          transform={"rotate(" + (-145 + (i * 290) / 49) + " 50 50)"}
-          d={i % 7 === 0 ? "M50 1v13" : "M50 2v9"}
-          className={i < Math.round(value / 2) ? "lit" : ""}
-          style={{ animationDelay: i * 11 + "ms", transitionDelay: i * 4 + "ms" }}
-        />
-      ))}
-    </svg>
-  );
-});
-
 function Capacity({ status }: { status: Status }) {
   const { total, free, reserve, available, pressure } = storage(status);
   const used = total != null && total > 0 && free != null && total >= free ? total - free : undefined;
-  const share = available != null && free ? 100 * available / free : 0;
-  const percent = share > 0 && share < 1 ? "<1" : share > 99 && share < 100 ? ">99" : Math.round(share);
   const warning = free === 0 ? "Disk full" : available === 0
     ? free === reserve ? "Reserve reached" : "Below reserve"
     : pressure ? "Storage pressure" : null;
   return (
-    <section className="capacity" aria-label="Storage">
-      <header>
-        <h2>Storage</h2>
-        {warning ? <span className="is-warn" role="status">{warning}</span>
+    <section className="capacity" aria-label="Storage" data-warning={!!warning}>
+      <div className="capacity-heading">
+        <span>Free<b>{bytes(free)}</b>{used != null && <small>of {bytes(total)}</small>}</span>
+        {warning ? <strong className="is-warn" role="status">{warning}</strong>
           : available == null && <span>Reading unavailable</span>}
-        {used != null && <span>{bytes(total)} total</span>}
-      </header>
-      <div className="capacity-body">
-        <div className="headroom" data-warning={!!warning}>
-          {available != null && (
-            <svg viewBox="0 0 220 112" aria-hidden="true">
-              <path d="M8 110a102 102 0 0 1 204 0" />
-              <path d="M8 110a102 102 0 0 1 204 0" pathLength="100" strokeDasharray={share + " 100"} />
-              <path d="M8 110a102 102 0 0 1 204 0" pathLength="100" strokeDasharray=".45 1.55" />
-            </svg>
-          )}
-          <span>For recording<b>{bytes(available)}</b>
-            {available != null && !!free && <small>{percent}% of free space</small>}
-          </span>
+      </div>
+      {free != null && reserve != null && (used != null || free > 0) && (
+        <div className="capacity-bar" aria-hidden="true">
+          {used != null && <i className="used" style={{ flex: used }} />}
+          <i className="available" style={{ flex: available }} />
+          <i className="reserved" style={{ flex: Math.min(free, reserve) }} />
         </div>
-        <div className="capacity-ledger">
-          {used != null && <span>Used<b>{bytes(used)}</b></span>}
-          <span>Free<b>{bytes(free)}</b></span>
-          <span>Reserve target<b>{bytes(reserve)}</b></span>
-        </div>
+      )}
+      <div className="capacity-key">
+        {used != null && <span><i className="used" />Used<b>{bytes(used)}</b></span>}
+        <span><i className="available" />For recording<b>{bytes(available)}</b></span>
+        <span><i className="reserved" />Reserve target<b>{bytes(reserve)}</b></span>
       </div>
     </section>
   );
 }
+
 export function Health({ status, samples }: { status: Status; samples: Sample[] }) {
   const host = status?.host_resources;
   const board = status?.health;
@@ -163,9 +129,10 @@ export function Health({ status, samples }: { status: Status; samples: Sample[] 
     },
   ];
   const settings = record(recorder?.settings);
-  const services=Object.values(record(host?.services));
-  const down=services.filter(s=>record(s).active===false).length;
-  const unknown=services.filter(s=>typeof record(s).active!=="boolean").length;
+  const services = Object.values(record(host?.services));
+  const down = services.filter((s) => record(s).active === false).length;
+  const unknown = services.filter((s) => typeof record(s).active !== "boolean").length;
+  const reasons = Array.isArray(recorder?.health_reasons) ? recorder.health_reasons : [];
   const state = recorder?.last_error
     ? "Recording error"
     : recorder?.health_allowed === false
@@ -182,9 +149,9 @@ export function Health({ status, samples }: { status: Status; samples: Sample[] 
   const input =
     a.live && b.live && typeof a.fps === "number" && typeof b.fps === "number" ? Math.min(a.fps, b.fps) : 0;
   const output =
-    typeof recorder?.effective_fps === "number" && (state === "Event" || state === "Background")
+    typeof recorder?.effective_fps === "number" && state !== "Paused" && state !== "Recording error" && state !== "Idle"
       ? recorder.effective_fps
-      : 0;
+      : undefined;
   const rate = cameraRate(status);
   return (
     <div className="sheet health">
@@ -194,40 +161,40 @@ export function Health({ status, samples }: { status: Status; samples: Sample[] 
             Cameras<b data-split={rate.startsWith("Inside")}>{rate}</b>
             <small>{!input ? "Check signal" : a.dark || b.dark ? "Low light" : "Online"}</small>
           </div>
-          <FrameFlow input={Math.round(input)} output={Math.round(output)} />
+          <FrameFlow input={Math.round(input)} output={Math.round(output ?? 0)} />
           <div>
-            Recording<b>{reading(recorder?.effective_fps, " FPS")}</b>
+            Recording<b>{reading(output, " FPS")}</b>
             <small>{state}</small>
           </div>
         </div>
         <footer>
           <span>{reading(recorder?.writer_drops, " dropped")}</span>
-          {state === "Background" && typeof settings.event_fps === "number" && (
-            <span>{reading(settings.event_fps, " FPS during events")}</span>
-          )}
+          {reasons.includes("engine_status_unavailable") ? <span>Waiting for engine status</span>
+            : reasons.includes("engine_status_delayed") ? <span>Engine status delayed</span>
+            : state === "Background" && typeof settings.event_fps === "number" && (
+              <span>{reading(settings.event_fps, " FPS during events")}</span>
+            )}
         </footer>
       </section>
       <Capacity status={status} />
       <section className="resources">
-        <header>
-          <h2>Jetson</h2>
-          <span>{typeof board?.board_power_w === "number" ? board.board_power_w.toFixed(1) + " W" : "—"}</span>
-        </header>
         <div className="instruments">
           {resources.map((item) => (
             <div className="load" key={item.name}>
-              <div>
-                <Dial value={typeof item.load === "number" ? Math.round(item.load) : 0} />
-                <b>{reading(item.load, "%")}</b>
-              </div>
               <span title={item.name === "Memory" || !samples.length ? undefined : "Average load over the last 12 seconds"}>
                 {item.name}
               </span>
+              <b>{reading(item.load, "%")}</b>
               <small>{item.detail}</small>
             </div>
           ))}
+          <div className="load">
+            <span>Power</span>
+            <b>{typeof board?.board_power_w === "number" ? board.board_power_w.toFixed(1) + " W" : "—"}</b>
+            <small>Board draw</small>
+          </div>
         </div>
-        {unknown > 0 && <p role="status">{unknown} {unknown===1?"service":"services"} with unknown status</p>}
+        {unknown > 0 && <p role="status">{unknown} {unknown === 1 ? "service" : "services"} with unknown status</p>}
         {down > 0 && (
           <p role="alert">
             {down} {down === 1 ? "service" : "services"} offline

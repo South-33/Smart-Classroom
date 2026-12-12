@@ -241,3 +241,26 @@ it("drills unnamed Passage crossings by hour and natural activity wave", async (
  await act(async()=>lane(2).find(b=>b.textContent?.includes("Exit"))!.click());
  expect(openRecording).toHaveBeenLastCalledWith({at:second,session:"session-b",seconds:9});
 });
+
+it("animates week changes in the requested direction without remounting day controls", async () => {
+  vi.setSystemTime(new Date("2026-12-12T04:00:00Z"));
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    const date = new URL(path, "http://test").searchParams.get("date");
+    return { available: true, date, days: [], journal_available: true, recording_available: true,
+      events: [], movement_summary: { entries: date === "2026-12-05" ? 7 : 2, exits: 1 } };
+  });
+  await act(async () => root.render(<AttendancePage status={null} active />));
+  const previous = host.querySelector<HTMLButtonElement>('[aria-label="Previous week"]')!;
+  const week = host.querySelector(".week");
+  await act(async () => previous.click());
+  expect(host.querySelector(".week")).not.toBe(week);
+  expect(host.querySelector(".week")?.getAttribute("data-back")).toBe("true");
+  expect(host.querySelector(".movements")?.textContent).toContain("7 Entries");
+  const day = host.querySelector<HTMLButtonElement>('.week [data-day="2026-12-04"]')!;
+  await act(async () => day.click());
+  expect(day.getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelector(".week-selection")).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Next week"]')!.click());
+  expect(host.querySelector(".week")?.getAttribute("data-back")).toBe("false");
+  expect(host.querySelector('[aria-label="Previous week"]')).toBe(previous);
+});

@@ -50,6 +50,7 @@ it("separates low light from signal loss and paused recordings",async()=>{
   await act(async()=>root.render(<Health status={value} samples={[]}/>));
   expect(host.textContent).toContain("Low light");
   expect(host.textContent).toContain("Paused");
+  expect(host.textContent).not.toContain("2 FPS");
   expect(host.textContent).not.toContain("Offline");
 });
 
@@ -67,4 +68,15 @@ it("smooths a measured zero GPU sample without averaging missing readings as zer
   expect(host.textContent).toContain("20%");
   await act(async()=>root.render(<Health status={sample(4)} samples={samples}/>));
   expect(host.textContent).not.toContain("20%");
+});
+
+it("does not draw a negative recording allocation below the reserve or imply capacity without telemetry", async () => {
+  const retention = { disk_total_bytes: 100*gib, disk_free_bytes: 5*gib, reserve_bytes: 10*gib };
+  await act(async () => root.render(<Health status={{...status, recorder: {retention}}} samples={[]} />));
+  expect(host.textContent).toContain("Below reserve");
+  expect(host.textContent).toContain("For recording0.0 GiB");
+  expect(host.querySelector<HTMLElement>(".capacity-bar .reserved")?.style.flexGrow).toBe(String(5*gib));
+  await act(async () => root.render(<Health status={null} samples={[]} />));
+  expect(host.querySelector(".capacity-bar")).toBeNull();
+  expect(host.textContent).toContain("Reading unavailable");
 });
