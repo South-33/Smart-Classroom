@@ -639,6 +639,25 @@ function Invoke-CurrentRemotePython {
     assert json.loads(result.stdout)["sessions"][0]["review_windows"] == []
 
 
+def test_unconfirmed_review_uses_a_separate_read_only_diagnostic(tmp_path):
+    checkout = _review_checkout(tmp_path, r'''
+function Invoke-CurrentRemotePython {
+    param([string]$Script, [string[]]$Arguments, [switch]$CaptureOutput)
+    if (-not $CaptureOutput -or ($Arguments -join ' ') -ne 'unconfirmed --root pipeline/recording/data --date 2026-12-10') {
+        throw 'Expected a date-limited aggregate with no claim or save arguments'
+    }
+    '{"clips_without_saved_confirmation":3}'
+}
+''')
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "jetson", "passage-review", "unconfirmed", "--date", "2026-12-10"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"clips_without_saved_confirmation": 3}
+
+
 def test_source_status_routes_distinct_ids_without_review_work(tmp_path):
     checkout = _review_checkout(tmp_path, r'''
 function Invoke-CurrentRemotePython {

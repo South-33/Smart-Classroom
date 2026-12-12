@@ -206,6 +206,18 @@ def _opaque_bounds(scene: Scene):
             yield (solid.min_x, solid.max_x, solid.min_y, solid.max_y, solid.min_z, solid.max_z)
 
 
+def _ray_obstacles(camera: Camera, points: np.ndarray, scene: Scene):
+    """Skip only solids outside the box containing every camera-to-body ray."""
+    if not scene.furniture and not scene.obstacles:
+        return
+    x0, y0, z0 = np.minimum(camera.origin, points.min(axis=0))
+    x1, y1, z1 = np.maximum(camera.origin, points.max(axis=0))
+    for bounds in _opaque_bounds(scene):
+        left, right, front, back, bottom, top = bounds
+        if left <= x1 and right >= x0 and front <= y1 and back >= y0 and bottom <= z1 and top >= z0:
+            yield bounds
+
+
 def project_visible_body(
     camera: Camera,
     points: Iterable[Sequence[float]],
@@ -246,7 +258,7 @@ def project_visible_body(
     dense = np.concatenate((source, interior.reshape(-1, 3)), axis=0)
 
     visible = np.ones(len(dense), dtype=bool)
-    for min_x, max_x, min_y, max_y, min_z, max_z in _opaque_bounds(scene):
+    for min_x, max_x, min_y, max_y, min_z, max_z in _ray_obstacles(camera, dense, scene):
         possible = np.minimum(camera.origin[2], dense[:, 2]) <= max_z
         if not possible.any():
             continue

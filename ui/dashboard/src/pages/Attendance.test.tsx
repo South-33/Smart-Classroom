@@ -180,13 +180,26 @@ it("expands named and unnamed phone rows in place and keeps the exact clip offse
   await act(async () => root.render(<AttendancePage status={status} active phone onOpenRecording={open} />));
   const tap = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click());
   expect(host.querySelector(".moment")).toBeNull();
+  expect(vi.mocked(apiGet).mock.calls.some(([path]) => path.includes("/calendar?"))).toBe(false);
+  expect(host.querySelector("input[type=search]")).toBeNull();
+  await tap(".find-toggle");
+  const filter = host.querySelector<HTMLSelectElement>('select[aria-label="Student attendance"]')!;
+  filter.value = "missing";
+  await act(async () => filter.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(host.querySelector(".person-row")).toBeNull();
+  await tap(".find-toggle");
+  const reveal = vi.fn();
+  host.querySelector<HTMLElement>(".person-row")!.parentElement!.scrollIntoView = reveal;
   await tap(".person-row");
+  expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
+  await act(async () => vi.advanceTimersByTimeAsync(15000));
   expect(host.querySelector(".moment")?.textContent).toContain("12:34:56");
   await tap(".moment button");
   expect(open).toHaveBeenCalledWith({ person: "Alice", at, session: "first", seconds: null });
   await tap(".person-row");
+  expect(reveal).toHaveBeenCalledTimes(1);
   expect(host.querySelector(".moment")).toBeNull();
-  await tap(".attendance-tools .seg button:last-child");
+  await tap(".attendance-tools .seg button:nth-child(2)");
   await tap(".person-row");
   await tap(".moment button");
   expect(open).toHaveBeenLastCalledWith({ at: at - 10, session: "second", seconds: 7 });
@@ -240,7 +253,8 @@ it.each([false, true])("groups a cross-camera handoff without inventing a crossi
   const status = { enrollment: { identity_states: [{ label: "Alice", roles: ["student"], enabled: true }] } } as never;
   const open = vi.fn();
   await act(async () => root.render(<AttendancePage status={status} active phone={phone} onOpenRecording={open} />));
-  await act(async () => host.querySelector<HTMLButtonElement>('[data-day="2026-12-11"]')!.click());
+  const previous = phone ? '[aria-label="Previous day"]' : '[data-day="2026-12-11"]';
+  await act(async () => host.querySelector<HTMLButtonElement>(previous)!.click());
   if (phone) {
     const person = host.querySelector<HTMLButtonElement>(".person-row")!;
     expect(person.textContent).toContain("Sighting");
@@ -249,7 +263,10 @@ it.each([false, true])("groups a cross-camera handoff without inventing a crossi
     expect(host.querySelector(".moment h3")?.textContent).toContain("Outside → inside");
     expect(host.querySelector(".moment h3")?.textContent).toContain("Unconfirmed");
     expect(group.textContent).toContain("3 times");
+    const reveal = vi.fn();
+    group.parentElement!.scrollIntoView = reveal;
     await act(async () => group.click());
+    expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
     expect(open).not.toHaveBeenCalled();
     const clips = host.querySelectorAll<HTMLButtonElement>(".moment .evidence-time");
     expect([...clips].map((el) => el.querySelector("time")?.textContent)).toEqual(["14:06:56", "14:06:59", "14:07:05"]);

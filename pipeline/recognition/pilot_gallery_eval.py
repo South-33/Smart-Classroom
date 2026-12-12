@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from contextlib import closing
-import gzip
 import hashlib
 import json
 import math
@@ -47,6 +46,8 @@ from pipeline.recognition.candidate_profiles import (
 from pipeline.recognition.identity import EnrollmentStore
 from pipeline.recognition.label_audit import audit_labels
 from pipeline.recording.library import SITE_TIME_ZONE
+from pipeline.recording.sidecars import open_jsonl_text, samples_path
+
 
 def _unit(values: Any, *, dimension: int | None = None) -> np.ndarray:
     vector = np.asarray(values, dtype=np.float32).reshape(-1)
@@ -272,8 +273,8 @@ def recording_inventory(root: Path) -> dict[str, Any]:
     for directory in sorted(root.iterdir()):
         if not directory.is_dir():
             continue
-        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
-        if sidecar is None:
+        sidecar = samples_path(directory)
+        if not sidecar.is_file():
             continue
         rows = 0
         tracks = 0
@@ -283,8 +284,7 @@ def recording_inventory(root: Path) -> dict[str, Any]:
         camera_tracks_with_face: set[tuple[str, int]] = set()
         camera_tracks_with_large_face: set[tuple[str, int]] = set()
         pad = Counter()
-        opener = gzip.open if sidecar.suffix == ".gz" else open
-        with opener(sidecar, "rt", encoding="utf-8") as stream:
+        with open_jsonl_text(sidecar) as stream:
             for line in stream:
                 if not line.strip():
                     continue
@@ -337,12 +337,11 @@ def review_candidates(root: Path, *, per_session: int = 8) -> dict[str, Any]:
     for directory in sorted(root.iterdir()):
         if not directory.is_dir():
             continue
-        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
-        if sidecar is None:
+        sidecar = samples_path(directory)
+        if not sidecar.is_file():
             continue
         best_by_track: dict[tuple[str, int], dict[str, Any]] = {}
-        opener = gzip.open if sidecar.suffix == ".gz" else open
-        with opener(sidecar, "rt", encoding="utf-8") as stream:
+        with open_jsonl_text(sidecar) as stream:
             for line in stream:
                 if not line.strip():
                     continue
@@ -405,8 +404,8 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
     for truth_path in sorted(review_root.glob("*/frozen_truth.json")):
         session_id = truth_path.parent.name
         session = recording_root / session_id
-        sidecar = next(iter(sorted(session.glob("samples.jsonl*"))), None)
-        if sidecar is None:
+        sidecar = samples_path(session)
+        if not sidecar.is_file():
             continue
         truth = json.loads(truth_path.read_text(encoding="utf-8"))
         events = truth.get("events") or []
@@ -455,8 +454,7 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
 
         evidence: list[Counter[str]] = [Counter() for _ in events]
         accepted_scores: list[dict[str, list[float]]] = [defaultdict(list) for _ in events]
-        opener = gzip.open if sidecar.suffix == ".gz" else open
-        with opener(sidecar, "rt", encoding="utf-8") as stream:
+        with open_jsonl_text(sidecar) as stream:
             for line in stream:
                 if not line.strip():
                     continue
@@ -571,13 +569,12 @@ def known_visit_candidates(root: Path) -> dict[str, Any]:
             if known_count <= 0 and not known_labels:
                 continue
 
-        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
-        if sidecar is None:
+        sidecar = samples_path(directory)
+        if not sidecar.is_file():
             continue
         sessions_scanned += 1
         by_track: dict[tuple[str, int, str], dict[str, Any]] = {}
-        opener = gzip.open if sidecar.suffix == ".gz" else open
-        with opener(sidecar, "rt", encoding="utf-8") as stream:
+        with open_jsonl_text(sidecar) as stream:
             for order, line in enumerate(stream):
                 if not line.strip():
                     continue
@@ -718,8 +715,8 @@ def runtime_risk_diagnostics(
     """Measure live gallery pressure from recorded production decisions.
 
     Candidate labels are never emitted. A distinct face result is keyed by the
-    source ``match_frame_index`` so cached decisions repeated over many recorder
-    rows do not masquerade as independent evidence.
+    engine run and source frame. A cached result can cross recording-session
+    boundaries, but a restart can reuse frame and track numbers.
     """
     sessions = 0
     sidecars = 0
@@ -744,16 +741,18 @@ def runtime_risk_diagnostics(
         if date_prefixes and not any(session_id.startswith(prefix) for prefix in date_prefixes):
             continue
         sessions += 1
-        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
-        if sidecar is None:
+        sidecar = samples_path(directory)
+        if not sidecar.is_file():
             continue
         sidecars += 1
         manifest_path = directory / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
-        run_id = manifest.get("metadata", {}).get("engine_run_id")
-        source_namespace = ("run", run_id) if run_id else ("session", session_id)
-        opener = gzip.open if sidecar.suffix == ".gz" else open
-        with opener(sidecar, "rt", encoding="utf-8") as stream:
+        metadata = manifest.get("metadata") if isinstance(manifest, dict) else None
+        run_id = metadata.get("engine_run_id") if isinstance(metadata, dict) else None
+        if not isinstance(run_id, str) or not run_id.strip():
+            run_id = None
+        source_namespace = f"run:{run_id}" if run_id else f"session:{session_id}"
+        with open_jsonl_text(sidecar) as stream:
             for line in stream:
                 if not line.strip():
                     continue
@@ -794,8 +793,8 @@ def runtime_risk_diagnostics(
                             capture_rows_without_run += int(not run_id)
                         else:
                             rows_without_capture_decision += 1
-                        track_key = (session_id, camera, track_id)
-                        distinct_tracks.add(track_key)
+                        track_key = (source_namespace, camera, track_id)
+                        distinct_tracks.add((session_id, camera, track_id))
                         score = track.get("candidate_score")
                         label = str(track.get("candidate_label") or "").strip()
                         if score is None or not label:
@@ -809,7 +808,7 @@ def runtime_risk_diagnostics(
                         if match_frame is None:
                             candidate_rows_without_match_frame += 1
                         else:
-                            match_key = (session_id, camera, track_id, int(match_frame))
+                            match_key = (*track_key, int(match_frame))
                             face_age = track.get("face_age_frames")
                             face_age = (
                                 None
@@ -866,7 +865,7 @@ def runtime_risk_diagnostics(
                             if iou > collision_max_iou:
                                 continue
                             first, second = sorted((int(left["track_id"]), int(right["track_id"])))
-                            pair_key = (session_id, camera, first, second, left["label"])
+                            pair_key = (source_namespace, camera, first, second, left["label"])
                             if left["status"] == "accepted" and right["status"] == "accepted":
                                 accepted_collision_pairs.add(pair_key)
                             minimum_score = min(float(left["score"]), float(right["score"]))

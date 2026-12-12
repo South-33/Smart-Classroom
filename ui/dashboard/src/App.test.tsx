@@ -12,6 +12,7 @@ vi.mock("./components/CameraPreview", () => ({
 }));
 
 const sharedPages = ["Home", "Health", "Attendance", "Recordings"];
+const phonePages = ["Home", "Attendance", "Health"];
 const operatorPages = ["Home", "Health", "Attendance", "Cameras", "Room", "Enrollment", "Profiles", "Recordings"];
 const get = vi.mocked(apiGet);
 const scroll = HTMLElement.prototype.scrollTo;
@@ -39,6 +40,7 @@ afterEach(async () => {
 async function renderDashboard(
   profile: "shared" | "operator", mobile = false, authenticated = true,
   readStatus = async (): Promise<Record<string, unknown>> => ({ state: "running", recorder: { effective_fps: 2 } }),
+  crossingAt?: number,
 ) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: mobile && query.includes("max-width"),
@@ -63,8 +65,10 @@ async function renderDashboard(
     if (path === "/api/v1/status") return readStatus();
     const date = new URL(path, location.origin).searchParams.get("date");
     return {
-      available: true, date, days: [], events: [], recordings: [], recording_available: true, journal_available: true,
-      movement_summary: { entries: 0, exits: 0 },
+      available: true, date, days: [], recordings: [], recording_available: true, journal_available: true,
+      events: crossingAt && path.startsWith("/api/v1/attendance?")
+        ? [{ event_id: "arrival", occurred_at: crossingAt, kind: "entered", subject_id: "known:Arun" }] : [],
+      movement_summary: { entries: crossingAt ? 1 : 0, exits: 0 },
     };
   });
   await act(async () => root.render(<App />));
@@ -76,16 +80,17 @@ const tabNames = () => [...host.querySelectorAll("nav button")].map((b) => b.tex
 const currentPage = () => host.querySelector("main")?.getAttribute("aria-label");
 const privateControl = () => host.querySelector(".engine-state, .door-link, .layers, button.device, .more");
 
-it.each([false, true])("keeps the shared dashboard read-only with four direct pages (mobile=%s)", async (mobile) => {
+it.each([false, true])("keeps shared pages and the archive reachable and read-only (mobile=%s)", async (mobile) => {
   await renderDashboard("shared", mobile);
-  expect(tabNames()).toEqual(sharedPages);
+  const tabs = mobile ? phonePages : sharedPages;
+  expect(tabNames()).toEqual(tabs);
   expect(host.querySelector(".mobile-nav")).toBeNull();
   expect(privateControl()).toBeNull();
   expect(currentPage()).toBe("Home");
   await click('button[aria-label="Browse recordings"]');
   expect(currentPage()).toBe("Recordings");
   expect(host.querySelector('[aria-label="Recording calendar"]')).toBeTruthy();
-  for (const [index, page] of sharedPages.entries()) {
+  for (const [index, page] of tabs.entries()) {
     await click("nav button:nth-child(" + (index + 1) + ")");
     expect(currentPage()).toBe(page);
     expect(host.querySelector("nav [aria-current=page]")?.textContent).toBe(page);
@@ -107,7 +112,7 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
   expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("B");
   await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
   expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("");
-  for (const [index, page] of sharedPages.entries()) {
+  for (const [index, page] of phonePages.entries()) {
     await click("nav button:nth-child(" + (index + 1) + ")");
     expect(currentPage()).toBe(page);
     const next = host.querySelectorAll("video");
@@ -115,10 +120,8 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
     expect(next[0]).toBe(pair[0]);
     expect(next[1]).toBe(pair[1]);
   }
-  expect(host.querySelector<HTMLElement>(".timeline-drawer")?.hidden).toBe(true);
-  await click('button[aria-label="Timeline options"]');
-  expect(host.querySelector<HTMLElement>(".timeline-drawer")?.hidden).toBe(false);
-  expect(!!host.querySelector('button[aria-label="Diagnostics"]')).toBe(profile === "operator");
+  expect(host.querySelector(".tl, .layers, .timeline-drawer")).toBeNull();
+  expect(get.mock.calls.some(([path]) => path.includes("/recordings"))).toBe(false);
   if (profile === "operator") {
     await click('button[aria-label="More pages"]');
     expect(host.querySelector(".engine-state")).toBeTruthy();
@@ -127,6 +130,58 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
     expect(privateControl()).toBeNull();
     expect(get.mock.calls.some(([path]) => path.includes("/room"))).toBe(false);
   }
+});
+
+it.each(["shared", "operator"] as const)("leaves %s phone playback at the same expanded student", async (profile) => {
+  vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
+  await renderDashboard(profile, true, true, async () => ({
+    state: "running", enrollment: { identity_states: [{ label: "Arun", roles: ["student"] }] },
+  }), Date.now() / 1000 - 60);
+  expect(host.querySelector(".recent .crossing")?.textContent).toContain("09:14:00");
+  await click(".roll");
+  await click(".person-row");
+  const event = host.querySelector<HTMLButtonElement>(".moment button")!;
+  event.focus();
+  const workspace = host.querySelector<HTMLElement>(".workspace")!;
+  workspace.scrollTop = 240;
+  await act(async () => event.click());
+  expect(workspace.dataset.review).toBe("true");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Back to Attendance");
+  expect(host.querySelector<HTMLElement>(".timeline-drawer")?.hidden).toBe(true);
+  await click('button[aria-label="Timeline options"]');
+  expect(host.querySelector<HTMLElement>(".timeline-drawer")?.hidden).toBe(false);
+  expect(host.querySelector('button[aria-label="Diagnostics"]')).toBeNull();
+  await click(".review-back");
+  expect(document.activeElement).toBe(event);
+  expect(workspace.scrollTo).toHaveBeenLastCalledWith(0, 240);
+  expect(host.querySelector(".person-row")?.getAttribute("aria-expanded")).toBe("true");
+  expect(host.querySelector(".tl")).toBeNull();
+  expect(host.querySelectorAll("video")).toHaveLength(2);
+});
+
+it("lets phone viewers choose an archive day before playing it and keeps it on return", async () => {
+  vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
+  await renderDashboard("shared", true);
+  await click('button[aria-label="Browse recordings"]');
+  const date = '.archive [data-day="2026-12-11"]';
+  await click(date);
+  expect(host.querySelector(date)?.getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelector(".tl")).toBeNull();
+  expect(host.querySelector<HTMLInputElement>(".finder input")?.value).toBe("08:00:00");
+  await click('button[aria-label="Open footage at selected time"]');
+  expect(host.querySelector(".review-back")?.getAttribute("aria-label")).toBe("Back to Recordings");
+  await click(".review-back");
+  expect(host.querySelector(".tl")).toBeNull();
+  expect(host.querySelector(date)?.getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelector<HTMLInputElement>(".finder input")?.value).toBe("08:00:00");
+});
+
+it("does not present missing operator telemetry as a zero-sized class on phones", async () => {
+  await renderDashboard("operator", true);
+  expect(host.querySelector(".roll")?.textContent).not.toContain("/ 0");
+  await click(".roll");
+  expect(host.textContent).toContain("Student list unavailable");
+  expect(host.querySelector(".roll-summary")).toBeNull();
 });
 
 it("keeps unauthenticated viewers at the PIN screen without starting data polls", async () => {
@@ -212,9 +267,9 @@ it("drops a frozen count, distinguishes a missing roster from zero and recovers 
   expect(headline()).toBe("Status delayed");
   await nextPoll();
   expect(headline()).toBe("Offline");
-  await click("nav button:nth-child(2)");
-  expect(host.textContent).toContain("Live readings are unavailable");
   await click("nav button:nth-child(3)");
+  expect(host.textContent).toContain("Live readings are unavailable");
+  await click("nav button:nth-child(2)");
   expect(host.textContent).toContain("Student list unavailable");
   expect(host.textContent).not.toContain("No matching students");
   expect(host.textContent).not.toContain("/ 0");

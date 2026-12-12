@@ -1396,6 +1396,29 @@ def test_synthetic_pose_observer_is_deterministic_and_has_real_landmarks() -> No
     assert all(0.0 <= point[2] <= 1.0 for pose in first_sequence for point in pose)
 
 
+def test_pose_candidate_uses_one_physical_frame_for_box_and_joints(monkeypatch) -> None:
+    from pipeline.passage.training import synthetic
+
+    world = _world()
+    cameras = installed_research_cameras()
+    observer = SyntheticPoseObserver(world, cameras=cameras)
+    direct = SyntheticPoseObserver(world, cameras=cameras)
+    frames = []
+
+    def physical_frame(*args, **kwargs):
+        frame = articulated_actor_frame(*args, **kwargs)
+        frames.append(frame)
+        return frame
+
+    monkeypatch.setattr(synthetic, "articulated_actor_frame", physical_frame)
+    query = dict(role="outside", actor_id="actor-1", timestamp_ms=800.0)
+    candidate = observer.candidate(**query)
+    assert candidate is not None
+    [frame] = frames
+    projection = synthetic.project_visible_body(cameras["outside"], frame.surface_points, observer.scene)
+    assert candidate[2] == direct.observe(**query, bbox=projection.bbox)
+
+
 def test_passage_camera_pitch_uncertainty_is_deterministic_and_nonlevel() -> None:
     cameras = installed_research_cameras()
     first = camera_pitch_variants(cameras, world_seed=917)

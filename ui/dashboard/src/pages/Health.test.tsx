@@ -45,6 +45,19 @@ it("shows used disk separately from recording space above the reserve",async()=>
   expect(host.textContent).toContain("For recording6.0 GiB");
 });
 
+it("puts phone recording space and exceptions above device diagnostics", async () => {
+  const streams = { ...status.streams, B: {
+    processed: { current_2s: 30 }, exposure: { adaptive_exposure_firmware_low_light_active: true },
+  } };
+  const host_resources = { services: { recorder: { active: false } } };
+  await act(async () => root.render(<Health phone status={{ ...status, streams, host_resources }} samples={[]} />));
+  expect(host.querySelector(".capacity-heading")?.textContent).toContain("6.0 GiB for recording");
+  expect(host.textContent).toContain("70.0 GiB free");
+  expect(host.textContent).not.toContain("Low light");
+  expect(host.querySelector(".resources details")?.hasAttribute("open")).toBe(false);
+  expect(host.querySelector(".resources > [role=alert]")?.textContent).toContain("1 service offline");
+});
+
 it("separates low light from signal loss and paused recordings",async()=>{
   const value={...status,streams:{...status.streams,A:{processed:{current_2s:30},detector_signal:{enabled:true,usable:false}}},recorder:{...status.recorder,health_allowed:false}};
   await act(async()=>root.render(<Health status={value} samples={[]}/>));

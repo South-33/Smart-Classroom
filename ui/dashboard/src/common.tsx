@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, type SyntheticEvent } from "react";
 import { apiGet, prefetchGet } from "./api";
 import { record, text } from "./lib/data";
 import { SITE_TIME_ZONE, siteDayKey } from "./lib/siteTime";
@@ -21,6 +21,9 @@ export type Status = SmartCampusStatus | null;
 export const clock = new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TIME_ZONE, timeStyle: "medium" });
 export const captureTime = (seconds?: number) =>
   seconds && Number.isFinite(seconds) ? `${formatDayValue(siteDayKey(seconds))} · ${clock.format(seconds * 1000)}` : "Unknown time";
+export const shortDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: SITE_TIME_ZONE, day: "numeric", month: "short",
+});
 export const dateline = new Intl.DateTimeFormat("en-GB", {
   timeZone: SITE_TIME_ZONE,
   weekday: "long",
@@ -72,6 +75,10 @@ export function useSnapshot<T extends Snapshot>(
 }
 
 const paths = {
+  home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
+  attendance: "M4 4h16v17H4zM8 3v3M16 3v3M8 13l3 3 5-6",
+  history: "M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v6l4 2",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
   calendar: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4",
   screen: "M3 4h18v13H3z M8 21h8m-4 0v-4",
   bulb: "M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM10 21h4",
@@ -114,6 +121,21 @@ export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: num
     >
       <path d={paths[name]} />
     </svg>
+  );
+}
+
+export function revealDetails({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
+  if (currentTarget.open) currentTarget.scrollIntoView({ block: "nearest" });
+}
+
+// Use one mark per enrolled student when the marks can be distinguished.
+export function RollProgress({ count, total }: { count?: number; total: number }) {
+  if (count == null || total < 1) return null;
+  return (
+    <span className="roll-progress" data-segmented={total <= 32} aria-hidden="true"
+      style={{ maskSize: 100 / total + "% 100%" }}>
+      <i style={{ width: Math.min(100, count / total * 100) + "%" }} />
+    </span>
   );
 }
 

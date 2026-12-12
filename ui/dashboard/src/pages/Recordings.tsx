@@ -200,7 +200,9 @@ export function RecordingsPage({
   canEditIdentity?: boolean;
 }) {
   const catalogActive = active && (live || (pageActive ?? true));
-  const [date, setDate] = useState(siteDayValue);
+  const phone = !!timeline?.phoneTools;
+  const browsing = phone && live && showArchive;
+  const [date, setDate] = useState(() => phone && openRequest ? siteDayValue(new Date(openRequest.atMs)) : siteDayValue());
   const [mode, setMode] = useState<RecordingMode>("all");
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("crossings");
   const [payload, setPayload] = useState<RecordingsPayload | null>(null);
@@ -428,8 +430,14 @@ export function RecordingsPage({
     setPositionMs(0);
   }, [date]);
 
+  // The phone archive is a date picker, not the live timeline. Choosing a date
+  // must leave the time finder visible; only a particular moment opens playback.
+  const onDay = timeline?.onDay;
   useEffect(() => {
-    if (!live) return;
+    if (browsing) onDay?.(date);
+  }, [browsing, date, onDay]);
+  useEffect(() => {
+    if (!live || browsing) return;
     const currentDay = siteDayValue();
     if (date === currentDay) return;
     initializedDate.current = "";
@@ -449,7 +457,7 @@ export function RecordingsPage({
       setCatalogLoading(true);
     }
     setDate(currentDay);
-  }, [date, live]);
+  }, [date, live, browsing]);
 
   useEffect(() => {
     if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
@@ -828,7 +836,7 @@ export function RecordingsPage({
 
   const changeDate = (nextDate: string) => {
     if (!nextDate || nextDate === date) return;
-    if (live) onReviewDay?.();
+    if (live && !browsing) onReviewDay?.();
     initializedDate.current = "";
     catalogRequest.current += 1;
     cancelFrame();
@@ -1073,7 +1081,7 @@ export function RecordingsPage({
                       ? "No footage from this camera here." : "Loading recording…"}
                     className={switching ? "is-switching" : ""}
                   />
-                  {slot === currentCameras[0] && !switching && sourceItem?.target_fps != null && sourceItem.target_fps > 0 && (
+                  {!phone && slot === currentCameras[0] && !switching && sourceItem?.target_fps != null && sourceItem.target_fps > 0 && (
                     <span className="feed-notice">
                       {sourceKind} · {sourceItem.target_fps} FPS target
                       {sourceItem.target_fps > REVIEW_FPS_CAP && " · Preview up to " + REVIEW_FPS_CAP + " FPS"}
@@ -1197,7 +1205,7 @@ export function RecordingsPage({
     </div>
   );
 
-  const player = previewHost ? createPortal(recordingRailPreview, previewHost) : null;
+  const player = previewHost && !browsing ? createPortal(recordingRailPreview, previewHost) : null;
   if (!showArchive) return player;
 
   return (

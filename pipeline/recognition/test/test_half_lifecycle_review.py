@@ -20,6 +20,7 @@ from pipeline.recognition.half_lifecycle_review import (
     _sheet,
     _unresolved_sheet,
     _visit_nominations,
+    prepare_packet,
     review_plan,
     review_window,
     score_physical_return_visits,
@@ -723,6 +724,7 @@ def test_third_visit_convergence_excludes_unresolved_people_and_scores_chronolog
     )
 
     assert result["scored_people"] == 2
+    assert result["unmentioned_profiles"] == 1
     assert result["successful_people"] == 1
     assert result["failed_people"] == 1
     assert result["convergence_rate"] == 0.5
@@ -735,6 +737,13 @@ def test_third_visit_convergence_excludes_unresolved_people_and_scores_chronolog
             "success": False,
         }
     ]
+
+
+@pytest.mark.parametrize("invalid", [{"minimum_visits": True}, {"confirmed_same_groups": {}}])
+def test_invalid_review_cannot_relax_convergence(invalid) -> None:
+    partition = {"confirmed_same_groups": [], "unresolved_groups": []}
+    with pytest.raises(ValueError):
+        score_third_visit_convergence([], [], **{**partition, **invalid})
 
 
 def test_review_partition_json_accepts_utf8_bom(tmp_path) -> None:
@@ -863,6 +872,46 @@ def test_reviewed_return_purity_exact_encounters_validate_scope() -> None:
         )
 
 
+def test_review_cannot_replace_a_packet_under_an_old_score(tmp_path) -> None:
+    (tmp_path / "acceptance.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(FileExistsError, match="already scored"):
+        prepare_packet(tmp_path / "gallery", tmp_path / "registry", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [
+        {},
+        {"wrong_return_admissions": False},
+        {"wrong_return_admissions": 0.5},
+        {"wrong_return_encounter_ids": ""},
+        {"wrong_return_admissions": 0, "wrong_return_encounter_ids": ["return-a"]},
+    ],
+)
+def test_purity_requires_an_explicit_error_verdict(verdict) -> None:
+    profiles = [{"profile_id": "half:0001", "admissions": [
+        {"encounter_id": "return-a", "created_here": False, "action": "match_locked"},
+    ]}]
+    with pytest.raises(ValueError, match="wrong_return"):
+        score_reviewed_return_purity(
+            profiles, audited_return_encounter_ids=["return-a"], **verdict
+        )
+
+
+def test_repeated_returns_cannot_certify_population_purity() -> None:
+    returns = [f"return-{i}" for i in range(2995)]
+    profiles = [{"profile_id": "half:0001", "admissions": [
+        {"encounter_id": eid, "created_here": False, "action": "match_locked"}
+        for eid in returns
+    ]}]
+    result = score_reviewed_return_purity(
+        profiles, audited_return_encounter_ids=returns, wrong_return_encounter_ids=[]
+    )
+    assert result["target_statistically_established"] is None
+    assert result["independent_bound_meets_target"] is True
+    assert result["additional_returns_to_same_profile"] == 2994
+
+
 def test_physical_return_visits_score_reuse_and_wrong_targets() -> None:
     window = {
         "half_returns": [
@@ -913,6 +962,102 @@ def test_physical_return_visits_score_reuse_and_wrong_targets() -> None:
     assert result["failures"][0]["wrong_automatic_targets"] == ["half:9999"]
     assert result["failures"][1]["visit_id"] == "visit-c"
     assert result["failures"][1]["reused_expected_identity"] is False
+
+
+def test_no_crop_and_within_visit_creation_cannot_inflate_return_reuse() -> None:
+    window = {
+        "start": 100.0, "end": 200.0,
+        "half_returns": [
+            {"encounter_id": "return", "target": "half:prior"},
+            {"encounter_id": "same-visit", "target": "half:new"},
+        ],
+        "creations": [{"encounter_id": "fragment", "target": "half:new"}],
+        "unresolved": [{"encounter_id": "unassigned"}],
+    }
+    result = score_physical_return_visits(window, reviewed_visits=[
+        {"visit_id": "clear", "encounter_ids": ["return"], "accepted_targets": ["half:prior"]},
+        {"visit_id": "split", "encounter_ids": ["fragment", "same-visit"], "accepted_targets": ["half:new"]},
+        {"visit_id": "miss", "no_retained_capture": True, "encounter_ids": [],
+         "observed_at": "1970-01-01T00:01:40+00:00", "accepted_targets": ["half:prior"]},
+    ])
+    assert result["reuse_rate"] == pytest.approx(1 / 3)
+    assert result["visits_without_retained_capture"] == 1
+    assert result["visits_with_new_profiles"] == 1
+    assert result["unassigned_window_encounters"] == 1
+    assert not result["failures"][0]["reused_expected_identity"]
+    assert result["failures"][1]["wrong_automatic_targets"] == []
+
+
+def test_correct_match_does_not_erase_a_new_fragment_in_the_same_visit() -> None:
+    window = {
+        "half_returns": [{"encounter_id": "a", "target": "half:prior"}],
+        "creations": [{"encounter_id": "b", "target": "half:new"}],
+    }
+    result = score_physical_return_visits(window, reviewed_visits=[{
+        "visit_id": "return", "encounter_ids": ["a", "b"],
+        "accepted_targets": ["half:prior", "half:new"],
+    }])
+    assert result["visits"][0]["reused_expected_identity"]
+    assert result["reuse_rate"] == 0
+
+
+@pytest.mark.parametrize("extra", [
+    {},
+    {"no_retained_capture": True},
+    {"no_retained_capture": True, "observed_at": "1970-01-01T00:02:00"},
+    {"no_retained_capture": True, "observed_at": "1970-01-01T00:03:20Z"},
+    {"no_retained_capture": True, "observed_at": "1970-01-01T00:02:00Z", "encounter_ids": ["a"]},
+])
+def test_missing_visit_cannot_be_inferred_from_blank_or_invalid_input(extra) -> None:
+    with pytest.raises(ValueError):
+        score_physical_return_visits(
+            {"start": 100, "end": 200, "half_returns": [{"encounter_id": "a", "target": "half:1"}]},
+            reviewed_visits=[{"visit_id": "v", "accepted_targets": ["half:1"], **extra}],
+        )
+
+
+@pytest.mark.parametrize("invalid", [
+    {"accepted_targets": {"half:0001": False}},
+    {"encounter_ids": {"a": False}},
+    {"encounter_ids": "a"},
+    {"visit_id": ["not-an-id"]},
+    {"no_retained_capture": "true"},
+])
+def test_malformed_review_cannot_score_a_success(invalid) -> None:
+    visit = {"visit_id": "v", "encounter_ids": ["a"], "accepted_targets": ["half:0001"]}
+    with pytest.raises(ValueError):
+        score_physical_return_visits(
+            {"half_returns": [{"encounter_id": "a", "target": "half:0001"}]},
+            reviewed_visits=[{**visit, **invalid}],
+        )
+
+
+def test_audit_cannot_read_false_values_as_reviewed_encounters() -> None:
+    with pytest.raises(ValueError, match="audited_return_encounter_ids"):
+        score_reviewed_return_purity(
+            [{"profile_id": "p", "admissions": [{"encounter_id": "a", "created_here": False}]}],
+            audited_return_encounter_ids={"a": False},
+            wrong_return_encounter_ids=[],
+        )
+
+
+def test_visits_can_follow_a_founding_encounter_across_candidate_renumbering() -> None:
+    labels = [{"visit_id": "return", "encounter_ids": ["a"], "accepted_targets": ["root:origin"]}]
+    event = {"encounter_id": "a", "target_root_encounter_id": "origin"}
+    window = {"half_returns": [event]}
+    for route in ("half:0002", "half:0001"):
+        event["target"] = route
+        result = score_physical_return_visits(window, reviewed_visits=labels)
+        assert result["half_target_key"] == "founding_encounter"
+        assert result["reuse_rate"] == 1
+    event["target_root_encounter_id"] = "different"
+    assert score_physical_return_visits(window, reviewed_visits=labels)["reuse_rate"] == 0
+    del event["target_root_encounter_id"]
+    with pytest.raises(ValueError, match="missing founding root"):
+        score_physical_return_visits(window, reviewed_visits=labels)
+    labels[0]["accepted_targets"].append("half:0001")
+    with pytest.raises(ValueError, match="do not mix"):
+        score_physical_return_visits(window, reviewed_visits=labels)
 
 
 def test_physical_return_visits_require_disjoint_window_encounters() -> None:
@@ -1032,6 +1177,7 @@ def test_review_window_filters_full_history_without_changing_routing() -> None:
     ]
     assert window["half_return_count"] == 1
     assert window["half_returns"][0]["target"] == "half:0001"
+    assert window["half_returns"][0]["target_root_encounter_id"] == "root"
     assert window["half_returns"][0]["target_score"] == 0.8
     assert window["half_returns"][0]["target_state"] == "locked"
     assert window["half_returns"][0]["target_first_seen_at"] == 1.0

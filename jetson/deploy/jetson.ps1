@@ -218,32 +218,32 @@ function Invoke-CurrentRemotePython {
     }
     # Passage review runs the current development script against retained media
     # on the Jetson, without redeploying or restarting the production runtime.
-    # Keep its pure recording-timing helpers at the same revision: otherwise
-    # the streamed review script imports the older deployed timing.py and can
-    # fail (or silently use a different audit-rate contract).
-    $timingSeparator = "__SMARTCAMPUS_CURRENT_RECORDING_TIMING_SPLIT__"
+    # Keep both pure readers at this revision, even if deployed code is older.
+    $separator = "__SMARTCAMPUS_CURRENT_RECORDING_HELPER_SPLIT__"
     if ($normalizedScript -in @("pipeline/passage/review/recordings.py", "pipeline/passage/review/package.py")) {
-        $timingPath = Join-Path $repoRoot "pipeline\recording\timing.py"
-        $timingSource = Get-Content -LiteralPath $timingPath -Raw -Encoding UTF8
-        if ($source.Contains($timingSeparator) -or $timingSource.Contains($timingSeparator)) {
-            throw "Current Passage timing source contains the reserved transport separator"
+        $parts = @(
+            $source
+            Get-Content -LiteralPath (Join-Path $repoRoot "pipeline\recording\timing.py") -Raw -Encoding UTF8
+            Get-Content -LiteralPath (Join-Path $repoRoot "pipeline\recording\sidecars.py") -Raw -Encoding UTF8
+        )
+        foreach ($part in $parts) {
+            if ($part.Contains($separator) -or $part.Contains($delimiter)) {
+                throw "Current Passage review source contains a reserved transport marker"
+            }
         }
-        $source += "`n$timingSeparator`n$timingSource"
+        $source = $parts -join "`n$separator`n"
     }
     $bootstrap = @'
 import sys
 script = sys.argv[1]
 sys.argv = sys.argv[1:]
 source = sys.stdin.read()
-separator = "\n__SMARTCAMPUS_CURRENT_RECORDING_TIMING_SPLIT__\n"
 if script in ("pipeline/passage/review/recordings.py", "pipeline/passage/review/package.py"):
-    if separator not in source:
-        raise RuntimeError("Passage review is missing its bound recording-timing helpers")
-    source, timing_source = source.split(separator, 1)
-    import pipeline.recording.timing as timing
-    # Override the module only in this short-lived review subprocess. Never
-    # change files or services in the deployed production checkout.
-    exec(compile(timing_source, timing.__file__, "exec"), timing.__dict__)
+    from pipeline.recording import timing, sidecars
+    source, timing_source, sidecar_source = source.split("\n__SMARTCAMPUS_CURRENT_RECORDING_HELPER_SPLIT__\n")
+    # Override only this short-lived subprocess. No deployed files or services change.
+    for module, code in ((timing, timing_source), (sidecars, sidecar_source)):
+        exec(compile(code, module.__file__, "exec"), module.__dict__)
 namespace = {"__name__": "__main__", "__file__": script, "__package__": None}
 exec(compile(source, script, "exec"), namespace)
 '@
@@ -817,6 +817,8 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
             Write-Host "  .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD [--quality]"
             Write-Host "      List retained sessions using blind metadata. --quality checks paired-contact source timing without video downloads."
+            Write-Host "  .\dev.ps1 jetson passage-review unconfirmed --date YYYY-MM-DD"
+            Write-Host "      Development-only counts of review cues without a saved confirmation. No clips pulled or claimed."
             Write-Host "  .\dev.ps1 jetson passage-review source-status --session ID [--session ID ...]"
             Write-Host "      Check original paired videos and recorder sidecars before independent review; no pixels or predictions opened."
             Write-Host "  .\dev.ps1 jetson passage-review source-geometry --session ID [--session ID ...]"
@@ -891,6 +893,14 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Output $json
             break
         }
+        if ($reviewAction -eq "unconfirmed") {
+            if ($ForwardArgs.Count -ne 3 -or $ForwardArgs[1] -ne "--date" -or $ForwardArgs[2] -notmatch '^\d{4}-\d{2}-\d{2}$') {
+                throw "Usage: .\dev.ps1 jetson passage-review unconfirmed --date YYYY-MM-DD"
+            }
+            $arguments = @("unconfirmed", "--root", $recordingArchiveRelative, "--date", $ForwardArgs[2])
+            Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" $arguments -CaptureOutput
+            break
+        }
         if ($reviewAction -eq "catalog") {
             $quality = $ForwardArgs.Count -eq 4 -and $ForwardArgs[3] -ceq "--quality"
             if (($ForwardArgs.Count -ne 3 -and -not $quality) -or $ForwardArgs[1] -ne "--date" -or $ForwardArgs[2] -notmatch '^\d{4}-\d{2}-\d{2}$') {
@@ -903,7 +913,7 @@ python jetson/deploy/check_deployment_alignment.py --summary
         }
         $inventoryOnly = $reviewAction -eq "status"
         if ($reviewAction -notin @("status", "pull", "next", "save", "refine", "inspect")) {
-            throw "passage-review supports status, catalog, pull, save, refine and inspect. See --help and pipeline/passage/passage.md#recording-review."
+            throw "passage-review supports status, catalog, unconfirmed, pull, save, refine and inspect. See --help and pipeline/passage/passage.md#recording-review."
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {

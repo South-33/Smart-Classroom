@@ -335,6 +335,39 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
     assert report["simultaneous_low_overlap_pairs_both_accepted_same_identity"] == 1
 
 
+def test_runtime_match_counts_survive_session_rotation_and_restart(tmp_path: Path) -> None:
+    for index, run in enumerate(("one", "one", "other", None, None)):
+        folder = tmp_path / f"session_{index}"
+        folder.mkdir()
+        if run:
+            (folder / "manifest.json").write_text(json.dumps({"metadata": {"engine_run_id": run}}))
+        tracks = [
+            {"track_id": tid, "bbox": [x, 0, x + 30, 80], "match_frame_index": 42,
+             "candidate_score": 0.65, "candidate_label": "private", "decision_status": "accepted"}
+            for tid, x in ((1, 0), (2, 90))
+        ]
+        row = json.dumps({"tracks": {"A": {"tracks": tracks}}})
+        if index == 1:
+            with gzip.open(folder / "samples.jsonl.gz", "wt") as stream:
+                stream.write(row)
+        else:
+            (folder / "samples.jsonl").write_text(row)
+
+    report = runtime_risk_diagnostics(tmp_path)
+    assert report["distinct_session_camera_tracks"] == report["candidate_rows"] == 10
+    assert report["unique_face_match_results"] == 8
+    assert report["per_camera"]["A"]["unique_face_match_results"] == 8
+    assert report["simultaneous_low_overlap_pairs_both_accepted_same_identity"] == 4
+    assert report["same_candidate_low_overlap_track_pairs_at_0_30"] == 4
+
+
+def test_incomplete_compression_is_not_a_recording_sidecar(tmp_path: Path) -> None:
+    folder = tmp_path / "rotating"
+    folder.mkdir()
+    (folder / "samples.jsonl.gz.33.tmp").write_bytes(b"unfinished")
+    assert runtime_risk_diagnostics(tmp_path)["sessions_with_sidecars"] == 0
+
+
 def test_collection_audit_deduplicates_across_sessions_and_preserves_missing_evidence(tmp_path: Path) -> None:
     decision = {"source_frame_index": 12, "track_epoch_frame_index": 3, "status": "quality",
                 "quality": {"defects": ["Low sharpness"]},

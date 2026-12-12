@@ -2,9 +2,9 @@ import { memo, useEffect, useState } from "react";
 import { roomControl } from "../api";
 import { storage } from "./Health";
 import { liveRoomPresence } from "../lib/presence";
-import { SITE_TIME_ZONE, siteDayValue } from "../lib/siteTime";
+import { siteDayValue } from "../lib/siteTime";
 import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
-import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "../common";
+import { cameraState, clock, dateline, Icon, message, reading, revealDetails, RollProgress, shortDate, type Page, type Status } from "../common";
 import type { Moment, useDay } from "./Attendance";
 
 const LightField = memo(function LightField({
@@ -88,10 +88,6 @@ function lastDetection(status: Status) {
   if (!mins) return "just now";
   return [h && h + "h", m && m + "m"].filter(Boolean).join(" ") + " ago";
 }
-
-const shortDate = new Intl.DateTimeFormat("en-GB", {
-  timeZone: SITE_TIME_ZONE, day: "numeric", month: "short",
-});
 
 function sharedDetection(status: Status, now: Date) {
   const at = status?.presence?.last_detected_at;
@@ -179,7 +175,7 @@ export function Home({
   admin: boolean;
   room: RoomQuery;
   go: (p: Page) => void;
-  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students"> & { activity?: Moment[] };
+  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students"> & { activity?: Moment[]; notice?: string | null };
   attendance: () => void;
   notify: (s: string) => void;
   statusIssue?: string;
@@ -263,7 +259,28 @@ export function Home({
         {!rosterNotice && <span> / {day.students.size}</span>}
       </b>
       <Icon name="down" size={16} />
+      {phone && !rosterNotice && <RollProgress count={day.count} total={day.students.size} />}
     </button>
+  );
+  const devices = admin && (
+    <div className="devices">
+      {(["front", "back"] as const).map((zone) => (
+        <Light key={zone} zone={zone} state={lights?.[zone]} retry={room.retry} notify={notify} />
+      ))}
+      <button className="device" disabled={ac?.power == null} onClick={() => go("room")}>
+        <Icon name="ac" size={23} />
+        <span>
+          {phone ? "AC" : "Air conditioner"}
+          <small>
+            {ac?.power == null
+              ? room.loading
+                ? "Checking…"
+                : "Unavailable"
+              : "Last sent · " + (ac.power ? reading(ac.temperature, "°C") : "Off")}
+          </small>
+        </span>
+      </button>
+    </div>
   );
 
   return (
@@ -274,15 +291,46 @@ export function Home({
             {admin ? door : presence}
             {roll}
           </section>
-          <div className="phone-summary">
-            <div className="today-strip" aria-label="Today">
-              <time>Today · {shortDate.format(now)}</time>
-              {totals}
+          {(admin || detail || problem) && (
+            <div className="phone-summary">
+              {admin && presence}
+              {detail && <div className="room-detail">{detail}</div>}
+              {fault}
             </div>
-            {admin && presence}
-            {detail && <div className="room-detail">{detail}</div>}
-            {fault}
-          </div>
+          )}
+          <section className="recent">
+            <header>
+              <h2>Today <time>{shortDate.format(now)}</time></h2>
+              {open && (
+                <button aria-label="Browse recordings" onClick={() => go("recordings")}>
+                  <Icon name="history" size={17} />Recordings<Icon name="down" size={14} />
+                </button>
+              )}
+            </header>
+            <div className="today-strip">{totals}</div>
+            {open && day.activity?.slice(-3).reverse().map((event, index) => {
+              const exit = event.direction === "exit";
+              const time = clock.format(event.at * 1000);
+              return (
+                <button key={event.at + ":" + index} className="crossing" data-direction={event.direction}
+                  aria-label={"Review " + (exit ? "exit" : "entry") + " at " + time} onClick={() => open(event)}>
+                  <Icon name={exit ? "exit" : "entry"} size={18} />
+                  {exit ? "Exit" : "Entry"}
+                  <time>{time}</time>
+                  <Icon name="play" size={15} />
+                </button>
+              );
+            })}
+            {day.notice ? <p role="status">{day.notice}</p> : (
+              day.activity?.length === 0 && entries === 0 && exits === 0 && <p>No crossings recorded today.</p>
+            )}
+          </section>
+          {admin && (
+            <details className="room-tools" onToggle={revealDetails}>
+              <summary>Lights &amp; AC<Icon name="down" /></summary>
+              {devices}
+            </details>
+          )}
         </>
       ) : (
         <section className="room-overview">
@@ -301,26 +349,7 @@ export function Home({
           <footer className="day-totals" aria-label="Today">{totals}{roll}</footer>
         </section>
       )}
-      {admin ? (
-        <div className="devices">
-          {(["front", "back"] as const).map((zone) => (
-            <Light key={zone} zone={zone} state={lights?.[zone]} retry={room.retry} notify={notify} />
-          ))}
-          <button className="device" disabled={ac?.power == null} onClick={() => go("room")}>
-            <Icon name="ac" size={23} />
-            <span>
-              {phone ? "AC" : "Air conditioner"}
-              <small>
-                {ac?.power == null
-                  ? room.loading
-                    ? "Checking…"
-                    : "Unavailable"
-                  : "Last sent · " + (ac.power ? reading(ac.temperature, "°C") : "Off")}
-              </small>
-            </span>
-          </button>
-        </div>
-      ) : !phone && (
+      {!phone && (admin ? devices : (
         <div className="devices shared-cams">
           {(["A", "B"] as const).map((id) => {
             const cam = cameraState(status, id);
@@ -336,23 +365,7 @@ export function Home({
             );
           })}
         </div>
-      )}
-      {phone && open && !!day.activity?.length && (
-        <section className="recent">
-          <h2>Latest crossings</h2>
-          {day.activity.slice(-3).reverse().map((event, index) => {
-            const exit = event.direction === "exit";
-            return (
-              <button key={event.at + ":" + index} onClick={() => open(event)}>
-                <Icon name={exit ? "exit" : "entry"} size={18} />
-                {exit ? "Exit" : "Entry"}
-                <time>{clock.format(event.at * 1000)}</time>
-                <Icon name="play" size={15} />
-              </button>
-            );
-          })}
-        </section>
-      )}
+      ))}
     </div>
   );
 }

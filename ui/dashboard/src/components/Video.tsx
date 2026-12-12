@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { sendControl } from "../api";
 import { CameraPreview } from "./CameraPreview";
 import { record } from "../lib/data";
-import { cameraState, Icon, message, reading, type Page, type Status } from "../common";
+import { cameraState, Icon, message, pages, type Page, type Status } from "../common";
+import { formatDayValue } from "./MonthNavigator";
 
 type Saved = { boxes: boolean; labels: boolean; pose: boolean };
 type Layer = keyof Saved | "diagnostics";
@@ -12,6 +13,8 @@ export function Video({
   status,
   visible,
   phone,
+  returnLive,
+  playerDate,
   phoneTools,
   review,
   overlays,
@@ -28,6 +31,8 @@ export function Video({
   status: Status;
   visible: boolean;
   phone: boolean;
+  returnLive: () => void;
+  playerDate: string;
   phoneTools: HTMLDivElement | null;
   review: boolean;
   overlays: boolean;
@@ -54,15 +59,12 @@ export function Video({
   }, [review, host]);
   function enlarge(id: string) {
     const title = id === "A" ? "Inside" : "Outside";
-    const camera = !review && cameraState(status, id === "A" ? "A" : "B");
+    const liveFeed = !review && visible && cameraState(status, id === "A" ? "A" : "B").live;
     const label = zoom ? "Close enlarged camera" : "Enlarge " + title;
     return (
       <button title={label} aria-label={label} className="zoom" onClick={() => setZoom(zoom ? "" : id)}>
         {phone && (
-          <span className="feed-label">
-            {title}
-            {review ? <small>Playback</small> : camera && camera.live && <small>{reading(camera.fps, " FPS")}</small>}
-          </span>
+          <span className="feed-label">{liveFeed && <i />}{title}</span>
         )}
         <Icon name={zoom ? "close" : phone ? "maximize" : "expand"} size={phone ? 19 : 17} />
       </button>
@@ -76,13 +78,13 @@ export function Video({
   }, [review, frames]);
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setZoom("");
-      }
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (zoom) setZoom("");
+      else if (phone && review) returnLive();
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, []);
+  }, [zoom, phone, review, returnLive]);
   const live = record(status?.health?.preview_overlays);
   const enabled = (name: Layer) => (review ? name !== "diagnostics" && saved[name] : live[name] === true);
   const confirmed = pending && live[pending.name] === pending.value;
@@ -136,9 +138,18 @@ export function Video({
       {!review && option("diagnostics", "Diagnostics")}
     </div>
   );
+  const workView = phone && (page === "health" || page === "attendance");
   return (
-    <aside className="monitor" data-pair={review || page === "home" ? "large" : "compact"}
+    <aside className="monitor" data-pair={review || page === "home" ? "large" : workView ? "work" : "compact"}
       data-zoom={zoom} aria-label="Camera viewer">
+      {phone && review && (
+        <header className="review-header">
+          <button className="review-back" onClick={returnLive} aria-label={"Back to " + pages[page]}>
+            <Icon name="down" />{pages[page]}
+          </button>
+          <span>Playback · {formatDayValue(playerDate)}</span>
+        </header>
+      )}
       {review && frames.map((frame) => {
         const id = frame.parentElement?.dataset.cam ?? "A";
         return createPortal(enlarge(id), frame, id);
@@ -160,6 +171,7 @@ export function Video({
                     active={visible}
                     role={title}
                     showCaption={false}
+                    retryLabel={phone ? "Preview unavailable. Retrying…" : undefined}
                   />
                   {enlarge(id)}
                   {warn && (

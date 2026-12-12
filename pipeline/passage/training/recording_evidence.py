@@ -15,7 +15,8 @@ import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from pipeline.recording.sidecars import open_jsonl_text
+from pipeline.recording.sidecars import camera_evidence_unavailable, loads_person_sample, open_jsonl_text
+from pipeline.recording.timing import sample_capture_ns
 
 from pipeline.passage.training.runtime_tape import lifecycle_windows, recorded_runtime_tape
 
@@ -71,7 +72,7 @@ def _read_samples(session: Path) -> tuple[Path, list[dict[str, Any]]]:
     with open_jsonl_text(path) as handle:
         for line in handle:
             if line.strip():
-                value = json.loads(line)
+                value = loads_person_sample(line)
                 if isinstance(value, dict):
                     rows.append(value)
     if not rows:
@@ -121,6 +122,8 @@ def _camera_report(samples: Sequence[Mapping[str, Any]], slot_id: str) -> dict[s
     joints_at_050 = 0
     confident_joints_outside = 0
     recording_available = 0
+    recording_status_rows = 0
+    unavailable = 0
     detector_signal_usable = 0
     detector_signal_rows = 0
     max_simultaneous = 0
@@ -129,19 +132,22 @@ def _camera_report(samples: Sequence[Mapping[str, Any]], slot_id: str) -> dict[s
     for sample in samples:
         camera_root = sample.get(slot_id)
         if isinstance(camera_root, Mapping):
-            if camera_root.get("recording_available") is True:
-                recording_available += 1
+            if isinstance(camera_root.get("recording_available"), bool):
+                recording_status_rows += 1
+                recording_available += int(camera_root["recording_available"])
             signal = camera_root.get("detector_signal")
-            if isinstance(signal, Mapping) and "usable" in signal:
+            if isinstance(signal, Mapping) and isinstance(signal.get("usable"), bool):
                 detector_signal_rows += 1
                 detector_signal_usable += int(signal.get("usable") is True)
             captured_at_ns = camera_root.get("captured_at_ns")
-            tracker_lifecycle_rows += int(
-                isinstance(camera_root.get("tracker_lifecycle"), Mapping)
-            )
         else:
             captured_at_ns = None
 
+        if camera_evidence_unavailable(sample, slot_id):
+            unavailable += 1
+            continue
+        if isinstance(camera_root, Mapping) and isinstance(camera_root.get("tracker_lifecycle"), Mapping):
+            tracker_lifecycle_rows += 1
         tracks_root = sample.get("tracks")
         stream = tracks_root.get(slot_id) if isinstance(tracks_root, Mapping) else None
         if not isinstance(stream, Mapping):
@@ -263,7 +269,11 @@ def _camera_report(samples: Sequence[Mapping[str, Any]], slot_id: str) -> dict[s
             for (width, height), count in sorted(frame_sizes.items())
         ],
         "sample_rows": len(samples),
-        "recording_available_fraction": round(recording_available / len(samples), 6),
+        "evidence_unavailable_samples": unavailable,
+        "recording_status_samples": recording_status_rows,
+        "recording_available_fraction": (
+            round(recording_available / recording_status_rows, 6) if recording_status_rows else None
+        ),
         "detector_signal_usable_fraction": (
             round(detector_signal_usable / detector_signal_rows, 6) if detector_signal_rows else None
         ),
@@ -316,11 +326,15 @@ def inspect_session(session: Path) -> dict[str, Any]:
         for row in samples
         if isinstance(row.get("recorded_at_monotonic_ns"), int)
     ]
-    sample_gaps_ms = [
-        (right - left) / 1_000_000.0
-        for left, right in zip(sample_times_ns, sample_times_ns[1:])
-        if right > left
-    ]
+    source_times_ns = [sample_capture_ns(row, legacy_fallback=False) for row in samples]
+    has_capture = any(value is not None for value in source_times_ns)
+    duration_clock = source_times_ns if has_capture else sample_times_ns
+
+    def gaps(values):
+        return _quantiles([
+            (right - left) / 1_000_000.0 for left, right in zip(values, values[1:])
+            if left is not None and right is not None and right > left
+        ])
 
     tape = recorded_runtime_tape(samples, camera_roles=CAMERA_ROLES)
     windows, counters = lifecycle_windows(
@@ -335,11 +349,13 @@ def inspect_session(session: Path) -> dict[str, Any]:
         "samples_file": samples_path.name,
         "sample_rows": len(samples),
         "duration_seconds": (
-            round((sample_times_ns[-1] - sample_times_ns[0]) / 1e9, 6)
-            if len(sample_times_ns) >= 2
-            else 0.0
+            round((duration_clock[-1] - duration_clock[0]) / 1e9, 6)
+            if duration_clock and duration_clock[0] is not None and duration_clock[-1] is not None
+            else None
         ),
-        "recorder_sample_gap_ms": _quantiles(sample_gaps_ms),
+        "duration_basis": "pair_capture" if has_capture else "recorder_legacy",
+        "pair_source_gap_ms": gaps(source_times_ns),
+        "recorder_sample_gap_ms": gaps(sample_times_ns),
         "capture_skew_ms": _quantiles(capture_skews),
         "cameras": {
             slot_id: _camera_report(samples, slot_id) for slot_id in CAMERA_ROLES
@@ -358,7 +374,7 @@ def inspect_session(session: Path) -> dict[str, Any]:
 def inspect_sessions(sessions: Sequence[Path]) -> dict[str, Any]:
     rows = [inspect_session(session) for session in sessions]
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "purpose": "Passage bounded installed-camera development evidence",
         "privacy": "identity fields are neither read into Passage runtime tape nor exported in this report",
         "session_count": len(rows),
@@ -366,6 +382,7 @@ def inspect_sessions(sessions: Sequence[Path]) -> dict[str, Any]:
         "limits": [
             "sidecars preserve post-TrackTrack tracks, not raw detector candidates; duplicate/merge rates are not identifiable",
             "pose sidecars preserve production-associated keypoints but no external pose ground truth; coordinate error rates are not identifiable",
+            "missing availability flags are unknown; explicit outages are not negative tracker evidence",
             "older sidecars without tracker_lifecycle snapshots cannot confirm retirement and remain censored",
             "recorded retirement time is the first sampled post-retirement confirmation; the exact TrackTrack retirement tick is bounded by recorder cadence",
             "camera optical-axis pitch is not measured by these sidecars",

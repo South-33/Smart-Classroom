@@ -36,7 +36,7 @@ from pipeline.recording.writer import (
     build_recording_review_summary,
     passage_review_windows,
 )
-from pipeline.recording.sidecars import open_jsonl_text, samples_path
+from pipeline.recording.sidecars import camera_evidence_unavailable, loads_person_sample, open_jsonl_text, samples_path
 from pipeline.recording.timing import (
     MAX_AUDIT_SOURCE_GAP_MS, audit_source_gap_eligible,
     load_timing_rows, measured_camera_rates, measured_source_cadence,
@@ -46,7 +46,7 @@ from pipeline.recording.library import SITE_TIME_ZONE
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
-PACKAGE_SCHEMA_VERSION = 14
+PACKAGE_SCHEMA_VERSION = 15
 REFINEMENT_SCHEMA_VERSION = 2
 CROSSING_GUIDANCE = (
     "Pixels decide crossing truth; metadata and model predictions do not. "
@@ -232,15 +232,22 @@ def _anonymous_observations(session: Path, indices: list[int], fps: float) -> li
         return observations
     with open_jsonl_text(samples_path(session)) as source:
         for line in source:
-            row = json.loads(line)
+            row = loads_person_sample(line)
             index = int(row["sample_index"])
             if index not in selected:
                 continue
             tracks = {}
-            for slot, camera in (row.get("tracks") or {}).items():
+            for slot in ("A", "B"):
+                camera = (row.get("tracks") or {}).get(slot)
+                if not isinstance(camera, Mapping):
+                    continue
                 tracks[slot] = {key: camera[key] for key in ("frame_size", "captured_at_ns", "engine_run_id", "tracker_lifecycle") if key in camera}
                 frame = row.get(slot) or {}
                 tracks[slot].update({key: frame[key] for key in ("frame_index", "captured_at_ns", "engine_run_id", "tracker_lifecycle", "recording_available") if key in frame})
+                if camera_evidence_unavailable(row, slot):
+                    tracks[slot].pop("tracker_lifecycle", None)
+                    tracks[slot].update(evidence_unavailable=True, tracks=[])
+                    continue
                 tracks[slot]["tracks"] = [{key: track[key] for key in ("track_id", "bbox", "confidence", "pose_keypoints", "track_association") if key in track} for track in camera.get("tracks", [])]
             observations.append({"sample_index": index, "session_seconds": index / fps, "tracks": tracks})
     return observations

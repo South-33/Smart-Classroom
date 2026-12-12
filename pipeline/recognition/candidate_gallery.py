@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import closing, contextmanager
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from copy import deepcopy
 from functools import lru_cache
 import hashlib
@@ -46,8 +46,10 @@ from pipeline.recognition.candidate_profiles import (
     build_candidate_profiles,
     capture_quality,
     capture_view,
+    face_on_track,
     sample_quality,
     select_capture_ids,
+    stored_face_on_track,
 )
 from pipeline.runtime.types import track_association_is_ambiguous
 
@@ -120,18 +122,6 @@ class _PendingCapture:
     quality_json: str
     replaces_capture_id: str | None = None
     scene: CaptureScene | None = None
-
-
-def _face_on_track(face: Sequence[int] | None, body: Sequence[int] | None) -> bool:
-    """Allow clipped edges, but never seed a track from a bystander's face."""
-    if face is None or body is None or len(face) != 4 or len(body) != 4:
-        return False
-    left, top, right, bottom = face
-    return (
-        left < right and top < bottom
-        and body[0] <= (left + right) / 2 < body[2]
-        and body[1] <= (top + bottom) / 2 < body[3]
-    )
 
 
 def _profile_id(members: Iterable[str]) -> str:
@@ -323,11 +313,13 @@ def _stable_lifecycle_projection(
         if encounters:
             route_to_stable[str(state["profile_id"])] = f"half:{encounters[0]}"
 
-    traces_by_target: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    # A later upgrade can replace a view that affected intervening matches.
+    # Retain its source for chronological replay, not as an active reference.
+    changes_by_target: dict[str, set[str]] = defaultdict(set)
     for decision in lifecycle.get("trace") or []:
         target = decision.get("target")
-        if isinstance(target, str) and target.startswith("half:"):
-            traces_by_target[target].append(decision)
+        if decision.get("action") == "lock_half" or decision.get("updated_view"):
+            changes_by_target[str(target)].add(str(decision["encounter_id"]))
 
     protected: set[str] = set()
     states: list[dict[str, Any]] = []
@@ -345,11 +337,7 @@ def _stable_lifecycle_projection(
             for capture_id in references
             if capture_id in capture_encounter
         )
-        defining.update(
-            str(decision["encounter_id"])
-            for decision in traces_by_target.get(route_id, [])
-            if str(decision.get("action")) == "lock_half"
-        )
+        defining.update(changes_by_target[route_id])
         protected.update(defining)
         states.append({
             **dict(state),
@@ -458,6 +446,15 @@ def _read_actions(database: sqlite3.Connection) -> list[ReviewAction]:
             "FROM review_actions ORDER BY sequence"
         ).fetchall()
     ]
+
+
+def _reviewed_encounters(actions: Iterable[ReviewAction]) -> set[str]:
+    return {
+        encounter_id
+        for action in actions
+        for encounter_id in (action.encounter_id, action.other_encounter_id)
+        if encounter_id is not None
+    }
 
 
 def _existing_encounter_ids(database: sqlite3.Connection) -> set[str]:
@@ -697,6 +694,15 @@ class CandidateFaceStore:
             database.commit()
         _tighten_private_permissions(self.path)
 
+    def _update_protections(self, reviewed: set[str]) -> None:
+        """Rebuild under the store lock. A root can also be under human review."""
+        self._protected_encounters = self._encounter_counts.keys() & (
+            reviewed | self._lifecycle_protected_encounters
+        )
+        self._non_evictable_encounters = self._protected_encounters - (
+            self._lifecycle_reclaimable_provisionals - reviewed
+        )
+
     def _refresh_runtime_state(self) -> None:
         with self._lock:
             prepared = {sample["capture_id"]: sample
@@ -729,28 +735,7 @@ class CandidateFaceStore:
                         "SELECT encounter_id FROM deleted_encounters"
                     ).fetchall()
                 }
-                actions = _read_actions(database)
-                protected = {
-                    encounter_id
-                    for action in actions
-                    for encounter_id in (
-                        action.encounter_id,
-                        action.other_encounter_id,
-                    )
-                    if encounter_id is not None
-                }
-                protected.update(self._lifecycle_protected_encounters)
-                non_evictable = set(protected) - (
-                    self._lifecycle_reclaimable_provisionals - {
-                        encounter_id
-                        for action in actions
-                        for encounter_id in (
-                            action.encounter_id,
-                            action.other_encounter_id,
-                        )
-                        if encounter_id is not None
-                    }
-                )
+                reviewed = _reviewed_encounters(_read_actions(database))
                 persisted = len(rows)
             signature = _database_signature(self.path)
             if before == signature or attempt == 1:
@@ -778,8 +763,7 @@ class CandidateFaceStore:
             }
             self._last_by_encounter = last_by_encounter
             self._deleted_encounters = deleted
-            self._protected_encounters = protected
-            self._non_evictable_encounters = non_evictable
+            self._update_protections(reviewed)
             self._persisted = persisted
             self._storage_signature = signature
 
@@ -838,13 +822,19 @@ class CandidateFaceStore:
             database.execute("BEGIN")
             _require_candidate_schema(database)
             rows = _capture_rows(database)
+            reviewed = _reviewed_encounters(_read_actions(database))
+        # Bind the projection to the registry it actually read. An admin may
+        # finish naming someone while the full-history replay is running.
+        registry_sha256 = _sha256_file(self.registry_path)
         lifecycle, protected = _derive_lifecycle_state(rows, self.registry_path)
+        if _file_signature(self.registry_path) != revision[2]:
+            raise RuntimeError("Enrollment registry changed during lifecycle refresh")
         payload = {
             "schema_version": LIFECYCLE_STATE_SCHEMA_VERSION,
             "generated_at": time.time(),
             "source": {
                 "gallery_revision": _gallery_revision(rows),
-                "registry_sha256": _sha256_file(self.registry_path),
+                "registry_sha256": registry_sha256,
                 "candidate_sha256": _sha256_file(DEFAULT_CANDIDATE_PATH),
             },
             "lifecycle": lifecycle,
@@ -858,12 +848,7 @@ class CandidateFaceStore:
                 if str(state.get("state")) == "provisional"
                 and len(state.get("encounter_ids") or []) == 1
             }
-            review_only = self._protected_encounters - self._lifecycle_protected_encounters
-            self._protected_encounters.update(protected)
-            self._non_evictable_encounters = (
-                set(self._protected_encounters)
-                - (self._lifecycle_reclaimable_provisionals - review_only)
-            )
+            self._update_protections(reviewed)
             self._lifecycle_source_signature = revision
             self._lifecycle_last_refresh_at = now
             self._lifecycle_status = {
@@ -1031,27 +1016,7 @@ class CandidateFaceStore:
             association_ambiguous=track_association_is_ambiguous(candidate.track, minimum_margin=0.0),
             scene=candidate.scene,
         )
-        previous_capture = (
-            state.face_capture if isinstance(state.face_capture, Mapping) else {}
-        )
-        queued_source_frame_index = previous_capture.get(
-            "last_queued_source_frame_index"
-        )
-        queued_source_timestamp_ms = previous_capture.get(
-            "last_queued_source_timestamp_ms"
-        )
-        queued_track_epoch_frame_index = previous_capture.get(
-            "last_queued_track_epoch_frame_index"
-        )
-        if decision.status == "queued":
-            queued_source_frame_index = candidate.frame_index
-            queued_source_timestamp_ms = (
-                candidate.timestamp_ms
-                if candidate.timestamp_ms is not None
-                else fallback_timestamp_ms
-            )
-            queued_track_epoch_frame_index = candidate.track_epoch_frame_index
-        state.face_capture = {
+        capture = {
             "source_frame_index": candidate.frame_index,
             "source_timestamp_ms": candidate.timestamp_ms if candidate.timestamp_ms is not None else fallback_timestamp_ms,
             "track_epoch_frame_index": candidate.track_epoch_frame_index,
@@ -1059,13 +1024,15 @@ class CandidateFaceStore:
             "pad_status": candidate.pad_status,
             "pad_live_score": candidate.pad_live_score,
             "quality": decision.quality,
-            # Keep last queued source durable across later rejections for async recorder polling.
-            "last_queued_source_frame_index": queued_source_frame_index,
-            "last_queued_source_timestamp_ms": queued_source_timestamp_ms,
-            "last_queued_track_epoch_frame_index": queued_track_epoch_frame_index,
             "seed_reference_count": seed_reference_count,
             "seed_similarity_min": seed_similarity_min,
         }
+        if decision.status == "rate" and seed_reference_count == 1:
+            # Distinguish a lost second identity-grade opportunity from an
+            # image-only pass, without storing rejected pixels or vectors.
+            norm = observation.embedding_norm
+            capture["embedding_norm"] = None if norm is None else float(norm)
+        state.record_capture(capture, burst_interval_ms=self.burst_interval_ms)
         return decision
 
     def _seed_identity_diagnostics(
@@ -1116,7 +1083,7 @@ class CandidateFaceStore:
             with self._lock:
                 self._skipped_pad += 1
             return CaptureDecision("pad")
-        if association_ambiguous or not _face_on_track(face_bbox, track_bbox):
+        if association_ambiguous or not face_on_track(face_bbox, track_bbox):
             with self._lock:
                 self._skipped_ambiguous += 1
             return CaptureDecision("association")
@@ -1391,15 +1358,7 @@ class CandidateFaceStore:
                     [row for _item, row in retained],
                 )
                 actions = _read_actions(database)
-                protected = {
-                    encounter_id
-                    for action in actions
-                    for encounter_id in (
-                        action.encounter_id,
-                        action.other_encounter_id,
-                    )
-                    if encounter_id is not None
-                }
+                protected = _reviewed_encounters(actions)
                 excess = int(database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]) - self.max_captures
                 review_protected = set(protected)
                 derived_lifecycle: dict[str, Any] | None = None
@@ -1547,7 +1506,7 @@ def _automatic_source_ids(rows: list[sqlite3.Row]) -> set[str]:
         str(row["capture_id"])
         for encounter in build_staged_encounters([rows], rules=rules)
         for row, _vector in encounter["strong"]
-        if _face_on_track(json.loads(row["face_bbox_json"]), json.loads(row["track_bbox_json"]))
+        if stored_face_on_track(row)
     }
 
 

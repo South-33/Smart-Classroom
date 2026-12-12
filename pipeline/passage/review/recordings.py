@@ -28,7 +28,7 @@ import sys
 import time
 import tarfile
 import tempfile
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 import cv2
 import numpy as np
@@ -45,10 +45,10 @@ if str(_PIPELINE_SRC) not in sys.path:
 
 from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
-from pipeline.recording.sidecars import open_jsonl_text
+from pipeline.recording.sidecars import camera_evidence_unavailable, loads_person_sample, open_jsonl_text
 from pipeline.recording.timing import (
     MAX_AUDIT_SOURCE_GAP_MS, audit_source_gap_eligible, load_timing_rows, measured_camera_rates,
-    measured_source_cadence, verified_audit_source_fps,
+    measured_source_cadence, sample_capture_ns, verified_audit_source_fps,
 )
 from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.writer import (
@@ -64,7 +64,8 @@ VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_BATCH_SOURCE_BYTES = 96 * 1024 * 1024
 CANDIDATE_BLIND_BATCH_SOURCE_BYTES = 384 * 1024 * 1024
 DEFAULT_SIGNALS = ("pose", "event", "id", "track")
-REVIEW_VERSION = 11
+REVIEW_VERSION = 13
+SUSTAINED_CONTACT_PAIR_SECONDS = 2.5
 CANONICAL_REVIEW_SESSION_RE = re.compile(r"^\d{8}_\d{6}_[0-9A-Fa-f]{8}$")
 
 
@@ -114,30 +115,6 @@ def _remove_review_lease_marker(claim: Mapping[str, Any]) -> None:
 def _json(path: Path) -> dict[str, Any]:
     # Accept UTF-8 BOM written by Windows PowerShell.
     return json.loads(path.read_text(encoding="utf-8-sig"))
-
-
-def _loads_blind_safe_sample(line: str) -> dict[str, Any]:
-    """Decode one recorder row without materializing the forbidden Passage payload.
-
-    Retained recorder rows can devote ~95% of their JSON text to
-    ``tracks.passage``. Blind review does not read that field. Replace only its
-    recorder-tail member before decoding so the safe planner is both faster and
-    structurally unable to consume candidate Passage output.
-
-    Current recorder rows serialize ``tracks`` last and ``tracks.passage`` last
-    inside it. The guarded suffix cut uses C-level string search/slicing and is
-    much cheaper than decoding the large nested Passage object. If the recorder
-    schema/order ever changes, the guards fail and the normal decoder is used.
-    """
-    text = line.rstrip()
-    tracks_pos = text.find('"tracks"')
-    passage_pos = text.find('"passage":', tracks_pos + 8) if tracks_pos >= 0 else -1
-    if passage_pos < 0 or not text.endswith("}}}"):
-        return json.loads(line)
-    comma_pos = text.rfind(",", tracks_pos, passage_pos)
-    if comma_pos < 0 or text[comma_pos + 1:passage_pos].strip():
-        return json.loads(line)
-    return json.loads(text[:comma_pos] + "}}")
 
 
 def _write(path: Path, value: Mapping[str, Any]) -> None:
@@ -599,6 +576,16 @@ def _contact_quality(item: Mapping[str, Any], index_file: str) -> dict[str, Any]
     }
 
 
+def _review_duration_seconds(manifest: Mapping[str, Any]) -> float | None:
+    """Event offsets refer to capture coverage; legacy clips only have writer elapsed."""
+    timing = manifest.get("timing")
+    coverage = timing.get("coverage_duration_seconds") if isinstance(timing, Mapping) else None
+    if isinstance(coverage, (int, float)) and math.isfinite(coverage) and coverage > 0:
+        return float(coverage)
+    elapsed = manifest.get("duration_seconds")
+    return float(elapsed) if isinstance(elapsed, (int, float)) and math.isfinite(elapsed) else None
+
+
 def catalog(
     root: Path,
     *,
@@ -607,6 +594,7 @@ def catalog(
     limit: int | None = None,
     date: str | None = None,
     quality: bool = False,
+    include_events: bool = False,
 ) -> dict[str, Any]:
     """Fast many-recording inventory with a candidate-blind activity mode."""
     if mode not in {"discovery", "blind"}:
@@ -636,17 +624,7 @@ def catalog(
             try:
                 manifest = _json(manifest_path)
                 summary = manifest.get("review_summary") or {}
-                timing_for_duration = (
-                    manifest.get("timing")
-                    if isinstance(manifest.get("timing"), Mapping)
-                    else {}
-                )
-                coverage_duration = timing_for_duration.get("coverage_duration_seconds")
-                duration = (
-                    coverage_duration
-                    if isinstance(coverage_duration, (int, float)) and float(coverage_duration) > 0
-                    else manifest.get("duration_seconds")
-                )
+                duration = _review_duration_seconds(manifest)
             except (OSError, ValueError, TypeError):
                 manifest = {}
                 summary = {}
@@ -762,13 +740,9 @@ def catalog(
         if quality:
             timing_files[session.name] = timing.get("index_file") or "timing.jsonl"
         if mode == "discovery":
-            in_clip_events = [
-                event for event in summary.get("passage_events", [])
-                if isinstance(event, Mapping)
-                and isinstance(event.get("at_seconds"), (int, float))
-                and float(event["at_seconds"]) >= -2.0
-                and (duration is None or float(event["at_seconds"]) <= float(duration) + 2.0)
-            ]
+            in_clip_events = _in_clip_passage_events(manifest)
+            if include_events:
+                row["passage_events"] = in_clip_events
             row.update({
                 "known_labels": list(summary.get("known_labels") or []),
                 "known_count": int(summary.get("known_count") or 0),
@@ -889,15 +863,15 @@ def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]
     are useful operational history, but they are noise for a day-review queue.
     """
     summary = manifest.get("review_summary") if isinstance(manifest.get("review_summary"), Mapping) else {}
-    duration = manifest.get("duration_seconds")
+    duration = _review_duration_seconds(manifest)
     rows: list[dict[str, Any]] = []
     for raw in summary.get("passage_events") or []:
         if not isinstance(raw, Mapping) or not isinstance(raw.get("at_seconds"), (int, float)):
             continue
         at_seconds = float(raw["at_seconds"])
-        if at_seconds < -2.0:
+        if not math.isfinite(at_seconds) or at_seconds < -2.0:
             continue
-        if isinstance(duration, (int, float)) and at_seconds > float(duration) + 2.0:
+        if duration is not None and at_seconds > duration + 2.0:
             continue
         rows.append({
             "event_id": str(raw.get("event_id") or ""),
@@ -1141,6 +1115,18 @@ def release_review_claims_by_owner(
     }
 
 
+def _review_selection_lock(saved: Mapping[str, Any]) -> str:
+    """A blank draft can narrow its provenance but cannot switch review modes."""
+    meta = saved.get("review")
+    stored = str(meta.get("selection_integrity") or "").strip() if isinstance(meta, Mapping) else ""
+    if any(saved.get(k) for k in ("findings", "reviewed_intervals", "deferred_intervals", "retractions")):
+        return stored
+    return {
+        "candidate_blind_review_packet": "candidate_blind_navigation",
+        "development_review_candidate_metadata_available": "passage_output_selected_audit",
+    }.get(stored, stored)
+
+
 def day_plan(
     root: Path,
     *,
@@ -1160,10 +1146,9 @@ def day_plan(
 ) -> dict[str, Any]:
     """Build the simplest useful review inventory for one recording day.
 
-    Passage events are intentionally allowed here because this is a discovery
-    queue, not blind benchmark truth. They are selection hints only. Person-
-    active sessions without Passage events remain in the queue so misses can be
-    discovered instead of inheriting the deployed model's blind spots.
+    Only an explicit blind queue is independent of model output. Discovery
+    includes both recorded events and person activity selected because no
+    event is pending. Neither kind is independent benchmark evidence.
     """
     if event_context_before < 0 or event_context_after < 0:
         raise ValueError("event context must be non-negative")
@@ -1177,7 +1162,9 @@ def day_plan(
         raise ValueError(f"unsupported selection_integrity filter: {selection_integrity!r}")
     blind_navigation = selection_integrity == "candidate_blind_navigation"
     root = root.resolve()
-    catalog_result = catalog(root, mode="discovery", date=date)
+    catalog_result = catalog(
+        root, mode="blind" if blind_navigation else "discovery", date=date, include_events=not blind_navigation,
+    )
     certified: set[str] = set()
     if benchmark_manifest is not None and benchmark_manifest.is_file():
         manifest = _json(benchmark_manifest)
@@ -1200,9 +1187,8 @@ def day_plan(
     metadata_cache_misses = 0
     for row in catalog_result["sessions"]:
         session = Path(str(row["path"]))
-        recorder_manifest = _json(session / "manifest.json") if (session / "manifest.json").is_file() else {}
         events = []
-        for event in _in_clip_passage_events(recorder_manifest):
+        for event in row.get("passage_events", ()):
             event_id = str(event.get("event_id") or "")
             if event_id and event_id in seen_event_ids:
                 continue
@@ -1214,23 +1200,6 @@ def day_plan(
         packet_exists = bool(review_files)
         frozen_review_truth = any((path.parent / "frozen_truth.json").is_file() for path in review_files)
         sweep_complete = False
-        for review_file in review_files:
-            try:
-                saved = _json(review_file)
-            except (OSError, ValueError, TypeError):
-                continue
-            sweep = saved.get("sweep") if isinstance(saved.get("sweep"), Mapping) else {}
-            if str(sweep.get("status") or "") == "complete":
-                sweep_complete = True
-                break
-        if session_id in certified or frozen_review_truth:
-            review_status = "certified"
-        elif sweep_complete:
-            review_status = "complete"
-        elif packet_exists:
-            review_status = "review_started"
-        else:
-            review_status = "unreviewed"
         reviewed_interval_count = 0
         reviewed_finding_count = 0
         reviewed_findings: list[Mapping[str, Any]] = []
@@ -1242,21 +1211,12 @@ def day_plan(
             except (OSError, ValueError, TypeError):
                 continue
             reviewed_interval_count += len(saved_review.get("reviewed_intervals") or [])
-            has_review_state = bool(
-                saved_review.get("findings")
-                or saved_review.get("reviewed_intervals")
-                or saved_review.get("deferred_intervals")
-                or saved_review.get("retractions")
-            )
-            if has_review_state:
-                review_meta = (
-                    saved_review.get("review")
-                    if isinstance(saved_review.get("review"), Mapping)
-                    else {}
-                )
-                existing_selection = str(review_meta.get("selection_integrity") or "").strip()
-                if existing_selection:
-                    review_selection_integrities.setdefault(session_id, set()).add(existing_selection)
+            sweep = saved_review.get("sweep")
+            if isinstance(sweep, Mapping) and sweep.get("status") == "complete":
+                sweep_complete = True
+            existing_selection = _review_selection_lock(saved_review)
+            if existing_selection:
+                review_selection_integrities.setdefault(session_id, set()).add(existing_selection)
             for interval in saved_review.get("deferred_intervals") or []:
                 if not isinstance(interval, Mapping):
                     continue
@@ -1269,6 +1229,15 @@ def day_plan(
                     continue
                 reviewed_finding_count += 1
                 reviewed_findings.append(finding)
+
+        if session_id in certified or frozen_review_truth:
+            review_status = "certified"
+        elif sweep_complete:
+            review_status = "complete"
+        elif packet_exists:
+            review_status = "review_started"
+        else:
+            review_status = "unreviewed"
 
         def passage_event_already_reviewed(event: Mapping[str, Any]) -> bool:
             at = float(event.get("at_seconds") or 0.0)
@@ -1336,14 +1305,17 @@ def day_plan(
             "review_file_count": len(review_files),
             "reviewed_interval_count": reviewed_interval_count,
             "reviewed_finding_count": reviewed_finding_count,
-            "reviewed_passage_event_count": reviewed_passage_event_count,
             "deferred_interval_count": len(deferred_intervals),
-            "deferred_passage_event_count": deferred_passage_event_count,
             "resolved_deferred_interval_count": len(resolved_deferred_intervals),
-            "resolved_deferred_passage_event_count": resolved_deferred_passage_event_count,
-            "pending_passage_event_count": pending_passage_event_count,
-            "passage_events": events,
         }
+        if not blind_navigation:
+            session_row.update({
+                "reviewed_passage_event_count": reviewed_passage_event_count,
+                "deferred_passage_event_count": deferred_passage_event_count,
+                "resolved_deferred_passage_event_count": resolved_deferred_passage_event_count,
+                "pending_passage_event_count": pending_passage_event_count,
+                "passage_events": events,
+            })
         sessions.append(session_row)
         paired_activity_filtered = (
             blind_navigation
@@ -1368,7 +1340,7 @@ def day_plan(
         if (selection_integrity == "candidate_blind_navigation"
                 and row.get("review_windows") == []
                 and not session_row.get("candidate_blind_skip_reason")):
-            session_row["candidate_blind_skip_reason"] = "no two-camera bottom contact within two source seconds"
+            session_row["candidate_blind_skip_reason"] = f"no two-camera bottom contact within {PASSAGE_CONTACT_PAIR_SECONDS:g} source seconds"
         duration = float(row.get("duration_seconds") or 0.0)
         event_windows: list[dict[str, Any]] = []
         for event in sorted(events, key=lambda item: float(item["at_seconds"])):
@@ -1393,7 +1365,8 @@ def day_plan(
                 "end_seconds": min(duration, at + event_context_after),
                 "events": [event],
             })
-        session_row["passage_event_window_count"] = len(event_windows)
+        if not blind_navigation:
+            session_row["passage_event_window_count"] = len(event_windows)
         if review_status == "certified" or (review_status == "complete" and not include_deferred):
             continue
         if session_row.get("candidate_blind_skip_reason"):
@@ -1429,7 +1402,7 @@ def day_plan(
         if (
             deep_metadata
             and row.get("has_people")
-            and (blind_navigation or pending_passage_event_count == 0)
+            and pending_passage_event_count == 0
             and samples_path.is_file()
         ):
             try:
@@ -1451,7 +1424,7 @@ def day_plan(
                     end = float(safe.get("end_seconds") or start)
                     if end <= start:
                         continue
-                    if not blind_navigation and any(
+                    if any(
                         start < float(event_window["end_seconds"])
                         and end > float(event_window["start_seconds"])
                         for event_window in event_windows
@@ -1483,7 +1456,7 @@ def day_plan(
 
         if (
             row.get("has_people")
-            and (blind_navigation or pending_passage_event_count == 0)
+            and pending_passage_event_count == 0
             and safe_candidate_count == 0
         ):
             start = float(row.get("first_person_at_seconds") or 0.0)
@@ -1510,11 +1483,8 @@ def day_plan(
         float(row["start_seconds"]),
     ))
     for candidate in candidates:
-        candidate["selection_integrity"] = (
-            "passage_output_selected_audit"
-            if candidate["kind"] == "passage_event"
-            else "candidate_blind_navigation"
-        )
+        # Hiding model output in the viewer cannot undo a model-selected queue.
+        candidate["selection_integrity"] = selection_integrity or "passage_output_selected_audit"
     total_actionable_candidate_count = len(candidates)
     total_pending_passage_window_count = sum(
         row["kind"] == "passage_event" for row in candidates
@@ -1536,17 +1506,6 @@ def day_plan(
             continue
         provenance_compatible_candidates.append(candidate)
     candidates = provenance_compatible_candidates
-    if selection_integrity is not None:
-        candidates = [
-            row
-            for row in candidates
-            if row["selection_integrity"] == selection_integrity
-        ]
-        provenance_conflicts = [
-            row
-            for row in provenance_conflicts
-            if row["selection_integrity"] == selection_integrity
-        ]
     matching_selection_candidate_count = len(candidates)
     pending_session_ids = {str(row["session_id"]) for row in candidates}
     active_claims = _active_review_claims(
@@ -1685,18 +1644,6 @@ def day_plan(
                 next_source_bytes += _samples_path(source).stat().st_size
         except (OSError, ValueError, RuntimeError):
             next_source_bytes = None
-    visible_sessions = sessions
-    visible_catalog_summary = dict(catalog_result["summary"])
-    if blind_navigation:
-        visible_sessions = [
-            {key: value for key, value in row.items() if "passage" not in key}
-            for row in sessions
-        ]
-        visible_catalog_summary = {
-            key: value
-            for key, value in visible_catalog_summary.items()
-            if "passage" not in key
-        }
     passage_summary = {} if blind_navigation else {
         "passage_event_count": sum(len(row["passage_events"]) for row in sessions),
         "reviewed_passage_event_count": sum(
@@ -1737,7 +1684,7 @@ def day_plan(
         "benchmark_manifest": None if benchmark_manifest is None else str(benchmark_manifest.resolve()),
         "review_root": str(review_root),
         "summary": {
-            **visible_catalog_summary,
+            **catalog_result["summary"],
             "quiet_session_count": sum(not bool(row.get("has_people")) for row in sessions),
             **passage_summary,
             "deferred_interval_count": sum(
@@ -1785,7 +1732,7 @@ def day_plan(
             ),
             "excluded_claimed_candidate_count": excluded_claimed_candidates,
         },
-        "sessions": visible_sessions,
+        "sessions": sessions,
         "candidates": candidates,
         "provenance_conflicts": provenance_conflicts,
         "next_action": (
@@ -1806,7 +1753,7 @@ def day_plan(
         ),
         "policy": (
             (
-                "Candidate-blind navigation uses person-stack metadata, never Passage output. Two-camera bounding-box bottom contact within two source seconds selects doorway windows. File edges are checked against neighboring metadata before pixels; unmatched edges are filtered. Unknown metadata stays reviewable. Filtering never establishes truth or absence. "
+                f"Candidate-blind navigation uses person-stack metadata, never Passage output. Two-camera bounding-box bottom contact within {PASSAGE_CONTACT_PAIR_SECONDS:g} source seconds selects doorway windows. File edges are checked against neighboring metadata before pixels; unmatched edges are filtered. Unknown metadata stays reviewable. Filtering never establishes truth or absence. "
                 if blind_navigation
                 else "Passage output is used only to find low-hanging review windows. "
             )
@@ -2119,11 +2066,37 @@ def _pose_ids(tracks: Sequence[Mapping[str, Any]]) -> set[int]:
     return {int(track["track_id"]) for track in tracks if isinstance(track.get("track_id"), int) and track.get("pose_keypoints")}
 
 
-def _sample_time(row: Mapping[str, Any], first_ns: int) -> float:
-    ns = row.get("recorded_at_monotonic_ns")
-    if not isinstance(ns, int):
-        raise RuntimeError("samples.jsonl row missing recorded_at_monotonic_ns")
-    return max(0.0, (ns - first_ns) / 1e9)
+def _timed_samples(
+    lines: Iterable[str], *, blind: bool, media_fps: float | None,
+) -> Iterator[tuple[dict[str, Any], float, float, float, bool]]:
+    """Select frames in video time; measure proximity on the paired capture clock."""
+    decode = loads_person_sample if blind else json.loads
+    origin_ns = None
+    use_capture = False
+    previous_ns = None
+    for index, line in enumerate(line for line in lines if line.strip()):
+        row = decode(line)
+        if not isinstance(row, dict):
+            raise ValueError("recording sample must be an object")
+        ns = sample_capture_ns(row, legacy_fallback=False)
+        if origin_ns is None:
+            use_capture = ns is not None
+        if not use_capture:
+            ns = row.get("recorded_at_monotonic_ns")
+        if not isinstance(ns, (int, float)) or not math.isfinite(ns):
+            previous_ns = None
+            continue
+        # Never bridge a missing, stale or discontinuous capture with a
+        # writer timestamp. Old recorder-only rows have no source cadence.
+        cut = use_capture and origin_ns is not None and (
+            previous_ns is None or not 0 < ns - previous_ns <= MAX_AUDIT_SOURCE_GAP_MS * 1e6
+        )
+        previous_ns = ns
+        if origin_ns is None:
+            origin_ns = ns
+        elapsed = max(0.0, (ns - origin_ns) / 1e9)
+        playback = float(row.get("sample_index", index)) / media_fps if media_fps else elapsed
+        yield row, playback, elapsed, origin_ns / 1e6, cut
 
 
 def plan_from_samples(
@@ -2150,8 +2123,6 @@ def plan_from_samples(
         raise ValueError("invalid temporal planning parameters")
 
     cues: list[Cue] = []
-    first_ns: int | None = None
-    first_ms: float | None = None
     previous_tracks = {"A": set(), "B": set()}
     previous_pose = {"A": set(), "B": set()}
     lifecycle_suspended = {"A": False, "B": False}
@@ -2163,26 +2134,21 @@ def plan_from_samples(
     media_times: list[float] = []
 
     with open_jsonl_text(samples_path) as handle:
-        for line in handle:
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            ns = row.get("recorded_at_monotonic_ns")
-            if not isinstance(ns, int):
-                continue
-            if first_ns is None:
-                first_ns = ns
-                first_ms = ns / 1e6
-            source_t = _sample_time(row, first_ns)
-            t = float(row.get("sample_index", sample_count)) / media_fps if media_fps else source_t
-            source_times.append(source_t)
-            media_times.append(t)
+        for row, t, source_t, first_ms, cut in _timed_samples(handle, blind=False, media_fps=media_fps):
+            if cut:
+                lifecycle_suspended = {"A": True, "B": True}
+            if media_fps and "event" in wanted:
+                if source_times and source_t <= source_times[-1]:
+                    source_times.clear()
+                    media_times.clear()
+                source_times.append(source_t)
+                media_times.append(t)
             last_time = t
             sample_count += 1
             tracks_root = row.get("tracks") or {}
             all_tracks: list[Mapping[str, Any]] = []
             for side in ("A", "B"):
-                if _camera_evidence_unavailable(row, side):
+                if camera_evidence_unavailable(row, side):
                     previous_tracks[side] = set()
                     previous_pose[side] = set()
                     lifecycle_suspended[side] = True
@@ -2213,10 +2179,10 @@ def plan_from_samples(
                     cues.append(Cue(t, "identity:resolved", 60, label))
                 previous_labels = labels
 
-            if "event" in wanted and first_ms is not None:
+            if "event" in wanted:
                 passage = tracks_root.get("passage") if isinstance(tracks_root, Mapping) else None
                 if isinstance(passage, Mapping):
-                    for event in passage.get("events") or []:
+                    for event in passage.get("events") or (passage.get("last_event"),):
                         if not isinstance(event, Mapping):
                             continue
                         event_id = str(event.get("event_id") or "")
@@ -2235,7 +2201,7 @@ def plan_from_samples(
                             direction = str(event.get("direction") or "unknown")
                             cues.append(Cue(max(0.0, event_t), f"passage:{status}", 100, f"{direction} {event_id}"))
 
-    if first_ns is None:
+    if not sample_count:
         raise RuntimeError(f"samples file is empty: {samples_path}")
 
     chosen = cues
@@ -2307,7 +2273,7 @@ def _safe_session_facts(session: Path) -> dict[str, Any]:
         "session_id": str(manifest.get("session_id") or session.name),
         "started_at": manifest.get("started_at"),
         "state": manifest.get("state"),
-        "duration_seconds": manifest.get("duration_seconds"),
+        "duration_seconds": _review_duration_seconds(manifest),
         "target_fps": manifest.get("target_fps"),
         "saved_video_size": manifest.get("saved_video_size"),
         "paired_samples": manifest.get("paired_samples"),
@@ -2357,18 +2323,6 @@ def _safe_detector_signal(row: Mapping[str, Any], side: str) -> dict[str, Any] |
     if not isinstance(signal, Mapping):
         return None
     return {key: signal[key] for key in _SAFE_DETECTOR_SIGNAL_FIELDS if key in signal}
-
-
-def _camera_evidence_unavailable(row: Mapping[str, Any], side: str) -> bool:
-    """Treat explicit camera/model unavailability as unknown evidence, never absence."""
-
-    camera = row.get(side)
-    if not isinstance(camera, Mapping):
-        return False
-    if camera.get("recording_available") is False:
-        return True
-    signal = camera.get("detector_signal")
-    return isinstance(signal, Mapping) and signal.get("usable") is False
 
 
 def _safe_person_like_track(track: Mapping[str, Any], frame_size: Any) -> bool:
@@ -2483,7 +2437,7 @@ def _contrast_review_candidates(
         density = a + b
         if density <= 0:
             continue
-        if any(abs(center - float(t)) <= guard_seconds for t in transfer_times):
+        if any(start - guard_seconds <= float(t) <= end + guard_seconds for t in transfer_times):
             continue
         unavailable = sum(
             int(
@@ -2494,7 +2448,7 @@ def _contrast_review_candidates(
             )
             for side in ("A", "B")
         )
-        if unavailable > 0:
+        if unavailable or row.get("source_discontinuities"):
             continue
         churn = sum(
             int(row.get(key) or 0)
@@ -2539,7 +2493,7 @@ def _contrast_review_candidates(
     for row in eligible:
         if (
             not groups
-            or float(row["start_seconds"]) - float(groups[-1][-1]["end_seconds"]) > 0.25
+            or row["start_seconds"] > groups[-1][-1]["end_seconds"]
             or float(row["end_seconds"]) - float(groups[-1][0]["start_seconds"]) > max_window_seconds
         ):
             groups.append([row])
@@ -2612,7 +2566,6 @@ def plan_from_safe_samples(
 
     cues: list[Cue] = []
     timeline: dict[int, dict[str, Any]] = {}
-    first_ns: int | None = None
     previous_ids = {"A": set(), "B": set()}
     previous_ambiguous = {"A": 0, "B": 0}
     previous_centers: dict[str, dict[int, tuple[float, float]]] = {"A": {}, "B": {}}
@@ -2621,11 +2574,12 @@ def plan_from_safe_samples(
     last_bottom_touch_run_at: dict[str, float | None] = {"A": None, "B": None}
     track_endpoints: dict[str, dict[int, dict[str, Any]]] = {"A": {}, "B": {}}
     recent_changes: list[tuple[float, str, str, int]] = []
-    transfer_candidates: list[dict[str, Any]] = []
+    best_transfer: dict[tuple[str, int, str, int], tuple[float, float]] = {}
     last_cue_at: dict[str, float] = {}
     sample_count = 0
     last_time = 0.0
     max_capture_skew_ms = 0.0
+    source_clock = "legacy_recorder"
 
     def add_cue(
         time_seconds: float, reason: str, priority: int, detail: str = "", *, min_gap: float = 0.35
@@ -2637,17 +2591,9 @@ def plan_from_safe_samples(
         cues.append(Cue(time_seconds, reason, priority, detail))
 
     with open_jsonl_text(samples_path) as handle:
-        for line in handle:
-            if not line.strip():
-                continue
-            row = _loads_blind_safe_sample(line)
-            ns = row.get("recorded_at_monotonic_ns")
-            if not isinstance(ns, int):
-                continue
-            if first_ns is None:
-                first_ns = ns
-            source_t = _sample_time(row, first_ns)
-            t = float(row.get("sample_index", sample_count)) / media_fps if media_fps else source_t
+        for row, t, source_t, _, cut in _timed_samples(handle, blind=True, media_fps=media_fps):
+            if not sample_count and sample_capture_ns(row, legacy_fallback=False) is not None:
+                source_clock = "pair_capture"
             sample_count += 1
             last_time = t
             capture_skew = abs(float(row.get("capture_skew_ms") or 0.0))
@@ -2690,7 +2636,19 @@ def plan_from_safe_samples(
             bucket["samples"] += 1
             bucket["max_capture_skew_ms"] = round(max(float(bucket["max_capture_skew_ms"]), capture_skew), 3)
 
+            # A missing capture interval is a break in evidence, not a pair
+            # of simultaneous births and losses on the next encoded frame.
+            if cut:
+                bucket["source_discontinuities"] = bucket.get("source_discontinuities", 0) + 1
+                recent_changes.clear()
+                for side in ("A", "B"):
+                    previous_centers[side].clear()
+                    previous_ambiguous[side] = 0
+                    bottom_touch_runs[side] = 0
+                    last_bottom_touch_run_at[side] = None
+                    lifecycle_suspended[side] = True
             sample_changes: list[tuple[str, str, int]] = []
+            new_touch = False
             for side in ("A", "B"):
                 side_root = row.get(side) if isinstance(row.get(side), Mapping) else {}
                 signal = _safe_detector_signal(row, side)
@@ -2710,7 +2668,7 @@ def plan_from_safe_samples(
                             )
                 if side_root.get("recording_available") is False:
                     bucket[f"{side}_recording_unavailable_samples"] += 1
-                evidence_unavailable = _camera_evidence_unavailable(row, side)
+                evidence_unavailable = camera_evidence_unavailable(row, side)
                 if evidence_unavailable:
                     bucket[f"{side}_evidence_unavailable_samples"] += 1
                     # Blackout breaks temporal continuity without fabricating a track-loss lifecycle event.
@@ -2777,8 +2735,10 @@ def plan_from_safe_samples(
                         int(bucket[f"{side}_max_bottom_touch_run"]),
                         bottom_touch_runs[side],
                     )
+                    if bottom_touch_runs[side] >= 2:
+                        last_bottom_touch_run_at[side] = source_t
                     if bottom_touch_runs[side] == 2:
-                        last_bottom_touch_run_at[side] = t
+                        new_touch = True
                         add_cue(
                             t,
                             f"safe_bottom_proximity:{side}",
@@ -2835,7 +2795,8 @@ def plan_from_safe_samples(
 
             a_touch = last_bottom_touch_run_at["A"]
             b_touch = last_bottom_touch_run_at["B"]
-            if a_touch is not None and b_touch is not None and abs(a_touch - b_touch) <= 2.5:
+            if (new_touch and a_touch is not None and b_touch is not None
+                    and abs(a_touch - b_touch) <= SUSTAINED_CONTACT_PAIR_SECONDS):
                 add_cue(
                     t,
                     "safe_bottom_proximity:both",
@@ -2844,64 +2805,32 @@ def plan_from_safe_samples(
                     min_gap=1.5,
                 )
 
-            recent_changes = [item for item in recent_changes if t - item[0] <= 2.0]
+            recent_changes = [item for item in recent_changes if 0.0 <= source_t - item[0] <= 2.0]
             for side, kind, track_id in sample_changes:
                 for prior_t, prior_side, prior_kind, prior_track_id in recent_changes:
                     if side == prior_side or kind == prior_kind:
                         continue
-                    loss_side: str | None = None
-                    loss_track_id: int | None = None
-                    loss_t: float | None = None
-                    birth_side: str | None = None
-                    birth_track_id: int | None = None
-                    birth_t: float | None = None
-                    if prior_kind == "loss" and kind == "birth":
-                        loss_side, loss_track_id, loss_t = prior_side, prior_track_id, prior_t
-                        birth_side, birth_track_id, birth_t = side, track_id, t
-                    elif prior_kind == "birth" and kind == "loss" and t - prior_t <= 0.25:
-                        loss_side, loss_track_id, loss_t = side, track_id, t
-                        birth_side, birth_track_id, birth_t = prior_side, prior_track_id, prior_t
-                    if loss_side is None or birth_side is None:
+                    delta = source_t - prior_t
+                    if prior_kind == "loss":
+                        key = (prior_side, prior_track_id, side, track_id)
+                    elif delta <= 0.25:
+                        key = (side, track_id, prior_side, prior_track_id)
+                        delta = -delta
+                    else:
                         continue
-                    reason = f"safe_transfer_like:{loss_side}_loss_{birth_side}_birth"
-                    transfer_candidates.append({
-                        "time_seconds": max(float(loss_t), float(birth_t)),
-                        "reason": reason,
-                        "loss_side": loss_side,
-                        "loss_track_id": int(loss_track_id),
-                        "loss_seconds": float(loss_t),
-                        "birth_side": birth_side,
-                        "birth_track_id": int(birth_track_id),
-                        "birth_seconds": float(birth_t),
-                    })
-                recent_changes.append((t, side, kind, track_id))
+                    prior = best_transfer.get(key)
+                    if prior is None or abs(delta) < abs(prior[1]):
+                        best_transfer[key] = (t, delta)
+                recent_changes.append((source_t, side, kind, track_id))
 
-    if first_ns is None:
+    if not sample_count:
         raise RuntimeError(f"samples file is empty: {samples_path}")
 
-    best_transfer: dict[tuple[str, int, str, int], dict[str, Any]] = {}
-    for candidate in transfer_candidates:
-        key = (
-            str(candidate["loss_side"]), int(candidate["loss_track_id"]),
-            str(candidate["birth_side"]), int(candidate["birth_track_id"]),
-        )
-        delta = float(candidate["birth_seconds"]) - float(candidate["loss_seconds"])
-        prior = best_transfer.get(key)
-        if prior is None or abs(delta) < abs(float(prior["birth_seconds"]) - float(prior["loss_seconds"])):
-            best_transfer[key] = candidate
-    for candidate in sorted(best_transfer.values(), key=lambda row: float(row["time_seconds"])):
-        loss_side = str(candidate["loss_side"])
-        birth_side = str(candidate["birth_side"])
-        loss_endpoint = track_endpoints[loss_side].get(int(candidate["loss_track_id"]))
-        birth_endpoint = track_endpoints[birth_side].get(int(candidate["birth_track_id"]))
-        if not loss_endpoint or not birth_endpoint:
-            continue
-        loss_samples = int(loss_endpoint.get("sample_count") or 0)
-        birth_samples = int(birth_endpoint.get("sample_count") or 0)
+    for key, (playback, delta) in sorted(best_transfer.items(), key=lambda item: item[1][0]):
+        loss_side, loss_id, birth_side, birth_id = key
+        loss_samples = track_endpoints[loss_side][loss_id]["sample_count"]
+        birth_samples = track_endpoints[birth_side][birth_id]["sample_count"]
         if loss_samples < 3 or birth_samples < 3:
-            continue
-        delta = float(candidate["birth_seconds"]) - float(candidate["loss_seconds"])
-        if delta < -0.25 or delta > 2.0:
             continue
         if delta <= 0.8:
             priority = 98
@@ -2910,12 +2839,12 @@ def plan_from_safe_samples(
         else:
             priority = 82
         add_cue(
-            float(candidate["time_seconds"]),
-            str(candidate["reason"]),
+            playback,
+            f"safe_transfer_like:{loss_side}_loss_{birth_side}_birth",
             priority,
             (
-                f"ordered lifecycle {loss_side}:{int(candidate['loss_track_id'])} loss -> "
-                f"{birth_side}:{int(candidate['birth_track_id'])} birth; delta={delta:+.3f}s; "
+                f"ordered lifecycle {loss_side}:{loss_id} loss -> "
+                f"{birth_side}:{birth_id} birth; delta={delta:+.3f}s; "
                 f"support={loss_samples}/{birth_samples} samples"
             ),
             min_gap=0.5,
@@ -3089,6 +3018,8 @@ def plan_from_safe_samples(
             "timeline_bin_seconds": timeline_bin_seconds,
             "duration_seconds": round(last_time, 3),
             "max_capture_skew_ms": round(max_capture_skew_ms, 3),
+            "source_clock": source_clock,
+            "source_discontinuities": sum(row.get("source_discontinuities", 0) for row in timeline_rows),
             "evidence_unavailable_samples": unavailable_samples,
             "evidence_unavailable_fraction": {
                 side: round(count / max(1, sample_count), 6)
@@ -3101,6 +3032,77 @@ def plan_from_safe_samples(
         "evidence_boundary": (
             "Counts, camera-local track endpoints/lifecycle, pose presence, association ambiguity, detector signal, motion and timing are navigation cues only. Explicit recording/detector unavailability is unknown evidence and never a track loss, hard negative, or no-crossing cue. "
             "Track IDs are camera-local evidence handles, never cross-camera identity. No Passage event/score/reason or identity/recognition field is read. Pixels decide labels."
+        ),
+    }
+
+
+def _unconfirmed_hint(row: Mapping[str, Any]) -> str:
+    """Classify displayed review cues on the capture clock, never the person's identity."""
+    try:
+        path = _samples_path(Path(row["path"]))
+        plan = plan_from_safe_samples(path, max_contrast_windows=0)
+    except (OSError, EOFError, ValueError, RuntimeError, TypeError, KeyError):
+        return "unreadable_samples"
+    summary = plan["summary"]
+    if summary["source_clock"] != "pair_capture":
+        return "unknown_capture_clock"
+    if (summary["sample_count"] != row["paired_samples"] or summary["source_discontinuities"]
+            or any(summary["evidence_unavailable_samples"].values())):
+        return "evidence_gap"
+
+    duration = summary["duration_seconds"]
+    hints = [cue for window in plan["windows"] for cue in window["cue_hints"]]
+    contacts = [cue["time_seconds"] for cue in hints if cue["reason"] == "safe_bottom_proximity:both"]
+    if not contacts:
+        return "no_paired_cue"
+    near_edge = False
+    interior = set()
+    for cue in hints:
+        if not cue["reason"].startswith("safe_transfer_like:"):
+            continue
+        for at in contacts:
+            if abs(at - cue["time_seconds"]) > SUSTAINED_CONTACT_PAIR_SECONDS:
+                continue
+            if min(at, duration - at) < 2.0:
+                near_edge = True
+            else:
+                interior.add(cue["reason"])
+    if interior:
+        return "interior_both_directions" if len(interior) > 1 else "interior_transfer"
+    return "edge_transfer" if near_edge else "paired_without_transfer"
+
+
+def unconfirmed_activity(root: Path, *, date: str) -> dict[str, Any]:
+    """Development-only aggregate. Do not expose model-selected session IDs to blind reviewers."""
+    inventory = catalog(root, mode="discovery", date=date, quality=True, include_events=True)
+    hints: Counter[str] = Counter()
+    ready = confirmed = confirmations = seam_gaps = 0
+    for row in inventory["sessions"]:
+        quality = row.get("contact_quality") or {}
+        if not (row["paired_bottom_contact"] and quality.get("within_file_gap_ok")
+                and quality.get("minimum_fps", 0) >= 10):
+            continue
+        ready += 1
+        saved = sum(event["status"] == "confirmed" for event in row["passage_events"])
+        if saved:
+            confirmed += 1
+            confirmations += saved
+        else:
+            seam_gaps += int(quality["status"] == "seam_gap")
+            hints[_unconfirmed_hint(row)] += 1
+    return {
+        "date": date,
+        "selection_integrity": "passage_output_selected_audit",
+        "contact_quality": inventory["summary"]["contact_quality"],
+        "paired_clips_with_usable_cadence": ready,
+        "clips_with_saved_confirmation": confirmed,
+        "saved_confirmations": confirmations,
+        "clips_without_saved_confirmation": sum(hints.values()),
+        "unconfirmed_with_contact_seam_gap": seam_gaps,
+        "unconfirmed_by_review_hint": dict(sorted(hints.items())),
+        "limits": (
+            "Top review cues in complete same-file contact clips only. Check neighboring footage at edges. "
+            "Missing confirmations are not missed crossings. No labels, claims or independent accuracy estimates."
         ),
     }
 
@@ -3148,23 +3150,13 @@ def metadata_inspect(
             )
 
         if start_seconds is not None:
-            first_ns: int | None = None
             allowed_track_fields = (
                 "track_id", "bbox", "confidence", "timestamp_ms",
                 "pose_keypoints", "pose_confidence", "pose_timestamp_ms",
                 "age", "hits", "missed_frames", "lost_frames", "state",
             )
             with open_jsonl_text(samples) as handle:
-                for line in handle:
-                    if not line.strip():
-                        continue
-                    row = _loads_blind_safe_sample(line) if mode == "blind" else json.loads(line)
-                    ns = row.get("recorded_at_monotonic_ns")
-                    if not isinstance(ns, int):
-                        continue
-                    if first_ns is None:
-                        first_ns = ns
-                    seconds = max(0.0, (ns - first_ns) / 1e9)
+                for row, seconds, source_t, _, cut in _timed_samples(handle, blind=mode == "blind", media_fps=source_fps):
                     if seconds < float(start_seconds):
                         continue
                     if seconds > float(end_seconds):
@@ -3172,6 +3164,8 @@ def metadata_inspect(
                     sample: dict[str, Any] = {
                         "sample_index": row.get("sample_index"),
                         "time_seconds": round(seconds, 6),
+                        "source_time_seconds": round(source_t, 6),
+                        "source_discontinuity": cut,
                         "capture_skew_ms": row.get("capture_skew_ms"),
                         "cameras": {},
                     }
@@ -3183,7 +3177,7 @@ def metadata_inspect(
                         )
                         detector = row.get(side)
                         detector_signal = _safe_detector_signal(row, side)
-                        evidence_unavailable = _camera_evidence_unavailable(row, side)
+                        evidence_unavailable = camera_evidence_unavailable(row, side)
                         tracks = []
                         source_tracks = _safe_side_tracks(row, side)
                         for track in (() if evidence_unavailable else source_tracks):
@@ -4254,8 +4248,8 @@ def _review_draft(
     )
     desired_selection = explicit_selection or default_selection
     candidate_opened = (
-        False if mode == "blind"
-        else True if desired_selection == "passage_output_selected_audit"
+        True if desired_selection == "passage_output_selected_audit"
+        else False if mode == "blind"
         else None
     )
     if path.exists():
@@ -4278,25 +4272,22 @@ def _review_draft(
             prior["session"] = str(session.resolve())
             prior["source_fingerprints"] = list(fingerprints)
             updated = True
-        if explicit_selection:
-            review_meta = prior.get("review") if isinstance(prior.get("review"), Mapping) else {}
-            current_selection = str(review_meta.get("selection_integrity") or "").strip()
-            if current_selection != explicit_selection:
-                if (
-                    prior.get("findings")
-                    or prior.get("reviewed_intervals")
-                    or prior.get("deferred_intervals")
-                    or prior.get("retractions")
-                ):
-                    raise ValueError(
-                        "cannot change selection provenance after reviewed findings exist; use another output directory"
-                    )
-                review_meta = dict(review_meta)
-                review_meta["reviewer_kind"] = str(review_meta.get("reviewer_kind") or "agent_visual_review")
-                review_meta["candidate_output_opened_before_truth"] = candidate_opened
-                review_meta["selection_integrity"] = explicit_selection
-                prior["review"] = review_meta
-                updated = True
+        review_meta = prior.get("review") if isinstance(prior.get("review"), Mapping) else {}
+        current_selection = str(review_meta.get("selection_integrity") or "").strip()
+        if current_selection and current_selection.startswith("candidate_blind") != desired_selection.startswith("candidate_blind"):
+            raise ValueError("cannot mix blind and discovery provenance; use another output directory")
+        if explicit_selection and current_selection != explicit_selection:
+            if any(prior.get(key) for key in ("findings", "reviewed_intervals", "deferred_intervals", "retractions")):
+                raise ValueError(
+                    "cannot change selection provenance after reviewed findings exist; use another output directory"
+                )
+            prior["review"] = {
+                **review_meta,
+                "reviewer_kind": str(review_meta.get("reviewer_kind") or "agent_visual_review"),
+                "candidate_output_opened_before_truth": candidate_opened,
+                "selection_integrity": explicit_selection,
+            }
+            updated = True
         if updated:
             _write(path, prior)
         return str(path.resolve())
@@ -5505,7 +5496,7 @@ def freeze_recording_observations(session: Path, truth_path: Path, output_dir: P
             for line in samples:
                 if not line.strip():
                     continue
-                sample = json.loads(line)
+                sample = loads_person_sample(line)
                 if int(sample["sample_index"]) != count:
                     raise ValueError("recorded observations are not contiguous")
                 if origin is None:
@@ -6067,6 +6058,8 @@ def packet(
         sample_fps = min(float(probe["fps"]) for probe in probes)
     if mode not in {"discovery", "blind"}:
         raise ValueError("mode must be discovery or blind")
+    if mode == "discovery" and (selection_integrity or "").strip().startswith("candidate_blind"):
+        raise ValueError("candidate-blind selection requires blind inspection")
     if view not in {"auto", "timeline", "sheet", "trail", "both"}:
         raise ValueError("view must be auto, timeline, sheet, trail, or both")
     if camera_width < 120 or columns < 0:
@@ -6498,6 +6491,7 @@ def batch_first_look(
     claim_ttl_seconds: float = 1200.0,
     deep_metadata: bool = False,
     include_deferred: bool = False,
+    selection_integrity: str | None = None,
     frame_budget: int = 8,
     workers: int = 4,
     max_source_bytes: int | None = DEFAULT_BATCH_SOURCE_BYTES,
@@ -6549,6 +6543,7 @@ def batch_first_look(
         review_root=review_root,
         deep_metadata=deep_metadata,
         include_deferred=include_deferred,
+        selection_integrity=selection_integrity,
         claim_owner=owner,
         claim_ttl_seconds=claim_ttl_seconds,
     )
@@ -6561,6 +6556,7 @@ def batch_first_look(
     skipped_oversized_source_candidate_count = 0
     oversized_fallback: dict[str, Any] | None = None
     batch_selection_integrity: str | None = None
+    batch_mode: str | None = None
     skipped_selection_integrity_count = 0
     skipped_existing_provenance_count = 0
     batch_review_status: str | None = None
@@ -6609,36 +6605,30 @@ def batch_first_look(
         if not session_id or session_id in seen_sessions:
             continue
         seen_sessions.add(session_id)
-        selection_integrity = str(candidate.get("selection_integrity") or "").strip()
+        candidate_selection = str(candidate.get("selection_integrity") or "").strip()
         review_path = review_root / session_id / "review.json"
         if review_path.is_file():
             try:
                 saved_review = _json(review_path)
             except (OSError, ValueError, TypeError):
                 saved_review = {}
-            review_meta = (
-                saved_review.get("review")
-                if isinstance(saved_review.get("review"), Mapping)
-                else {}
-            )
-            existing_selection = str(review_meta.get("selection_integrity") or "").strip()
-            has_review_state = bool(
-                saved_review.get("findings")
-                or saved_review.get("reviewed_intervals")
-                or saved_review.get("deferred_intervals")
-                or saved_review.get("retractions")
-            )
-            if has_review_state and existing_selection != selection_integrity:
+            existing_selection = _review_selection_lock(saved_review)
+            if existing_selection and existing_selection != candidate_selection:
                 skipped_existing_provenance_count += 1
                 continue
+        # Keep output-guided event views separate from image-only activity
+        # views, even when both came from the same discovery queue.
+        suggested = dict(candidate.get("suggested_inspect") or {})
+        mode = str(suggested.get("mode") or "blind")
         if batch_selection_integrity is None:
-            batch_selection_integrity = selection_integrity
+            batch_mode = mode
+            batch_selection_integrity = candidate_selection
             if (
                 max_source_bytes == DEFAULT_BATCH_SOURCE_BYTES
-                and selection_integrity == "candidate_blind_navigation"
+                and candidate_selection == "candidate_blind_navigation"
             ):
                 effective_max_source_bytes = CANDIDATE_BLIND_BATCH_SOURCE_BYTES
-        elif selection_integrity != batch_selection_integrity:
+        elif candidate_selection != batch_selection_integrity or mode != batch_mode:
             skipped_selection_integrity_count += 1
             continue
         review_status = str(candidate.get("review_status") or "unreviewed").strip() or "unreviewed"
@@ -6653,9 +6643,7 @@ def batch_first_look(
         elif review_status != batch_review_status:
             skipped_review_status_count += 1
             continue
-        suggested = dict(candidate.get("suggested_inspect") or {})
         session = Path(str(suggested.get("session") or candidate.get("session") or ""))
-        mode = str(suggested.get("mode") or "blind")
         requested_view = str(suggested.get("view") or "auto")
         start_seconds = suggested.get("start_seconds")
         end_seconds = suggested.get("end_seconds")
@@ -7331,7 +7319,7 @@ def label_review_batch(
 
 def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, Any]:
     """Keep agent stdout bounded; full packet/index data stays on disk."""
-    if command in {"save-sessions", "wire-bundle", "finish-sessions"}:
+    if command in {"save-sessions", "wire-bundle", "finish-sessions", "unconfirmed"}:
         return dict(result)
     def pages(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
         return [{key: row[key] for key in ("path", "first_time_seconds", "last_time_seconds", "sample_count")
@@ -7605,7 +7593,7 @@ def main() -> None:
     sub = parser.add_subparsers(
         dest="command",
         required=True,
-        metavar="{day,audit-reviews,audit-benchmark-labels,inspect,label,retract,resolve-defer,apply-review,resolve-deferred-by-reason}",
+        metavar="{day,unconfirmed,audit-reviews,audit-benchmark-labels,inspect,label,retract,resolve-defer,apply-review,resolve-deferred-by-reason}",
     )
     for command in ("save-sessions", "finish-sessions"):
         p = sub.add_parser(command)
@@ -7726,6 +7714,7 @@ def main() -> None:
     p.add_argument("--batch-root", type=Path)
     p.add_argument("--deep", action="store_true")
     p.add_argument("--include-deferred", action="store_true")
+    p.add_argument("--selection-integrity", choices=("candidate_blind_navigation", "passage_output_selected_audit"))
     p.add_argument("--full", action="store_true")
     p = sub.add_parser("refine")
     p.add_argument("--source-batch", type=Path, required=True)
@@ -7751,6 +7740,9 @@ def main() -> None:
     p = sub.add_parser("release-claims")
     p.add_argument("--review-root", type=Path, required=True)
     p.add_argument("--owner", required=True)
+    p = sub.add_parser("unconfirmed", help="aggregate unconfirmed development cues without identifying sessions")
+    p.add_argument("--root", type=Path, required=True)
+    p.add_argument("--date", required=True)
     p = sub.add_parser("catalog")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
     p.add_argument("--full", action="store_true", help="print all selected catalog rows")
@@ -7940,6 +7932,7 @@ def main() -> None:
             claim_ttl_seconds=args.claim_ttl_seconds,
             deep_metadata=args.deep,
             include_deferred=args.include_deferred,
+            selection_integrity=args.selection_integrity,
             frame_budget=args.frames,
             workers=args.workers,
             max_source_bytes=(
@@ -7981,6 +7974,8 @@ def main() -> None:
             args.review_root,
             owner=args.owner,
         )
+    elif args.command == "unconfirmed":
+        result = unconfirmed_activity(args.root, date=args.date)
     elif args.command == "catalog":
         result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only,
                          limit=args.top, date=args.date, quality=args.quality)

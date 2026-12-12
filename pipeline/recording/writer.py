@@ -26,6 +26,7 @@ from pipeline.recording.timing import (
     TIMING_INDEX_FILENAME,
     build_timing_summary,
     capture_clock_anchor,
+    sample_capture_ns,
     TimingIndex,
     timing_row,
 )
@@ -756,19 +757,6 @@ def _safe_float(value: Any) -> float | None:
         return None
 
 
-def _sample_capture_ns(sample: Mapping[str, Any]) -> float | None:
-    captured: list[float] = []
-    for slot in ("A", "B"):
-        frame = sample.get(slot)
-        frame = frame if isinstance(frame, Mapping) else {}
-        value = _safe_float(frame.get("captured_at_ns"))
-        if value is not None:
-            captured.append(value)
-    if captured:
-        return max(captured)
-    return _safe_float(sample.get("recorded_at_monotonic_ns"))
-
-
 def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
     """Backfill the compact review index for an existing recording."""
     session_dir = Path(session_dir)
@@ -793,7 +781,7 @@ def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
                 except (TypeError, ValueError):
                     sample_index = line_index
                 tracks = sample.get("tracks")
-                captured_at_ns = _sample_capture_ns(sample)
+                captured_at_ns = sample_capture_ns(sample)
                 summary.observe(
                     sample_index,
                     tracks if isinstance(tracks, Mapping) else {},

@@ -623,6 +623,31 @@ def test_catalog_prefers_source_indexed_coverage_duration(tmp_path: Path) -> Non
     assert result["summary"]["total_duration_seconds"] == 12.0
 
 
+@pytest.mark.parametrize("writer_seconds,coverage_seconds", [(0.8, 7.7), (20.0, 7.7)])
+def test_discovery_queue_and_catalog_agree_on_source_coverage(tmp_path: Path, writer_seconds, coverage_seconds) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260929_090000_active"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": writer_seconds,
+        "paired_samples": 113,
+        "target_fps": 15,
+        "timing": {"quality": "source_indexed", "sample_count": 113,
+                   "coverage_duration_seconds": coverage_seconds},
+        "review_summary": {"has_people": True, "passage_events": [
+            {"event_id": "during-capture", "at_seconds": 3.3},
+            {"event_id": "after-clip", "at_seconds": 13.0},
+            {"event_id": "before-clip", "at_seconds": -3.0},
+        ]},
+    }))
+    inventory = catalog(root)
+    assert inventory["sessions"][0]["passage_event_count"] == 1
+    queue = day_plan(root, date="2026-09-29", review_root=tmp_path / "reviews")
+    assert queue["summary"]["passage_event_count"] == 1
+    assert [e["event_id"] for e in queue["sessions"][0]["passage_events"]] == ["during-capture"]
+    assert queue["next_action"]["candidate_kind"] == "passage_event"
+
+
 def test_blind_quality_separates_buffered_cadence_bad_indexes_and_boundary_gaps(tmp_path: Path) -> None:
     def clip(name, *, start="12:00:00", side="AB", step=65, state="complete"):
         session = tmp_path / ("20261211_" + name)
@@ -1107,6 +1132,65 @@ def test_completed_deferred_review_is_not_requeued(tmp_path: Path) -> None:
 
     assert result["summary"]["completed_review_session_count"] == 1
     assert result["candidates"] == []
+
+
+def test_blind_day_plan_is_independent_of_identity_and_passage_output(tmp_path: Path, monkeypatch) -> None:
+    import pipeline.passage.review.recordings as harness
+
+    root = tmp_path / "recordings"
+    clips = [root / f"20260924_{hour:02d}0000_active" for hour in (10, 11)]
+    people = {"has_people": True, "peak_people": 1}
+    for clip in clips:
+        clip.mkdir(parents=True)
+        (clip / "manifest.json").write_text(json.dumps({"duration_seconds": 20, "review_summary": people}))
+    options = dict(date="2026-09-24", review_root=tmp_path / "reviews",
+                   selection_integrity="candidate_blind_navigation")
+    before = day_plan(root, **options)
+    (clips[1] / "manifest.json").write_text(json.dumps({"duration_seconds": 20, "review_summary": {
+        **people, "known_labels": ["TEST ONLY"], "known_count": 1,
+        "passage_events": [{"event_id": "model-output", "at_seconds": 5}],
+    }}))
+    monkeypatch.setattr(harness, "_in_clip_passage_events", lambda _: pytest.fail("blind event read"))
+    after = day_plan(root, **options)
+    assert before == after
+    assert not any("known_count" in row or "known_labels" in row for row in after["sessions"])
+
+
+def test_discovery_silence_does_not_claim_independent_selection(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    clip = root / "20260924_090000_activity"
+    clip.mkdir(parents=True)
+    (clip / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 20,
+        "review_summary": {"has_people": True, "peak_people": 1, "passage_events": []},
+    }))
+    result = day_plan(root, date="2026-09-24", review_root=tmp_path / "reviews")
+    [activity] = result["candidates"]
+    assert activity["kind"] == "person_activity_without_passage"
+    assert activity["selection_integrity"] == "passage_output_selected_audit"
+    assert result["next_action"]["mode"] == "blind"  # Hide output while inspecting the pixels.
+    assert result["next_action"]["selection_integrity"] == "passage_output_selected_audit"
+
+
+def test_blind_queue_skips_output_selected_drafts_before_claiming(tmp_path: Path) -> None:
+    root, reviews = tmp_path / "recordings", tmp_path / "reviews"
+    clips = [root / f"20260924_{h:02d}0000_activity" for h in (9, 10)]
+    for clip in clips:
+        clip.mkdir(parents=True)
+        (clip / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 20, "review_summary": {"has_people": True, "peak_people": 1},
+        }))
+    opened = reviews / clips[0].name
+    opened.mkdir(parents=True)
+    (opened / "review.json").write_text(json.dumps({
+        "review": {"selection_integrity": "development_review_candidate_metadata_available"},
+        "findings": [],
+    }))
+    result = day_plan(root, date="2026-09-24", review_root=reviews,
+                      selection_integrity="candidate_blind_navigation", claim_next=True, claim_owner="worker")
+    assert [row["session_id"] for row in result["candidates"]] == [clips[1].name]
+    assert not (reviews / ".claims" / clips[0].name).exists()
+    assert (reviews / ".claims" / clips[1].name).is_dir()
 
 
 def test_day_plan_can_filter_to_candidate_blind_navigation(tmp_path: Path) -> None:
@@ -2294,6 +2378,15 @@ def test_batch_first_look_does_not_mix_audit_and_blind_provenance(tmp_path: Path
     )
     assert not (review_root / ".claims" / blind.name).exists()
 
+    # The explicit independent queue must omit the already claimed audit
+    # session and still allow a worker to inspect the other activity.
+    independent = batch_first_look(
+        root, date="2026-09-22", batch_id="independent", claim_owner="another-worker", count=2,
+        review_root=review_root, batch_root=batch_root, selection_integrity="candidate_blind_navigation",
+    )
+    assert independent["selection_integrity"] == "candidate_blind_navigation"
+    assert [row["session_id"] for row in independent["entries"]] == [blind.name]
+
 
 def test_batch_first_look_skips_existing_review_provenance_conflicts_before_claim(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
@@ -2931,6 +3024,17 @@ def test_passage_selected_inspect_records_explicit_selection_provenance(tmp_path
     assert review["review"]["candidate_output_opened_before_truth"] is True
 
 
+def test_review_does_not_upgrade_discovery_to_independent_selection(tmp_path: Path) -> None:
+    from pipeline.passage.review.recordings import _review_draft
+
+    _review_draft(tmp_path, tmp_path, [], mode="blind", selection_integrity="passage_output_selected_audit")
+    initial = (tmp_path / "review.json").read_bytes()
+    assert json.loads(initial)["review"]["candidate_output_opened_before_truth"] is True
+    with pytest.raises(ValueError, match="blind and discovery"):
+        _review_draft(tmp_path, tmp_path, [], mode="blind", selection_integrity="candidate_blind_navigation")
+    assert (tmp_path / "review.json").read_bytes() == initial
+
+
 def test_empty_review_can_upgrade_to_more_specific_selection_provenance(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -3464,29 +3568,6 @@ def test_parallel_camera_sampler_preserves_camera_order_and_pixels(tmp_path: Pat
             np.array_equal(left, right)
             for left, right in zip(parallel_camera, sequential_camera, strict=True)
         )
-
-
-def test_blind_safe_sample_loader_strips_only_nested_passage_payload() -> None:
-    import pipeline.passage.review.recordings as harness
-
-    row = {
-        "sample_index": 3,
-        "recorded_at_monotonic_ns": 123,
-        "A": {"detector_signal": {"usable": True}},
-        "tracks": {
-            "A": {"frame_size": [100, 100], "tracks": [{"track_id": 7, "bbox": [1, 2, 3, 99]}]},
-            "B": {"frame_size": [100, 100], "tracks": []},
-            "passage": {
-                "events": [{"reason": "nested { braces } and \\\"quotes\\\"", "scores": [1, 2, {"x": 3}]}],
-                "huge": "x" * 5000,
-            },
-        },
-    }
-    decoded = harness._loads_blind_safe_sample(json.dumps(row))
-
-    assert decoded["sample_index"] == 3
-    assert decoded["tracks"]["A"]["tracks"][0]["bbox"] == [1, 2, 3, 99]
-    assert "passage" not in decoded["tracks"]
 
 
 def test_require_sha256_fails_closed_on_manifest_drift(tmp_path: Path) -> None:

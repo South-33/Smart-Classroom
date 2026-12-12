@@ -59,6 +59,7 @@ def _row(
         "embedding_norm": norm,
         "backend_id": "test",
         "face_bbox_json": "[0,0,112,112]",
+        "track_bbox_json": "[0,0,130,280]",
         "face_sha256": hashlib.sha256(str(index).encode()).hexdigest(),
         "quality_json": json.dumps(
             {
@@ -199,9 +200,30 @@ def test_read_only_replay_does_not_create_a_missing_gallery(tmp_path) -> None:
     assert not missing.exists()
 
 
-def test_conflicting_view_can_defer_creation_but_never_assign_an_identity() -> None:
+@pytest.mark.parametrize(
+    "body",
+    ["[56,57,150,300]", "null", None, "[", "{}", "1234", "[0,0,Infinity,300]", "[false,0,150,300]"],
+)
+def test_unverified_association_cannot_lock_or_reseed_a_profile(body) -> None:
+    _, v7 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v7.json"))
+    root = [_row(i, 0, encounter="root") for i in range(1, 4)]
+    wrong = {**_row(4, 0, encounter="return"), "track_bbox_json": body}
+    if body is None:
+        del wrong["track_bbox_json"]
+    assert replay_staged_half_enrollment([root + [wrong]], {}, rules=RULES)["locked_half_profiles"] == 1
+    for other in ([], [_row(i, 100, encounter="return") for i in (5, 6)]):
+        result = replay_staged_half_enrollment([root + [wrong] + other], {}, rules=v7)
+        assert _routing(result)[-1] == ("return", None, "unverified_face_association")
+        assert result["half_profiles"] == 1 and result["locked_half_profiles"] == 0
+        assert result["half_profile_states"][0]["encounter_ids"] == ["root"]
+    result = replay_staged_half_enrollment([[wrong]], {"known": [np.array([1., 0.])]}, rules=v7)
+    assert _routing(result) == [("return", None, "unverified_face_association")]
+
+
+@pytest.mark.parametrize("candidate", ["staged_half_candidate_v6.json", "staged_half_candidate_v7.json"])
+def test_conflicting_view_can_defer_creation_but_never_assign_an_identity(candidate) -> None:
     _, v5 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v5.json"))
-    _, v6 = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v6.json"))
+    _, guard = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name(candidate))
     roots = [_row(i, 0, encounter="root") for i in (1, 2)]
     # Two consistent views look novel. The third passes acquisition but
     # fails consistency with the first seed, and resembles an existing root.
@@ -213,7 +235,7 @@ def test_conflicting_view_can_defer_creation_but_never_assign_an_identity() -> N
     clean = [_row(i, 0, encounter="clean") for i in (6, 7, 8)]
     rows = roots + suspect + clean
     baseline = replay_staged_half_enrollment([rows], {}, rules=v5)
-    guarded = replay_staged_half_enrollment([rows], {}, rules=v6)
+    guarded = replay_staged_half_enrollment([rows], {}, rules=guard)
     assert baseline["half_profiles"] == 2
     assert guarded["half_profiles"] == 1
     assert _routing(guarded) == [
@@ -225,7 +247,7 @@ def test_conflicting_view_can_defer_creation_but_never_assign_an_identity() -> N
     # No half identity exists in this replay. A full reference should block
     # novelty on the exact same evidence, not turn it into a full admission.
     full = {"known": [np.array([1.0, 0.0], dtype=np.float32)]}
-    assert _routing(replay_staged_half_enrollment([suspect], full, rules=v6)) == [
+    assert _routing(replay_staged_half_enrollment([suspect], full, rules=guard)) == [
         ("suspect", None, "conflicting_novelty_evidence"),
     ]
 
@@ -775,6 +797,46 @@ def test_v5_locked_view_enrichment_improves_cross_view_return_without_drift() ->
     ref_ids = result["half_profile_states"][0]["reference_capture_ids"]
     assert "S0005" in ref_ids
     assert "S0006" not in ref_ids
+
+
+@pytest.mark.parametrize("face", ["[", "[0,0]", "[1,2,3,null]", "[0,0,112,Infinity]", None])
+def test_invalid_face_bounds_do_not_abort_other_encounters(face) -> None:
+    _, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v7.json"))
+    damaged = _row(1, 0, encounter="bad")
+    if face is None:
+        del damaged["face_bbox_json"]
+    else:
+        damaged["face_bbox_json"] = face
+    rows = [damaged, _row(2, 0, encounter="valid"), _row(3, 0, encounter="valid")]
+    result = replay_staged_half_enrollment([rows], {}, rules=rules)
+    assert _routing(result)[0] == ("bad", None, "unverified_face_association")
+    assert result["trace"][1]["action"] == "create_provisional"
+
+
+def test_replaced_view_remains_replay_evidence_not_an_active_reference(tmp_path) -> None:
+    from pipeline.recognition.candidate_gallery import _derive_lifecycle_state
+
+    registry = tmp_path / "registry.json"
+    registry.write_text('{"stores":[]}', encoding="utf-8")
+    rows = [_row(i, 0, encounter="root") for i in (1, 2, 3)] + [
+        _row(4, 0, encounter="lock"),
+        _row(5, 45, encounter="early", view="left"),
+        _row(6, 80, encounter="return", view="left"),
+        _row(7, 0, encounter="upgrade", view="left"),
+    ]
+    improved = json.loads(rows[-1]["quality_json"])
+    improved["aligned_laplacian_var"] = 1000
+    rows[-1]["quality_json"] = json.dumps(improved)
+    lifecycle, protected = _derive_lifecycle_state(rows, registry)
+    profile = lifecycle["half_profile_states"][0]
+    assert "S0007" in profile["reference_capture_ids"]
+    assert "S0005" not in profile["reference_capture_ids"]
+    assert "return" in profile["encounter_ids"]
+    # Only the superseded 45-degree view explained the 80-degree return.
+    # Keep that update, not every match made with it.
+    assert protected == {"root", "lock", "early", "upgrade"}
+    without_early, _ = _derive_lifecycle_state(rows[:4] + rows[5:], registry)
+    assert "return" not in without_early["half_profile_states"][0]["encounter_ids"]
 
 
 def test_v5_full_consensus_rescue_reuses_enrolled_identity() -> None:

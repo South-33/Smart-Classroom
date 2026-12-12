@@ -81,6 +81,59 @@ def _store(path) -> CandidateFaceStore:
     )
 
 
+def test_frozen_yield_counts_only_distinct_on_body_identity_pairs(tmp_path, monkeypatch, capsys) -> None:
+    from datetime import datetime, timezone
+    import sys
+    from pipeline.recognition.capture_yield import main, measure_capture_yield
+    from pipeline.recognition.freeze_half_sample import freeze_half_sample
+
+    path = tmp_path / "source.sqlite3"
+    store = _store(path)
+    for track in range(1, 7):
+        for offset in (0, 1):
+            assert _record(
+                store, track_id=track, frame_index=track * 10 + offset,
+                timestamp_ms=1000 + 1200 * offset, vector=[1, 0],
+                face_value=60 + track + (offset if track != 2 else 0),
+            )
+    store.close()
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE captures SET created_at=100")
+        db.execute("UPDATE captures SET embedding_norm=18 WHERE track_id=3")
+        db.execute("UPDATE captures SET track_bbox_json='[100,0,200,200]' WHERE frame_index=41")
+        db.execute("UPDATE captures SET created_at=99 WHERE frame_index=50")
+        db.execute("UPDATE captures SET created_at=120 WHERE frame_index=61")
+    registry = tmp_path / "registry.json"
+    registry.write_text('{"stores":[]}', encoding="utf-8")
+    status = tmp_path / "status.json"
+    status.write_text("{}", encoding="utf-8")
+    packet = tmp_path / "frozen"
+    freeze_half_sample(
+        source_gallery=path, registry_path=registry, status_path=status, output_dir=packet,
+        start=datetime.fromtimestamp(100, timezone.utc), end=datetime.fromtimestamp(120, timezone.utc),
+    )
+    before = {p.name: p.read_bytes() for p in packet.iterdir()}
+    monkeypatch.setattr(sys, "argv", ["capture_yield", str(packet)])
+    main()
+    output = capsys.readouterr().out
+    assert "run-1" not in output and str(packet) not in output
+    counts = json.loads(output)
+    assert counts["boundary_epochs_excluded"] == 2
+    assert counts["by_camera_role"]["inside"] == {
+        "epochs": 4, "raw_pairs": 4, "no_usable_crop": 1, "usable_pairs": 1,
+        "usable_pair_fraction": .25, "first_to_second_fraction": pytest.approx(1 / 3),
+    }
+    assert counts["by_camera_role"]["outside"]["usable_pair_fraction"] is None
+    assert before == {p.name: p.read_bytes() for p in packet.iterdir()}
+    wal = packet / "gallery-full.sqlite3-wal"
+    wal.write_bytes(b"later write")
+    with pytest.raises(ValueError, match="nonempty WAL"):
+        measure_capture_yield(packet)
+    (packet / "gallery-full.sqlite3").write_bytes(b"replaced backup")
+    with pytest.raises(ValueError, match="digest mismatch"):
+        measure_capture_yield(packet)
+
+
 def _write_registry(path, vectors: list[list[float]]) -> None:
     path.write_text(
         json.dumps({
@@ -242,6 +295,74 @@ def test_writer_persists_stable_half_lifecycle_across_restart_and_registry_chang
     assert refreshed["lifecycle"]["persisted"] is True
     assert refreshed["lifecycle"]["half_profiles"] == 0
     reopened.close()
+
+
+@pytest.mark.parametrize("reviewed", [False, True])
+def test_review_and_automatic_protection_survive_supersession_independently(tmp_path, reviewed) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [])
+    store = CandidateFaceStore(
+        path, backend_id="adaface-test-rgb-v1", max_captures=4,
+        max_captures_per_encounter=2, lifecycle_refresh_seconds=0.0,
+    )
+    for track in (1, 2):
+        for offset in (0, 1):
+            assert _record(
+                store, track_id=track, frame_index=track * 10 + offset,
+                timestamp_ms=track * 10000 + offset * 2000, face_value=70 + track * 2 + offset,
+                vector=[1, 0] if track == 1 else [0, 1],
+            )
+    store.flush()
+    assert store.status()["protected_encounters"] == 2
+    if reviewed:
+        ids = [row["encounter_id"] for row in candidate_review_payload(path)["encounters"]]
+        apply_candidate_review_action(path, "cannot_link", *ids)
+        store.flush(force_lifecycle=True)
+        assert store.initial_capture_interval(3, 103, run_id="run-1", slot_id="A") is None
+
+    _write_registry(registry, [[1, 0], [0, 1]])
+    store.flush(force_lifecycle=True)
+    assert store.status()["lifecycle"]["half_profiles"] == 0
+    assert store.status()["protected_encounters"] == (2 if reviewed else 0)
+    accepted = _record(
+        store, track_id=3, frame_index=30, timestamp_ms=30000,
+        face_value=90, vector=[-1, 0],
+    )
+    assert accepted.status == ("capacity" if reviewed else "queued")
+    store.close()
+    with closing(sqlite3.connect(path)) as db:
+        tracks = {r[0] for r in db.execute("SELECT DISTINCT track_id FROM captures")}
+        assert (tracks == {1, 2}) if reviewed else (3 in tracks)
+
+
+def test_registry_change_during_routing_cannot_relabel_an_old_projection(tmp_path, monkeypatch) -> None:
+    from pipeline.recognition import candidate_gallery as gallery
+
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [])
+    store = _store(path)
+    for n in (1, 2):
+        assert _record(
+            store, track_id=1, frame_index=n, timestamp_ms=n * 2000,
+            vector=[1, 0], face_value=80 + n,
+        )
+    original = gallery._derive_lifecycle_state
+
+    def name_during_replay(rows, registry_path):
+        result = original(rows, registry_path)
+        _write_registry(registry, [[1, 0]])
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gallery, "_derive_lifecycle_state", name_during_replay)
+        store.flush(force_lifecycle=True)
+    assert candidate_review_payload(path)["lifecycle"]["half_profiles"] == 0
+    store.flush(force_lifecycle=True)
+    assert candidate_review_payload(path)["lifecycle"]["persisted"] is True
+    assert store.status()["lifecycle"]["half_profiles"] == 0
+    store.close()
 
 
 def test_empty_wal_from_read_only_access_does_not_rebuild_lifecycle(tmp_path) -> None:
@@ -453,10 +574,47 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
     assert state.face_capture["quality"]["native_face_side_px"] == 80
     assert state.face_capture["seed_reference_count"] == 0
     assert state.face_capture["seed_similarity_min"] is None
+    assert state.second_capture_due == (20, (1000 if source_timestamp is None else source_timestamp) + 1000)
     assert "Already enrolled" not in json.dumps(payload)
     candidate.detection = None
     assert not store.record_candidate(candidate, observation, run_id="replay-or-live", slot_id="A",
                                       camera_role="inside", fallback_timestamp_ms=3000)
+
+
+def test_late_capture_after_retirement_still_triggers_recorder(tmp_path) -> None:
+    from pipeline.recognition.identity import EnrollmentStore
+    from pipeline.recognition.live import FaceCandidate, RecognitionPipeline
+    from pipeline.recording.recorder import useful_face_capture_epochs
+    from pipeline.runtime.config import AppConfig
+    from pipeline.runtime.types import FaceObservation, PersonTrack
+
+    store = _store(tmp_path / "faces.sqlite3")
+    pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), SimpleNamespace(backend_id=store.backend_id))
+    track = PersonTrack(track_id=7, bbox=(0, 0, 120, 280), confidence=.9,
+                        class_id=0, class_name="person")
+    state = pipeline._state_for(track)
+    state.first_seen_frame_index = 12
+    detection = SimpleNamespace(aligned=_face(61), bbox=(10, 10, 90, 90), confidence=.95,
+                                source_landmarks=None, metrics={"inter_eye_distance_px": 40})
+    candidate = FaceCandidate(track=track, evidence=state, detection=detection,
+                              frame_index=25, track_epoch_frame_index=20, timestamp_ms=1000,
+                              pad_status="live", pad_live_score=.99)
+    observation = FaceObservation(embedding=np.asarray([1, 0], dtype=np.float32),
+                                  confidence=.95, bbox=detection.bbox,
+                                  blur_score=50, brightness_score=100, crop=detection.aligned)
+
+    def status():
+        return {"streams": {"B": {"tracks": [], "recognition_progress": pipeline.progress_snapshot(now_ms=1200)}}}
+
+    pipeline._retire_missing_tracks([], timestamp_ms=1100)
+    before = status()
+    pipeline.resolve_candidate(candidate, observation)
+    assert store.record_candidate(candidate, observation, run_id="run-1", slot_id="B",
+                                  camera_role="outside", fallback_timestamp_ms=1200)
+    assert useful_face_capture_epochs(status()) == {("B", 7, 20)}
+    assert not useful_face_capture_epochs(before)
+    assert 7 not in pipeline.states
+    store.close()
 
 
 def test_capture_decisions_explain_rejected_sources_without_saving_pixels(tmp_path) -> None:
@@ -1085,7 +1243,7 @@ def test_face_must_belong_to_its_tracked_body_before_seeding(tmp_path) -> None:
     store = _store(tmp_path / "candidates.sqlite3")
     # A background face above a foreground person's body must not become
     # that track's seed. A partially clipped face centered inside is valid.
-    for face_bbox in ((10, 10, 90, 90), (10, 60, 90, 140), None):
+    for face_bbox in ((10, 10, 90, 90), (10, 60, 90, 140), (10, 240, 90, 320), None):
         decision = _record(
             store, track_id=1, frame_index=1, timestamp_ms=1000,
             vector=[1, 0], face_value=40, track_bbox=(0, 110, 120, 280),
@@ -1093,10 +1251,15 @@ def test_face_must_belong_to_its_tracked_body_before_seeding(tmp_path) -> None:
         )
         assert decision.status == "association"
     assert store.status()["pending"] == 0
-    assert store.status()["skipped_ambiguous"] == 3
+    assert store.status()["skipped_ambiguous"] == 4
+    for body in ((0, 0, math.inf, 100), (False, 0, 90, 90), (0, 0, None, 200)):
+        assert _record(
+            store, track_id=1, frame_index=1, timestamp_ms=1000,
+            vector=[1, 0], face_value=40, track_bbox=body,
+        ).status == "association"
     assert _record(
         store, track_id=1, frame_index=2, timestamp_ms=1001,
-        vector=[0, 1], face_value=60, track_bbox=(0, 40, 120, 280),
+        vector=[0, 1], face_value=60, track_bbox=(0, 50, 120, 280),
     )
     store.close()
     assert store.status()["persisted"] == 1

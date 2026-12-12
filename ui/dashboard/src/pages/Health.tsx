@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { record } from "../lib/data";
-import { cameraState, reading, type Status } from "../common";
+import { cameraState, Icon, reading, revealDetails, type Status } from "../common";
 
 const gib = 2 ** 30;
 const bytes = (value: unknown) => (typeof value === "number" ? (value / gib).toFixed(1) + " GiB" : "—");
@@ -73,7 +73,7 @@ function average(samples: Sample[], metric: "cpu" | "gpu", current: unknown) {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : current;
 }
 
-function Capacity({ status }: { status: Status }) {
+function Capacity({ status, phone }: { status: Status; phone?: boolean }) {
   const { total, free, reserve, available, pressure } = storage(status);
   const used = total != null && total > 0 && free != null && total >= free ? total - free : undefined;
   const warning = free === 0 ? "Disk full" : available === 0
@@ -82,9 +82,12 @@ function Capacity({ status }: { status: Status }) {
   return (
     <section className="capacity" aria-label="Storage" data-warning={!!warning}>
       <div className="capacity-heading">
-        <span>Free<b>{bytes(free)}</b>{used != null && <small>of {bytes(total)}</small>}</span>
+        {phone && available != null ? (
+          <span className="recording-space"><i className="available" /><b>{bytes(available)}</b> for recording</span>
+        ) : <span>Free<b>{bytes(free)}</b>{used != null && <small>of {bytes(total)}</small>}</span>}
         {warning ? <strong className="is-warn" role="status">{warning}</strong>
-          : available == null && <span>Reading unavailable</span>}
+          : available == null ? <span>Reading unavailable</span>
+          : phone && <small>{bytes(free)} free</small>}
       </div>
       {free != null && reserve != null && (used != null || free > 0) && (
         <div className="capacity-bar" aria-hidden="true">
@@ -95,14 +98,14 @@ function Capacity({ status }: { status: Status }) {
       )}
       <div className="capacity-key">
         {used != null && <span><i className="used" />Used<b>{bytes(used)}</b></span>}
-        <span><i className="available" />For recording<b>{bytes(available)}</b></span>
+        {(!phone || available == null) && <span><i className="available" />For recording<b>{bytes(available)}</b></span>}
         <span><i className="reserved" />Reserve target<b>{bytes(reserve)}</b></span>
       </div>
     </section>
   );
 }
 
-export function Health({ status, samples }: { status: Status; samples: Sample[] }) {
+export function Health({ status, samples, phone }: { status: Status; samples: Sample[]; phone?: boolean }) {
   const host = status?.host_resources;
   const board = status?.health;
   const recorder = status?.recorder;
@@ -153,13 +156,31 @@ export function Health({ status, samples }: { status: Status; samples: Sample[] 
       ? recorder.effective_fps
       : undefined;
   const rate = cameraRate(status);
+  const instruments = (
+    <div className="instruments">
+      {resources.map((item) => (
+        <div className="load" key={item.name}>
+          <span title={item.name === "Memory" || !samples.length ? undefined : "Average load over the last 12 seconds"}>
+            {item.name}
+          </span>
+          <b>{reading(item.load, "%")}</b>
+          <small>{item.detail}</small>
+        </div>
+      ))}
+      <div className="load">
+        <span>Power</span>
+        <b>{typeof board?.board_power_w === "number" ? board.board_power_w.toFixed(1) + " W" : "—"}</b>
+        <small>Board draw</small>
+      </div>
+    </div>
+  );
   return (
     <div className="sheet health">
       <section className="rates">
         <div className="pipeline-rate">
           <div>
             Cameras<b data-split={rate.startsWith("Inside")}>{rate}</b>
-            <small>{!input ? "Check signal" : a.dark || b.dark ? "Low light" : "Online"}</small>
+            <small>{!input ? "Check signal" : (a.dark || (!phone && b.dark)) ? "Low light" : "Online"}</small>
           </div>
           <FrameFlow input={Math.round(input)} output={Math.round(output ?? 0)} />
           <div>
@@ -176,29 +197,26 @@ export function Health({ status, samples }: { status: Status; samples: Sample[] 
             )}
         </footer>
       </section>
-      <Capacity status={status} />
+      <Capacity status={status} phone={phone} />
       <section className="resources">
-        <div className="instruments">
-          {resources.map((item) => (
-            <div className="load" key={item.name}>
-              <span title={item.name === "Memory" || !samples.length ? undefined : "Average load over the last 12 seconds"}>
-                {item.name}
-              </span>
-              <b>{reading(item.load, "%")}</b>
-              <small>{item.detail}</small>
-            </div>
-          ))}
-          <div className="load">
-            <span>Power</span>
-            <b>{typeof board?.board_power_w === "number" ? board.board_power_w.toFixed(1) + " W" : "—"}</b>
-            <small>Board draw</small>
-          </div>
-        </div>
+        {!phone && instruments}
         {unknown > 0 && <p role="status">{unknown} {unknown === 1 ? "service" : "services"} with unknown status</p>}
         {down > 0 && (
           <p role="alert">
             {down} {down === 1 ? "service" : "services"} offline
           </p>
+        )}
+        {phone && (
+          <details onToggle={revealDetails}>
+            <summary>
+              Device readings
+              {services.length > 0 && down + unknown === 0 && (
+                <small>{services.length} {services.length === 1 ? "service" : "services"} online</small>
+              )}
+              <Icon name="down" />
+            </summary>
+            {instruments}
+          </details>
         )}
       </section>
     </div>

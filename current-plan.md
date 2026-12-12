@@ -140,17 +140,67 @@ confirmed active v5 on 1,449 retained crops. The 165 anonymous profiles are not
 a head count: 70 have a single tracker epoch. Visual review found one likely
 split, not a complete estimate of duplicates or wrong joins.
 
-**Development only.** The v6 replay defers that one creation when a conflicting
-view contradicts novelty. The view cannot vote for a match. All other decisions
-and surviving profile memberships, references and states were unchanged. Keep
-v5 active pending independent review of deferrals on untouched traffic. Of 79
-unresolved epochs on Dec 10–12, 61 had fewer than two identity-grade crops and
-56 of those were outside. Check whether a second usable outside-camera view was
-available before changing acquisition. Saved crops cannot answer that alone.
+**Development only.** The [acquisition audit](jetson/receipts/half-enrollment-acquisition-20261212.json)
+found a legacy off-body crop was the sole vote for a locked-profile return.
+The v7 replay defers that epoch and keeps v6's deferral of the likely split.
+The other 711 decisions, surviving references and all 66 locks are unchanged.
+Keep v5 active pending independent review on untouched traffic.
+
+Of 56 thin unresolved outside epochs, 49 showed quality failures and 32 had
+ambiguous PAD (overlapping counts). Only one singleton showed a second image
+blocked just by spacing; its embedding norm was not recorded. Keep the gates.
+Local queue fixes favor a usable second source over a frame too early or too
+small to save. Late admissions now trigger recording even after retirement.
+Next, check actual second-crop yield, deferrals, and loaded recording throughput
+on a fresh authorized native run. A sampled pose comparison is not capture recall.
+
+Retention must preserve earlier reference upgrades, not only final views. Replaying
+the first 1,501 distinct crops from the Nov 3 0708-0800 and 0917-1015 backups
+at the 1,500 cap, cleanup changed three unresolved epochs into locked matches.
+Protecting 15 additional update epochs kept all survivor decisions, references
+and 42 locks stable, with the same 1,350 crops remaining. This is a local
+counterfactual, not proof that those matches were wrong or that a live run changed.
 
 Run `python -m pipeline.recognition.staged_half_eval --gallery <snapshot> --registry <registry> --aggregate-only`
-for counts without identifiers. Add `--candidate pipeline/recognition/staged_half_candidate_v6.json`
+for counts without identifiers. Add `--candidate pipeline/recognition/staged_half_candidate_v7.json`
 for the development comparison.
+
+### Reuse existing recordings first
+
+Replay the [six archived cases](jetson/receipts/half-enrollment-recorded-pairs-20261212.json)
+with `python -m pipeline.recognition.recorded_pairs <freeze-dir> <recordings-root> --reference jetson/receipts/half-enrollment-recorded-pairs-20261212.json`.
+Omit `--reference` to scan matching runs and nominate cases. The six include
+up to 18 simultaneous track boxes, 1,900 sampled decisions and 200 paired choices.
+Both changes toward a due, usable image were inside; neither proves another
+identity-grade save. Use original crops and vectors for matching. On 69 exact
+source frames, video reconstruction alone failed sharpness on eight native passes.
+The case list verifies existing files; it neither copies nor pins recordings.
+
+### Next authorized window
+
+1. Run `python -m pipeline.recognition.capture_yield <freeze-dir>` on the sealed
+   [freeze packet](pipeline/pipeline.md#candidate-review-and-promotion). It checks
+   the full backup digest, excludes epochs crossing either boundary, and counts
+   two distinct frames and PNG digests eligible for automatic naming. Dec 10–12:
+   outside 58/132 usable pairs (66 raw), inside 39/56 (43 raw). These denominators
+   require a retained crop. Compare like-for-like windows, never pool overlaps.
+2. Independently label clear physical visits before scoring. Use the full gallery
+   and the same pre-window registry for both candidates. In
+   `python -m pipeline.recognition.half_lifecycle_review` with both review
+   bounds and `--review-partition`,
+   put `root:<founding encounter ID>` in `physical_return_visits[].accepted_targets`
+   for half profiles. Replay ordinals shifted on 77 unchanged returns between
+   v5 and v7. For a witnessed clear return with no save, supply the visit ID,
+   accepted targets, `encounter_ids: []`, `no_retained_capture: true` and an
+   offset-aware `observed_at` in the window. Misses and new fragments fail reuse;
+   uncertain labels stay separate. Do not infer missed visits from absent rows.
+   For purity, supply exact `audited_return_encounter_ids` and an explicit
+   `wrong_return_encounter_ids` list (empty only after review). Use a separate
+   output directory per score. The binomial bound assumes independent trials;
+   repeated admissions to one profile do not certify population accuracy.
+3. Check the [loaded report](jetson/jetson.md) separately: compare completed
+   frames per camera, written vs target recording FPS, drops and unsealed sessions
+   under matched load. Verify the actual high-rate review windows on native traffic.
 
 ### Evidence & receipts
 

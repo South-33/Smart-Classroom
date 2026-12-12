@@ -106,7 +106,12 @@ button.line:hover { color:var(--accent) }
   .quick-row .door-link { background:none }
   .quick-row .door-link:enabled::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:1.5px 1.5px 0 0;
     transform:rotate(45deg); opacity:.75; margin-left:2px }
-  .quick-row .roll { background:#24553f }
+  .quick-row .roll { background:#24553f; position:relative }
+  .quick-row .roll:has(.roll-progress) { padding-bottom:18px }
+  .roll-progress { display:block; position:relative; overflow:hidden; background:var(--sunk); color:var(--accent); height:10px }
+  .roll-progress[data-segmented=true] { mask-image:linear-gradient(90deg,black calc(100% - 2px),transparent 0) }
+  .roll-progress i { display:block; height:100%; background:currentColor; transition:width .36s var(--ease) }
+  .quick-row .roll-progress { position:absolute; height:5px; inset:auto 15% 13px; background:#ffffff35; color:#bcdfbe }
   .quick-row .roll:hover { background:#326449 }
   .quick-row .roll b { font-size:1em; white-space:nowrap }
   .quick-row .roll svg { opacity:.85 }
@@ -115,31 +120,39 @@ button.line:hover { color:var(--accent) }
   .home .overview h1 { font-size:1em; font-weight:550; letter-spacing:-.02em; line-height:1.2 }
   .home .overview strong { font-size:1.35em; font-weight:600; letter-spacing:-.04em }
   .phone-summary,.phone-summary .overview,.today-strip,.today-strip span { display:flex; align-items:center; gap:6px }
-  .phone-summary { flex-wrap:wrap; gap:9px 16px }
+  .phone-summary { flex-wrap:wrap; gap:9px 16px; margin-bottom:-4px }
   .phone-summary .overview { gap:8px; font-size:13px }
   .phone-summary .room-detail { color:var(--ink-3); font-size:13px; margin:0; text-align:left; overflow-wrap:anywhere }
   .phone-summary .fault { font-weight:550; color:#873516; min-height:44px; text-decoration:underline }
-  .today-strip { flex-basis:100%; justify-content:space-between; color:var(--ink-2); font-size:13px }
-  .today-strip time { color:var(--ink); font-weight:600; font-size:15px; margin-right:auto; letter-spacing:-.02em }
-  .today-strip span+span { margin-left:8px }
+  .today-strip { gap:20px; font-size:14px; color:var(--ink-2); padding-bottom:13px; border-bottom:1px solid var(--hair) }
   .today-strip b { font-weight:600; color:var(--ink) }
   .today-strip svg,.phone-summary .overview svg { color:var(--accent); width:17px; flex:none }
   .home .device { min-height:56px }
-  .recent { border-top:1px solid var(--hair); padding-top:15px }
-  .recent h2 { font-size:16px; margin-bottom:6px; letter-spacing:-.02em }
-  .recent button,.phone-trail button,.phone-trail .person-row {
+  .recent { border-top:1px solid var(--hair); padding-top:5px }
+  .recent header,.recent header button,.room-tools summary,.resources summary { display:flex; align-items:center; justify-content:space-between }
+  .recent h2 { font-size:21px; letter-spacing:-.04em; font-weight:600 }
+  .recent h2 time { margin-left:4px; font-size:14px; font-weight:400; letter-spacing:0; color:var(--ink-3) }
+  .recent header button { min-height:46px; gap:6px; font-weight:600; color:var(--accent) }
+  .recent header button svg:last-child { transform:rotate(-90deg) }
+  .recent p { padding-block:16px }
+  .recent .crossing,.phone-trail button,.phone-trail .person-row {
     width:100%; min-height:48px; padding-block:9px; display:flex; align-items:center; gap:10px;
     border-bottom:1px solid var(--hair); text-align:left; font-size:14px; font-weight:500 }
   .recent svg,.phone-trail svg { color:var(--accent) }
-  .recent button svg:last-child,.moment button svg { fill:currentColor }
-  .recent time,.moment time { margin-left:auto; color:var(--ink-2); font:13px var(--font-mono) }
+  .recent button.crossing svg:last-child,.moment button svg { fill:currentColor }
+  .recent .crossing time,.moment time { margin-left:auto; color:var(--ink-2); font:13px var(--font-mono) }
   .recent button:hover,.phone-trail button:hover { background:var(--surface) }
+  .recent .crossing[data-direction=exit] svg:first-child { color:#8a552e }
+  .recent .crossing:first-of-type svg:first-child { animation:through .4s var(--ease) }
+  @keyframes through { from { transform:translateX(-5px); opacity:.25 } }
+  .room-tools summary,.resources summary { cursor:pointer; font-size:16px; font-weight:550; min-height:50px; list-style:none }
+  .room-tools summary::-webkit-details-marker,.resources summary::-webkit-details-marker { display:none }
+  .room-tools[open] summary svg,.resources details[open] summary svg { transform:rotate(180deg) }
 }
 @media (max-width:360px) {
   .quick-row :is(.overview,.roll,.door-link) { padding-inline:4px; gap:4px }
   .quick-row .roll svg,.quick-row .door-link:enabled::after { display:none }
-  .today-strip,.today-strip span { font-size:12px; gap:4px }
-  .today-strip time { font-size:14px }
+  .today-strip span { font-size:13px; gap:4px }
 }
 @media (max-width:560px) {
   .home .devices { gap:6px }
@@ -709,12 +722,19 @@ button.line:hover { color:var(--accent) }
 }
 
 @media (max-width:899px) {
-  .sheet.health { height:auto; min-height:0; gap:clamp(20px,4dvh,36px); font-size:14px }
+  .sheet.health { height:auto; min-height:0; gap:clamp(20px,4dvh,36px); font-size:14px; padding-top:0 }
+  .finder form button { width:44px }
+  .sheet.health .rates { margin-inline:calc(-1 * var(--edge-l)) calc(-1 * var(--edge-r)); padding-inline:var(--edge-l) var(--edge-r) }
+  .health .resources details[open] summary { margin-bottom:12px }
+  .health .resources summary small { color:var(--ink-3); font-weight:400; margin-left:auto; padding-inline:10px; font-size:13px }
+  .health .capacity-heading .recording-space i { width:9px; height:9px; align-self:center; order:-2 }
+  .health .capacity-key span b { display:inline; margin-left:.45em }
+  .health .capacity-key span:only-child { margin-left:auto }
   .health .pipeline-rate { font-size:13px }
   .health .frame-flow { height:clamp(62px,10.5dvh,100px) }
   .health .capacity-key { font-size:13px }
   .health .capacity-heading { gap:10px; flex-wrap:wrap }
-  .health .resources { padding-top:clamp(20px,3dvh,28px) }
+  .health .resources { padding-top:4px }
   .health .load small,.health .rates footer { font-size:12px }
   .health .capacity-key { flex-wrap:wrap; row-gap:10px }
   .health .capacity-key b { margin-top:3px }
@@ -722,21 +742,26 @@ button.line:hover { color:var(--accent) }
   .health .rates footer { gap:12px; margin-top:12px }
   .health .rates footer span:last-child:not(:first-child) { text-align:right }
 
-  .attendance .date-summary { font-size:14px; gap:2px 6px }
+  .attendance .date-summary { font-size:14px; gap:2px; flex-wrap:nowrap }
   .attendance .date-summary .card { max-height:calc(100dvh - var(--bar) - var(--foot) - 12px); overflow:auto }
   .attendance :is(.date-picker,.week-arrows button,.today-link) { height:44px }
   .attendance .date-picker { min-width:0; padding-right:5px }
   .attendance .week-arrows { margin-left:auto }
   .attendance .week-arrows button { width:44px }
-  .attendance .movements { font-size:13px; margin-top:0; gap:12px }
-  .attendance .movements>span+span { padding-left:12px }
-  .attendance .week button { min-height:68px }
   .attendance .attendance-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px }
   .attendance-tools .seg { width:100%; grid-column:1/-1 }
+  .roll-summary { grid-column:1/-1; padding-bottom:12px; font-size:15px; color:var(--ink-2) }
+  .roll-summary b { color:var(--ink); font-size:32px; font-weight:550; letter-spacing:-.04em }
+  .roll-summary .day-count { min-width:0 }
+  .roll-summary div>span { font-size:19px; margin-right:3px; font-weight:500 }
+  .roll-summary .roll-progress { margin-top:9px }
+  .sheet .attendance-tools .seg .find-toggle { flex:0 0 44px }
+  .sheet .attendance-tools .seg .find-toggle[aria-expanded=true] { color:var(--ink); background:var(--accent-3) }
   .sheet .attendance-tools .seg button { flex:1; font-size:13px; padding:0 6px; min-height:44px }
   .attendance .attendance-tools :is(input,select) { width:100%; font-size:16px; height:44px; min-width:0 }
   .attendance .attendance-tools input { background:var(--surface) }
   .attendance .attendance-tools>small { grid-column:1/-1; font-size:13px; color:var(--ink-2) }
+  .phone-trail>div,.phone-trail .moment,.room-tools,.health .resources details { scroll-margin-block:8px }
   .phone-trail .person-row { font-weight:550; min-height:52px; padding-inline:8px }
   .phone-trail .person-row[aria-expanded=true] { background:var(--accent-3) }
   .phone-trail .student-name { display:flex; gap:10px; align-items:center; min-width:0; overflow-wrap:anywhere }
@@ -757,7 +782,7 @@ button.line:hover { color:var(--accent) }
   .attendance .date-summary { font-size:13px; column-gap:2px }
   .attendance .date-picker { font-size:15px }
   .attendance .attendance-tools :is(input,select) { padding-left:8px }
-  .attendance .week button { min-height:62px }
   .attendance .week span { font-size:10px }
+  .health .capacity-key span b { display:block; margin-left:0 }
   .health .instruments { grid-template-columns:1fr 1fr; row-gap:14px }
 }

@@ -24,9 +24,46 @@ MIN_CAPTURE_EYE_SPAN_PX = 32
 MIN_CAPTURE_LANDMARK_CONFIDENCE = 0.8
 
 
+def source_box(value: str | Sequence[float] | None) -> Sequence[float] | None:
+    """Validate native pixel bounds at capture and when reading archived JSON."""
+    try:
+        box = json.loads(value) if isinstance(value, str) else value
+        if (
+            isinstance(box, (tuple, list)) and len(box) == 4
+            and all(not isinstance(v, bool) and math.isfinite(v) for v in box)
+            and box[0] < box[2] and box[1] < box[3]
+        ):
+            return box
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return None
+
+
+def stored_face_on_track(row: Mapping[str, Any]) -> bool:
+    try:
+        return face_on_track(row["face_bbox_json"], row["track_bbox_json"])
+    except (KeyError, IndexError):  # dict and sqlite3.Row, respectively
+        return False
+
+
+def face_on_track(
+    face: str | Sequence[float] | None, body: str | Sequence[float] | None,
+) -> bool:
+    """Allow clipped edges, but never seed a track from a bystander's face."""
+    face, body = source_box(face), source_box(body)
+    if face is None or body is None:
+        return False
+    left, top, right, bottom = face
+    return (
+        left < right and top < bottom
+        and body[0] <= (left + right) / 2 < body[2]
+        and body[1] <= (top + bottom) / 2 < body[3]
+    )
+
+
 def sample_quality(
     metrics: Mapping[str, Any],
-    face_bbox: Sequence[int] | None,
+    face_bbox: Sequence[float] | None,
     confidence: float = 1.0,
 ) -> dict[str, Any]:
     """Apply capture floors before ranking the remaining useful samples.
@@ -130,13 +167,14 @@ def capture_rank(
     score: float,
     *,
     needed_views: frozenset[str] | set[str] | None = None,
-) -> tuple[bool, float]:
+) -> tuple[int, float]:
     """Prefer a capture-sized needed view opportunity, before copying its pixels.
 
     When ``needed_views`` is omitted or still includes ``"center"``, frontal
     opportunities keep top priority. Once ``"center"`` is already covered for
     the encounter, still-missing side views (``"left"`` / ``"right"``) take
-    priority over redundant frontal frames.
+    priority over redundant frontal frames. While collecting, any view that
+    clears the geometry floors outranks one guaranteed to fail them.
 
     This is queue preference, not quality admission. Pixel quality, PAD and
     identity checks still apply after materialization.
@@ -148,24 +186,27 @@ def capture_rank(
         or (bbox[2] - bbox[0]) < MIN_CAPTURE_FACE_SIDE_PX
         or (bbox[3] - bbox[1]) < MIN_CAPTURE_FACE_SIDE_PX
     ):
-        return False, score
+        return 0, score
     metrics = _eye_nose_metrics(getattr(source, "source_landmarks", None))
-    if metrics is None:
-        return False, score
-    view, span_sq = metrics
-    if needed_views is None or not needed_views or "center" in needed_views:
+    if metrics is None or metrics[1] < MIN_CAPTURE_EYE_SPAN_PX ** 2:
+        return 0, score
+    view = metrics[0]
+    if not needed_views or "center" in needed_views:
         preferred = view == "center"
     else:
         preferred = view in needed_views
-    if not preferred:
-        return False, score
-    return span_sq >= MIN_CAPTURE_EYE_SPAN_PX * MIN_CAPTURE_EYE_SPAN_PX, score
+    if preferred:
+        return 2, score
+    return (1 if needed_views else 0), score
 
 
 def capture_quality(row: Mapping[str, Any]) -> dict[str, Any]:
     metrics = json.loads(str(row["quality_json"] or "{}"))
-    bbox = json.loads(str(row["face_bbox_json"] or "null"))
+    bbox = source_box(row["face_bbox_json"])
     quality = sample_quality(metrics, bbox, float(metrics.get("face_confidence", 1.0)))
+    if bbox is None:
+        quality["defects"].append("Invalid face bounds")
+        quality["eligible"] = False
     if metrics.get("capture_contract") != CAPTURE_CONTRACT:
         quality["defects"].append("Old crop contract")
         quality["eligible"] = False
