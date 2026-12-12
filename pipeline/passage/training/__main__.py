@@ -23,6 +23,7 @@ _CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "passage" / "review" / "labels" / 
 
 COMMANDS = {
     "status": (None, "Show the configured model and reviewed-real benchmark inventory"),
+    "crowd-probe": ("benchmark.crowd_probe", "Check 15 fixed reviewed crowd and close-crossing controls"),
     "bench": ("benchmark.installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
     "render": ("training.rendered_observation", "Render one synthetic route through production perception"),
     "render-busy": ("training.rendered_busy_observation", "Render a source-bound busy world or observer-only window"),
@@ -77,7 +78,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     module_name, _ = COMMANDS[args.action]
     if module_name is None:
         raise RuntimeError(f"no dispatch target for {args.action}")
-    if remaining in (["--help"], ["-h"]) or (args.action == "bench" and "--audit" in remaining):
+    if remaining in (["--help"], ["-h"]) or (args.action in {"bench", "crowd-probe"} and "--audit" in remaining):
         import_module(f"pipeline.passage.{module_name}").main(remaining)
         return
     configure_development_environment()

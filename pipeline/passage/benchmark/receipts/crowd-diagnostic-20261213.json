@@ -1,0 +1,33 @@
+{
+  "purpose": "Previously reviewed diagnostic only. Not a training set, prevalence estimate or independent confirmation.",
+  "selection": "15 installed traces, recorded person metadata, usable shared timing, candidate-blind labels, exact receipt and label bytes, <=600 frames per camera. First five by label SHA-256 per group, without checking model predictions. No raw footage or capture ID is included.",
+  "groups": {
+    "close": "At least two same-direction truth interval midpoints within 1.2 s.",
+    "negative": "No crossing, reviewed negative interval and more than eight simultaneous tracks on one camera in reviewed evidence.",
+    "single": "One crossing and more than eight simultaneous tracks on one camera in reviewed evidence."
+  },
+  "input_sha256": "e0bbf225e36f472e2606cba14a67fa11d9e8c1f332bdd100ed9daec9ac33f51c",
+  "label_filename_sha256": {
+    "close": [
+      "75227f6bbb5f90cc6affd5a1befd9bb5f3892477eb5f8f84a44c8331e8163ebe",
+      "e1741f39e534fe109a9767509be427dc5ca95096e837d3c64cc13a045d0658bf",
+      "c4a7f86289c83090b502e5838fed800a8eb9ddb3815bc7c788c230d251f516f4",
+      "3ea924a252edd8d20a6229cc4abd725f2f75c87e8f16b06d0a7cde1be9658785",
+      "9670fd91f57ee4b44c46d350bc4b2e0154550a6472b57357c89fa2200532b5b0"
+    ],
+    "negative": [
+      "5bb4a2cbe1641020e0efb8f35b63335ff2e455343741c17b75b10601db82e864",
+      "48aaea85ea25f353f4568696fc49220ec8dbe3865cc67427cc52e9d45411387b",
+      "30a313a3d03d4999779592e378924249ecfc6e02f3c241a217e5c52b3988e57c",
+      "ef554d577a72092a6d909e46f07a0589bab8923da8e34871211826a656a8f858",
+      "4d59b2147d662067df9537c257e6fcf875d18116d87285e094d5ce1ad3344138"
+    ],
+    "single": [
+      "f2173b88dbde36c982cbc5ccec1a216413949bf2be27c5f39877f33eb9803da5",
+      "a92563bb9869f3b1b4299a98b9b3eef9136748c5b20d87bcd7e74ace3e933ca4",
+      "e937774d38ad197a6bf384cf75204b8bb1358fb1c0f79d245f6ecb6385db5688",
+      "e41eee0bfb0f71c8faa34d547ad6199b3fb09d8328890c3ed2f73ba2813154ca",
+      "5a3b4097f62e77257ac29555d85eb6456b8cd5a61f05f9abb98d4ee39570912b"
+    ]
+  }
+}
