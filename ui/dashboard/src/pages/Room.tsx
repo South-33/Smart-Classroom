@@ -50,7 +50,7 @@ const readRoom = () => apiGet<RoomReading>("/api/v1/room");
 export function useRoom(active: boolean) {
   return useRemoteQuery("room", readRoom, { active, intervalMs: 5000 });
 }
-export type RoomQuery = ReturnType<typeof useRoom>;
+export type RoomQuery = Pick<ReturnType<typeof useRoom>, "data" | "loading" | "error" | "retry">;
 
 function Options({
   label,

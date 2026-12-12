@@ -1,30 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiGet, getFaceGalleryCaptureImage, sendControl, setFaceGalleryReviewAction } from "../api";
+import { useMemo, useState } from "react";
+import { sendControl, setFaceGalleryReviewAction } from "../api";
 import { Picker } from "../components/Controls";
 import { number, record, text } from "../lib/data";
-import { useRemoteQuery } from "../lib/useRemoteQuery";
-import type { FaceGalleryCapture, FaceGalleryReviewPayload, SmartCampusStatus } from "../types";
-
-function FaceImage({ capture }: { capture: FaceGalleryCapture }) {
-  const [source, setSource] = useState("");
-  const [failed, setFailed] = useState(false);
-  const captureId = text(capture.capture_id);
-  useEffect(() => {
-    let active = true;
-    setSource("");
-    setFailed(false);
-    void getFaceGalleryCaptureImage(captureId)
-      .then((value) => { if (active) setSource(value); })
-      .catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [captureId]);
-  if (!source) return <div className="candidate-face unavailable">{failed ? "Unavailable" : "Loading…"}</div>;
-  return <img className="candidate-face" src={source} alt="Saved candidate face" />;
-}
-
-function seenAt(value: number | undefined): string {
-  return value ? new Date(value * 1000).toLocaleString() : "Unknown time";
-}
+import { captureTime, message as errorText, useSnapshot } from "../common";
+import { CaptureImage } from "../components/CaptureImage";
+import type { FaceGalleryReviewPayload, SmartCampusStatus } from "../types";
 
 function lifecycleStateLabel(state: string | undefined): string {
   if (state === "locked") return "Locked half identity";
@@ -33,24 +13,9 @@ function lifecycleStateLabel(state: string | undefined): string {
 }
 
 export function CandidateProfilesPage({ active, status, initialSource = "lifecycle" }: { active: boolean; status?: SmartCampusStatus | null; initialSource?: "review" | "lifecycle" }) {
-  const reportCache = useRef<FaceGalleryReviewPayload | null>(null);
-  const fetchProfiles = useCallback(async () => {
-    const cached = reportCache.current;
-    const query = cached?.revision
-      ? `?revision=${encodeURIComponent(cached.revision)}`
-      : "";
-    const report = await apiGet<FaceGalleryReviewPayload>(`/api/v1/face-gallery/review${query}`);
-    if (report.error) throw new Error(report.error);
-    if (report.unchanged && cached) {
-      if (report.revision) cached.revision = report.revision;
-      return cached;
-    }
-    reportCache.current = report;
-    return report;
-  }, []);
-  const { data: report, error, retry: refresh } = useRemoteQuery("profiles", fetchProfiles, {
-    active, intervalMs: 10000, cacheSize: 1,
-  });
+  const { data: report, error, retry: refresh } = useSnapshot<FaceGalleryReviewPayload>(
+    "/api/v1/face-gallery/review", active, 10000, false,
+  );
   const [message, setMessage] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<"lifecycle" | "review" | null>(null);
@@ -98,12 +63,30 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
   const currentPage = Math.min(page, lastPage);
   const capacity = number(record(record(status?.health).face_gallery).max_captures);
 
-  function switchProfileSource(source: "lifecycle" | "review") {
-    setProfileSource(source);
-    setLifecycleFilter("all");
+  function clearSelection() {
     setSelectedId(null);
     setSelectedSource(null);
     setSnapshot(null);
+  }
+
+  async function updateReview(change: () => Promise<void>) {
+    setWorking(true);
+    setMessage(null);
+    try {
+      await change();
+      clearSelection();
+      refresh();
+    } catch (reason) {
+      setMessage(errorText(reason));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  function switchProfileSource(source: "lifecycle" | "review") {
+    setProfileSource(source);
+    setLifecycleFilter("all");
+    clearSelection();
     setCombineId("");
     setExcluded([]);
     setName("");
@@ -130,9 +113,7 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
   async function nameProfile(event: React.FormEvent) {
     event.preventDefault();
     if (!selected || !selected.current_crop_contract || !name.trim() || distinctSources < 2) return;
-    setWorking(true);
-    setMessage(null);
-    try {
+    await updateReview(async () => {
       const params: Record<string, unknown> = {
         encounter_id: selectedFromLifecycle ? selected.encounter_id : text(included[0]?.encounter_id),
         label: name.trim(),
@@ -143,94 +124,50 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
       const result = await sendControl("face_gallery.promote", params);
       if (result.ok === false) throw new Error(text(result.error, "Enrollment failed"));
       setMessage(result.already_enrolled ? `Confirmed sightings for ${name.trim()}.` : `Enrolled as ${name.trim()}.`);
-      setSelectedId(null);
-      setSelectedSource(null);
-      setSnapshot(null);
       setName("");
-      refresh();
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
+    });
   }
 
   async function separate(encounterId: string) {
     if (!selected) return;
-    setWorking(true);
-    try {
+    await updateReview(async () => {
       await setFaceGalleryReviewAction("separate", selected.encounter_id, encounterId);
       setLastSeparation([selected.encounter_id, encounterId]);
-      setSelectedId(null);
-      setSelectedSource(null);
-      setSnapshot(null);
       setExcluded([]);
-      refresh();
       setMessage("Kept these encounters separate.");
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
+    });
   }
 
   async function remove(encounterId: string) {
     if (!window.confirm("Permanently delete this encounter’s saved faces?")) return;
-    setWorking(true);
-    try {
+    await updateReview(async () => {
       await setFaceGalleryReviewAction("delete", encounterId);
-      setSelectedId(null);
-      setSelectedSource(null);
-      setSnapshot(null);
-      refresh();
       setMessage("Encounter evidence deleted.");
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
+    });
   }
 
   async function removeLifecycleProfile() {
     if (!selected || !selectedFromLifecycle || !selected.encounter_ids.length) return;
     if (!window.confirm(`Permanently delete all saved faces for ${selected.display_name}?`)) return;
-    setWorking(true);
-    try {
+    await updateReview(async () => {
       await setFaceGalleryReviewAction("delete", selected.encounter_id, undefined, selected.encounter_ids);
-      setSelectedId(null);
-      setSelectedSource(null);
-      setSnapshot(null);
-      refresh();
       setMessage("Automatic profile evidence deleted.");
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
+    });
   }
 
   async function correctGroup(action: "link" | "allow_link") {
     const other = profiles.find((profile) => profile.profile_id === combineId);
     const pair = action === "allow_link" ? lastSeparation : selected && other ? [selected.encounter_id, other.encounter_id] : null;
     if (!pair) return;
-    setWorking(true);
-    try {
+    await updateReview(async () => {
       if (action === "link" && selected && other) {
         await setFaceGalleryReviewAction(action, pair[0], pair[1], [...selected.encounter_ids, ...other.encounter_ids]);
       } else {
         await setFaceGalleryReviewAction(action, pair[0], pair[1]);
       }
-      setSelectedId(null);
-      setSelectedSource(null);
-      setSnapshot(null);
       setLastSeparation(null);
-      refresh();
       setMessage(action === "link" ? "Confirmed these profiles belong to the same person." : "Cleared the different-person constraint.");
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setWorking(false);
-    }
+    });
   }
 
   return <div className="page candidate-profiles-page">
@@ -268,7 +205,7 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
             const cover = captures.get(profile.selected_capture_ids[0]);
             return <button type="button" className="candidate-profile-card" key={profile.profile_id}
               aria-pressed={selectedId === profile.profile_id} onClick={() => select(profile.profile_id)}>
-              {cover && <FaceImage capture={cover} />}
+              {cover && <CaptureImage id={text(cover.capture_id)} />}
               <strong>{profile.display_name}</strong>
               <span>{usingLifecycle && profile.lifecycle_state ? lifecycleStateLabel(profile.lifecycle_state) : !profile.current_crop_contract ? "Needs new capture" : !profile.usable_capture_count ? "Needs clearer faces" : profile.coverage_complete ? "View set filled" : profile.ready_to_review ? "Ready for review" : "Collecting"}</span>
               <span>{profile.encounter_ids.length} capture set{profile.encounter_ids.length === 1 ? "" : "s"}</span>
@@ -284,14 +221,14 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
       </section>
       <section className="candidate-profile-detail card" aria-label="Selected unnamed profile">
         {selected ? <>
-          <header className="candidate-profile-detail-head card-h"><div><h2>{selected.display_name}</h2><p>First saved {seenAt(selected.created_at)} · Last saved {seenAt(selected.last_seen_at)}</p></div><div><span className="card-m">{members.length} set{members.length === 1 ? "" : "s"}</span>{selectedFromLifecycle && <button type="button" className="btn btn--ghost btn--sm" disabled={working} onClick={() => void removeLifecycleProfile()}>Delete profile</button>}</div></header>
+          <header className="candidate-profile-detail-head card-h"><div><h2>{selected.display_name}</h2><p>First saved {captureTime(selected.created_at)} · Last saved {captureTime(selected.last_seen_at)}</p></div><div><span className="card-m">{members.length} set{members.length === 1 ? "" : "s"}</span>{selectedFromLifecycle && <button type="button" className="btn btn--ghost btn--sm" disabled={working} onClick={() => void removeLifecycleProfile()}>Delete profile</button>}</div></header>
           {selectedFromLifecycle ? <p className="candidate-profile-notice">This is the persisted automatic half identity. Naming binds a label to this exact source snapshot; it does not increase biometric confidence.</p> : selected.suggested_group && <p className="candidate-profile-notice">These encounters are a suggested group. Confirm the included faces belong to one person before naming.</p>}
           {!selected.current_crop_contract && <p className="candidate-profile-notice">These earlier images are incomplete. Fresh face captures are needed before enrollment.</p>}
           <div className="candidate-profile-slots" aria-label="Observed face views">
             {selected.slots.map((slot) => {
               const capture = slot.capture_id ? captures.get(slot.capture_id) : null;
               return <div key={slot.view} className="candidate-profile-slot">
-                {capture ? <FaceImage capture={capture} /> : <div className="candidate-face unavailable">No usable capture</div>}
+                {capture ? <CaptureImage id={text(capture.capture_id)} /> : <div className="candidate-face unavailable">No usable capture</div>}
                 <strong>{slot.label}</strong>
                 <span>{slot.selection_score == null ? "Waiting for a clearer view" : `Selection rank ${Math.round(slot.selection_score * 100)}/100`}</span>
               </div>;
@@ -308,15 +245,15 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
             {members.map((encounter) => {
               const encounterId = text(encounter.encounter_id);
               return <section key={encounterId} className="candidate-profile-encounter">
-                <header>{selectedFromLifecycle ? <span>Included face set · {seenAt(encounter.created_at)}</span> : <>
+                <header>{selectedFromLifecycle ? <span>Included face set · {captureTime(encounter.created_at)}</span> : <>
                   <label><input type="checkbox" checked={!excluded.includes(encounterId)} disabled={working}
                     onChange={() => setExcluded((current) => current.includes(encounterId) ? current.filter((value) => value !== encounterId) : [...current, encounterId])} />
-                    Include face set · {seenAt(encounter.created_at)}</label>
+                    Include face set · {captureTime(encounter.created_at)}</label>
                   <div>{encounterId !== selected.encounter_id && <button className="btn btn--ghost btn--sm" disabled={working} onClick={() => void separate(encounterId)}>Separate person</button>}
                     <button className="btn btn--ghost btn--sm" disabled={working} onClick={() => void remove(encounterId)}>Delete</button></div>
                 </>}</header>
                 <div className="candidate-source-faces">{(encounter.captures ?? []).map((capture) => <figure key={capture.capture_id}>
-                  <FaceImage capture={capture} />
+                  <CaptureImage id={text(capture.capture_id)} />
                   <figcaption>{number(capture.native_face_side_px)} native px · {capture.eligible ? `rank ${Math.round(number(capture.selection_score) * 100)}` : "Excluded from enrollment"}
                     <span>{(capture.defects ?? []).join(" · ")}</span></figcaption>
                 </figure>)}</div>
@@ -342,7 +279,7 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
               const sources = encounters.filter((encounter) => other?.encounter_ids.includes(text(encounter.encounter_id)))
                 .flatMap((encounter) => encounter.captures ?? []);
               return <div><p>Check every face in both profiles before combining.</p>
-                <div className="candidate-source-faces">{sources.map((capture) => <FaceImage key={capture.capture_id} capture={capture} />)}</div>
+                <div className="candidate-source-faces">{sources.map((capture) => <CaptureImage key={capture.capture_id} id={text(capture.capture_id)} />)}</div>
                 <button className="btn" disabled={working || !selected.current_crop_contract} onClick={() => void correctGroup("link")}>Same person</button></div>;
             })()}
           </details>}

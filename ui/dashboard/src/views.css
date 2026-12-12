@@ -1,4 +1,3 @@
-/* Home */
 .home { height:100%; min-height:488px; display:grid; grid-template-rows:minmax(220px,1fr) clamp(80px,13dvh,156px);
   gap:clamp(16px,2.5dvh,38px); padding-block:clamp(18px,3.1dvh,44px) }
 .room-overview { --inset:clamp(18px,4.6cqw,55px); display:grid; position:relative; grid-template-columns:40% 60%; grid-template-rows:auto minmax(0,1fr) auto;
@@ -44,7 +43,7 @@
 button.device:hover:enabled { background:#e2e6dc }
 button.device[aria-pressed=true]:hover { background:#f2de92 }
 .shared-cams { grid-template-columns:repeat(2,minmax(0,1fr)) }
-/* Align the visible edge of the large numeral with the smaller text below. */
+/* Compensate for the numeral's side bearing. */
 [data-profile=shared] .overview strong { margin-inline-start:-.05em }
 [data-profile=shared] .overview h1:has(strong) + .room-detail { margin-top:.28em }
 [data-profile=shared] .room-detail { font-size:clamp(12px,1.84cqw,20px) }
@@ -118,7 +117,6 @@ button.line:hover { color:var(--accent) }
 
 }
 
-/* The two channels use their own camera's gain and shutter ranges. */
 .cameras { height:100%; min-height:510px }
 .channel { flex:1; display:flex; flex-direction:column; justify-content:center; gap:clamp(16px,3.1dvh,52px); padding:1em 0 }
 .channel+.channel { border-top:1px solid var(--hair) }
@@ -163,7 +161,6 @@ button.line:hover { color:var(--accent) }
   .luma small { font-size:10px }
 }
 
-/* Navigation through the selected day's evidence */
 .attendance,.archive,.profiles { height:100%; min-height:0; --cell:clamp(29px,5dvh,66px); --head:clamp(42px,6dvh,66px) }
 .sheet .card { box-shadow:none; border-radius:0 }
 .sheet .card-h { font-size:1em }
@@ -205,7 +202,6 @@ button.line:hover { color:var(--accent) }
 .lane-list small { display:block; font-weight:400; color:var(--ink-2); font-size:.85em }
 .lane-list p { padding:1.2em; font-size:.9em }
 
-/* Recorder library: a calendar and daily coverage above the footage list. */
 .sheet.archive { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-rows:minmax(0,1.16fr) minmax(156px,1fr); gap:var(--gap) }
 .archive .recordings-view { display:contents }
 .archive .recordings-view>section:first-child { grid-area:1/1; display:flex; flex-direction:column; min-height:0 }
@@ -263,7 +259,6 @@ button.line:hover { color:var(--accent) }
 .recordings-review-grid:has(>.empty) .list { grid-column:1/-1 }
 .recordings-review-grid .empty { padding:var(--pad) }
 
-/* Room settings, directory and capture review */
 .enrollment-view { --control:clamp(36px,4.3vh,46px); --pad:clamp(12px,1.1vw,22px) }
 .enrollment-view .tools { width:100%; flex:none; justify-content:space-between; gap:8px }
 .enrollment-view .enrollment-filter button,.enrollment-view .field,.enrollment-view .person .btn,.enrollment-view .rename { height:var(--control); font-size:1em; margin:0 }
@@ -508,7 +503,6 @@ button.line:hover { color:var(--accent) }
   .settings-grid .setting { font-size:14px }
 }
 
-/* The light is one action. The highlighted area shows which circuit the tile operates. */
 .device { position:relative; overflow:hidden; transition:background .32s var(--ease),transform .22s var(--ease) }
 .device svg { transition:transform .36s var(--ease),fill .32s,color .32s }
 .device:enabled:hover svg { transform:translateY(-2px) }

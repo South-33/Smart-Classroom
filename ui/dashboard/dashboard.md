@@ -12,20 +12,26 @@ The approved dashboard runs at `/`. Both listeners serve the same build. Home sh
 
 For local development from the repository root, `./ui/dashboard/start.ps1` opens the operator development server on port 1431; `./ui/dashboard/start.ps1 -Shared` selects the shared listener on port 1432. Both bind to loopback and proxy **real** APIs, so operator actions can affect the classroom. Use the mocked tests for control checks. Run `pnpm --dir ui/dashboard test` and `pnpm --dir ui/dashboard build` for the dashboard, or `./dev.ps1 verify` for all local checks.
 
+For a static-only Jetson release, test and build first. From the repository root:
+
+1. Run `./dev.ps1 jetson plan ui/dashboard/dist/assets ui/dashboard/dist/favicon.svg ui/dashboard/dist/index.html`. Check the target and file list.
+2. Run `./dev.ps1 jetson sync ui/dashboard/dist/assets ui/dashboard/dist/favicon.svg`. Verify the new assets before publishing the HTML that references them.
+3. Run `./dev.ps1 jetson sync ui/dashboard/dist/index.html`. Fetch both listener roots and assets without caching and compare SHA-256 hashes with `dist`. Confirm the signed-out shared root still requires a PIN. Static changes need no service restart.
+
 ## What runs
 
-- **Stack**: one React + TypeScript + Vite build (no UI kit, router, query/state library, CSS framework, or animation framework). On Jetson, Starlette + Uvicorn serve static files and APIs (no Node server). API responses use streaming-safe gzip, bootstrap includes `initial_status`, attendance/calendar/profile polls short-circuit on unchanged revisions, candidate face images support ETag `304`, and `RecordingLibrary` keeps a disk-backed calendar cache, per-slot decoder locks, and an LRU frame cache.
-- **Desktop wrapper**: `smartcampus` opens the Jetson URL in a thin Tauri window (window chrome and same-origin boundary only—no bundled dashboard build, API client, service worker, or PWA cache).
+- **Stack**: one React + TypeScript + Vite build (no UI kit, router, query/state library, CSS framework, or animation framework). On Jetson, Starlette + Uvicorn serve static files and APIs (no Node server). API responses use streaming-safe gzip, authenticated bootstrap can include `initial_status`, attendance/calendar/profile polls short-circuit on unchanged revisions, candidate face images support ETag `304`, and `RecordingLibrary` keeps a disk-backed calendar cache, per-slot decoder locks, and an LRU frame cache.
+- **Desktop wrapper**: `smartcampus` opens the Jetson URL in a thin Tauri window with no bundled dashboard build, API client, service worker, or PWA cache.
 - **Single media/model owner**: the engine owns cameras and models; the dashboard reads IPC and owner APIs (`pipeline.attendance.store.read_attendance_day`, `RecordingLibrary`). Never add another attendance ledger, video archive, or per-viewer model owner.
 - **Campus timezone**: all attendance/recording dates, event clocks, and day boundaries use `Asia/Phnom_Penh` (`UTC+07:00`), never browser local time. Midnight belongs to the new campus day; recordings spanning midnight are clipped only in the review timeline without altering source timestamps.
-- **Attendance semantics**: month cells count distinct students with confirmed named Passage crossings (not generic face sightings or inferred class schedules). Moving to an earlier month selects its latest day with student evidence (or latest saved-activity day). Unnamed attendance shows only anonymous confirmed Passage crossings deduplicated by stable Passage event ID across retained copies.
+- **Attendance semantics**: month cells count distinct students with confirmed named Passage crossings (not generic face sightings or inferred class schedules). Browsing months keeps the selected day until another date is chosen. Unnamed attendance shows only anonymous confirmed Passage crossings deduplicated by stable Passage event ID across retained copies.
 - **Saved-footage playback & deep links**:
   - Exact retained footage is located on demand (`/api/v1/recordings/locate?at=...`); a missing recording offset is never treated as second zero.
   - A new seek cancels the superseded frame request. Each camera decodes as it arrives; the viewer publishes one pair together, marking the previous moment during the wait. Requests time out after 10s. Missing footage is distinct from a transient error and does not loop on retries.
-  - Day catalogs are paginated navigation data—playback/10s skips resolve unloaded timestamps via exact coverage lookup before fetching catalog entries. Revision advances discard stale older pages.
+  - Changing months in Recordings selects the latest indexed day in that month, or its first day if empty. Playback and 10s skips look up exact coverage beyond the loaded pages. A new catalog revision discards older pages.
   - Portable exact-open URL: `/?page=recordings&session=<id>&at=<seconds>&wall=<unix-ms>` (all three must be valid; `wall` selects the campus day only; carries navigation coordinates, not identity truth).
   - Playback supports 1x/2x/4x capped at **8 frame-pair requests/s** with 1 pair in flight (skips obsolete moments rather than exhausting Jetson CPU; 15 FPS review drove remote service CPU from ~54% to ~71% of one core).
-  - Live is the right edge of the single rail player—dragging left enters saved review; dragging back to the right edge on today returns to live. Retained coverage renders as one green band (no separate rate/rotation bands or height-changing gap banners).
+  - Drag left from the timeline’s live edge for saved review. Return to the right edge of today to resume live video. Retained coverage renders as one green band (no separate rate/rotation bands or height-changing gap banners).
 - **Room & header boundaries**:
   - The private header shows the engine state. Health distinguishes low light from signal loss, and unavailable service status from an offline service.
   - Room light commands keep the accepted target visible while Tuya relay readback catches up; AC/IR has no physical readback, so edits buffer locally until **Save** transmits the full IR state. AC and F3 light errors (`ac_error`, `lights_error`) stay independent (`available=false` only if both fail). Manual door override (`manual_unlocked`) sits alongside automatic policy unlock.
@@ -42,12 +48,12 @@ For local development from the repository root, `./ui/dashboard/start.ps1` opens
 
 ## Live overlays & Health semantics
 
-- **Overlays**: operator live switches change the Jetson preview for all viewers (buttons wait for acknowledgement and display the reported state); recording-viewer overlays are local per viewer. Diagnostics (off after engine restart) shows admitted detector count, active/lost IDs, and 2 recent transitions (12s, bounded caches expire after 15 frames) without rerunning models. Operator diagnostics and shared live viewing are mutually exclusive so debug IDs never leak to shared viewers. Saved review boxes use the same 2px non-antialiased stroke as live preview.
+- **Overlays**: operator live switches change the Jetson preview for all viewers (buttons show pending intent immediately, but only reported state counts as confirmed); recording-viewer overlays are local per viewer. Diagnostics (off after engine restart) shows admitted detector count, active/lost IDs, and 2 recent transitions (12s, bounded caches expire after 15 frames) without rerunning models. Operator diagnostics and shared live viewing are mutually exclusive so debug IDs never leak to shared viewers. Saved review boxes use the same 2px non-antialiased stroke as live preview.
 - **Health metrics**:
   - Host resources are sampled at most once per second on demand and shared across viewers; CPU requires two consecutive readable counters from the same interval (missing counter clears history → unknown, never zero).
   - No observations means `count=0, duration=null` (distinct from a measured zero).
   - Pose counts only real model calls (idle camera updates do not dilute mean/percentiles).
-  - Camera resize/pad (CPU), YOLO tensor upload/conversion (GPU), and camera `read_ms` (includes sensor wait) are separate overlapping lanes—never sum them as one cycle.
+  - Camera resize/pad (CPU), YOLO tensor upload/conversion (GPU), and camera `read_ms` (includes sensor wait) overlap. Never sum them as one cycle.
   - CPU and GPU dials average available samples over the last 12 seconds when host timestamps are provided. Duplicate samples are ignored. Without timestamps, the current readings are shown. Missing values are not counted as zero.
   - The operator panel counts active services; Health flags unknown and offline services separately. Where total storage is withheld, the shared panel reports free space and the recording reserve instead of estimating disk use.
 
@@ -72,7 +78,7 @@ The shared server rejects status documents older than 3 seconds and withholds th
 
 - Current-day attendance and recording queries share `RecordingLibrary`'s manifest cache ([manifest reuse receipt](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json): warm catalog 1.27s→0.48s). Live revisions do not invalidate unchanged manifests; 1-minute fingerprint rechecks bound external backfill staleness, and operator corrections invalidate immediately.
 - Hovering over or focusing an Attendance date for 150 ms warms just its named and unnamed reads. Warm reads are single-use, in memory only, with at most four entries for four seconds. The viewer does not speculatively fetch footage.
-- Attendance and unnamed profiles use the same serial non-overlapping query hook; unnamed-profile polling passes the candidate DB/WAL revision and returns a ~75-byte `unchanged` payload when current.
+- Attendance, both calendars and both profile views share one polling implementation. Each mounted query keeps its own bounded in-memory cache. Only the last accepted response for a key supplies its next revision; late responses from superseded requests cannot replace it.
 - Shared API enforces GET/HEAD-only (except PIN unlock), safe projections, finite numeric telemetry, short coalescing caches, a 2-read historical-I/O budget, 24-session pages, and a bounded 1-worker saved-frame lane (max 8 queued jobs, HTTP 429 on overflow, deduplicated identical requests).
 
 ## Access, security, and Vercel distribution
@@ -83,7 +89,7 @@ Use two Vercel projects linked to the same Git repo (both pin Node 24 + pnpm via
 
 | Project | Root Directory | Behavior |
 | --- | --- | --- |
-| Enrollment | `ui/enrollment` | Builds React + Convex frontend (`dist`). Set public `VITE_CONVEX_URL` only—never secrets. Building Vercel does not deploy Convex functions. |
+| Enrollment | `ui/enrollment` | Builds React + Convex frontend (`dist`). Set only the public `VITE_CONVEX_URL`, never secrets. Building Vercel does not deploy Convex functions. |
 | Public dashboard | `ui/dashboard` | Sends **307 redirects** to `https://jetsonorinnanosuper.tail8497ad.ts.net/` so streams, seeks, and SameSite cookies stay on one origin. Never proxy streams or pass `/share/<token>` URLs through Vercel. |
 
 ### Two Jetson authority listeners

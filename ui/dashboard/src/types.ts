@@ -37,7 +37,7 @@ export interface SmartCampusStatus extends UnknownRecord {
   remote_transport?: UnknownRecord;
 }
 
-export interface FaceGalleryCapture extends UnknownRecord {
+interface FaceGalleryCapture extends UnknownRecord {
   eligible?: boolean;
   capture_id?: string;
   created_at?: number;

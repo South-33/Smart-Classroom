@@ -1,4 +1,3 @@
-/* The live and saved players share one grid cell. */
 :root {
   --bg:#f7f7f2; --rail:#e6e7df; --surface:#eeefe8; --raised:#fcfcf9;
   --sunk:#d9dcd3; --accent:#25563f; --accent-2:#b2cdb8; --accent-3:#dae8db;
@@ -7,8 +6,8 @@
   --space:clamp(22px,2.7vw,58px); --gap:clamp(12px,1.8vh,26px);
   --pad:clamp(14px,1.45vw,32px); --ease:cubic-bezier(.19,.84,.24,1);
   --bar:clamp(56px,7dvh,84px);
-  --gutter:clamp(10px,.85vw,18px); --caption:0px;
-  --feed:calc((100dvh - var(--foot) - var(--caption)*2 - var(--gutter)*1.5)*8/9);
+  --gutter:clamp(10px,.85vw,18px);
+  --feed:calc((100dvh - var(--foot) - var(--gutter)*3)*8/9);
 }
 body { font-size:clamp(13px,.92vw,17px); font-variant-numeric:tabular-nums; letter-spacing:-.012em }
 button,input,select { border-radius:0 }
@@ -38,7 +37,7 @@ p { color:var(--ink-3); line-height:1.55 }
 .workspace[data-paused=true] .utilities { visibility:hidden }
 .workspace[data-paused=true]::before { content:""; grid-area:1/1/3/2; background:var(--rail) }
 .resume-status { position:absolute; grid-area:2/2; inset:0; display:grid; place-items:center; color:var(--ink-2); animation:fade-in .16s .18s backwards }
-.topbar,.brand,.utilities,.utilities button,.feed-tools,.choice,.choice button,.cam-label b,.cam-label span,
+.topbar,.brand,.utilities,.utilities button,.feed-tools,.choice,.choice button,
 .line,.jump,.device,.date-summary,.attendance-tools,.profiles header,.channel header,.channel header b,footer {
   display:flex; align-items:center; gap:.65em;
 }
@@ -91,7 +90,6 @@ i.warn,.metric i.warn { background:var(--warn) }
 .recording-rail-empty { flex:1; gap:.55em; font-size:.95em; color:var(--ink-2); animation:fade-in .2s ease-out }
 .recording-rail-empty strong { font-size:1.18em; color:var(--ink) }
 .cam-frame .camera-image-wrap :is(video,img) { object-fit:contain }
-.monitor .cam-label { display:none }
 .channel strong { display:grid; place-items:center; background:var(--ink); color:var(--bg); width:1.56em; height:1.56em; font:600 .9em var(--font-mono) }
 .feed-notice { position:absolute; bottom:10px; left:10px; color:#f6f5ed; padding:5px 9px; font-size:.86em; background:#101810a6; pointer-events:none }
 .zoom { position:absolute; top:10px; right:10px; display:grid; place-items:center; width:32px; height:32px; background:#1119; color:white; opacity:0 }
@@ -154,14 +152,12 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .choice button { height:34px }
   .layers { position:absolute; bottom:-42px; right:6px; z-index:3; padding:2px; background:#0a120c99; opacity:0; transition:opacity .25s }
   .layers>button { padding:0 .5em; font-size:0; width:34px; justify-content:center; color:white }
-  .layers .extras { font-size:14px }
-  .monitor:hover .layers,.monitor:focus-within .layers,.layers:has(.extras) { opacity:1 }
+  .monitor:hover .layers,.monitor:focus-within .layers { opacity:1 }
   .monitor[data-folded=true] :is(.cams,.layers,.recording-rail-empty) { display:none }
   .monitor[data-folded=true] .feed-tools>button svg { transform:rotate(180deg) }
   .monitor .cams>.cam-wrap { display:none; flex:none }
   .monitor[data-slot=A] [data-cam=A],.monitor[data-slot=B] [data-cam=B] { display:block }
   .monitor .cam-frame { max-height:36dvh }
-  .cam-label { margin-bottom:5px }
   .desk { flex:1 0 auto; overflow:visible; padding-bottom:var(--foot) }
   .sheet,.home { min-height:0; padding:var(--space) }
 }
@@ -182,7 +178,7 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .layers { padding:3px; background:#172018b8; opacity:0; transform:translateY(-5px);
     transition:opacity .22s,transform .35s var(--ease) }
   .layers>button:not([aria-pressed=true]) { color:white }
-  .monitor:hover .layers,.layers:focus-within,.layers:has(.extras) { opacity:1; transform:none }
+  .monitor:hover .layers,.layers:focus-within { opacity:1; transform:none }
   @media (hover:none) { .layers { opacity:1; transform:none } }
   @container (max-width:760px) {
     .utilities { font-size:12px }
@@ -203,10 +199,7 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .feed-tools>.choice:not(.layers) button { flex:1; justify-content:center }
   .monitor .layers { position:relative; bottom:auto; right:auto; padding:0; opacity:1; background:none }
   .monitor .layers>button { color:var(--ink-2) }
-  .layers .extras { top:calc(100% + 2px) }
   .monitor .feed-tools>button { flex:none }
-  .monitor .cam-label b { display:none }
-
 
 }
 .layers button { justify-content:center; padding:0; width:clamp(34px,3dvh + 10px,46px); height:clamp(34px,3dvh + 10px,46px) }
@@ -216,7 +209,6 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 @media (min-width:900px) {
   .monitor { padding-bottom:var(--gutter) }
   .monitor .cams { gap:var(--gutter) }
-  :root { --feed:calc((100dvh - var(--foot) - var(--gutter)*3)*8/9) }
   .layers>button:not([aria-pressed=true]):hover { background:#ffffff35 }
   .layers button[aria-pressed=true]:hover { background:white }
 }
@@ -224,7 +216,6 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .monitor .layers>button { width:27px }
   .feed-tools .choice:not(.layers) button { padding:0 .35em }
 }
-/* Four read-only pages fit directly on the smallest phone. */
 @media (max-width:899px) {
   [data-profile=shared] .topbar nav {
     position:static; display:flex; justify-content:space-between; gap:4px; padding:0; box-shadow:none;
@@ -236,12 +227,10 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   [data-profile=shared] .topbar nav button:focus-visible { outline-offset:-2px }
   [data-profile=shared] .utilities { display:none }
 }
-/* Do not cover playback controls or stack two warnings on one feed. */
 [data-profile=shared] .toast {
   bottom:calc(var(--foot) + 10px); right:auto; width:max-content; max-width:min(400px,90vw);
   font-size:13px; pointer-events:none;
 }
-/* The same physical switch has one footprint throughout the dashboard. */
 .switch input { z-index:1 }
 .switch i,.lcd-power-switch i { pointer-events:none; width:38px; height:22px; border-radius:0; background:var(--sunk); transition:background .22s }
 .switch i:after,.lcd-power-switch i:after { top:3px; left:3px; width:16px; height:16px; background:#777f74; border-radius:0; transition:transform .23s var(--ease),background .23s }
@@ -257,7 +246,6 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 .lcd-modal .lcd-mode-button,.lcd-modal .lcd-close-button { color:#dbe1db; min-height:36px; font-weight:500 }
 .lcd-modal .lcd-mode-button { font-size:13px }
 .lcd-modal .lcd-mode-button[aria-pressed=true],.lcd-modal .lcd-mode-button:enabled:hover,.lcd-modal .lcd-close-button:hover { color:#fff; background:#365841 }
-/* Only the workspace panel changes pages. The two decoders and transport stay live. */
 @supports (view-transition-name:panel) {
   @media (prefers-reduced-motion:no-preference) {
     :root { view-transition-name:none }

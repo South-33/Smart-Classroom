@@ -9,7 +9,6 @@ interface ViewerGateProps {
   onUnlock: (event: FormEvent<HTMLFormElement>) => void;
 }
 
-/** One real input handles paste, mobile keyboards, and accessibility. */
 export function ViewerGate({ loading, code, error, working, onCodeChange, onUnlock }: ViewerGateProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);

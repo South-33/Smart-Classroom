@@ -196,7 +196,6 @@ function System({ status, control, notify }: { status: Status; control: boolean;
 
 function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: () => void }) {
   const admin = profile.profile === "operator";
-  // Home uses the same read access as Health on both listeners.
   const allowed = (admin ? operatorPriority : sharedPages).filter((page) =>
     profile.pages.includes(page === "home" ? "health" : page),
   );
@@ -248,8 +247,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     : undefined;
 
   useEffect(() => {
-    // Avoid decoder and catalog churn on a quick tab switch. After a longer
-    // absence, check the session before showing any previous review pixels.
+    // Revalidate before showing prior frames after a long absence.
     let pause = 0;
     let hiddenAt = 0;
     const update = () => {
@@ -352,7 +350,6 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     const root = nav.current!;
     const tab = root.querySelector<HTMLElement>(':scope > [aria-current="page"]');
     if (!tab) return;
-    // More reserves space for its longest label. Underline only the current text.
     const label = tab.querySelector("span") ?? tab;
     function update() {
       root.style.setProperty("--tab-x", tab!.offsetLeft + "px");

@@ -89,7 +89,6 @@ type Row = { id: string; label: string; detail: string; play?: Moment; count?: n
 
 type Branch = { x: number; right: number; y: number; ends: number[] };
 
-// A single stem follows the selection. Fold its branches before unfolding the next set.
 function branchPath({ x, right, y, ends }: Branch, progress: number) {
   const middle = (right + x) / 2;
   const length = Math.min(1, progress * 3);

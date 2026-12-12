@@ -7,8 +7,6 @@ import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
 import { cameraState, clock, dateline, Icon, message, reading, type Page, type Status } from "../common";
 import type { useDay } from "./Attendance";
 
-// Each pane turns in its own plane before projecting onto the shared diagonal.
-// Light circuits tint the two halves. Luma changes the twist, not the animation rate.
 const LightField = memo(function LightField({
   front,
   back,

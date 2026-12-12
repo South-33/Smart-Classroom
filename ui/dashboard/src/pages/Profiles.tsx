@@ -1,10 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { getFaceGalleryCaptureImage, sendControl } from "../api";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { sendControl } from "../api";
+import { CaptureImage } from "../components/CaptureImage";
 import { IDENTITY_ROLES, identityRoleLabels } from "../lib/identityRoles";
-import { siteDayKey } from "../lib/siteTime";
-import { formatDayValue } from "../components/MonthNavigator";
 import type { FaceGalleryReviewPayload } from "../types";
-import { clock, message, roster, useSnapshot, type Status } from "../common";
+import { captureTime, message, roster, useSnapshot, type Status } from "../common";
 
 const ReviewGroups = lazy(async () => ({default:(await import("./CandidateProfiles")).CandidateProfilesPage}));
 
@@ -12,32 +11,6 @@ type Profile = NonNullable<FaceGalleryReviewPayload["lifecycle_profiles"]>[numbe
 type Encounter = NonNullable<FaceGalleryReviewPayload["encounters"]>[number];
 type Review = { profile: Profile; encounters: Encounter[] };
 const shortName = (p: Profile) => "Profile " + p.profile_id.split(":").at(-1)!.slice(-6);
-
-function Face({ id, onReady }: { id: string; onReady?: () => void }) {
-  const [src, load] = useState("");
-  const [failed, fail] = useState(false);
-  useEffect(() => {
-    let active = true;
-    load("");
-    fail(false);
-    getFaceGalleryCaptureImage(id).then(
-      (url) => {
-        if (active) load(url);
-      },
-      () => {
-        if (active) fail(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [id]);
-  return src && !failed ? (
-    <img className="photo" alt="Captured face" src={src} onLoad={onReady} onError={() => fail(true)} />
-  ) : (
-    <span className="photo">{failed ? "Unavailable" : "…"}</span>
-  );
-}
 
 function Naming({
   snapshot,
@@ -109,12 +82,13 @@ function Naming({
     <article className="review-pane">
       <h2>{shortName(profile)}</h2>
       <p>
-        {formatDayValue(siteDayKey(profile.last_seen_at))} · {clock.format(profile.last_seen_at * 1000)} ·{" "}
+        {captureTime(profile.last_seen_at)} ·{" "}
         {encounters.length} capture {encounters.length === 1 ? "set" : "sets"}
       </p>
       <div className="evidence">
         {faces.map((f) => (
-          <Face
+          <CaptureImage
+            className="photo"
             key={f.capture_id}
             id={f.capture_id!}
             onReady={() => markLoaded((ids) => new Set(ids).add(f.capture_id!))}
@@ -289,7 +263,7 @@ function CaptureGroups({status,visible,notify,manage}: ProfileProps & {manage:()
                   }}
                 >
                   {p.selected_capture_ids[0] ? (
-                    <Face id={p.selected_capture_ids[0]} />
+                    <CaptureImage className="photo" id={p.selected_capture_ids[0]} />
                   ) : (
                     <span className="photo">No image</span>
                   )}

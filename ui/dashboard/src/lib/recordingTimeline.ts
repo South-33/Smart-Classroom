@@ -244,9 +244,7 @@ export function buildPassageTimelineEvents(recordings: RecordingItem[], dayStart
 
   const results: TimelineEvent[] = [];
   for (const [key, group] of grouped) {
-    // A movement without an exact footage timestamp is not a navigable event.
-    // Keep it in the Jetson manifest for diagnostics, but do not invent a UI
-    // position from the recording start.
+    // Never substitute a recording's start for an unknown event time.
     if (!group.moment) continue;
     if (dayStartMs != null && (group.moment.markerMs < dayStartMs || group.moment.markerMs >= dayStartMs + DAY_MS)) continue;
     const passage = group.passage;

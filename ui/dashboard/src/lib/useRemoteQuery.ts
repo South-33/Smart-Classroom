@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startSerialPoll } from "./serialPoll";
 
-// Each mounted page owns its cache. Connection changes remount pages, so data
-// from one device can never populate another device's attendance or catalog.
+// The cache belongs to this mount, never to another session.
 export function useRemoteQuery<T>(
   key: string,
-  fetcher: (key: string) => Promise<T>,
+  fetcher: (key: string, previous?: T) => Promise<T>,
   { active, intervalMs, cacheSize = 14 }: { active: boolean; intervalMs: number; cacheSize?: number },
 ) {
   const cache = useRef(new Map<string, T>());
@@ -27,7 +26,7 @@ export function useRemoteQuery<T>(
       try {
         let request = pending.current.get(key);
         if (!request) {
-          request = fetcher(key);
+          request = fetcher(key, data);
           pending.current.set(key, request);
           const currentRequest = request;
           void request.finally(() => {
@@ -51,6 +50,7 @@ export function useRemoteQuery<T>(
 
   const current = snapshot.key === key ? snapshot : { key, data: cache.current.get(key), refreshing: active };
   return {
+    hasCached: (target: string) => cache.current.has(target),
     data: current.data,
     error: current.error,
     loading: active && current.data === undefined && !current.error,

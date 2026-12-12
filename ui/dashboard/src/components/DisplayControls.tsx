@@ -2,6 +2,8 @@ import { useState } from "react";
 import { apiGet, setDisplayPower, type DisplayPowerState } from "../api";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 
+const readDisplay = (path: string) => apiGet<DisplayPowerState>(path);
+
 export function DisplayControls({
   active,
   onClose,
@@ -11,7 +13,7 @@ export function DisplayControls({
 }) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const query = useRemoteQuery<DisplayPowerState>("/api/v1/display", apiGet, {
+  const query = useRemoteQuery("/api/v1/display", readDisplay, {
     active: active && !working,
     intervalMs: 2000,
   });

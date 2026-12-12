@@ -19,8 +19,7 @@ export function cameraRate(status: Status) {
   const rate = (s: typeof a) => (s.live ? reading(s.fps, " FPS") : "Offline");
   return rate(a) === rate(b) ? rate(a) : "Inside " + rate(a) + " · Outside " + rate(b);
 }
-// Each strand represents one processed frame per second. Paths converge on
-// the effective recording cadence. This is a rate comparison, not a frame trace.
+// Compare rates, not individual frame paths.
 const FrameFlow = memo(function FrameFlow({ input, output }: { input: number; output: number }) {
   const count = Math.min(60, Math.round(input));
   const ends = Math.min(count, Math.round(output));
@@ -51,7 +50,7 @@ const FrameFlow = memo(function FrameFlow({ input, output }: { input: number; ou
 });
 
 type Sample = { at: number; cpu?: number; gpu?: number };
-// Sample timestamps are from the Jetson. Repeated HTTP responses carry the same timestamp.
+// Polls can repeat the same Jetson sample.
 export function loadWindow(previous: Sample[], status: Status) {
   const host = status?.host_resources;
   const at = host?.sampled_at_monotonic_ns;

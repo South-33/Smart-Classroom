@@ -1,7 +1,8 @@
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { apiGet, prefetchGet } from "./api";
 import { record, text } from "./lib/data";
-import { SITE_TIME_ZONE } from "./lib/siteTime";
+import { SITE_TIME_ZONE, siteDayKey } from "./lib/siteTime";
+import { formatDayValue } from "./components/MonthNavigator";
 import { useRemoteQuery } from "./lib/useRemoteQuery";
 import type { SmartCampusStatus } from "./types";
 
@@ -18,6 +19,8 @@ export const pages = {
 export type Page = keyof typeof pages;
 export type Status = SmartCampusStatus | null;
 export const clock = new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TIME_ZONE, timeStyle: "medium" });
+export const captureTime = (seconds?: number) =>
+  seconds && Number.isFinite(seconds) ? `${formatDayValue(siteDayKey(seconds))} · ${clock.format(seconds * 1000)}` : "Unknown time";
 export const dateline = new Intl.DateTimeFormat("en-GB", {
   timeZone: SITE_TIME_ZONE,
   weekday: "long",
@@ -49,22 +52,21 @@ interface Snapshot {
   available?: boolean;
   error?: string;
 }
-export function useSnapshot<T extends Snapshot>(path: string, active: boolean, intervalMs = 15000) {
-  const previous = useRef(new Map<string, T>());
-  const read = useCallback(async (key: string) => {
-    const saved = previous.current.get(key);
+export function useSnapshot<T extends Snapshot>(
+  path: string, active: boolean, intervalMs = 15000, requireAvailable = true,
+) {
+  const read = useCallback(async (key: string, previous?: T) => {
     const url = new URL(key, location.origin);
-    if (saved?.revision) url.searchParams.set("revision", saved.revision);
+    if (previous?.revision) url.searchParams.set("revision", previous.revision);
     const next = await apiGet<T>(url.pathname + url.search);
-    if (next.error || next.available === false) throw new Error(next.error || "Data unavailable");
-    if (next.unchanged && saved) return saved;
-    previous.current.set(key, next);
-    if (previous.current.size > 10) previous.current.delete(previous.current.keys().next().value!);
-    return next;
-  }, []);
-  const query = useRemoteQuery(path, read, { active, intervalMs, cacheSize: 10 });
+    if (next.error || (requireAvailable && next.available === false))
+      throw new Error(next.error || "Data unavailable");
+    if (!next.unchanged || !previous) return next;
+    return next.revision && next.revision !== previous.revision ? { ...previous, revision: next.revision } : previous;
+  }, [requireAvailable]);
+  const { hasCached, ...query } = useRemoteQuery(path, read, { active, intervalMs, cacheSize: 10 });
   const warm = (key: string) => {
-    if (active && key !== path && !previous.current.has(key)) prefetchGet(key);
+    if (active && key !== path && !hasCached(key)) prefetchGet(key);
   };
   return { ...query, warm };
 }

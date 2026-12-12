@@ -69,8 +69,7 @@ export function CameraPreview({
             });
           } catch (reason) {
             if (cancelled || controller.signal.aborted) return;
-            // The video owner releases its MediaSource on failure. No old
-            // decoded image remains available to display as a last frame.
+            // Releasing the MediaSource also discards its last frame.
             setHasLiveFrame(false);
             setUnavailable(true);
             setError(reason instanceof Error ? reason.message : String(reason));

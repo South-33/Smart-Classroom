@@ -14,8 +14,7 @@ export function startSerialPoll(
     try {
       if (!globalThis.document?.hidden) await task(isCurrent);
     } catch {
-      // Poll tasks own their visible error state. A failed request must not
-      // terminate future recovery attempts.
+      // Tasks surface errors; polling must still recover.
     }
     if (!active) return;
     timer = globalThis.setTimeout(() => void run(), nextDelay());

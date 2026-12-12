@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   apiGet,
@@ -27,7 +27,7 @@ import {
 } from "../lib/recordingTimeline";
 import { duration, record, text } from "../lib/data";
 import { startSerialPoll } from "../lib/serialPoll";
-import { useRemoteQuery } from "../lib/useRemoteQuery";
+import { useSnapshot } from "../common";
 import type {
   RecordingCalendarPayload,
   RecordingOpenRequest,
@@ -149,8 +149,7 @@ function remember<T>(cache: Map<string, T>, key: string, value: T, limit: number
   if (cache.size > limit) cache.delete(cache.keys().next().value!);
 }
 
-// Decode each camera as it arrives, but publish the pair together. A slow
-// outside camera must never leave two different moments side by side.
+// Decode in parallel; publish one moment, never two different camera times.
 async function decodeFrame(_: string, frame: RecordingFramePairPacket["cameraA"]) {
   if (!frame) return;
   const image = new Image();
@@ -247,27 +246,8 @@ export function RecordingsPage({
     return packet;
   }, [showBoxes, showPose, showLabels]);
   const catalogCache = useRef(new Map<string, RecordingsPayload>());
-  const calendarCache = useRef<RecordingCalendarPayload | null>(null);
-  const fetchCalendar = useCallback(async (path: string) => {
-    const cached = calendarCache.current;
-    const query = cached?.revision
-      ? `${path}?revision=${encodeURIComponent(cached.revision)}`
-      : path;
-    const next = await apiGet<RecordingCalendarPayload>(query);
-    if (next.error) throw new Error(next.error);
-    if (shared && next.available === false) throw new Error("Calendar unavailable");
-    if (next.unchanged && cached) {
-      const merged = { ...cached, ...next, unchanged: false };
-      calendarCache.current = merged;
-      return merged;
-    }
-    calendarCache.current = next;
-    return next;
-  }, [shared]);
-  const recordingCalendar = useRemoteQuery(
-    "/api/v1/recordings/calendar",
-    fetchCalendar,
-    { active: active && showArchive, intervalMs: 30000, cacheSize: 1 },
+  const recordingCalendar = useSnapshot<RecordingCalendarPayload>(
+    "/api/v1/recordings/calendar", active && showArchive, 30000, shared,
   );
 
   const recordings = useMemo(
@@ -1109,9 +1089,9 @@ export function RecordingsPage({
             const width = ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100;
             return <i className="tl-cov" key={`cov-${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />;
           })}
-          {timelineMarkerEvents.map((event, index) => {
+          {timelineMarkerEvents.map((event) => {
             const left = ((event.markerMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
-            return <i className={`tl-tick ${selectedEventId === event.id ? "is-hot" : ""}`} key={event.id} style={{ left: `${Math.max(0, Math.min(100, left))}%`, "--j": index } as CSSProperties} />;
+            return <i className={`tl-tick ${selectedEventId === event.id ? "is-hot" : ""}`} key={event.id} style={{ left: `${Math.max(0, Math.min(100, left))}%` }} />;
           })}
           <i className={`tl-head ${live ? "is-live" : ""}`} style={{ left: `${railPositionPct}%` }} />
           <input

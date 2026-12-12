@@ -8,8 +8,6 @@ export async function playLiveCameraVideo(
   signal: AbortSignal,
   onReady: () => void,
 ): Promise<void> {
-  // iPhone Safari exposes ManagedMediaSource instead of standard MediaSource.
-  // Both accept the same fMP4 fragments; no second stream is necessary.
   const ManagedMediaSource = (window as Window & { ManagedMediaSource?: typeof MediaSource }).ManagedMediaSource;
   const Source = typeof window.MediaSource === "function" ? window.MediaSource : ManagedMediaSource;
   if (typeof Source !== "function") {
@@ -82,8 +80,7 @@ export async function playLiveCameraVideo(
     }
     pendingInit = init;
     mediaSource = new Source();
-    // WebKit does not open ManagedMediaSource without an HLS/AirPlay fallback
-    // or an explicit opt-out from remote playback.
+    // Without HLS, WebKit requires remote playback off to open ManagedMediaSource.
     if (managed) video.disableRemotePlayback = true;
     objectUrl = URL.createObjectURL(mediaSource);
     video.src = objectUrl;
@@ -108,8 +105,7 @@ export async function playLiveCameraVideo(
         initialize(packet.codec, packet.data);
         return;
       }
-      // Every fragment begins with a keyframe.  Keeping only the newest
-      // pending fragment bounds browser-side backlog without breaking decode.
+      // Each fragment starts with a keyframe, so older pending ones can be dropped.
       pendingFragment = packet.data;
       appendNext();
     });

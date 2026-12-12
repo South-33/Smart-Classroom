@@ -93,7 +93,7 @@ const faceImageCache = new Map<string, string>();
 const pendingFaceImages = new Map<string, Promise<string>>();
 const MAX_FACE_IMAGE_CACHE = 128;
 
-// A second sign-in must not adopt another viewer's pending or warmed requests.
+// Never reuse a previous viewer's pending reads.
 let session = 0;
 function clearSessionData() {
   session++;
@@ -107,7 +107,6 @@ export async function getLaunchConfig(): Promise<LaunchConfig> {
   return { remoteUrl: window.location.origin, token };
 }
 
-/** Unlock a read-only viewer session without putting the secret in browser URLs. */
 export async function unlockSharedViewer(code: string): Promise<void> {
   const response = await fetch("/api/v1/share/unlock", {
     method: "POST",
@@ -215,7 +214,6 @@ export async function apiGet<T = JsonObject>(path: string, fresh = false): Promi
   return current as Promise<T>;
 }
 
-/** Warm a GET endpoint ahead of a component mount or tab click (consumed once by apiGet). */
 export function prefetchGet(path: string): void {
   const existing = prefetchedGets.get(path);
   if (existing && existing.expiresAt > Date.now()) return;

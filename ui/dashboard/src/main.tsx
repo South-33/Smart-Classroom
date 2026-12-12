@@ -8,7 +8,6 @@ import "./views.css";
 import "./timeline.css";
 
 prefetchGet("/api/v1/bootstrap");
-// Vite can reevaluate this entry when a view also exports a data helper.
 const root = import.meta.hot?.data.root ?? createRoot(document.getElementById("root")!);
 if (import.meta.hot) import.meta.hot.data.root = root;
 root.render(<App />);

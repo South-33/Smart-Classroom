@@ -15,8 +15,7 @@ export function bounds(control: CameraControl, cap: unknown, current: number) {
   const { minimum, maximum } = control;
   if (minimum == null || maximum == null || maximum <= minimum) return;
   const step = control.step || 1;
-  // Preserve the fine adjustment range used by the adaptive controller.
-  // The numeric field still accepts the entire native driver range.
+  // Use the adaptive range for fine tuning, the full driver range for typed values.
   const top = typeof cap === "number" && cap > minimum ? Math.max(cap, current) : maximum;
   return { min: minimum, max: Math.min(top, maximum), step };
 }
@@ -159,8 +158,7 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
   const [controls, load] = useState<CameraControl[]>([]);
   const [failure, fail] = useState("");
   const [revision, retry] = useState(0);
-  // Keep one write in flight per camera. Repeated edits replace only the
-  // queued value for that control, leaving the other control's edit intact.
+  // Serialize per camera; coalesce edits per control.
   const queue = useRef(new Map<Edit["name"], Edit>());
   const sending = useRef(false);
   const generation = useRef(0);
@@ -233,8 +231,7 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
           await sendControl("camera.exposure.set_enabled", { slot_id: slot, enabled: next.enabled });
           continue;
         }
-        // Normal manual writes already switch off Adaptive. Firmware control
-        // on the outside camera must release the shutter before a write.
+        // Outside firmware must release the shutter before a manual write.
         if (releaseFirmware) {
           refresh = true;
           await sendControl("camera.exposure.set_enabled", { slot_id: slot, enabled: false });
@@ -270,7 +267,6 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
     } finally {
       sending.current = false;
       save(false);
-      // A normal write already returned the camera's actual value.
       if (refresh) retry((n) => n + 1);
     }
   }
