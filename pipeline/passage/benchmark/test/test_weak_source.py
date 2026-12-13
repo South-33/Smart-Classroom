@@ -36,17 +36,34 @@ def test_nonoverlapping_track_fragments_are_not_a_second_person():
     assert camera.distinct(2)
 
 
-def test_vacancy_needs_continuous_observed_time():
+def test_independent_evidence_needs_continuous_observed_time():
     camera = _Camera()
-    assert not camera.clear(0)
-    for t in (0, 100, 500, 600):
-        camera.observe(t, t, [], [])
-    assert not camera.clear(0)
-    for t in range(700, 1201, 100):
-        camera.observe(t, t, [], [])
-    assert camera.clear(600)
-    camera.observe(1300, 1300, [[0, 0, 20, 20, .2]], [])
-    assert not camera.clear(700)
+    for t in range(0, 2100, 100):
+        if not 700 <= t <= 1100:
+            camera.observe(t, t, [], [_track(1)] if t <= 600 else [])
+    assert not camera.consistent(0., 1400., (1,), arrival=False)
+
+
+def test_distant_passers_and_persistent_seats_do_not_look_like_a_return():
+    for person in ("distant", "persistent", "returning"):
+        camera = _Camera()
+        for t in range(0, 2100, 100):
+            tracks = [_track(1)] if t <= 600 else []
+            if person == "persistent":
+                tracks.append(_track(3, 20))
+            elif t >= 1400:
+                tracks.append(_track(2, 20 if person == "returning" else 400))
+            camera.observe(t, t, [], tracks)
+        assert camera.consistent(0., 1400., (1,), arrival=False) is (person != "returning")
+
+
+def test_person_already_in_room_cannot_supply_second_arrival():
+    camera = _Camera()
+    for t in range(0, 1400, 100):
+        tracks = [_track(4)] + ([_track(3, 150)] if t >= 900 else [])
+        camera.observe(t, t, [], tracks)
+    assert camera.distinct(3)
+    assert not camera.distinct(3, born_after=600.)
 
 
 def test_bilateral_retreats_and_claimed_arrivals_block_a_count():

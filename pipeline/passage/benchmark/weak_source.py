@@ -42,7 +42,9 @@ class _Camera:
         self.samples = []
 
     def observe(self, timestamp, frame, rows, tracks):
-        self.samples.append((timestamp, bool(tracks) or any(row[4] >= .18 for row in rows)))
+        occupied = [row for row in rows if row[4] >= .18]
+        occupied.extend(p.bbox for p in tracks)
+        self.samples.append((timestamp, occupied))
         self._chains = {
             key: chain for key, chain in self._chains.items()
             if timestamp - chain[-1][0] < _LOSS_MS
@@ -75,10 +77,12 @@ class _Camera:
             self.boxes[person.track_id][frame] = (timestamp, person.bbox)
         return extra
 
-    def distinct(self, key, peer=None):
+    def distinct(self, key, peer=None, *, born_after=None):
         """Demand simultaneous evidence, not two IDs from a single track split."""
         for other, boxes in self.boxes.items():
             if other <= 0 or other == key or (peer is not None and peer != other):
+                continue
+            if born_after is not None and min(t for t, _ in boxes.values()) <= born_after:
                 continue
             times = [
                 t for frame, (t, box) in self.boxes.get(key, {}).items()
@@ -88,18 +92,43 @@ class _Camera:
                 return True
         return False
 
-    def clear(self, start):
-        """A gap in observations cannot prove the doorway was empty."""
-        end = start + _WINDOW_MS
-        last = start
-        count = 0
+    def consistent(self, before, after, subjects, *, arrival):
+        """Reject apparent transfers caused by two people turning back.
+
+        Test only the paths of this group. Other people may walk elsewhere,
+        and the same occupied area may persist through all three windows.
+        Never bridge a gap long enough to manufacture a disappearance.
+        """
+        end = after + _WINDOW_MS
+        windows = [[], [], []]
+        starts = (before, (before + after) / 2., after)
+        ticks = [0, 0, 0]
+        last = before
         for t, occupied in self.samples:
-            if start <= t <= end:
-                if occupied or t - last > _LOSS_MS:
+            if not before <= t <= end:
+                continue
+            if t - last > _LOSS_MS:
+                return False
+            last = t
+            for i, start in enumerate(starts):
+                if start <= t <= start + _WINDOW_MS:
+                    ticks[i] += 1
+                    windows[i].extend(occupied)
+        if end - last > _LOSS_MS or min(ticks) < 2:
+            return False
+        paths = [
+            box for key in subjects for t, box in self.boxes.get(key, {}).values()
+            if before <= t <= end
+        ]
+        if not paths:
+            return False
+        early, middle, late = windows
+        check, opposite = (early, late) if arrival else (late, early)
+        for box in check:
+            if any(_overlap(box, path)[0] >= .30 for path in paths):
+                if not all(any(_overlap(box, b)[0] >= .5 for b in window) for window in (middle, opposite)):
                     return False
-                last = t
-                count += 1
-        return count >= 2 and end - last <= _LOSS_MS
+        return True
 
 
 class _Probe:
@@ -169,19 +198,18 @@ class _Probe:
         a, b = source["evidence_timestamp_ms"], arrival["evidence_timestamp_ms"]
         if abs(src.anchor_ms - a) > _NEAR_MS or abs(dst.anchor_ms - b) > _NEAR_MS:
             return False
-        # Opposing retreats also present two bodies on each side. Accept only a
-        # clean transfer, with observed vacancy before and after the group.
         before, after = min(src.anchor_ms, a) - _WINDOW_MS, max(dst.anchor_ms, b)
         origin, destination = self.cameras[src.camera_role], self.cameras[dst.camera_role]
         return (
             now >= after + _WINDOW_MS
             and origin.distinct(src.track_id, source["track_id"])
-            and destination.distinct(dst.track_id)
-            and destination.clear(before) and origin.clear(after)
+            and destination.distinct(dst.track_id, born_after=min(src.anchor_ms, a))
+            and destination.consistent(before, after, (dst.track_id, arrival["track_id"]), arrival=True)
+            and origin.consistent(before, after, (src.track_id, source["track_id"]), arrival=False)
         )
 
 
-def _worlds(seed: int, groups: int, mixed: bool):
+def _worlds(seed: int, groups: int, mixed: bool, background: str | None = None):
     from pipeline.passage.training.crowded_worlds import generate_local_multiplicity_worlds
     from pipeline.passage.training.curriculum import CurriculumWorld
     from pipeline.passage.training.worlds import Actor
@@ -202,9 +230,10 @@ def _worlds(seed: int, groups: int, mixed: bool):
         yield from _with_domain_randomization(items, seed_salt="hold")
         return
 
-    for world in generate_local_multiplicity_worlds(6, split="compare", base_seed=5678):
-        for fps in (8, 15, 30):
-            yield CurriculumWorld("reference", world, {"fps": fps})
+    if not background:
+        for world in generate_local_multiplicity_worlds(6, split="compare", base_seed=5678):
+            for fps in (8, 15, 30):
+                yield CurriculumWorld("reference", world, {"fps": fps})
 
     # Each group supplies an entry and exit with the same cadence. Only the
     # treatment changes: clean double, weak double, or a single plus retreats.
@@ -214,10 +243,41 @@ def _worlds(seed: int, groups: int, mixed: bool):
         if i % 6 > 1:
             continue
         options = {"fps": (8, 15, 30)[i // 6 % 3], "detector": {"difficult_confidence_scale": 1.}}
-        yield CurriculumWorld("clean", world, options)
-        yield CurriculumWorld("weak", world, options)
         first, other = world.actors
         sign = -1 if first.scenario == "entry" else 1
+        bystanders = ()
+        if background:
+            def walker(name, x, y, destination):
+                return Actor(
+                    actor_id=name, scenario="goal_walk", x=x, height=1.70,
+                    start_ms=first.start_ms, end_ms=max(first.end_ms, other.end_ms) + 1800.,
+                    floor_trajectory=((0., x, y), (1., destination, y)),
+                )
+
+            moving = background == "moving"
+            bystanders = (
+                walker("background-A", .5, 3.35, 3.50 if moving else .52),
+                walker("background-B", 4.45, -2.65, 1.15 if moving else 4.47),
+            )
+
+        def observations(actor):
+            if background != "occluded":
+                return options
+            # Hide the second approach, not the camera. Apply the same
+            # intervention to the near-side actor in the retreat control.
+            return dict(
+                options,
+                visibility={"forced_actor_blackout_progress": (
+                    ("outside" if sign == -1 else "inside", actor.actor_id, .21, .31),
+                )},
+                detector_artifacts={"merge_probability": .24, "merge_burst_min_frames": 1,
+                                    "merge_burst_max_frames": 4},
+                cadence={"gap_start_probability": .035, "gap_min_ms": 80., "gap_max_ms": 220.},
+            )
+
+        pair = replace(world, actors=(first, other, *bystanders))
+        yield CurriculumWorld("clean", pair, observations(other))
+        yield CurriculumWorld("weak", pair, observations(other))
 
         def turn(side, direction):
             x = other.x
@@ -228,8 +288,9 @@ def _worlds(seed: int, groups: int, mixed: bool):
                 floor_trajectory=((0., x, y), (.42, x, near), (.58, x, near), (1., x, y)),
             )
 
-        turns = replace(world, actors=(first, turn("near", sign), turn("far", -sign)))
-        yield CurriculumWorld("retreat", turns, options)
+        near_turn = turn("near", sign)
+        turns = replace(world, actors=(first, near_turn, turn("far", -sign), *bystanders))
+        yield CurriculumWorld("retreat", turns, observations(near_turn))
 
 
 def _simulate(item):
@@ -298,17 +359,22 @@ def main(argv: Sequence[str] | None = None) -> None:
     suite = parser.add_mutually_exclusive_group()
     suite.add_argument("--groups", type=int, default=12, help="Entry/exit pairs, cycled over 8/15/30 FPS")
     suite.add_argument("--mixed", action="store_true", help="Run 92 unmodified varied scenes instead")
+    parser.add_argument("--background", choices=("still", "moving", "occluded"),
+                        help="Add bystanders to the paired controls; skip the repeated reference")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.groups < 1:
         parser.error("groups must be positive")
+    if args.background and args.mixed:
+        parser.error("--background is for paired controls only")
 
     from pipeline.passage.training.resource_policy import initialize_cpu_worker
     initialize_cpu_worker()
 
     def bindings():
         return dict(
-            seed=args.seed, groups=args.groups, mixed=args.mixed, model=sha256_file(_MODEL),
+            seed=args.seed, groups=args.groups, mixed=args.mixed, background=args.background,
+            model=sha256_file(_MODEL),
             helper_sha256=sha256_file(Path(__file__)), source=source_bindings(scored_runtime_only=True),
         )
 
@@ -324,7 +390,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise ValueError("Refusing to use an unbound output directory.")
         _write(meta, expected)
     totals = defaultdict(lambda: {"baseline": Counter(), "candidate": Counter()})
-    for item in _worlds(args.seed, args.groups, args.mixed):
+    for item in _worlds(args.seed, args.groups, args.mixed, args.background):
         fps = item.observation_options["fps"]
         path = root / f"{item.family}-{item.world.seed}-{fps}.json"
         if not path.exists():
