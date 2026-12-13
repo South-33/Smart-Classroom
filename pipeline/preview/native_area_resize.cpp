@@ -18,15 +18,24 @@ extern "C" int npar_resize_bgr_1080p_to_640x360_area3(
     const std::uint8_t* r1 = src + (3 * y + 1) * src_stride;
     const std::uint8_t* r2 = src + (3 * y + 2) * src_stride;
     std::uint8_t* out = dst + y * dst_stride;
-    for (int x = 0; x < 640; ++x) {
-      const int base = x * 9;
-      const int output = x * 3;
-      for (int channel = 0; channel < 3; ++channel) {
-        const unsigned sum =
-            r0[base + channel] + r0[base + 3 + channel] + r0[base + 6 + channel] +
-            r1[base + channel] + r1[base + 3 + channel] + r1[base + 6 + channel] +
-            r2[base + channel] + r2[base + 3 + channel] + r2[base + 6 + channel];
-        out[output + channel] = static_cast<std::uint8_t>((sum + 4u) / 9u);
+    // Split a 3x3 box into column sums and one final rounded mean. A small
+    // planar tile lets the compiler vectorize both loops without an image copy.
+    constexpr int tile = 16;
+    static_assert(640 % tile == 0);
+    for (int x = 0; x < 640; x += tile) {
+      alignas(64) std::uint16_t sums[3][tile * 3];
+      for (int dx = 0; dx < tile * 3; ++dx) {
+        for (int c = 0; c < 3; ++c) {
+          const int i = x * 9 + dx * 3 + c;
+          sums[c][dx] = r0[i] + r1[i] + r2[i];
+        }
+      }
+      for (int dx = 0; dx < tile; ++dx) {
+        for (int c = 0; c < 3; ++c) {
+          const auto* p = sums[c] + 3 * dx;
+          const std::uint16_t sum = p[0] + p[1] + p[2];
+          out[(x + dx) * 3 + c] = static_cast<std::uint8_t>((sum + 4u) / 9u);
+        }
       }
     }
   }

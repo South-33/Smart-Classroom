@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-13",
+  "scope": "Jetson Orin Nano Super isolated synthetic tests only. No models, camera accesses, recording changes, restarts or deployment.",
+  "observation": "A decodes MJPEG to BGR; B retains packed YUYV. Unflipped capture requests an unpublished slot in the protected five-slot ring (copy fallback if backend storage differs). Engine leases the newest slot. Both streams reported 0 ms parent copy and 0 ring exhaustion; 30 processed FPS each in a quiet window. A was low-light gated, so this is not a loaded or two-detector result.",
+  "prepared_preview": "Unpadded detector pixels already belong to the prepared frame. Do not retain then immediately release a camera lease for them. A fallback using raw pixels must still copy the borrowed image before queueing.",
+  "dark_preview": {
+    "method": "Same native interface and compiler flags. Separate idle-class CPU process, temporary library, current native baseline. Three synthetic uint8 1080p BGR frames (seed 43), 3 warm-ups per arm, 72 calls per arm shuffled with seed 21 and 12 ms pacing, one resizing thread. Compiler reports 16-byte vectorization on both tile loops.",
+    "change": "Accumulate vertical BGR sums in a 288-byte 16-output-pixel planar tile, then add three columns and round once. Largest sum before rounding is 2295. No extra image storage or model pixel changes.",
+    "control_ms": {"thread_cpu_median": 2.120, "thread_cpu_p95": 2.234, "wall_median": 2.136, "wall_p95": 3.624},
+    "candidate_ms": {"thread_cpu_median": 1.114, "thread_cpu_p95": 1.377, "wall_median": 1.127, "wall_p95": 1.862},
+    "checks": "Exact equality on seeded images, all-zero, all-white, every 3x3 sum 0..2295, padded source/output with untouched sentinels, and invalid stride rejection. Three native resize tests and five existing preview/lease tests passed. Compiled the candidate engine and exercised its extracted handoff block for both branches with synthetic frames; correct ownership, timestamps, indices and exactly one final release.",
+    "limits": "Only used for 1080p-to-640x360 BGR area reduction, notably the dark-camera fallback. Ordinary prepared preview bypasses that step. No claim about loaded FPS."
+  },
+  "tradeoffs": "Separate 24-call screen: copying raw BGR to release the camera lease cost 0.766 ms median CPU. Moving the 1.114 ms resize to the main thread instead risks increasing critical latency; keeping the lease into an asynchronous consumer risks backpressure. Writing 960x540 BGR into an anonymous mapping cost 0.218 ms per call, insufficient to justify redesigning the recorder double buffer. A long-lived lookback cannot borrow a two-slot mutable IPC frame. Measurements are not additive."
+}

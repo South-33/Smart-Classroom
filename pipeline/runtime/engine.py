@@ -1422,20 +1422,16 @@ class ProductionEngine:
                 _update_person_activity(stream, packet, tracked_result)
                 stream.processed_rate.mark()
                 assert self.preview is not None
-                preview_frame = packet.frame
-                preview_scale = 1.0
-                preview_lease = packet.retain()
-                preview_copy_frame = True
                 if packet.detector_frame is not None:
+                    # The prepared pixels are independent of the camera ring.
                     preview_frame, preview_scale = prepared_detector_content(
                         packet.detector_frame,
                         packet.frame.shape,
                     )
-                    # Hand off detector_frame view directly to preview (avoids ~1.4 MiB copy per camera).
-                    preview_copy_frame = False
-                    if preview_lease is not None:
-                        preview_lease.release()
-                        preview_lease = None
+                    preview_lease = None
+                else:
+                    preview_frame, preview_scale = packet.frame, 1.0
+                    preview_lease = packet.retain()
                 preview_submit_started = time.perf_counter()
                 detector_boxes = ()
                 if self.preview.overlay_options()["diagnostics"]:
@@ -1456,7 +1452,7 @@ class ProductionEngine:
                         snapshots=snapshot_tuple,
                         annotation_scale=preview_scale,
                         lease=preview_lease,
-                        copy_frame=preview_copy_frame,
+                        copy_frame=packet.detector_frame is None,
                         detector_boxes=detector_boxes,
                         tracker_lost_ids=tracked_result.tracker_lost_ids,
                     )
