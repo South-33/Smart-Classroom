@@ -291,6 +291,53 @@ def test_short_gap_entry_counterfactual_is_runtime_observation_equivalent():
     assert positive_build.tape == negative_build.tape
 
 
+def _threshold_pause(waypoints, *, return_inside=False, hide_outside=False):
+    from pipeline.passage.training.crowded_worlds import generate_doorway_pause_worlds
+    from pipeline.passage.training.curriculum import CurriculumWorld
+    from pipeline.passage.training.train import _truth_events, samples_for_world
+
+    # Same approach, departure, body, camera clocks and observation noise.
+    world = generate_doorway_pause_worlds(6, split="pause-outside", base_seed=467503)[5]
+    actor = world.actors[0]
+    sign = 1 if return_inside else -1
+    points = ((0, 1.45), (1300, .08), *waypoints, (8100, .08 * sign), (9400, 1.45 * sign))
+    actor = replace(
+        actor, end_ms=actor.start_ms + 9400,
+        floor_trajectory=tuple((t / 9400, actor.x, y) for t, y in points),
+    )
+    options = {"fps": 30, "detector": {"difficult_confidence_scale": 1.}}
+    if hide_outside:
+        options["visibility"] = {"forced_actor_blackout_progress": (("outside", actor.actor_id, 0., 1.),)}
+    item = CurriculumWorld("threshold-pause", replace(world, actors=(actor,)), options)
+    return _truth_events(item), samples_for_world(item, start_observe_seconds=1.).tape
+
+
+def test_blind_pause_can_hide_more_than_two_scoring_windows():
+    from pipeline.passage.training.train import DEFAULT_EVENT_ASSOCIATION_MS
+
+    # No artificial camera blackout. Crossing before or after the pause is
+    # invisible, even though the walk on each side is observed.
+    (early,), before = _threshold_pause(((1400, -.035), (8000, -.035)))
+    (late,), after = _threshold_pause(((1400, .035), (8000, .035)))
+    assert early.direction == late.direction == "exit"
+    assert late.timestamp_ms - early.timestamp_ms > 2 * DEFAULT_EVENT_ASSOCIATION_MS
+    assert {r["camera_role"] for r in before.observations} == {"inside", "outside"}
+    assert before == after
+
+
+def test_visible_return_inside_does_not_prove_nobody_crossed():
+    turn, same_side = _threshold_pause(((1400, .035), (8000, .035)), return_inside=True)
+    # Walk 1.1 m into the hallway and back. Only outside visibility changes.
+    hallway = ((.28 * 9400, -1.1), (.72 * 9400, -1.1))
+    pair, visible = _threshold_pause(hallway, return_inside=True)
+    hidden_pair, hidden = _threshold_pause(hallway, return_inside=True, hide_outside=True)
+    assert not turn and pair == hidden_pair
+    assert [event.direction for event in pair] == ["exit", "entry"]
+    assert {r["camera_role"] for r in visible.observations} == {"inside", "outside"}
+    assert {r["camera_role"] for r in hidden.observations} == {"inside"}
+    assert same_side == hidden
+
+
 def test_outside_exit_suffix_matches_real_exit_suffix_without_crossing():
     from pipeline.passage.training.curriculum import _truth
     from pipeline.passage.training.failure_reconstruction import actor_at_speed
