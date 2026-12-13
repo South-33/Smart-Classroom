@@ -24,6 +24,7 @@ _CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "passage" / "review" / "labels" / 
 COMMANDS = {
     "status": (None, "Show the configured model and reviewed-real benchmark inventory"),
     "crowd-probe": ("benchmark.crowd_probe", "Check 15 fixed reviewed crowd and close-crossing controls"),
+    "weak-source": ("benchmark.weak_source", "Replay synthetic second crossings against matched turnbacks"),
     "bench": ("benchmark.installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
     "render": ("training.rendered_observation", "Render one synthetic route through production perception"),
     "render-busy": ("training.rendered_busy_observation", "Render a source-bound busy world or observer-only window"),
