@@ -1,4 +1,4 @@
-"""A cached letterbox transform must preserve the old scalar box coordinates."""
+"""Detector input samples and inverse box coordinates must stay aligned."""
 
 import numpy as np
 
@@ -6,7 +6,19 @@ from pipeline.detection.prepare import (
     _original_box_geometry,
     detector_to_original_xyxy,
     detector_to_original_xyxy_batch,
+    prepare_detector_frame,
 )
+
+
+def test_1080p_detector_canvas_preserves_every_center_pixel_and_padding() -> None:
+    rng = np.random.default_rng(20261013)
+    backing = rng.integers(0, 256, (1080, 1924, 3), dtype=np.uint8)
+    for frame in (backing[:, :1920], backing[:, :1920].copy()):
+        prepared = prepare_detector_frame(frame, 640)
+        assert prepared.shape == (384, 640, 3)
+        assert prepared.flags.c_contiguous
+        assert np.all(prepared[:12] == 114) and np.all(prepared[372:] == 114)
+        np.testing.assert_array_equal(prepared[12:372], frame[1::3, 1::3])
 
 
 def _reference(box, detector_shape, original_shape):
