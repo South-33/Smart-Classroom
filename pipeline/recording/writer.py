@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import deque
 from datetime import datetime, timezone
 from concurrent.futures import Future, ThreadPoolExecutor
 from bisect import bisect_left, bisect_right
@@ -205,16 +206,45 @@ def _pair_subframes(
     return [(a, b) for _, a, b in pairs]
 
 
-class _PeakQueue(queue.Queue):
-    """Capture peak queued work under Queue's enqueue mutex."""
+_Pair = tuple[RecordableFrame, RecordableFrame, dict[str, Any]]
+
+
+class _PairQueue:
+    """Close wakes the writer immediately, even when all pair slots are in use."""
 
     def __init__(self, maxsize: int) -> None:
-        super().__init__(maxsize=maxsize)
+        self._pairs: deque[_Pair] = deque()
+        self._capacity = maxsize
+        self._changed = threading.Condition()
+        self._closed = False
         self.peak = 0
 
-    def _put(self, item: Any) -> None:
-        super()._put(item)
-        self.peak = max(self.peak, self._qsize())
+    def put(self, pair: _Pair, *, timeout: float) -> bool:
+        with self._changed:
+            if not self._changed.wait_for(
+                lambda: self._closed or len(self._pairs) < self._capacity, timeout
+            ):
+                raise queue.Full
+            if self._closed:
+                return False
+            self._pairs.append(pair)
+            self.peak = max(self.peak, len(self._pairs))
+            self._changed.notify_all()
+            return True
+
+    def get(self) -> _Pair | None:
+        with self._changed:
+            self._changed.wait_for(lambda: self._closed or self._pairs)
+            if not self._pairs:
+                return None
+            pair = self._pairs.popleft()
+            self._changed.notify_all()
+            return pair
+
+    def close(self) -> None:
+        with self._changed:
+            self._closed = True
+            self._changed.notify_all()
 
 
 class _DurabilitySyncWorker:
@@ -971,11 +1001,8 @@ class DualPreviewRecorder:
             self.output_size = None
         self._queue_size = max(1, int(queue_size))
         self._on_pair_done = on_pair_done
-        self._queue: queue.Queue[
-            tuple[RecordableFrame, RecordableFrame, dict[str, Any]]
-        ] | None = None
+        self._queue: _PairQueue | None = None
         self._thread: threading.Thread | None = None
-        self._stopping = threading.Event()
         self._session_dir: Path | None = None
         self._manifest: dict[str, Any] | None = None
         self._started_monotonic = 0.0
@@ -1071,7 +1098,7 @@ class DualPreviewRecorder:
             },
         }
         _write_json(session_dir / "manifest.json", self._manifest)
-        self._queue = _PeakQueue(maxsize=self._queue_size)
+        self._queue = _PairQueue(maxsize=self._queue_size)
         self._started_monotonic = time.monotonic()
         self._last_sequences = None
         self._written_pairs = 0
@@ -1081,7 +1108,6 @@ class DualPreviewRecorder:
         self._error = None
         self._review_summary = RecordingReviewSummary(self.fps)
         self._timing_rows = []
-        self._stopping.clear()
         self._thread = threading.Thread(
             target=self._write_loop,
             name="dataset-recorder",
@@ -1106,7 +1132,7 @@ class DualPreviewRecorder:
         run over rendered overlays.
         """
         work_queue = self._queue
-        if not self.active or work_queue is None or self._stopping.is_set():
+        if not self.active or work_queue is None:
             return False
         sequences = (camera_a.sequence, camera_b.sequence)
         if self._last_sequences is not None:
@@ -1121,14 +1147,13 @@ class DualPreviewRecorder:
             ):
                 return False
         try:
-            work_queue.put((camera_a, camera_b, dict(tracks or {})), timeout=max(0.0, timeout))
+            if not work_queue.put((camera_a, camera_b, dict(tracks or {})), timeout=max(0.0, timeout)):
+                return False
         except queue.Full:
             with self._lock:
                 self._dropped_pairs += 1
                 self._queue_full_events += 1
             return False
-        with self._lock:
-            self._queue_high_watermark = max(self._queue_high_watermark, work_queue.peak)
         self._last_sequences = sequences
         return True
 
@@ -1137,12 +1162,14 @@ class DualPreviewRecorder:
         work_queue = self._queue
         if thread is None or work_queue is None:
             return self._session_dir
-        self._stopping.set()
+        work_queue.close()
         thread.join(timeout=RECORDER_THREAD_STOP_TIMEOUT_SECONDS)
         if thread.is_alive():
             raise RuntimeError("Recording writer did not stop cleanly")
         self._thread = None
-        self._queue = None
+        with self._lock:
+            self._queue_high_watermark = work_queue.peak
+            self._queue = None
         self._finish_manifest()
         return self._session_dir
 
@@ -1167,13 +1194,7 @@ class DualPreviewRecorder:
             ):
                 if write_tracks_30fps:
                     tracks_30fps_handle = tracks_30fps_path.open("w", encoding="utf-8")
-                while True:
-                    try:
-                        pair = self._queue.get(timeout=0.1)
-                    except queue.Empty:
-                        if self._stopping.is_set():
-                            break
-                        continue
+                while (pair := self._queue.get()) is not None:
                     camera_a, camera_b, tracks = pair
                     try:
                         durability.check()
@@ -1325,12 +1346,10 @@ class DualPreviewRecorder:
             except Exception as exc:
                 with self._lock:
                     self._error = self._error or str(exc)
+            self._queue.close()
             if self._on_pair_done is not None:
-                while True:
-                    try:
-                        rem_a, rem_b, _ = self._queue.get_nowait()
-                    except queue.Empty:
-                        break
+                while (pair := self._queue.get()) is not None:
+                    rem_a, rem_b, _ = pair
                     self._on_pair_done(rem_a, rem_b)
             if tracks_30fps_handle is not None:
                 try:

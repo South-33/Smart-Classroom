@@ -123,12 +123,40 @@ def test_default_recorder_queue_absorbs_eight_paired_samples(tmp_path):
 
 
 def test_queue_peak_survives_immediate_consumer_dequeue():
-    from pipeline.recording.writer import _PeakQueue
+    work_queue = recording_writer._PairQueue(maxsize=2)
+    pair = (_preview("A", 1, 1000), _preview("B", 1, 1100), {})
+    assert work_queue.put(pair, timeout=0)
+    assert work_queue.get() is pair
+    work_queue.close()
+    assert work_queue.get() is None
+    assert work_queue.peak == 1
 
-    work_queue = _PeakQueue(maxsize=2)
-    work_queue.put_nowait("pair")
-    assert work_queue.get_nowait() == "pair"
-    assert work_queue.qsize() == 0
+
+def test_close_wakes_idle_writer_without_a_dummy_pair():
+    work_queue = recording_writer._PairQueue(maxsize=1)
+    result = []
+    consumer = threading.Thread(target=lambda: result.append(work_queue.get()), daemon=True)
+    consumer.start()
+    work_queue.close()
+    consumer.join(timeout=1)
+    assert result == [None]
+    assert work_queue.peak == 0
+
+
+def test_close_wakes_waiting_producer_but_drains_accepted_pair():
+    work_queue = recording_writer._PairQueue(maxsize=1)
+    pair = (_preview("A", 1, 1000), _preview("B", 1, 1100), {})
+    assert work_queue.put(pair, timeout=0)
+    accepted = []
+    producer = threading.Thread(
+        target=lambda: accepted.append(work_queue.put(pair, timeout=5)), daemon=True
+    )
+    producer.start()
+    work_queue.close()
+    producer.join(timeout=1)
+    assert accepted == [False]
+    assert work_queue.get() is pair
+    assert work_queue.get() is None
     assert work_queue.peak == 1
 
 
@@ -178,11 +206,10 @@ def test_full_queue_keeps_stop_request_after_caller_times_out(tmp_path, monkeypa
 
 
 def test_queue_pressure_reads_peak_before_submit_counter_catches_up(tmp_path):
-    from pipeline.recording.writer import _PeakQueue
-
     recorder = DualPreviewRecorder(tmp_path, queue_size=8)
-    work_queue = _PeakQueue(maxsize=8)
-    work_queue.put_nowait("pair")
+    work_queue = recording_writer._PairQueue(maxsize=8)
+    pair = (_preview("A", 1, 1000), _preview("B", 1, 1100), {})
+    assert work_queue.put(pair, timeout=0)
     recorder._queue = work_queue
     assert recorder._queue_high_watermark == 0
     assert recorder.queue_pressure == {
