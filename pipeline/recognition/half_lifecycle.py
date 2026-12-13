@@ -336,10 +336,27 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
     return candidate_id, staged
 
 
+def _routing_vector(
+    row: Mapping[str, Any],
+    prepared: Mapping[str, Mapping[str, Any]] | None,
+) -> np.ndarray | None:
+    # Only database-backed samples carry a source. Pending captures and changed
+    # records must pass the original quality and normalization checks.
+    sample = prepared.get(str(row["capture_id"])) if prepared else None
+    if (
+        sample is not None
+        and sample.get("source") == (row["embedding"], row["quality_json"], row["face_bbox_json"])
+        and len(sample["embedding"]) == int(row["embedding_dim"])
+    ):
+        return sample["embedding"] if sample["quality"]["eligible"] else None
+    return row_vector(row) if capture_quality(row)["eligible"] else None
+
+
 def build_staged_encounters(
     datasets: list[list[Mapping[str, Any]]],
     *,
     rules: StagedRules,
+    prepared: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Build chronological identity evidence without reading identity truth."""
     result: list[dict[str, Any]] = []
@@ -368,9 +385,9 @@ def build_staged_encounters(
                     strong.clear()
                     conflicts.clear()
                     break
-                if not capture_quality(row)["eligible"]:
+                vector = _routing_vector(row, prepared)
+                if vector is None:
                     continue
-                vector = row_vector(row)
                 norm = row["embedding_norm"]
                 strong_norm = norm is not None and float(norm) >= rules.norm_floor
                 if any(float(seed @ vector) < rules.consistency for seed in seeds):
@@ -412,14 +429,36 @@ def _score(query: np.ndarray, references: np.ndarray) -> float:
     return float((query @ references.T).max())
 
 
-def _top_two(
-    query: np.ndarray, matrices: Mapping[str, np.ndarray]
-) -> list[tuple[str, float]]:
-    # Both strict routing and consensus need the same winner and runner-up.
-    return sorted(
-        ((key, _score(query, refs)) for key, refs in matrices.items()),
-        key=lambda item: (-item[1], item[0]),
-    )[:2]
+class _ReferenceGroups:
+    """Batch equal-size profiles without changing the shape of any dot product."""
+
+    def __init__(self) -> None:
+        self.matrices: dict[str, np.ndarray] = {}
+        self._batches: dict[tuple[int, np.dtype], tuple[list[str], np.ndarray]] = {}
+
+    def set(self, key: str, matrix: np.ndarray) -> None:
+        if key in self.matrices:
+            old = self.matrices[key]
+            self._batches.pop((len(old), old.dtype), None)
+        self.matrices[key] = matrix
+        self._batches.pop((len(matrix), matrix.dtype), None)
+
+    def top_two(self, query: np.ndarray) -> list[tuple[str, float]]:
+        # Rebuild only sizes affected by a new or updated reference set.
+        missing: dict[tuple[int, np.dtype], list[str]] = defaultdict(list)
+        for key, matrix in self.matrices.items():
+            shape = (len(matrix), matrix.dtype)
+            if shape not in self._batches:
+                missing[shape].append(key)
+        for shape, keys in missing.items():
+            self._batches[shape] = keys, np.stack([self.matrices[key] for key in keys])
+
+        ranked: list[tuple[str, float]] = []
+        for keys, batch in self._batches.values():
+            scores = (query @ batch.swapaxes(1, 2)).max(axis=(1, 2))
+            ranked.extend(zip(keys, scores.tolist(), strict=True))
+        ranked.sort(key=lambda item: (-item[1], item[0]))
+        return ranked[:2]
 
 
 def _conflicts_with_novelty(
@@ -481,10 +520,11 @@ def route_half_lifecycle(
     rules: StagedRules,
     creation_min: int | None = None,
     candidate_id: str = "staged-half",
+    prepared: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Derive anonymous lifecycle state without labels or persistent identity state."""
     return route_staged_encounters(
-        build_staged_encounters(datasets, rules=rules),
+        build_staged_encounters(datasets, rules=rules, prepared=prepared),
         full_references,
         rules=rules,
         creation_min=creation_min,
@@ -511,8 +551,10 @@ def route_staged_encounters(
             "creation minimum cannot be looser than the frozen candidate"
         )
 
-    full_matrices = {key: np.stack(refs) for key, refs in full_references.items()}
-    half_matrices: dict[str, np.ndarray] = {}
+    full_groups = _ReferenceGroups()
+    for key, refs in full_references.items():
+        full_groups.set(key, np.stack(refs))
+    half_groups = _ReferenceGroups()
     half: dict[str, HalfProfile] = {}
     next_half = 1
     trace: list[dict[str, Any]] = []
@@ -537,8 +579,8 @@ def route_staged_encounters(
         updated_view = False
 
         if query is not None:
-            full_ranked = _top_two(query, full_matrices)
-            half_ranked = _top_two(query, half_matrices)
+            full_ranked = full_groups.top_two(query)
+            half_ranked = half_groups.top_two(query)
             competitors = [
                 (f"full:{route_id}", value, rules.full_match)
                 for route_id, value in full_ranked
@@ -651,7 +693,7 @@ def route_staged_encounters(
                     full_per_crop = [
                         _score(
                             vector.reshape(1, -1),
-                            full_matrices[full_route_id],
+                            full_groups.matrices[full_route_id],
                         )
                         for _row, vector in strong
                     ]
@@ -670,7 +712,7 @@ def route_staged_encounters(
                     per_crop = [
                         _score(
                             vector.reshape(1, -1),
-                            half_matrices[rescue_id],
+                            half_groups.matrices[rescue_id],
                         )
                         for _row, vector in strong
                     ]
@@ -718,7 +760,7 @@ def route_staged_encounters(
                 elif len(strong) < creation_min:
                     reason = "insufficient_creation_evidence"
                 elif _conflicts_with_novelty(
-                    encounter["conflicts"], full_matrices, half_matrices, rules
+                    encounter["conflicts"], full_groups.matrices, half_groups.matrices, rules
                 ):
                     reason = "conflicting_novelty_evidence"
                 else:
@@ -749,8 +791,10 @@ def route_staged_encounters(
 
         # Only the selected half profile can have changed its references.
         # Restacking all prior profiles on every encounter is quadratic work.
-        if target is not None and target in half:
-            half_matrices[target] = np.stack(half[target].all_references())
+        if target is not None and target in half and (
+            created_here or updated_view or action == "lock_half"
+        ):
+            half_groups.set(target, np.stack(half[target].all_references()))
 
         trace.append(
             {

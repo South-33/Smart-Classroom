@@ -362,6 +362,8 @@ def _stable_lifecycle_projection(
 def _derive_lifecycle_state(
     rows: list[Mapping[str, Any]],
     registry_path: Path,
+    *,
+    prepared: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], set[str]]:
     if not rows:
         candidate_id, _rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
@@ -385,6 +387,7 @@ def _derive_lifecycle_state(
         full_references,
         rules=rules,
         candidate_id=candidate_id,
+        prepared=prepared,
     )
     return _stable_lifecycle_projection(rows, routed)
 
@@ -703,10 +706,16 @@ class CandidateFaceStore:
             self._lifecycle_reclaimable_provisionals - reviewed
         )
 
-    def _refresh_runtime_state(self) -> None:
+    def _prepared_samples(self) -> dict[str, dict[str, Any]]:
         with self._lock:
-            prepared = {sample["capture_id"]: sample
-                        for samples in self._samples_by_encounter.values() for sample in samples}
+            return {
+                sample["capture_id"]: sample
+                for samples in self._samples_by_encounter.values()
+                for sample in samples
+            }
+
+    def _refresh_runtime_state(self) -> None:
+        prepared = self._prepared_samples()
         signature = _database_signature(self.path)
         for attempt in range(2):
             before = signature
@@ -826,7 +835,9 @@ class CandidateFaceStore:
         # Bind the projection to the registry it actually read. An admin may
         # finish naming someone while the full-history replay is running.
         registry_sha256 = _sha256_file(self.registry_path)
-        lifecycle, protected = _derive_lifecycle_state(rows, self.registry_path)
+        lifecycle, protected = _derive_lifecycle_state(
+            rows, self.registry_path, prepared=self._prepared_samples()
+        )
         if _file_signature(self.registry_path) != revision[2]:
             raise RuntimeError("Enrollment registry changed during lifecycle refresh")
         payload = {

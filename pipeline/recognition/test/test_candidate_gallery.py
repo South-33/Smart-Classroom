@@ -350,8 +350,8 @@ def test_registry_change_during_routing_cannot_relabel_an_old_projection(tmp_pat
         )
     original = gallery._derive_lifecycle_state
 
-    def name_during_replay(rows, registry_path):
-        result = original(rows, registry_path)
+    def name_during_replay(rows, registry_path, **kwargs):
+        result = original(rows, registry_path, **kwargs)
         _write_registry(registry, [[1, 0]])
         return result
 

@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-13",
+  "scope": "Jetson Orin Nano Super, fa2b8551 live reference. Timing and dispatch metadata, bounded health counters and filtered stage-duration warnings only. No production gallery records, footage, annotation, model or service changes.",
+  "source_gaps": {
+    "coverage_rule": "At 15 Hz a forward delta between max(A,B) capture timestamps over 116.667 ms opens a gap after the expected 66.667 ms hold. Timestamps are assigned after capture.read(), not sensor timestamps. Frame keys refer to prepared frames; dispatch IDs refer to inference batches.",
+    "evidence": "All 310 rows match the engine run and are consecutive sample and video indices. Both writer queues peaked at 1 of 8, zero full events or writer drops. No reported ring exhaustion, reconnects, reader restarts, Passage drops or OC3 increments in surrounding 10-second telemetry. Prepared rates for both cameras fell temporarily.",
+    "clip_columns": "saved, indexed gaps, uncovered seconds, lifecycle refresh start/end s relative to first gap start, gap start/end s also relative to first gap start",
+    "clips": [
+      [157, 5, 0.553566, [-0.198, 1.221], [[0, 0.180], [0.413, 0.467], [0.567, 0.700], [0.767, 0.835], [1.081, 1.200]]],
+      [153, 4, 0.800613, [-0.225, 1.166], [[0, 0.233], [0.433, 0.600], [0.667, 0.867], [0.933, 1.134]]]
+    ],
+    "gap_columns": "clip (1-based), next sample (0-based), dispatch increment, prepared A/B frame-key increments, source delta ms, publication delta A/B ms, next A/B source skew ms",
+    "gaps": [
+      [1,123,1,1,1,246.29,21.38,23.49,12.9],
+      [1,127,2,2,2,120.19,217.90,224.88,19.7],
+      [1,129,1,1,1,199.66,110.29,95.62,19.7],
+      [1,130,1,1,1,135.03,83.92,85.24,21.3],
+      [1,133,2,2,2,185.73,24.79,21.94,18.9],
+      [2,75,1,1,1,299.97,54.04,53.72,10.9],
+      [2,78,1,4,5,233.18,338.55,346.34,43.7],
+      [2,79,1,2,3,266.72,276.48,279.43,43.4],
+      [2,80,1,1,2,267.41,54.10,46.87,277.4]
+    ],
+    "interpretation": "Seven discontinuities already exist between successive engine dispatches. Two are two dispatches apart, the normal count spacing at this cadence. All nine lie inside independently timed lifecycle refreshes (1419.478 and 1390.966 ms) within gallery flushes lasting 1515.155 and about 1483 ms. The only other slow publication warning in the run was another gallery flush shortly after clip 2. Strong correlation, not a proof of GIL, hardware or any single root cause. Zero writer drops does not imply source continuity."
+  },
+  "replay_change": {
+    "method": "Read-only in-process candidate overlay on Jetson, Python 3.10.12, NumPy 1.26.4, SCHED_IDLE nice 19, one BLAS thread. Generated seed 517, 1500 synthetic rows, 512 float32 dimensions, 496 encounters, 160 anonymous roots, 20 synthetic full profiles. Warm case reuses 1495 existing verified samples and reevaluates 5. Times include evidence preparation and chronological routing, not SQL, startup, disk or live inference.",
+    "change": "Batch equal-length/equal-dtype profile matrices to avoid one Python call and reduction per comparison. Reuse stored quality and normalized vectors only for byte-matching sources and matching dimensions. Recheck chronology, norms, associations and all decisions on every replay. Batches live only during one replay; extra matrix storage scales with retained references.",
+    "timings_ms": {
+      "order": "ABBAAB",
+      "control_thread_cpu": [1072.56,1090.05,1082.77],
+      "candidate_thread_cpu": [552.88,545.90,551.35],
+      "control_wall": [1120.98,1168.42,1177.08],
+      "candidate_wall": [601.88,612.52,611.25],
+      "control_median_cpu": 1082.77,
+      "candidate_median_cpu": 551.35,
+      "control_median_wall": 1168.42,
+      "candidate_median_wall": 611.25
+    },
+    "parity": "All six full results exactly equal, including scores, traces, targets, and reference IDs. 160 provisional creations, 148 locked matches, 124 locks, 33 full matches, 31 provisional matches. Separate Jetson tests compared 136080 products over 288 shapes byte-for-byte and 3000 winner/runner-up comparisons across 1500 updates, including mixed dtypes and ties. 117 gallery and lifecycle tests passed in a separate process with temporary synthetic fixtures.",
+    "contention_probe": "Separate synthetic peer thread repeatedly sleeps 50 microseconds 33 times per loop to exercise GIL reacquisition; not camera timing. In two runs each (ABBA), longest loop per replay was 214.3/186.5 ms control vs 21.3/21.3 ms candidate. Not evidence of a frame guarantee. The intermediate batch-only candidate still had a 187.5-198.0 ms preparation spike. Existing prepared samples avoid that repeat work.",
+    "limits": "Cold or changed rows still require validation. This is not a live or loaded FPS benchmark. Verify matched replay with real scheduling during a maintenance window, including refresh duration, capture sequence counters, replacements, A/B skew, dispatch lag, queue pressure, timing and recording completeness. No release or live change."
+  },
+  "encoder_close_probe": {
+    "method": "Separate x86 Linux cloud CPU, Python 3.12, six trials per rate, four 960x540 generated frames per side with the project's paired FFmpeg writer. pidfd readiness timed independently of Python wait; all 24 files decoded to 4 frames. No production footage. Jetson Python 3.10 confirms the same exponential timeout polling logic.",
+    "median_ms_both_exited_then_wait_returned": {"15Hz": [3.917, 7.428], "2Hz": [4.236, 7.402]},
+    "limits": "Eleven of 12 trials slept 1+2+4 ms, one slept 1+2+4+8 ms. Explains a possible component of the 8.212 ms Jetson boundary median, not an on-device breakdown or reason to remove the timeout."
+  }
+}

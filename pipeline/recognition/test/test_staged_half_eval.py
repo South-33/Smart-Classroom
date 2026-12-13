@@ -85,6 +85,53 @@ def _routing(result: dict) -> list[tuple[str, str | None, str]]:
     ]
 
 
+def test_profile_batches_keep_exact_scores_and_clear_stale_members() -> None:
+    from pipeline.recognition.half_lifecycle import _ReferenceGroups
+
+    rng = np.random.default_rng(91)
+    groups = _ReferenceGroups()
+    expected = {}
+    for key, count in (("c", 2), ("a", 2), ("b", 2), ("a", 5), ("b", 5), ("c", 5), ("a", 5)):
+        refs = rng.standard_normal((count, 512), dtype=np.float32)
+        groups.set(key, refs)
+        expected[key] = refs
+        for height in (1, 2, 5):
+            query = rng.standard_normal((height, 512), dtype=np.float32)
+            ranked = sorted(
+                ((k, float((query @ v.T).max())) for k, v in expected.items()),
+                key=lambda item: (-item[1], item[0]),
+            )
+            assert groups.top_two(query) == ranked[:2]
+    assert groups.top_two(np.zeros((1, 512), dtype=np.float32)) == [("a", 0.0), ("b", 0.0)]
+
+
+def test_replay_rechecks_changed_sources_and_pending_samples(monkeypatch) -> None:
+    from pipeline.recognition import half_lifecycle as stage
+
+    row = _row(1, 30, encounter="first")
+    sample = {
+        "source": (row["embedding"], row["quality_json"], row["face_bbox_json"]),
+        "quality": stage.capture_quality(row),
+        "embedding": stage.row_vector(row),
+    }
+    prepared = {row["capture_id"]: sample}
+    with monkeypatch.context() as patch:
+        patch.setattr(stage, "capture_quality", lambda _: pytest.fail("unchanged input decoded again"))
+        assert stage._routing_vector(row, prepared) is sample["embedding"]
+
+    for changes in (
+        {"quality_json": "{}"}, {"face_bbox_json": "[0,0,8,8]"},
+        {"embedding": np.array([0, 1], dtype="<f4").tobytes()}, {"embedding_dim": 1},
+    ):
+        changed = {**row, **changes}
+        np.testing.assert_equal(
+            stage._routing_vector(changed, prepared), stage._routing_vector(changed, None)
+        )
+    sample.pop("source")
+    sample["quality"] = {"eligible": False}
+    np.testing.assert_equal(stage._routing_vector(row, prepared), stage.row_vector(row))
+
+
 def test_retention_evidence_protects_mature_and_lock_defining_encounters() -> None:
     rows = [
         _row(1, 0, encounter="mature-root"),
