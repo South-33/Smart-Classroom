@@ -77,20 +77,20 @@ class _Camera:
             self.boxes[person.track_id][frame] = (timestamp, person.bbox)
         return extra
 
-    def distinct(self, key, peer=None, *, born_after=None):
-        """Demand simultaneous evidence, not two IDs from a single track split."""
-        for other, boxes in self.boxes.items():
-            if other <= 0 or other == key or (peer is not None and peer != other):
-                continue
-            if born_after is not None and min(t for t, _ in boxes.values()) <= born_after:
-                continue
-            times = [
-                t for frame, (t, box) in self.boxes.get(key, {}).items()
-                if frame in boxes and _overlap(box, boxes[frame][1])[1] < .5
-            ]
-            if times and max(times) - min(times) >= 60.:
-                return True
-        return False
+    def distinct(self, key, peer, *, born_after=None):
+        """Require these two tracks together, not a split ID or a bystander."""
+        if key == peer or peer <= 0:
+            return False
+        first, second = self.boxes.get(key, {}), self.boxes.get(peer, {})
+        if born_after is not None and any(
+            t <= born_after for track in (first, second) for t, _ in track.values()
+        ):
+            return False
+        times = [
+            t for frame, (t, box) in first.items()
+            if frame in second and _overlap(box, second[frame][1])[1] < .5
+        ]
+        return bool(times) and max(times) - min(times) >= 60.
 
     def consistent(self, before, after, subjects, *, arrival):
         """Reject apparent transfers caused by two people turning back.
@@ -203,7 +203,7 @@ class _Probe:
         return (
             now >= after + _WINDOW_MS
             and origin.distinct(src.track_id, source["track_id"])
-            and destination.distinct(dst.track_id, born_after=min(src.anchor_ms, a))
+            and destination.distinct(dst.track_id, arrival["track_id"], born_after=min(src.anchor_ms, a))
             and destination.consistent(before, after, (dst.track_id, arrival["track_id"]), arrival=True)
             and origin.consistent(before, after, (src.track_id, source["track_id"]), arrival=False)
         )

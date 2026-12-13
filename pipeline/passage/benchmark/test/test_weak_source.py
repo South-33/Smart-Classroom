@@ -29,11 +29,11 @@ def test_nonoverlapping_track_fragments_are_not_a_second_person():
     for frame in range(6):
         tid = 1 if frame < 3 else 2
         camera.observe(frame * 100, frame, [], [_track(tid)])
-    assert not camera.distinct(2)
+    assert not camera.distinct(2, 1)
     camera.observe(600, 6, [], [_track(1), _track(2, 200)])
-    assert not camera.distinct(2)
+    assert not camera.distinct(2, 1)
     camera.observe(700, 7, [], [_track(1), _track(2, 200)])
-    assert camera.distinct(2)
+    assert camera.distinct(2, 1)
 
 
 def test_independent_evidence_needs_continuous_observed_time():
@@ -62,11 +62,12 @@ def test_person_already_in_room_cannot_supply_second_arrival():
     for t in range(0, 1400, 100):
         tracks = [_track(4)] + ([_track(3, 150)] if t >= 900 else [])
         camera.observe(t, t, [], tracks)
-    assert camera.distinct(3)
-    assert not camera.distinct(3, born_after=600.)
+    assert camera.distinct(3, 4)
+    assert not camera.distinct(3, 4, born_after=600.)
+    assert not camera.distinct(4, 3, born_after=600.)
 
 
-def test_bilateral_retreats_and_claimed_arrivals_block_a_count():
+def test_second_count_needs_the_original_arrival_and_an_unclaimed_peer():
     src = SimpleNamespace(camera_role="outside", anchor_ms=600., track_id=-1, endpoint_id="s")
     dst = SimpleNamespace(camera_role="inside", anchor_ms=1500., track_id=2, endpoint_id="d")
     primary = dict(
@@ -77,14 +78,18 @@ def test_bilateral_retreats_and_claimed_arrivals_block_a_count():
     probe = object.__new__(_Probe)
     probe.base = SimpleNamespace(_events=[primary])
     probe.added = []
-    for turn in (True, False):
+    for case in ("retreat", "split", "clean"):
         origin, destination = _Camera(), _Camera()
         probe.cameras = {"outside": origin, "inside": destination}
+        peer = 4 if case == "split" else 3
+        primary["arrival"]["evidence_timestamp_ms"] = 1200. if case == "split" else 1500.
         for t in range(0, 2200, 100):
             origin.observe(t, t, [[120, 0, 220, 200, .2]] if t <= 600 else [],
                            [_track(1)] if t <= 600 else [])
-            returning = [_track(4)] if turn and t <= 600 else []
-            destination.observe(t, t, [], [_track(2), _track(3, 200)] if t >= 1500 else returning)
-        assert probe._independent(src, dst, "entry", 1050., 2100.) is (not turn)
+            earlier = [_track(4)] if case == "retreat" and t <= 600 else []
+            if case == "split" and 1200 <= t < 1500:
+                earlier = [_track(3)]  # Track 2 replaces 3; a bystander cannot corroborate it.
+            destination.observe(t, t, [], [_track(2), _track(peer, 200)] if t >= 1500 else earlier)
+        assert probe._independent(src, dst, "entry", 1050., 2100.) is (case == "clean")
     primary["evidence_ids"].append("d")
     assert not probe._independent(src, dst, "entry", 1050., 2100.)
