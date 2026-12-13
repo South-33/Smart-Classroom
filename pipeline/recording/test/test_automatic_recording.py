@@ -2948,6 +2948,51 @@ def test_30fps_tracks_sidecar_written_and_compressed_for_high_fps_only(tmp_path)
     assert not (low_dir / TRACKS_30FPS_JSONL).exists()
 
 
+def test_buffered_pair_replays_dense_evidence_and_releases_malformed_pair(tmp_path, monkeypatch):
+    from pipeline.recording.ipc import RecordingStreamWriter
+
+    saved = []
+    ipc = tmp_path / "ipc"
+    recorder = AutomaticRecorder(_policy(tmp_path / "recordings"), ipc_dir=ipc, status_path=tmp_path / "state")
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._effective_fps = 15.0
+    monkeypatch.setattr(recorder, "_service_mode", lambda *args, **kwargs: None)
+
+    class Sink:
+        def submit(self, a, b, *, tracks, timeout):
+            saved.append((a.metadata["dispatch_id"], tracks["B"]["tracks"][0]["track_id"]))
+            recorder._release_in_flight_pair(a, b)
+            return True
+
+    recorder.recorder = Sink()
+    writers = [RecordingStreamWriter(slot, ipc_dir=ipc, max_width=8, max_height=8) for slot in "AB"]
+    try:
+        pixels = np.zeros((8, 8, 3), dtype=np.uint8)
+        for i in (1, 2, 3):
+            metadata = {
+                "request_token": i, "dispatch_id": str(i),
+                "tracks": [{"track_id": i, "pose_keypoints": [[0.0, 1.0, 0.5]] * 60}],
+            }
+            if i == 2:
+                metadata["tracks"][0][42] = "invalid nested MessagePack key"
+            for writer in writers:
+                writer.publish(pixels, frame_index=i, captured_at_ns=i, metadata=metadata)
+            recorder._source_request_token = i
+            recorder.next_sample_at = 100.0 + i
+            recorder._sample_if_due(recorder.next_sample_at)
+        recorder._flush_pending(120.0)
+        assert saved == [("1", 1), ("3", 3)]
+        assert recorder._buffer_dropped_pairs == 1
+        assert recorder._last_error == "Invalid buffered recording metadata"
+        assert not recorder._in_flight_backings
+        assert len(recorder._frame_pool) == 4  # Last pair remains owned by the preview.
+    finally:
+        for reader in recorder.readers.values():
+            reader.close()
+        for writer in writers:
+            writer.close()
+
+
 def test_automatic_recorder_reuses_frame_buffers_without_aliasing(tmp_path) -> None:
     from pipeline.recording.ipc import RecordingStreamWriter
 

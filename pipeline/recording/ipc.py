@@ -4,7 +4,7 @@ import mmap
 import os
 import struct
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -37,7 +37,25 @@ def _decode_metadata(payload: bytes) -> dict[str, Any]:
     decoded = msgpack.unpackb(payload, raw=False)
     if not isinstance(decoded, dict):
         raise ValueError("Recording metadata payload must decode to an object")
-    return dict(decoded)
+    return decoded
+
+
+def _pairing_metadata(payload: bytes) -> dict[str, Any]:
+    """Inspect IPC v2 without building a Python object for every track and pose."""
+    reader = msgpack.Unpacker(raw=False, read_size=len(payload), max_buffer_size=len(payload))
+    reader.feed(payload)
+    controls = {}
+    for _ in range(reader.read_map_header()):
+        key = reader.unpack()
+        if not isinstance(key, (str, bytes)):
+            raise ValueError("Invalid recording metadata key")
+        if key in ("engine_run_id", "dispatch_id", "request_token", "recording_available"):
+            controls[key] = reader.unpack()
+        else:
+            reader.skip()
+    if reader.tell() != len(payload):
+        raise ValueError("Trailing bytes in recording metadata")
+    return controls
 
 
 def request_recording_pair(ipc_dir: Path) -> int:
@@ -71,6 +89,17 @@ class RecordingFrame:
     published_at_ns: int
     frame: np.ndarray
     metadata: dict[str, Any]
+    _packed_metadata: bytes | None = field(default=None, repr=False)
+
+    def for_writer(self) -> RecordingFrame:
+        """Expand selected evidence from owned bytes, never from a reused IPC slot."""
+        if self._packed_metadata is None:
+            return self
+        try:
+            metadata = _decode_metadata(self._packed_metadata)
+        except (ValueError, msgpack.exceptions.UnpackException) as exc:
+            raise ValueError("Invalid buffered recording metadata") from exc
+        return replace(self, metadata=metadata, _packed_metadata=None)
 
     @property
     def age_seconds(self) -> float:
@@ -257,7 +286,9 @@ class RecordingStreamReader:
         after_sequence: int | None = None,
         buffer: bytearray | None = None,
         allocate_reusable: bool = False,
+        for_lookback: bool = False,
     ) -> RecordingFrame | None:
+        """A lookback read exposes pairing fields; call for_writer() before saving."""
         try:
             stream = self._get_stream()
             if stream is None:
@@ -326,7 +357,11 @@ class RecordingStreamReader:
                     dtype=np.uint8,
                     buffer=frame_backing,
                 )
-                metadata = _decode_metadata(metadata_payload)
+                if len(metadata_payload) != metadata_bytes:
+                    continue
+                # Empty scenes cost less to decode once than to parse in two stages.
+                packed = metadata_payload if for_lookback and metadata_bytes >= 1024 else None
+                metadata = _pairing_metadata(packed) if packed else _decode_metadata(metadata_payload)
                 return RecordingFrame(
                     slot_id=self.slot_id,
                     sequence=int(sequence),
@@ -335,6 +370,7 @@ class RecordingStreamReader:
                     published_at_ns=int(published_at_ns),
                     frame=frame,
                     metadata=metadata,
+                    _packed_metadata=packed,
                 )
         except (OSError, ValueError, msgpack.exceptions.UnpackException):
             self.close()

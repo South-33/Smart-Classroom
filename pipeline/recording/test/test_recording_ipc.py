@@ -159,3 +159,49 @@ def test_recording_ipc_v2_metadata_roundtrip_preserves_python_scalars() -> None:
 def test_recording_ipc_msgpack_payload_is_regular_messagepack() -> None:
     payload = _encode_metadata({"tracks": [{"track_id": 7}]})
     assert msgpack.unpackb(payload, raw=False) == {"tracks": [{"track_id": 7}]}
+
+
+def test_lookback_expands_the_original_evidence_after_both_ipc_slots_wrap(tmp_path):
+    writer = RecordingStreamWriter("B", ipc_dir=tmp_path, max_width=8, max_height=8)
+    reader = RecordingStreamReader("B", ipc_dir=tmp_path)
+    try:
+        pixels = np.full((8, 8, 3), 42, dtype=np.uint8)
+        controls = {
+            "engine_run_id": "one", "dispatch_id": "one:1",
+            "request_token": 2**54 + 1, "recording_available": False,
+        }
+        metadata = {
+            "tracks": [{"track_id": i, "pose_keypoints": [[i, 8.5, 0.75]] * 17} for i in range(12)],
+            "subframes": [{"frame_index": 3, "tracks": [{"track_id": 9}]}],
+            **controls,
+            "future_field": {"label": "sample", "valid": None},
+        }
+        writer.publish(pixels, frame_index=4, captured_at_ns=100, metadata=metadata)
+        item = reader.read(allocate_reusable=True, for_lookback=True)
+        assert item is not None and item.metadata == controls
+        for i in (5, 6):
+            writer.publish(pixels + i, frame_index=i, captured_at_ns=200, metadata={})
+        expanded = item.for_writer()
+        assert expanded.metadata == metadata
+        assert expanded.frame is item.frame and np.array_equal(expanded.frame, pixels)
+        assert expanded.frame_index == 4 and expanded.captured_at_ns == 100
+        assert expanded.for_writer() is expanded
+    finally:
+        reader.close()
+        writer.close()
+
+
+def test_lookback_rejects_truncated_or_trailing_metadata(tmp_path, monkeypatch):
+    from pipeline.recording import ipc
+
+    writer = RecordingStreamWriter("B", ipc_dir=tmp_path, max_width=8, max_height=8)
+    reader = RecordingStreamReader("B", ipc_dir=tmp_path)
+    try:
+        valid = _encode_metadata({"tracks": [{"label": "x" * 1500}], "dispatch_id": "d"})
+        for payload in (valid[:-1], valid + b"extra"):
+            monkeypatch.setattr(ipc, "_encode_metadata", lambda _: payload)
+            writer.publish(np.zeros((8, 8, 3), dtype=np.uint8), frame_index=1, captured_at_ns=1, metadata={})
+            assert reader.read(for_lookback=True) is None
+    finally:
+        reader.close()
+        writer.close()

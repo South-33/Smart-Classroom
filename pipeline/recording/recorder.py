@@ -2053,7 +2053,6 @@ class AutomaticRecorder:
             while self._pending_pairs and self._pending_pairs[0][0] <= cutoff:
                 captured_at, camera_a, camera_b, status, audit, acquisition_fps = self._pending_pairs.popleft()
                 self.latest_status = status
-                self.latest_previews = {"A": camera_a, "B": camera_b}
                 self._service_mode(captured_at, validation_audit_active=audit)
                 if self.recorder is None or self._effective_fps <= 0.0:
                     self._release_in_flight_pair(camera_a, camera_b)
@@ -2061,6 +2060,14 @@ class AutomaticRecorder:
                 if self._effective_fps < acquisition_fps and captured_at + 1e-6 < self._next_write_at:
                     self._release_in_flight_pair(camera_a, camera_b)
                     continue
+                try:
+                    camera_a, camera_b = camera_a.for_writer(), camera_b.for_writer()
+                except ValueError as exc:
+                    self._last_error = str(exc)
+                    self._buffer_dropped_pairs += 1
+                    self._release_in_flight_pair(camera_a, camera_b)
+                    continue
+                self.latest_previews = {"A": camera_a, "B": camera_b}
                 submitted = self.recorder.submit(
                     camera_a, camera_b, tracks=self._track_metadata(status),
                     timeout=0.1 if drain else 0.0,
@@ -2096,6 +2103,7 @@ class AutomaticRecorder:
                     after_sequence=self.sequences[slot_id],
                     buffer=buf,
                     allocate_reusable=True,
+                    for_lookback=True,
                 )
                 if item is None and buf is not None:
                     self._return_frame_buffer(buf)

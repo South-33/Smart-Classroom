@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-13",
+  "scope": "Jetson Orin Nano Super, live observation plus isolated synthetic component comparisons. Control fa2b8551. No model, camera, encoding, sampling, retention, service limit, or live release changes. No camera frames used in trials.",
+  "method": "Temporary data and in-process candidate code only. Python 3.10, OpenCV 4.8.0, MessagePack 1.0.3. Idle scheduling, nice 19. Timings are stage measurements; do not sum or infer loaded FPS.",
+  "production_observation": {
+    "note": "Two same-run counter reads 1161.093 s apart. Slightly faster outside source; latest-pair policy did not retain its surplus. Do not fix by repeating inside frames or reporting the faster rate.",
+    "prepared_A_B": [
+      34783,
+      34840
+    ],
+    "processed_pairs": 34783,
+    "scheduler_replacements_A_B": [
+      0,
+      57
+    ],
+    "additional_source_sequence_gaps_A_B": [
+      0,
+      0
+    ],
+    "passage_queue_drops": 0,
+    "recorder_buffer_drops": 0,
+    "lifetime_at_second_read": {
+      "processed_pairs": 1273871,
+      "scheduler_replacements_A_B": [
+        11,
+        2108
+      ],
+      "source_sequence_gaps_A_B": [
+        70,
+        67
+      ],
+      "passage_max_queue_depth": 3,
+      "passage_queue_capacity": 8,
+      "passage_mean_compute_ms": 0.937,
+      "passage_mean_lag_ms": 2.149
+    },
+    "caveat": "The interval was quiet. In the first same-run archive audit both complete 15 FPS clips had zero writer drops but nine indexed gaps across the two. Writer counts do not establish source continuity or the cause of the gaps.",
+    "prior_stress": "hotpath_before_20261209, hotpath_after_20261209 and hotpath_after_v2_20261209 did not complete recording coverage. Overload recorder memory.high event deltas: 885, 953, 1086; high/max 448/512 MiB then vs 576/640 MiB live. Not a current baseline or proof of a single cause."
+  },
+  "detector_A": {
+    "method": "prepare_detector_frame(...,640), 4 uint8 1080p random inputs (NumPy seed 411), 8 warmups then 128 calls per arm, shuffled order, 16 ms between calls, six default OpenCV threads. Wall and process CPU separately.",
+    "control": {
+      "wall_median_ms": 0.7951,
+      "wall_p95_ms": 1.2093,
+      "cpu_median_ms": 1.8678
+    },
+    "exact_center_resize": {
+      "wall_median_ms": 0.5493,
+      "wall_p95_ms": 0.8579,
+      "cpu_median_ms": 1.273
+    },
+    "parity": "Previous warp, direct [1::3,1::3] and INTER_LINEAR output byte-identical across four contiguous, two reversed and one row-padded input. Five fallback shape/size checks unchanged.",
+    "rejected": "Separate B YUYV NEON implementation saved ~0.26 ms per call in isolation. Not enough evidence for a duplicate platform-specific converter."
+  },
+  "clip_rollover": {
+    "method": "AutomaticRecorder delayed-selection loop with real paired 960x540 software MPEG-4 encoders. Alternating control/candidate; inject four synthetic source pairs then a fifth forcing a rotation or event transition. Time the boundary flush, excluding final close. Background transition offset after fourth sample = 1..6 event ticks.",
+    "event_to_event": {
+      "trials_per_arm": 8,
+      "control_median_ms": 46.612,
+      "candidate_median_ms": 8.212
+    },
+    "background_to_event": {
+      "trials_per_arm": 6,
+      "control_median_ms": 50.914,
+      "candidate_median_ms": 10.295,
+      "control_over_one_event_period": 2,
+      "candidate_over_one_event_period": 0
+    },
+    "fidelity": "All 28 runs had complete 4+1 paired clips, ordered sample/timing sidecars and zero writer drops. Both videos decoded to expected counts in first two iterations per arm and transition."
+  },
+  "buffered_evidence": {
+    "method": "Use temporary v2 IPC and a 120-pair lookback. Synthetic 32x24 pixels isolate metadata costs. Each camera has 30 recognition tracks with 17 pose points, one dense subframe and 30 detection rows (57083-byte fixture before per-pair IDs). Compare eager vs pairing-only decode, with the same owned frame buffers and same 15 Hz acquisition.",
+    "retained_heap_MiB": "tracemalloc for 240 live reader snapshots including small pixels: 59.819 -> 13.863 (30 tracks/side), 24.648 -> 6.088 (12). Not service RSS; production pixel buffers still required.",
+    "cpu_method": "360 acquired pairs per arm, measured thread CPU for _sample_if_due plus _flush_pending over last 235 after fill. Synchronous accepting sink releases pairs, no encoding. Gen-2 GC timings via gc.callbacks. Final screen ran candidate then control.",
+    "event_ms": {
+      "control": {
+        "mean": 4.789,
+        "median": 2.133,
+        "p95": 3.772,
+        "p99": 113.513,
+        "max": 121.158
+      },
+      "candidate": {
+        "mean": 2.601,
+        "median": 2.299,
+        "p95": 2.832,
+        "p99": 14.373,
+        "max": 16.741
+      }
+    },
+    "background_ms": {
+      "control_mean": 4.516,
+      "candidate_mean": 0.694,
+      "control_p99": 116.641,
+      "candidate_p99": 2.678
+    },
+    "tradeoff": "Extra pairing scan adds 0.166 ms median per dense event pair here. Fewer long-lived Python objects reduced peak event Gen-2 collection CPU from 117.6 to 13.9 ms. Tiny messages stay eager.",
+    "parity": "Same selected indices through drain (360 event, 48 background); separate 360-event-pair run matched SHA-256 of serialized metadata, track projection and paired subframes (prefix 9b1dade0).",
+    "combined": "Synthetic 30-track IPC, 8 s prefill then four seconds of timed 15 FPS input and final drain through actual writer. FFprobe decoded 180 frames on each side, 180 aligned samples, 180 timing rows, 360 ordered subframe/main rows. Zero indexed gaps and zero buffer/writer drops. Small images, not encoder capacity."
+  },
+  "tests": "188 passed on Jetson in an isolated test process: recording automatic, writer, IPC, timing, sidecars; detector geometry, YUYV and native YUYV.",
+  "next": "Use an approved maintenance window for current control vs candidate on matched busy/overload and full appliance runs, with recorder pressure, freshness, replacements, enrollment completion and sidecar continuity checked. Full sync required by deployment policy for shared IPC. No live FPS improvement claimed."
+}
