@@ -159,8 +159,10 @@ quality decisions after live PAD were too bright and clipped.
 All 17 source gaps across 38 high-rate clips overlapped slow gallery writes
 despite zero reported writer drops. Reusing unchanged rankings cut median
 routing CPU from 457 to 88 ms in 50 paired offline replays with identical
-traces. The cache is local only. Verify source continuity under matched load;
-the overlap is not proof of cause and replay timing is not camera throughput.
+traces. The cache keeps scores for one replay in memory; it never reuses a
+routing decision. A changed gallery row invalidates the naming snapshot even
+when the row count and final ID are unchanged. Verify continuity under matched
+load; the overlap is not proof of cause and replay timing is not camera throughput.
 
 Retention must preserve earlier reference upgrades, not only final views. Replaying
 the first 1,501 distinct crops from the Nov 3 0708-0800 and 0917-1015 backups
