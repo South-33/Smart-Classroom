@@ -336,7 +336,8 @@ def test_review_and_automatic_protection_survive_supersession_independently(tmp_
         assert (tracks == {1, 2}) if reviewed else (3 in tracks)
 
 
-def test_registry_change_during_routing_cannot_relabel_an_old_projection(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("change", ["name", "delete"])
+def test_source_change_during_routing_cannot_publish_an_old_projection(tmp_path, monkeypatch, change) -> None:
     from pipeline.recognition import candidate_gallery as gallery
 
     path = tmp_path / "candidate_faces.sqlite3"
@@ -350,17 +351,27 @@ def test_registry_change_during_routing_cannot_relabel_an_old_projection(tmp_pat
         )
     original = gallery._derive_lifecycle_state
 
-    def name_during_replay(rows, registry_path, **kwargs):
+    def edit_during_replay(rows, registry_path, **kwargs):
         result = original(rows, registry_path, **kwargs)
-        _write_registry(registry, [[1, 0]])
+        if change == "name":
+            _write_registry(registry, [[1, 0]])
+        else:
+            apply_candidate_review_action(path, "delete", rows[0]["encounter_id"])
         return result
 
     with monkeypatch.context() as patch:
-        patch.setattr(gallery, "_derive_lifecycle_state", name_during_replay)
+        patch.setattr(gallery, "_derive_lifecycle_state", edit_during_replay)
         store.flush(force_lifecycle=True)
-    assert candidate_review_payload(path)["lifecycle"]["half_profiles"] == 0
+    assert not store.status()["lifecycle"]["persisted"]
+    assert store.status()["protected_encounters"] == 0
+    if change == "name":
+        assert candidate_review_payload(path)["lifecycle"]["half_profiles"] == 0
     store.flush(force_lifecycle=True)
-    assert candidate_review_payload(path)["lifecycle"]["persisted"] is True
+    assert store.status()["lifecycle"]["persisted"] is True
+    if change == "name":
+        assert candidate_review_payload(path)["lifecycle"]["persisted"] is True
+    else:
+        assert not candidate_review_payload(path)["available"]
     assert store.status()["lifecycle"]["half_profiles"] == 0
     store.close()
 

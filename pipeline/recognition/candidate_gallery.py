@@ -498,7 +498,12 @@ def _prune_deleted_encounters(database: sqlite3.Connection) -> None:
     )
 
 
-def _file_signature(path: Path) -> tuple[int, int] | None:
+_FileSignature = tuple[int, int] | None
+_DatabaseSignature = tuple[_FileSignature, _FileSignature]
+_LifecycleRevision = tuple[_DatabaseSignature, _FileSignature]
+
+
+def _file_signature(path: Path) -> _FileSignature:
     try:
         stat = path.stat()
     except FileNotFoundError:
@@ -506,7 +511,7 @@ def _file_signature(path: Path) -> tuple[int, int] | None:
     return (int(stat.st_mtime_ns), int(stat.st_size))
 
 
-def _database_signature(path: Path) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
+def _database_signature(path: Path) -> _DatabaseSignature:
     # A reader can create an empty WAL. With no frames it cannot contain
     # newer evidence, so neither the writer nor review should recompute.
     wal = _file_signature(Path(str(path) + "-wal"))
@@ -568,11 +573,7 @@ class CandidateFaceStore:
         self._non_evictable_encounters: set[str] = set()
         self._lifecycle_last_refresh_at = 0.0
         self._rank_cache: RankCache = {}
-        self._lifecycle_source_signature: tuple[
-            tuple[int, int] | None,
-            tuple[int, int] | None,
-            tuple[int, int] | None,
-        ] | None = None
+        self._lifecycle_source_signature: _LifecycleRevision | None = None
         self._lifecycle_status: dict[str, Any] = {
             "enabled": True,
             "persisted": False,
@@ -582,10 +583,7 @@ class CandidateFaceStore:
             "error": None,
         }
         self._samples_by_encounter: dict[str, list[dict[str, Any]]] = {}
-        self._storage_signature: tuple[
-            tuple[int, int] | None,
-            tuple[int, int] | None,
-        ] | None = None
+        self._storage_signature: _DatabaseSignature | None = None
         self._persisted = 0
         self._captured = 0
         self._skipped_pad = 0
@@ -601,8 +599,7 @@ class CandidateFaceStore:
         self._skipped_no_improvement = 0
         self._skipped_complete = 0
         self._ensure_database()
-        self._refresh_runtime_state()
-        self._refresh_lifecycle_state_safely(force=True)
+        self._refresh_state(force=True)
 
     def _ensure_database(self) -> None:
         with _connect(self.path) as database:
@@ -721,17 +718,24 @@ class CandidateFaceStore:
                 for sample in samples
             }
 
-    def _refresh_runtime_state(self) -> None:
+    def _refresh_runtime_state(
+        self, *, for_lifecycle: bool,
+    ) -> tuple[list[sqlite3.Row], set[str], dict[str, dict[str, Any]]]:
         prepared = self._prepared_samples()
         signature = _database_signature(self.path)
-        for attempt in range(2):
+        for _ in range(2):
             before = signature
             with _connect(self.path) as database:
                 database.execute("BEGIN")
-                rows = _capture_rows(database)
+                rows = _capture_rows(database) if for_lifecycle else []
+                sources = rows if for_lifecycle else database.execute(
+                    "SELECT capture_id, encounter_id, timestamp_ms, embedding, quality_json, face_bbox_json "
+                    "FROM captures ORDER BY rowid"
+                )
                 saved_samples: dict[str, list[dict[str, Any]]] = {}
                 last_by_encounter: dict[str, float] = {}
-                for row in rows:
+                persisted = 0
+                for persisted, row in enumerate(sources, 1):
                     encounter_id = str(row["encounter_id"])
                     last_by_encounter[encounter_id] = max(
                         last_by_encounter.get(encounter_id, float("-inf")),
@@ -744,6 +748,7 @@ class CandidateFaceStore:
                         sample = {"capture_id": capture_id, "source": source,
                                   "embedding": unit_vector(np.frombuffer(row["embedding"], dtype="<f4")),
                                   "quality": capture_quality(row)}
+                        prepared[capture_id] = sample
                     saved_samples.setdefault(encounter_id, []).append(sample)
                 deleted = {
                     str(row[0])
@@ -752,9 +757,8 @@ class CandidateFaceStore:
                     ).fetchall()
                 }
                 reviewed = _reviewed_encounters(_read_actions(database))
-                persisted = len(rows)
             signature = _database_signature(self.path)
-            if before == signature or attempt == 1:
+            if before == signature:
                 break
         with self._lock:
             self._pending = [item for item in self._pending if item.encounter_id not in deleted]
@@ -781,72 +785,63 @@ class CandidateFaceStore:
             self._deleted_encounters = deleted
             self._update_protections(reviewed)
             self._persisted = persisted
-            self._storage_signature = signature
+            # A second concurrent edit leaves this snapshot dirty for the next flush.
+            self._storage_signature = signature if before == signature else None
+        return rows, reviewed, prepared
 
-    def _lifecycle_source_revision(
-        self,
-    ) -> tuple[
-        tuple[int, int] | None,
-        tuple[int, int] | None,
-        tuple[int, int] | None,
-    ]:
-        database, wal = _database_signature(self.path)
-        return database, wal, _file_signature(self.registry_path)
-
-    def _refresh_lifecycle_state_safely(self, *, force: bool = False) -> bool:
-        try:
-            return self.refresh_lifecycle_state(force=force)
-        except Exception as exc:
-            with self._lock:
-                self._lifecycle_status = {
-                    **self._lifecycle_status,
-                    "persisted": False,
-                    "error": f"{type(exc).__name__}: {exc}",
-                }
-            return False
+    def _lifecycle_source_revision(self) -> _LifecycleRevision:
+        return _database_signature(self.path), _file_signature(self.registry_path)
 
     def refresh_lifecycle_state(self, *, force: bool = False) -> bool:
         """Persist stable anonymous lifecycle state from exact retained evidence."""
-        if not self.registry_path.is_file():
-            with self._lock:
-                self._lifecycle_status = {
-                    **self._lifecycle_status,
-                    "persisted": False,
-                    "error": "Enrollment registry is unavailable",
-                }
-            return False
-        revision = self._lifecycle_source_revision()
+        with self._flush_lock:
+            return self._refresh_state(force=force, strict=True)
+
+    def _refresh_state(self, *, force: bool, wrote: bool = False, strict: bool = False) -> bool:
+        storage, registry = self._lifecycle_source_revision()
         now = time.monotonic()
         with self._lock:
-            unchanged = revision == self._lifecycle_source_signature
-            throttled = (
-                not force
-                and now - self._lifecycle_last_refresh_at
-                < self.lifecycle_refresh_seconds
+            if registry is None:
+                self._lifecycle_status.update(persisted=False, error="Enrollment registry is unavailable")
+            due = (
+                registry is not None
+                and (storage, registry) != self._lifecycle_source_signature
+                and (force or now - self._lifecycle_last_refresh_at >= self.lifecycle_refresh_seconds)
             )
-        if unchanged:
-            return False
-        if throttled:
+        if not wrote and not due and storage == self._storage_signature:
             return False
 
-        with closing(sqlite3.connect(
-            f"{self.path.resolve().as_uri()}?mode=ro",
-            uri=True,
-            timeout=2.0,
-        )) as database:
-            database.row_factory = sqlite3.Row
-            database.execute("BEGIN")
-            _require_candidate_schema(database)
-            rows = _capture_rows(database)
-            reviewed = _reviewed_encounters(_read_actions(database))
+        # A write always reconciles with SQLite. If replay is due, derive both
+        # views from the same read transaction, never a second gallery scan.
+        rows, reviewed, prepared = self._refresh_runtime_state(for_lifecycle=due)
+        if not due:
+            return False
+        try:
+            if self._storage_signature is None:
+                raise RuntimeError("Candidate gallery changed during lifecycle refresh")
+            self._publish_lifecycle(rows, reviewed, prepared, (self._storage_signature, registry), now)
+        except Exception as exc:
+            if strict:
+                raise
+            with self._lock:
+                self._lifecycle_status.update(persisted=False, error=f"{type(exc).__name__}: {exc}")
+            return False
+        return True
+
+    def _publish_lifecycle(
+        self,
+        rows: list[sqlite3.Row],
+        reviewed: set[str],
+        prepared: dict[str, dict[str, Any]],
+        revision: _LifecycleRevision,
+        now: float,
+    ) -> None:
         # Bind the projection to the registry it actually read. An admin may
         # finish naming someone while the full-history replay is running.
         registry_sha256 = _sha256_file(self.registry_path)
         lifecycle, protected = _derive_lifecycle_state(
-            rows, self.registry_path, prepared=self._prepared_samples(), rank_cache=self._rank_cache
+            rows, self.registry_path, prepared=prepared, rank_cache=self._rank_cache
         )
-        if _file_signature(self.registry_path) != revision[2]:
-            raise RuntimeError("Enrollment registry changed during lifecycle refresh")
         payload = {
             "schema_version": LIFECYCLE_STATE_SCHEMA_VERSION,
             "generated_at": time.time(),
@@ -857,6 +852,8 @@ class CandidateFaceStore:
             },
             "lifecycle": lifecycle,
         }
+        if self._lifecycle_source_revision() != revision:
+            raise RuntimeError("Candidate gallery or enrollment registry changed during lifecycle refresh")
         _atomic_private_json_write(self.lifecycle_state_path, payload)
         with self._lock:
             self._lifecycle_protected_encounters = set(protected)
@@ -880,7 +877,6 @@ class CandidateFaceStore:
                 "error": None,
             }
         _candidate_review_payload.cache_clear()
-        return True
 
     @staticmethod
     def _unseen_view_eviction_candidates(
@@ -1324,20 +1320,14 @@ class CandidateFaceStore:
     def flush(self, *, force_lifecycle: bool = False) -> int:
         with self._flush_lock:
             flushed = self._flush_pending()
-            self._refresh_lifecycle_state_safely(force=force_lifecycle)
+            self._refresh_state(force=force_lifecycle, wrote=bool(flushed))
             return flushed
 
     def _flush_pending(self) -> int:
         with self._lock:
             if not self._pending:
-                batch: list[_PendingCapture] = []
-            else:
-                batch = self._pending
-                self._pending = []
-        if not batch:
-            if _database_signature(self.path) != self._storage_signature:
-                self._refresh_runtime_state()
-            return 0
+                return 0
+            batch, self._pending = self._pending, []
         try:
             rows = [self._encoded_row(item) for item in batch]
             scenes = {}
@@ -1461,7 +1451,6 @@ class CandidateFaceStore:
             with self._lock:
                 self._pending = batch + self._pending
             raise
-        self._refresh_runtime_state()
         return len(batch)
 
     def status(self) -> dict[str, Any]:
