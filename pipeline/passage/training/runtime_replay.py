@@ -135,13 +135,17 @@ def replay_runtime_tape(
     # Capture-time skew can interleave samples from adjacent batches on tape.
     for batch_index in sorted(batches):
         batch = batches[batch_index]
-        batch_timestamp_ms = max(float(sample.timestamp_ms) for sample in batch)
+        # Skew can put a one-sided subframe behind the preceding pair. Only
+        # the shared clock is monotone; each camera keeps its own capture time.
+        last_timestamp_ms = max(last_timestamp_ms, max(sample.timestamp_ms for sample in batch))
         if advance_period_ms is not None and next_advance_ms is not None:
-            while next_advance_ms < batch_timestamp_ms - 1e-9:
+            while next_advance_ms < last_timestamp_ms - 1e-9:
                 advance_once(next_advance_ms)
                 next_advance_ms += float(advance_period_ms)
         for sample in batch:
             slot_id = str(sample.slot_id)
+            if sample.reset_membership:
+                known_ids[slot_id].clear()
             frame_index = int(sample.frame_index)
             key = (slot_id, frame_index)
             retired_ids = {
@@ -171,13 +175,12 @@ def replay_runtime_tape(
                     "lost_track_ids": sorted(lost_ids),
                 },
             )
-            last_timestamp_ms = max(last_timestamp_ms, float(sample.timestamp_ms))
         if advance_period_ms is None:
-            advance_once(batch_timestamp_ms)
+            advance_once(last_timestamp_ms)
         elif next_advance_ms is None:
-            advance_once(batch_timestamp_ms)
-            next_advance_ms = batch_timestamp_ms + float(advance_period_ms)
-        elif next_advance_ms <= batch_timestamp_ms + 1e-9:
+            advance_once(last_timestamp_ms)
+            next_advance_ms = last_timestamp_ms + float(advance_period_ms)
+        elif next_advance_ms <= last_timestamp_ms + 1e-9:
             advance_once(next_advance_ms)
             next_advance_ms += float(advance_period_ms)
 

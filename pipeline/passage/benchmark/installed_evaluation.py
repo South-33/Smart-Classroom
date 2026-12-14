@@ -43,15 +43,19 @@ def map_reviewed_intervals_to_capture_time(
     truth: Mapping[str, Any], frame_times_seconds: Sequence[float],
 ) -> dict[str, Any]:
     """Map saved-video review intervals to their original camera clock."""
-    if not frame_times_seconds:
-        raise ValueError("Review scoring requires source frame times")
+    if not frame_times_seconds or any(
+        left > right for left, right in zip(frame_times_seconds, frame_times_seconds[1:])
+    ):
+        raise ValueError("Review scoring requires ordered source frame times")
     fps = float(truth["source_videos"]["inside"]["fps"])
 
     def capture_seconds(media_seconds: float) -> float:
         position = media_seconds * fps
-        if len(frame_times_seconds) == 1:
-            return frame_times_seconds[0] + media_seconds
-        index = min(len(frame_times_seconds) - 2, max(0, math.floor(position)))
+        last = len(frame_times_seconds) - 1
+        if position >= last or last == 0:
+            # The last frame holds for one video tick, not a repeat of the last gap.
+            return frame_times_seconds[last] + (position - last) / fps
+        index = max(0, math.floor(position))
         first, second = frame_times_seconds[index:index + 2]
         return first + (position - index) * (second - first)
 

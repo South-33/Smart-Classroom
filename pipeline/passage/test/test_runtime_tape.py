@@ -319,6 +319,7 @@ def test_blackout_censors_without_fabricating_retirement_or_rebirth() -> None:
     samples[1]["A"]["detector_signal"] = {"usable": False}
     tape = recorded_runtime_tape(samples, camera_roles={"A": "inside"})
     assert [sample.frame_index for sample in tape.camera_samples] == [0, 2, 3]
+    assert [sample.reset_membership for sample in tape.camera_samples] == [True, True, False]
     assert [obs["local_track_id"] for obs in tape.observations] == [4, 7]
     assert tape.censored_births == frozenset({("A", 4), ("A", 7)})
     assert [(b.local_track_id, b.kind, b.timestamp_ms) for b in tape.boundaries] == [

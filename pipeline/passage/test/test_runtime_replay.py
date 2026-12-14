@@ -24,8 +24,9 @@ def test_recorded_replay_batches_by_pair_not_by_camera_counter() -> None:
     sizes = {slot: (1920, 1080) for slot in roles}
     rows = [
         dict(sample_index=0, subframe=True, A=camera(17, 1016, 7), B=camera(3346, 1000, 2)),
-        dict(sample_index=0, subframe=False, A=camera(18, 1049, 7), B=camera(3347, 1033, 2)),
+        dict(sample_index=0, subframe=False, A=camera(18, 1069, 7), B=camera(3347, 1033, 2)),
         dict(sample_index=1, subframe=True, A=None, B=camera(3348, 1066, 5)),
+        dict(sample_index=1, subframe=False, A=camera(19, 1102, 7), B=camera(3348, 1066, 5)),
     ]
     dense = recorded_30fps_runtime_tape(iter(rows), camera_roles=roles, frame_sizes=sizes)
     main = recorded_runtime_tape([
@@ -41,8 +42,9 @@ def test_recorded_replay_batches_by_pair_not_by_camera_counter() -> None:
             self.active = {}
             self.batches = []
 
-        def observe_stream(self, slot_id, frame_index, person_tracks, **_):
-            self.active[slot_id] = (frame_index, person_tracks[0].track_id)
+        def observe_stream(self, slot_id, frame_index, person_tracks, timestamp_ms, **_):
+            track, = person_tracks
+            self.active[slot_id] = (frame_index, track.track_id, timestamp_ms)
 
         def advance(self, timestamp_ms):
             self.batches.append((timestamp_ms, self.active))
@@ -54,9 +56,10 @@ def test_recorded_replay_batches_by_pair_not_by_camera_counter() -> None:
         def flush(self, timestamp_ms):
             pass
 
-    expected = [(1016, {"A": (17, 7), "B": (3346, 2)}),
-                (1049, {"A": (18, 7), "B": (3347, 2)}),
-                (1066, {"B": (3348, 5)})]
+    expected = [(1016, {"A": (17, 7, 1016), "B": (3346, 2, 1000)}),
+                (1069, {"A": (18, 7, 1069), "B": (3347, 2, 1033)}),
+                (1069, {"B": (3348, 5, 1066)}),
+                (1102, {"A": (19, 7, 1102)})]
     for tape, batches in ((main, expected[:2]), (dense, expected)):
         recorder = Recorder()
         replay_runtime_tape(recorder, tape)

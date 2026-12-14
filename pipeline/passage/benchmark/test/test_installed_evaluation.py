@@ -216,11 +216,12 @@ def test_unavailable_inside_frames_keep_the_review_clock_but_not_their_tracks(tm
     truth = {
         "source_videos": {role: {"frames": 4, "fps": 10.} for role in ("inside", "outside")},
         "events": [{"start_seconds": .2, "end_seconds": .3}],
+        "reviewed_intervals": [{"start_seconds": .3, "end_seconds": .4}],
         "hard_negative_intervals": [{"start_seconds": .1, "end_seconds": .2}],
     }
     for slot in ("A", "B"):
         with gzip.open(tmp_path / f"camera_{slot}.samples.jsonl.gz", "wt") as f:
-            for i, ms in enumerate((0, 90, 220, 310)):
+            for i, ms in enumerate((0, 90, 220, 600)):
                 row = {
                     slot: {"frame_index": i, "captured_at_ns": ms * 1_000_000,
                            "recording_available": not (slot == "A" and i == 1)},
@@ -231,7 +232,8 @@ def test_unavailable_inside_frames_keep_the_review_clock_but_not_their_tracks(tm
         trace_dir=tmp_path, truth=truth, normalize_legacy_to_master=False, use_recorded_clock=True,
     )
     assert [s.frame_index for s in tape.camera_samples if s.slot_id == "A"] == [0, 2, 3]
-    assert aligned["events"] == [{"start_seconds": .22, "end_seconds": .31}]
+    assert aligned["events"] == [{"start_seconds": .22, "end_seconds": .6}]
+    assert aligned["reviewed_intervals"] == [{"start_seconds": .6, "end_seconds": .7}]
     assert aligned["hard_negative_intervals"] == [{"start_seconds": .09, "end_seconds": .22}]
     assert truth["events"][0]["start_seconds"] == .2
 

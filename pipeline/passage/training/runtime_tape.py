@@ -81,6 +81,7 @@ class CameraSample:
     frame_index: int
     # Paired recorder rows share a batch, not a camera frame counter.
     batch_index: int | None = None
+    reset_membership: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -387,6 +388,7 @@ def recorded_runtime_tape(
     track_run_ids: dict[tuple[str, int], str] = {}
     lifecycle_censored_births: set[tuple[str, int]] = set()
     slot_last_sample: dict[str, tuple[float, int]] = {}
+    frame_sources: dict[tuple[str, int], tuple[str, float | None]] = {}
 
     def censor_open_tracks(slot: str, at_ms: float, frame: int, *, run_id: str | None = None) -> None:
         for key, (role, _, _) in last_seen.items():
@@ -436,13 +438,22 @@ def recorded_runtime_tape(
                 if isinstance(captured_at_ns, int)
                 else sample_ms
             )
+            run_id_value = camera_root.get("engine_run_id")
+            run_id = str(run_id_value).strip() if run_id_value not in (None, "") else ""
+            # A slow camera's last frame can be paired with two successive
+            # frames of its neighbor. Observe that native frame exactly once.
+            frame_key = (slot_id, stream_frame_index)
+            if frame_key in frame_sources:
+                if frame_sources[frame_key] != (run_id, stream_sample_ms):
+                    raise ValueError("Conflicting source clocks for one recorded camera frame")
+                continue
+            frame_sources[frame_key] = (run_id, stream_sample_ms)
             if stream_sample_ms is not None:
                 slot_last_sample[slot_id] = (float(stream_sample_ms), stream_frame_index)
 
-            run_id_value = camera_root.get("engine_run_id")
-            run_id = str(run_id_value).strip() if run_id_value not in (None, "") else ""
             live_ids = _recorded_tracker_live_ids(camera_root.get("tracker_lifecycle"))
             previous = previous_tracker_state.get(slot_id)
+            reset = slot_id not in slots_with_sample or bool(run_id and previous and previous[0] != run_id)
             if run_id and live_ids is not None:
                 if previous is None or previous[0] != run_id:
                     lifecycle_censored_births.update(
@@ -478,6 +489,7 @@ def recorded_runtime_tape(
                         frame_index=stream_frame_index,
                         # Dense main and subframes can share a sample_index.
                         batch_index=ordinal if len(camera_roles) > 1 else None,
+                        reset_membership=reset,
                     )
                 )
             first_stream_sample = slot_id not in slots_with_sample
