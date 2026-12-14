@@ -126,11 +126,10 @@ a later rejection or tracker retirement cannot hide the 15 FPS review window.
 The safety audit now covers 292 reviewed automatic half-return admissions with
 zero observed wrong-person assignments. The one-sided 95% zero-error upper bound
 is about 1.021%, still not the <=0.1% population target, and repeated visits remain
-correlated. The pseudonymous `ID002` promotion still has no later ordinary known
-recognition or attendance event, so held-out full-enrollment continuity remains
-open. Future native traffic is still required for both held-out continuity and a
-population error bound, but return-reuse acceptance is also open again until a
-safe acquisition change is justified and verified on new native evidence. Do not
+correlated. Later accepted-face and crossing rows **do** exist under the old
+promotion label. Its source session is no longer in the current registry. That
+confirms later system output, not independently verified same-person continuity.
+Fresh reviewed traffic is still needed for reuse, third visits and purity. Do not
 substitute replay, synthetic visitors or pair-count inflation for that evidence.
 The current receipts are `jetson/receipts/half-enrollment-20261104.json`,
 `jetson/receipts/half-enrollment-20261105.json`, and the Dec 9 acquisition/v5
@@ -149,10 +148,19 @@ Keep v5 active pending independent review on untouched traffic.
 Of 56 thin unresolved outside epochs, 49 showed quality failures and 32 had
 ambiguous PAD (overlapping counts). Only one singleton showed a second image
 blocked just by spacing; its embedding norm was not recorded. Keep the gates.
-Local queue fixes favor a usable second source over a frame too early or too
-small to save. Late admissions now trigger recording even after retirement.
-Next, check actual second-crop yield, deferrals, and loaded recording throughput
-on a fresh authorized native run. A sampled pose comparison is not capture recall.
+
+The [Dec 14 read-only check](jetson/receipts/half-enrollment-native-20261214.json)
+confirmed the second-crop queue fixes on the running v5 build. Of 39 retained
+outside epochs, 24 had at least two saves and 22 had two usable images. Both
+v5 and v7 made 13 reuse decisions, created 9 cards and deferred 17 epochs.
+No independent labels yet. No inside crops were saved; all 10 sampled inside
+quality decisions after live PAD were too bright and clipped.
+
+All 17 source gaps across 38 high-rate clips overlapped slow gallery writes
+despite zero reported writer drops. Reusing unchanged rankings cut median
+routing CPU from 457 to 88 ms in 50 paired offline replays with identical
+traces. The cache is local only. Verify source continuity under matched load;
+the overlap is not proof of cause and replay timing is not camera throughput.
 
 Retention must preserve earlier reference upgrades, not only final views. Replaying
 the first 1,501 distinct crops from the Nov 3 0708-0800 and 0917-1015 backups

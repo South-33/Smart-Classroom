@@ -1,0 +1,57 @@
+{
+  "scope": "Read-only aggregate audit of ordinary Jetson data, plus isolated CPU replay. No camera requests, service changes, retention changes, deployment or export of images, vectors or identifiers. No independent labels. This is not a sealed test set.",
+  "source": {
+    "start_inclusive": "2026-12-13T18:51:00+07:00",
+    "end_exclusive": "2026-12-14T17:45:00+07:00",
+    "engine_started": "2026-12-13T18:50:37+07:00",
+    "active_candidate": "adaface-staged-provisional-v5",
+    "source_digest": "88c610a78b8c1acfcd0e598d19c6bfd0c45b4cdb60d39894aedc40fd699e1ff5",
+    "digest_input": "json.dumps(state['source'], sort_keys=True).encode(); revision descriptor, not a backup digest",
+    "baseline": "1c05f100",
+    "baseline_check": "Device live.py, candidate_gallery.py and half_lifecycle.py matched the laptop baseline byte for byte and predated engine start. Includes the due-second queue fix. Registry last modified before window. One engine run. Current retained history: 1373 crops, 628 epochs, 176 anonymous profiles (82 single epoch), 67 locked. Exact v5 replay matched the persisted projection."
+  },
+  "acquisition": {
+    "method": "Run capture_yield._retained_pairs on _capture_rows from a read-only SQLite transaction. No crossing epoch. All new sources were on Dec 14, from the current run. The writer reported 71 captures and no pending, capacity skips, replacements or pending drops. These denominators require at least one saved crop.",
+    "outside": {"retained": 71, "epochs": 39, "raw_pairs": 24, "usable_pairs": 22, "one_usable": 14, "no_usable": 3},
+    "inside": {"retained": 0, "epochs": 0, "usable_pair_fraction": null},
+    "routing": "Compare v5 vs v7 on the full retained gallery against the same pre-window registry by founding source. Only the two old deferrals differ. All 39 new actions, targets and reasons agree.",
+    "new_actions": {"reuses_including_one_lock": 13, "new_provisional": 9, "deferred": 17, "matches_full": 0},
+    "deferred": {"half_gray_zone": 8, "not_enough_to_create": 6, "no_identity_grade_capture": 3},
+    "wrong_joins": null,
+    "missed_visits": null,
+    "interpretation": "Observed yield, not a queue treatment effect. The earlier outside 58/132 was a different cohort. Neither tracker epochs nor repeated matches are labeled physical visits."
+  },
+  "decision_samples": {
+    "method": "Read 170727 metadata rows in 1422 completed sessions entirely within the window, including 1384 at 2 Hz. Require matched camera and track frames. Deduplicate capture decisions on run, camera, track, source epoch and source frame. Exclude retained sources when classifying alternatives. This is not a complete decision stream.",
+    "thin_outside": "14 deferred epochs had fewer than two usable crops. All 14 showed PAD rejection and 13 had quality failures, including 10 with low sharpness and 10 with uncertain landmarks (overlap).",
+    "spacing": "Among those 14, two epochs had a passing first crop and a second observed live quality pass rejected for spacing with one seed, similarity >=0.60 and norm >=20. Gaps 33.1 and 34.5 ms; just one was a raw singleton. No pixels or vectors for those rejections. Do not count them as distinct usable images or lower the 100 ms gate.",
+    "inside": "Only one 15 Hz clip had inside tracks (182 matched track frames). 27/37 distinct inside decisions were ambiguous PAD; the other 10 were live but too bright and clipped (mean face luma 228.5-239.5). Writer counters showed 23 too-bright and 23 clipping defects. A dark empty-room reading alone does not explain this. No inference about how many people were present.",
+    "continuity": "The old absence-of-events note is obsolete: the prior promotion label appears on 41 later observed presence rows and 7 confirmed crossing rows across three dates, with no linked corrections. Two retained accepted epochs match presence by engine run, camera, track and both clocks within 5 s. Neither the old label nor the single promotion session, manifest hash or any of its 52 confirmed source digests appears in the current registry. This establishes later system output, not independently verified same-person continuity or 48 visits."
+  },
+  "high_rate_coverage": {
+    "method": "All current-run completed 15 Hz clips, consecutive sample indices and matching engine runs. Source rate is (n-1)/elapsed between first and last max(A,B) capture timestamps per clip. A source delta above 116.667 ms opens an indexed gap after the expected 66.667 ms hold.",
+    "sessions": 38,
+    "paired_samples": 6866,
+    "writer_drops_reported": 0,
+    "source_fps_min_median_max": [14.748, 14.979, 15.025],
+    "epochs_with_source_time_in_clip_span": 39,
+    "saves_with_source_time_in_clip_span": 70,
+    "exact_source_frames_sampled": 36,
+    "gaps": 17,
+    "sessions_with_gaps": 14,
+    "uncovered_seconds": 1.2,
+    "overlap": "17/633 source intervals overlapping a logged slow gallery flush contained a gap, vs 0/6195 others. Intersect the source clock with the journal monotonic warning time minus gallery_flush_ms through warning time, for 50 warnings. Correlated intervals, no causal attribution. The gallery and recording both react to activity.",
+    "limits": "Clip spans are not exact frame coverage. No new visit labels, controlled load or camera throughput guarantee."
+  },
+  "offline_change": {
+    "commit": "ce3b987e2ebc9c195d9ce511bf8e1a8fff8d7cbb",
+    "description": "Reuse exact top-two scores only for unchanged queries and ordered reference updates. Reuse already validated view quality. Recompute all actions, states and protection each time.",
+    "method": "Isolated low-priority Jetson CPU interpreter, SCHED_IDLE, one BLAS thread, no GPU. SHA-verified in-memory source overlay. Partition final retained rows by creation time at estimated slow-flush starts, from 1302 through 1373 rows. These are cumulative prefixes of surviving rows, not reconstructed eviction history. Alternate arm order. Warm verified preparation and loaded registry; routing includes encounter building, not SQL, serialization, disk, capture or inference.",
+    "paired_prefixes": 50,
+    "cumulative_trace_rows_per_arm": 30450,
+    "median_routing_cpu_ms": {"baseline": 457.375, "candidate": 88.02},
+    "median_routing_wall_ms": {"baseline": 498.645, "candidate": 95.505},
+    "parity": "All paired scores, trace decisions, targets, references, locks and protection sets equal. These are repeated prefixes, not independent labels. The 1501-row Nov 3 cap counterfactual also preserved all 774 surviving decisions and 42 locks on 1350 rows. Windows recognition suite: 437 passed.",
+    "next": "Only an authorized loaded comparison can establish whether shorter replays improve source continuity. Compare completed camera frames, high-rate source gaps around flushes, drops and unsealed sessions. Use untouched independently reviewed visits, including true returns with no saves, for identity claims. Do not activate v7 on this evidence."
+  }
+}
