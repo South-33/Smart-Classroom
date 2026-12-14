@@ -349,10 +349,10 @@ def test_discovery_reads_compact_last_event_without_double_counting(tmp_path: Pa
 def test_unconfirmed_audit_is_aggregate_only_and_keeps_unknowns(tmp_path: Path) -> None:
     from pipeline.passage.review.recordings import unconfirmed_activity
 
-    def clip(name: str, *, confirmation=False, edge=False, missing=False, blackout=False):
+    def clip(name: str, *, confirmation=False, edge=False, missing=False, blackout=False, at=3.2):
         directory = tmp_path / f"20261212_{name}"
         directory.mkdir()
-        events = [{"event_id": "private-event", "status": "confirmed", "at_seconds": 3.2}]
+        events = [{"event_id": "private-event", "status": "confirmed", "at_seconds": at}]
         metadata = {
             "state": "complete", "paired_samples": 61, "target_fps": 10, "duration_seconds": 0.3,
             "timing": {"sample_count": 61, "quality": "source_indexed", "coverage_duration_seconds": 6.1},
@@ -384,13 +384,43 @@ def test_unconfirmed_audit_is_aggregate_only_and_keeps_unknowns(tmp_path: Path) 
     clip("blackout", blackout=True)
     clip("missing", missing=True)
     clip("confirmed", confirmation=True, missing=True)
+    clip("before", confirmation=True, at=-.44)
+    clip("after", confirmation=True, at=6.1)
     before = sorted(tmp_path.rglob("*"))
     report = unconfirmed_activity(tmp_path, date="2026-12-12")
     assert sorted(tmp_path.rglob("*")) == before
-    assert report["paired_clips_with_usable_cadence"] == 5
+    assert report["paired_clips_with_usable_cadence"] == 7
     assert report["clips_with_saved_confirmation"] == report["saved_confirmations"] == 1
-    assert report["clips_without_saved_confirmation"] == 4
+    assert report["neighbor_confirmations_outside_capture"] == 2
+    assert report["day_confirmation_sequence"]["absent_between_saved_numbers"] is None
+    assert report["clips_without_saved_confirmation"] == 6
     assert report["unconfirmed_by_review_hint"] == {
-        "interior_transfer": 1, "edge_transfer": 1, "unreadable_samples": 1, "evidence_gap": 1,
+        "interior_transfer": 3, "edge_transfer": 1, "unreadable_samples": 1, "evidence_gap": 1,
     }
     assert "private-" not in json.dumps(report) and "20261212_" not in json.dumps(report)
+
+
+def test_confirmation_gaps_use_all_retained_summaries_but_never_join_runs_or_days(tmp_path: Path) -> None:
+    from pipeline.passage.review.recordings import unconfirmed_activity
+
+    def save(directory, run, numbers):
+        path = tmp_path / directory
+        path.mkdir()
+        manifest = {
+            "state": "complete",
+            "metadata": {"engine_run_id": run, "passage": {"run_id": run, "mode": "dual_passage"}},
+            "review_summary": {"passage_events": [
+                {"event_id": f"{run}:{n}", "status": "confirmed", "at_seconds": .1} for n in numbers
+            ] + [{"event_id": "other:100", "status": "confirmed", "at_seconds": .3}]},
+        }
+        (path / "manifest.json").write_text(json.dumps(manifest))
+
+    save("20261212_01", "private-first", [7, 8])
+    save("20261212_02", "private-first", [8, 11, "not-a-counter"])
+    save("20261212_03", "private-second", [85])
+    save("20261213_01", "private-second", [90])
+    report = unconfirmed_activity(tmp_path, date="2026-12-12")
+    assert report["day_confirmation_sequence"] == {
+        "distinct_numbered_confirmations": 4, "runs_with_two_or_more": 1, "absent_between_saved_numbers": 2,
+    }
+    assert "private-" not in json.dumps(report)

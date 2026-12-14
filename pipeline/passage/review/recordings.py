@@ -610,6 +610,7 @@ def catalog(
 
     sessions: list[dict[str, Any]] = []
     timing_files: dict[str, str] = {}
+    counters: dict[str, set[int]] = {}
     paths = sorted(path for path in root.iterdir() if path.is_dir())
     if date_key is not None:
         selected = [index for index, path in enumerate(paths) if path.name.startswith(date_key)]
@@ -743,6 +744,8 @@ def catalog(
             in_clip_events = _in_clip_passage_events(manifest)
             if include_events:
                 row["passage_events"] = in_clip_events
+                if quality and (not date_key or session.name.startswith(date_key)):
+                    _collect_confirmation_counters(manifest, counters)
             row.update({
                 "known_labels": list(summary.get("known_labels") or []),
                 "known_count": int(summary.get("known_count") or 0),
@@ -839,6 +842,15 @@ def catalog(
         summary["sessions_with_in_clip_passage_events"] = sum(
             bool(row["passage_event_count"]) for row in sessions
         )
+        if quality and include_events:
+            brackets = [ids for ids in counters.values() if len(ids) >= 2]
+            summary["confirmation_sequence"] = {
+                "distinct_numbered_confirmations": sum(map(len, counters.values())),
+                "runs_with_two_or_more": len(brackets),
+                "absent_between_saved_numbers": (
+                    sum(max(ids) - min(ids) + 1 - len(ids) for ids in brackets) if brackets else None
+                ),
+            }
 
     return {
         "schema_version": 2,
@@ -854,6 +866,24 @@ def catalog(
         "summary": summary,
         "sessions": sessions,
     }
+
+
+def _collect_confirmation_counters(manifest: Mapping[str, Any], counters: dict[str, set[int]]) -> None:
+    """DualPassage numbers confirmations per engine run, not per file or day."""
+    metadata = manifest.get("metadata")
+    passage = metadata.get("passage") if isinstance(metadata, Mapping) else None
+    if not isinstance(passage, Mapping) or passage.get("mode") != "dual_passage":
+        return
+    run = passage.get("run_id")
+    if not isinstance(run, str) or not run or run != metadata.get("engine_run_id"):
+        return
+    summary = manifest.get("review_summary") or {}
+    for event in summary.get("passage_events") or ():
+        if not isinstance(event, Mapping) or event.get("status") != "confirmed":
+            continue
+        prefix, _, number = str(event.get("event_id") or "").rpartition(":")
+        if prefix == run and re.fullmatch(r"[1-9][0-9]{0,15}", number):
+            counters.setdefault(run, set()).add(int(number))
 
 
 def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -875,6 +905,7 @@ def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]
             continue
         rows.append({
             "event_id": str(raw.get("event_id") or ""),
+            "within_capture": duration is not None and 0.0 <= at_seconds < duration,
             "at_seconds": round(max(0.0, at_seconds), 3),
             "direction": raw.get("direction"),
             "status": raw.get("status"),
@@ -3076,14 +3107,16 @@ def unconfirmed_activity(root: Path, *, date: str) -> dict[str, Any]:
     """Development-only aggregate. Do not expose model-selected session IDs to blind reviewers."""
     inventory = catalog(root, mode="discovery", date=date, quality=True, include_events=True)
     hints: Counter[str] = Counter()
-    ready = confirmed = confirmations = seam_gaps = 0
+    ready = confirmed = confirmations = seam_gaps = outside = 0
     for row in inventory["sessions"]:
         quality = row.get("contact_quality") or {}
         if not (row["paired_bottom_contact"] and quality.get("within_file_gap_ok")
                 and quality.get("minimum_fps", 0) >= 10):
             continue
         ready += 1
-        saved = sum(event["status"] == "confirmed" for event in row["passage_events"])
+        events = [event for event in row["passage_events"] if event["status"] == "confirmed"]
+        saved = sum(event["within_capture"] for event in events)
+        outside += len(events) - saved
         if saved:
             confirmed += 1
             confirmations += saved
@@ -3097,12 +3130,15 @@ def unconfirmed_activity(root: Path, *, date: str) -> dict[str, Any]:
         "paired_clips_with_usable_cadence": ready,
         "clips_with_saved_confirmation": confirmed,
         "saved_confirmations": confirmations,
+        "neighbor_confirmations_outside_capture": outside,
+        "day_confirmation_sequence": inventory["summary"]["confirmation_sequence"],
         "clips_without_saved_confirmation": sum(hints.values()),
         "unconfirmed_with_contact_seam_gap": seam_gaps,
         "unconfirmed_by_review_hint": dict(sorted(hints.items())),
         "limits": (
             "Top review cues in complete same-file contact clips only. Check neighboring footage at edges. "
-            "Missing confirmations are not missed crossings. No labels, claims or independent accuracy estimates."
+            "Sequence gaps cover all retained summaries for the date, not just eligible clips. "
+            "They cannot locate events or establish missed crossings. No independent accuracy estimate."
         ),
     }
 
