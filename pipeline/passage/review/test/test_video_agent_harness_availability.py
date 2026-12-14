@@ -363,6 +363,10 @@ def test_unconfirmed_audit_is_aggregate_only_and_keeps_unknowns(tmp_path: Path) 
                 "cameras": {k: {"has_bottom_contact": True, "samples_with_people": 10} for k in "AB"},
             },
         }
+        if name == "gap":
+            metadata["timing"]["coverage_intervals"] = [
+                {"start_seconds": 0, "end_seconds": 3.2}, {"start_seconds": 3.4, "end_seconds": 6.1},
+            ]
         (directory / "manifest.json").write_text(json.dumps(metadata))
         _write_samples(directory / "timing.jsonl", [
             {"sample_index": i, "video_index": i, "pair_source_offset_ms": i * 100,
@@ -386,16 +390,18 @@ def test_unconfirmed_audit_is_aggregate_only_and_keeps_unknowns(tmp_path: Path) 
     clip("confirmed", confirmation=True, missing=True)
     clip("before", confirmation=True, at=-.44)
     clip("after", confirmation=True, at=6.1)
+    clip("gap", confirmation=True, at=3.2)
     before = sorted(tmp_path.rglob("*"))
     report = unconfirmed_activity(tmp_path, date="2026-12-12")
     assert sorted(tmp_path.rglob("*")) == before
-    assert report["paired_clips_with_usable_cadence"] == 7
+    assert report["paired_clips_with_usable_cadence"] == 8
     assert report["clips_with_saved_confirmation"] == report["saved_confirmations"] == 1
     assert report["neighbor_confirmations_outside_capture"] == 2
     assert report["day_confirmation_sequence"]["absent_between_saved_numbers"] is None
-    assert report["clips_without_saved_confirmation"] == 6
+    assert report["confirmations_inside_capture_gaps"] == 1
+    assert report["clips_without_saved_confirmation"] == 7
     assert report["unconfirmed_by_review_hint"] == {
-        "interior_transfer": 3, "edge_transfer": 1, "unreadable_samples": 1, "evidence_gap": 1,
+        "interior_transfer": 4, "edge_transfer": 1, "unreadable_samples": 1, "evidence_gap": 1,
     }
     assert "private-" not in json.dumps(report) and "20261212_" not in json.dumps(report)
 

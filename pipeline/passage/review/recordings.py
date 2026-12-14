@@ -47,7 +47,7 @@ from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
 from pipeline.recording.sidecars import camera_evidence_unavailable, loads_person_sample, open_jsonl_text
 from pipeline.recording.timing import (
-    MAX_AUDIT_SOURCE_GAP_MS, audit_source_gap_eligible, load_timing_rows, measured_camera_rates,
+    MAX_AUDIT_SOURCE_GAP_MS, TimingIndex, audit_source_gap_eligible, load_timing_rows, measured_camera_rates,
     measured_source_cadence, sample_capture_ns, verified_audit_source_fps,
 )
 from pipeline.recording.policy import default_automatic_recordings_dir
@@ -546,11 +546,11 @@ def _filter_doorway_windows(sessions: list[dict[str, Any]], *, quality: bool = F
         row["boundary_context_required"] = needs_neighbor
 
 
-def _contact_quality(item: Mapping[str, Any], index_file: str) -> dict[str, Any]:
+def _contact_quality(item: Mapping[str, Any]) -> dict[str, Any]:
     """Cheap review triage, not a label or an independent-audit certificate."""
     if item["state"] != "complete":
         return {"status": "unfinished"}
-    rows = load_timing_rows(Path(item["path"]), {"timing": {"index_file": index_file}})
+    rows = load_timing_rows(Path(item["path"]), {"timing": {"index_file": item["timing_index_file"]}})
     if item["timing_integrity"] is False or not rows or len(rows) != item["paired_samples"] or any(
         row.get("sample_index") != i or row.get("video_index") != i
         for i, row in enumerate(rows)
@@ -609,7 +609,6 @@ def catalog(
             raise ValueError("date must be YYYY-MM-DD")
 
     sessions: list[dict[str, Any]] = []
-    timing_files: dict[str, str] = {}
     counters: dict[str, set[int]] = {}
     paths = sorted(path for path in root.iterdir() if path.is_dir())
     if date_key is not None:
@@ -734,12 +733,11 @@ def catalog(
             "ntp_synchronized_at_start": ntp_synchronized,
             "recording_timezone": timing_anchor.get("timezone"),
             "timing_sample_count": timing_sample_count,
+            "timing_index_file": timing.get("index_file") or "timing.jsonl",
             "wall_clock_adjusted": bool(timing.get("wall_clock_adjusted")),
             "max_wall_clock_error_ms": timing.get("max_wall_clock_error_ms"),
             "source_started_at": timing.get("coverage_started_at"),
         }
-        if quality:
-            timing_files[session.name] = timing.get("index_file") or "timing.jsonl"
         if mode == "discovery":
             in_clip_events = _in_clip_passage_events(manifest)
             if include_events:
@@ -749,7 +747,7 @@ def catalog(
             row.update({
                 "known_labels": list(summary.get("known_labels") or []),
                 "known_count": int(summary.get("known_count") or 0),
-                "passage_event_count": len(in_clip_events),
+                "passage_event_count": sum(event["within_capture"] for event in in_clip_events),
             })
         sessions.append(row)
 
@@ -826,7 +824,7 @@ def catalog(
             if row["paired_bottom_contact"] or (row["boundary_context_required"] and row["review_windows"])
         ]
         for row in paired:
-            row["contact_quality"] = _contact_quality(row, timing_files[row["session_id"]])
+            row["contact_quality"] = _contact_quality(row)
         summary["contact_quality"] = {
             "scope": "Paired or boundary contact. Full-session timing and file seams, not crossing truth.",
             "within_file": sum(row["paired_bottom_contact"] is True for row in paired),
@@ -887,13 +885,11 @@ def _collect_confirmation_counters(manifest: Mapping[str, Any], counters: dict[s
 
 
 def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Return recorder Passage events that actually overlap this recording.
-
-    Recorder summaries can retain events emitted before the current clip. Those
-    are useful operational history, but they are noise for a day-review queue.
-    """
+    """Keep nearby events for navigation, but only count actual source coverage."""
     summary = manifest.get("review_summary") if isinstance(manifest.get("review_summary"), Mapping) else {}
     duration = _review_duration_seconds(manifest)
+    timing = manifest.get("timing")
+    intervals = timing.get("coverage_intervals") if isinstance(timing, Mapping) else None
     rows: list[dict[str, Any]] = []
     for raw in summary.get("passage_events") or []:
         if not isinstance(raw, Mapping) or not isinstance(raw.get("at_seconds"), (int, float)):
@@ -903,9 +899,18 @@ def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]
             continue
         if duration is not None and at_seconds > duration + 2.0:
             continue
+        in_span = duration is not None and 0.0 <= at_seconds < duration
+        in_gap = in_span and isinstance(intervals, list) and not any(
+            isinstance(part, Mapping)
+            and isinstance(part.get("start_seconds"), (int, float))
+            and isinstance(part.get("end_seconds"), (int, float))
+            and part["start_seconds"] <= at_seconds < part["end_seconds"]
+            for part in intervals
+        )
         rows.append({
             "event_id": str(raw.get("event_id") or ""),
-            "within_capture": duration is not None and 0.0 <= at_seconds < duration,
+            "within_capture": in_span and not in_gap,
+            "in_capture_gap": in_gap,
             "at_seconds": round(max(0.0, at_seconds), 3),
             "direction": raw.get("direction"),
             "status": raw.get("status"),
@@ -1213,6 +1218,11 @@ def day_plan(
     sessions: list[dict[str, Any]] = []
     candidates: list[dict[str, Any]] = []
     review_selection_integrities: dict[str, set[str]] = {}
+    # Do not let a busier adjacent clip consume the real occurrence first.
+    covered_ids = {
+        event["event_id"] for row in catalog_result["sessions"]
+        for event in row.get("passage_events", ()) if event["within_capture"]
+    }
     seen_event_ids: set[str] = set()
     metadata_cache_hits = 0
     metadata_cache_misses = 0
@@ -1221,11 +1231,32 @@ def day_plan(
         events = []
         for event in row.get("passage_events", ()):
             event_id = str(event.get("event_id") or "")
-            if event_id and event_id in seen_event_ids:
+            if event_id and (event_id in seen_event_ids or (
+                not event["within_capture"] and event_id in covered_ids
+            )):
                 continue
             if event_id:
                 seen_event_ids.add(event_id)
             events.append(event)
+        # Findings and review windows use encoded-video time. Lookback,
+        # jitter and gaps can make the capture clock much longer than playback.
+        duration = float(row.get("duration_seconds") or 0.0)
+        fps = float(row.get("target_fps") or 0.0)
+        if (events or row.get("has_people")) and fps > 0 and row["paired_samples"]:
+            duration = row["paired_samples"] / fps
+            clock = TimingIndex.load(session, {"timing": {"index_file": row["timing_index_file"]}})
+
+            def media_time(source: float) -> float:
+                tick = clock.select(requested_at_seconds=source, slot="A", frame_count=row["paired_samples"])
+                return min(duration, source) if tick is None else tick.video_index / fps
+
+            for event in events:
+                source = event["at_seconds"]
+                event["source_seconds"] = source
+                event["at_seconds"] = media_time(source)
+            for field in ("first_person_at_seconds", "last_person_at_seconds"):
+                if row.get(field) is not None:
+                    row[field] = media_time(row[field])
         session_id = str(row["session_id"])
         review_files = sorted(review_root.glob(f"{session_id}*/review.json")) if review_root.is_dir() else []
         packet_exists = bool(review_files)
@@ -1332,6 +1363,7 @@ def day_plan(
         )
         session_row = {
             **row,
+            "duration_seconds": duration,
             "review_status": review_status,
             "review_file_count": len(review_files),
             "reviewed_interval_count": reviewed_interval_count,
@@ -1372,7 +1404,6 @@ def day_plan(
                 and row.get("review_windows") == []
                 and not session_row.get("candidate_blind_skip_reason")):
             session_row["candidate_blind_skip_reason"] = f"no two-camera bottom contact within {PASSAGE_CONTACT_PAIR_SECONDS:g} source seconds"
-        duration = float(row.get("duration_seconds") or 0.0)
         event_windows: list[dict[str, Any]] = []
         for event in sorted(events, key=lambda item: float(item["at_seconds"])):
             at = float(event["at_seconds"])
@@ -3107,7 +3138,7 @@ def unconfirmed_activity(root: Path, *, date: str) -> dict[str, Any]:
     """Development-only aggregate. Do not expose model-selected session IDs to blind reviewers."""
     inventory = catalog(root, mode="discovery", date=date, quality=True, include_events=True)
     hints: Counter[str] = Counter()
-    ready = confirmed = confirmations = seam_gaps = outside = 0
+    ready = confirmed = confirmations = seam_gaps = outside = in_gaps = 0
     for row in inventory["sessions"]:
         quality = row.get("contact_quality") or {}
         if not (row["paired_bottom_contact"] and quality.get("within_file_gap_ok")
@@ -3116,7 +3147,9 @@ def unconfirmed_activity(root: Path, *, date: str) -> dict[str, Any]:
         ready += 1
         events = [event for event in row["passage_events"] if event["status"] == "confirmed"]
         saved = sum(event["within_capture"] for event in events)
-        outside += len(events) - saved
+        gaps = sum(event["in_capture_gap"] for event in events)
+        in_gaps += gaps
+        outside += len(events) - saved - gaps
         if saved:
             confirmed += 1
             confirmations += saved
@@ -3131,6 +3164,7 @@ def unconfirmed_activity(root: Path, *, date: str) -> dict[str, Any]:
         "clips_with_saved_confirmation": confirmed,
         "saved_confirmations": confirmations,
         "neighbor_confirmations_outside_capture": outside,
+        "confirmations_inside_capture_gaps": in_gaps,
         "day_confirmation_sequence": inventory["summary"]["confirmation_sequence"],
         "clips_without_saved_confirmation": sum(hints.values()),
         "unconfirmed_with_contact_seam_gap": seam_gaps,

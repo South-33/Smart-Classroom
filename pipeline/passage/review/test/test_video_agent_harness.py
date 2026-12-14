@@ -648,6 +648,26 @@ def test_discovery_queue_and_catalog_agree_on_source_coverage(tmp_path: Path, wr
     assert queue["next_action"]["candidate_kind"] == "passage_event"
 
 
+def test_review_opens_the_covered_occurrence_on_the_playable_clock(tmp_path: Path) -> None:
+    # Sixty seconds of captures encoded as forty seconds of video.
+    for name, events in (("first", [("edge", 50)]), ("busy", [("edge", -.2), ("other", 12), ("last", 44)])):
+        session = tmp_path / f"20260929_{name}"
+        session.mkdir()
+        (session / "manifest.json").write_text(json.dumps({
+            "paired_samples": 600, "target_fps": 15,
+            "timing": {"index_file": "timing.jsonl", "coverage_duration_seconds": 60},
+            "review_summary": {"passage_events": [{"event_id": key, "at_seconds": at} for key, at in events]},
+        }))
+        (session / "timing.jsonl").write_text("\n".join(
+            json.dumps({"sample_index": i, "video_index": i, "pair_source_offset_ms": 100 * i})
+            for i in range(600)
+        ))
+    queue = day_plan(tmp_path, date="2026-09-29", review_root=tmp_path / "reviews")
+    assert queue["summary"]["passage_event_count"] == 3
+    [edge] = [item for item in queue["candidates"] if item["session_id"].endswith("first")]
+    assert edge["start_seconds"] < 500 / 15 < edge["end_seconds"] <= 40
+
+
 def test_blind_quality_separates_buffered_cadence_bad_indexes_and_boundary_gaps(tmp_path: Path) -> None:
     def clip(name, *, start="12:00:00", side="AB", step=65, state="complete"):
         session = tmp_path / ("20261211_" + name)
