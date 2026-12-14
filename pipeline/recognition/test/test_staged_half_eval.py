@@ -117,19 +117,51 @@ def test_replay_rechecks_changed_sources_and_pending_samples(monkeypatch) -> Non
     prepared = {row["capture_id"]: sample}
     with monkeypatch.context() as patch:
         patch.setattr(stage, "capture_quality", lambda _: pytest.fail("unchanged input decoded again"))
-        assert stage._routing_vector(row, prepared) is sample["embedding"]
+        vector, quality = stage._routing_sample(row, prepared)
+        assert vector is sample["embedding"] and quality is sample["quality"]
 
     for changes in (
         {"quality_json": "{}"}, {"face_bbox_json": "[0,0,8,8]"},
         {"embedding": np.array([0, 1], dtype="<f4").tobytes()}, {"embedding_dim": 1},
     ):
         changed = {**row, **changes}
-        np.testing.assert_equal(
-            stage._routing_vector(changed, prepared), stage._routing_vector(changed, None)
-        )
+        vector, quality = stage._routing_sample(changed, prepared)
+        fresh, expected = stage._routing_sample(changed, None)
+        np.testing.assert_equal(vector, fresh)
+        assert quality == expected
     sample.pop("source")
     sample["quality"] = {"eligible": False}
-    np.testing.assert_equal(stage._routing_vector(row, prepared), stage.row_vector(row))
+    np.testing.assert_equal(stage._routing_sample(row, prepared)[0], stage.row_vector(row))
+
+
+def test_cached_rankings_follow_exact_queries_references_and_replacements() -> None:
+    from pipeline.recognition.half_lifecycle import route_half_lifecycle
+
+    _, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    cache = {}
+    rows = [_row(i, 0, encounter="root") for i in (1, 2, 3)] + [
+        _row(4, 0, encounter="lock"),
+        _row(5, 45, encounter="support", view="left"),
+        _row(6, 80, encounter="later", view="left"),
+    ]
+
+    def check(evidence, full):
+        expected = route_half_lifecycle([evidence], full, rules=rules)
+        actual = route_half_lifecycle([evidence], full, rules=rules, rank_cache=cache)
+        assert actual == expected
+        assert len(cache) <= 2 * len(expected["trace"])
+        return actual["trace"][-1]["action"]
+
+    assert check(rows, {}) == check(rows, {}) == "match_locked"
+    # Same capture IDs and dimensions; either the query or an earlier view changes.
+    assert check(rows[:-1] + [_row(6, 135, encounter="later")], {}) == "unresolved"
+    assert check(rows[:4] + [_row(5, -45, encounter="support", view="left"), rows[5]], {}) == "unresolved"
+    assert check(rows, {}) == "match_locked"
+    assert check(rows[:4] + rows[5:], {}) == "unresolved"
+    # Registry edits under the same route ID must also invalidate its scores.
+    assert check(rows[:3], {"same": [np.array([0, 1], dtype=np.float32)]}) == "create_provisional"
+    assert check(rows[:3], {"same": [np.array([1, 0], dtype=np.float32)]}) == "match_full"
+    assert check(rows[:1], {}) == "unresolved"
 
 
 def test_retention_evidence_protects_mature_and_lock_defining_encounters() -> None:

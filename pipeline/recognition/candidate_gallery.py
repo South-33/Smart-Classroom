@@ -30,6 +30,7 @@ from pipeline.recognition.gallery_ids import candidate_encounter_id
 from pipeline.recognition.face_diagnostics import measure_aligned_face
 from pipeline.recognition.half_lifecycle import (
     DEFAULT_CANDIDATE_PATH,
+    RankCache,
     build_staged_encounters,
     gallery_embedding_namespace,
     load_full_registry_references,
@@ -364,8 +365,11 @@ def _derive_lifecycle_state(
     registry_path: Path,
     *,
     prepared: Mapping[str, Mapping[str, Any]] | None = None,
+    rank_cache: RankCache | None = None,
 ) -> tuple[dict[str, Any], set[str]]:
     if not rows:
+        if rank_cache is not None:
+            rank_cache.clear()
         candidate_id, _rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
         return ({
             "candidate_id": candidate_id,
@@ -388,6 +392,7 @@ def _derive_lifecycle_state(
         rules=rules,
         candidate_id=candidate_id,
         prepared=prepared,
+        rank_cache=rank_cache,
     )
     return _stable_lifecycle_projection(rows, routed)
 
@@ -561,6 +566,7 @@ class CandidateFaceStore:
         self._lifecycle_reclaimable_provisionals: set[str] = set()
         self._non_evictable_encounters: set[str] = set()
         self._lifecycle_last_refresh_at = 0.0
+        self._rank_cache: RankCache = {}
         self._lifecycle_source_signature: tuple[
             tuple[int, int] | None,
             tuple[int, int] | None,
@@ -836,7 +842,7 @@ class CandidateFaceStore:
         # finish naming someone while the full-history replay is running.
         registry_sha256 = _sha256_file(self.registry_path)
         lifecycle, protected = _derive_lifecycle_state(
-            rows, self.registry_path, prepared=self._prepared_samples()
+            rows, self.registry_path, prepared=self._prepared_samples(), rank_cache=self._rank_cache
         )
         if _file_signature(self.registry_path) != revision[2]:
             raise RuntimeError("Enrollment registry changed during lifecycle refresh")
@@ -1385,6 +1391,8 @@ class CandidateFaceStore:
                             derived_lifecycle, lifecycle_protected = _derive_lifecycle_state(
                                 rows,
                                 self.registry_path,
+                                prepared=self._prepared_samples(),
+                                rank_cache=self._rank_cache,
                             )
                         except Exception:
                             derived_lifecycle = None

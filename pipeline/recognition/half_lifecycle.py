@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -336,10 +337,10 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
     return candidate_id, staged
 
 
-def _routing_vector(
+def _routing_sample(
     row: Mapping[str, Any],
     prepared: Mapping[str, Mapping[str, Any]] | None,
-) -> np.ndarray | None:
+) -> tuple[np.ndarray | None, dict[str, Any]]:
     # Only database-backed samples carry a source. Pending captures and changed
     # records must pass the original quality and normalization checks.
     sample = prepared.get(str(row["capture_id"])) if prepared else None
@@ -348,8 +349,9 @@ def _routing_vector(
         and sample.get("source") == (row["embedding"], row["quality_json"], row["face_bbox_json"])
         and len(sample["embedding"]) == int(row["embedding_dim"])
     ):
-        return sample["embedding"] if sample["quality"]["eligible"] else None
-    return row_vector(row) if capture_quality(row)["eligible"] else None
+        return (sample["embedding"] if sample["quality"]["eligible"] else None), sample["quality"]
+    quality = capture_quality(row)
+    return (row_vector(row) if quality["eligible"] else None), quality
 
 
 def build_staged_encounters(
@@ -375,6 +377,7 @@ def build_staged_encounters(
             )
             seeds: list[np.ndarray] = []
             strong: list[tuple[Mapping[str, Any], np.ndarray]] = []
+            qualities: list[dict[str, Any]] = []
             conflicts: list[np.ndarray] = []
             association_conflict = False
             for row in encounter_rows:
@@ -383,9 +386,10 @@ def build_staged_encounters(
                     # Quarantine the source epoch instead of silently reseeding it.
                     association_conflict = True
                     strong.clear()
+                    qualities.clear()
                     conflicts.clear()
                     break
-                vector = _routing_vector(row, prepared)
+                vector, quality = _routing_sample(row, prepared)
                 if vector is None:
                     continue
                 norm = row["embedding_norm"]
@@ -400,6 +404,7 @@ def build_staged_encounters(
                     seeds.append(vector)
                 if strong_norm:
                     strong.append((row, vector))
+                    qualities.append(quality)
             result.append(
                 {
                     "dataset_index": dataset_index,
@@ -409,6 +414,7 @@ def build_staged_encounters(
                     ),
                     "rows": encounter_rows,
                     "strong": strong,
+                    "qualities": qualities,
                     "conflicts": conflicts,
                     "association_conflict": association_conflict,
                 }
@@ -429,14 +435,25 @@ def _score(query: np.ndarray, references: np.ndarray) -> float:
     return float((query @ references.T).max())
 
 
+RankCache = dict[bytes, tuple[tuple[str, float], ...]]
+
+
 class _ReferenceGroups:
     """Batch equal-size profiles without changing the shape of any dot product."""
 
-    def __init__(self) -> None:
+    def __init__(self, previous: RankCache | None = None) -> None:
         self.matrices: dict[str, np.ndarray] = {}
         self._batches: dict[tuple[int, np.dtype], tuple[list[str], np.ndarray]] = {}
+        self._previous = previous
+        self._history = hashlib.sha256()
+        self.ranks: RankCache = {}
 
     def set(self, key: str, matrix: np.ndarray) -> None:
+        if self._previous is not None:
+            # Include each replacement, even if the number of references stays
+            # the same. Earlier queries must see the old view, later ones the new.
+            self._history.update(repr((key, matrix.shape, matrix.dtype.str)).encode())
+            self._history.update(np.ascontiguousarray(matrix))
         if key in self.matrices:
             old = self.matrices[key]
             self._batches.pop((len(old), old.dtype), None)
@@ -444,6 +461,16 @@ class _ReferenceGroups:
         self._batches.pop((len(matrix), matrix.dtype), None)
 
     def top_two(self, query: np.ndarray) -> list[tuple[str, float]]:
+        if self._previous is not None:
+            signature = self._history.copy()
+            signature.update(repr((query.shape, query.dtype.str)).encode())
+            signature.update(np.ascontiguousarray(query))
+            digest = signature.digest()
+            prior = self._previous.get(digest)
+            if prior is not None:
+                self.ranks[digest] = prior
+                return list(prior)
+
         # Rebuild only sizes affected by a new or updated reference set.
         missing: dict[tuple[int, np.dtype], list[str]] = defaultdict(list)
         for key, matrix in self.matrices.items():
@@ -458,6 +485,8 @@ class _ReferenceGroups:
             scores = (query @ batch.swapaxes(1, 2)).max(axis=(1, 2))
             ranked.extend(zip(keys, scores.tolist(), strict=True))
         ranked.sort(key=lambda item: (-item[1], item[0]))
+        if self._previous is not None:
+            self.ranks[digest] = tuple(ranked[:2])
         return ranked[:2]
 
 
@@ -480,7 +509,7 @@ def _conflicts_with_novelty(
 
 def _enrich_locked_view_references(
     profile: HalfProfile,
-    strong: Sequence[tuple[Mapping[str, Any], np.ndarray]],
+    encounter: Mapping[str, Any],
     *,
     rules: StagedRules,
 ) -> bool:
@@ -491,11 +520,10 @@ def _enrich_locked_view_references(
     changed = False
     root_matrix = np.stack(profile.references)
     root_ids = set(profile.reference_capture_ids)
-    for row, vector in strong:
+    for (row, vector), quality in zip(encounter["strong"], encounter["qualities"], strict=True):
         capture_id = str(row["capture_id"])
         if capture_id in root_ids:
             continue
-        quality = capture_quality(row)
         view = str(quality.get("view") or "unknown")
         if view not in _ENRICHABLE_VIEWS:
             continue
@@ -521,6 +549,7 @@ def route_half_lifecycle(
     creation_min: int | None = None,
     candidate_id: str = "staged-half",
     prepared: Mapping[str, Mapping[str, Any]] | None = None,
+    rank_cache: RankCache | None = None,
 ) -> dict[str, Any]:
     """Derive anonymous lifecycle state without labels or persistent identity state."""
     return route_staged_encounters(
@@ -529,6 +558,7 @@ def route_half_lifecycle(
         rules=rules,
         creation_min=creation_min,
         candidate_id=candidate_id,
+        rank_cache=rank_cache,
     )
 
 
@@ -539,6 +569,7 @@ def route_staged_encounters(
     rules: StagedRules,
     creation_min: int | None = None,
     candidate_id: str = "staged-half",
+    rank_cache: RankCache | None = None,
 ) -> dict[str, Any]:
     """Route prepared evidence so evaluation can score the very same inputs."""
     creation_min = (
@@ -551,10 +582,10 @@ def route_staged_encounters(
             "creation minimum cannot be looser than the frozen candidate"
         )
 
-    full_groups = _ReferenceGroups()
+    full_groups = _ReferenceGroups(rank_cache)
     for key, refs in full_references.items():
         full_groups.set(key, np.stack(refs))
-    half_groups = _ReferenceGroups()
+    half_groups = _ReferenceGroups(rank_cache)
     half: dict[str, HalfProfile] = {}
     next_half = 1
     trace: list[dict[str, Any]] = []
@@ -625,7 +656,7 @@ def route_staged_encounters(
                             action = "lock_half"
                             reason = "independent_return_confirms_mature_profile"
                             updated_view = _enrich_locked_view_references(
-                                profile, strong, rules=rules
+                                profile, encounter, rules=rules
                             )
                         elif (
                             profile.state == "provisional"
@@ -634,7 +665,7 @@ def route_staged_encounters(
                             if rules.preserve_founding_on_lock:
                                 profile.state = "locked"
                                 updated_view = _enrich_locked_view_references(
-                                    profile, strong, rules=rules
+                                    profile, encounter, rules=rules
                                 )
                                 if rules.locked_view_root_anchor_floor is None:
                                     profile.references = list(
@@ -671,7 +702,7 @@ def route_staged_encounters(
                             reason = "strict_return_supplies_mature_reference"
                         elif profile.state == "locked":
                             updated_view = _enrich_locked_view_references(
-                                profile, strong, rules=rules
+                                profile, encounter, rules=rules
                             )
                         profile.encounter_ids.append(encounter["encounter_id"])
 
@@ -810,6 +841,13 @@ def route_staged_encounters(
                 "half_best": half_ranked,
             }
         )
+
+    if rank_cache is not None:
+        # Keep just the last replay's scores. Never retain crops, embeddings,
+        # admissions or decisions in this cache.
+        rank_cache.clear()
+        rank_cache.update(full_groups.ranks)
+        rank_cache.update(half_groups.ranks)
 
     return {
         "candidate_id": candidate_id,
