@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import json
 from copy import deepcopy
 
@@ -7,6 +8,7 @@ import pytest
 
 from pipeline.passage.scene_crossing import DECISION_DELAY_MS
 from pipeline.passage.benchmark.installed_evaluation import (
+    _combined_recorded_runtime_tape,
     _extend_bounded_history,
     _legacy_master_aligned_rows,
     _require_complete_source_trace,
@@ -208,6 +210,30 @@ def test_overlapping_matching_preserves_events_with_only_one_possible_truth() ->
     result = _score_settled_events(events, truth)
     assert (result["tp"], result["fp"], result["fn"]) == (2, 0, 0)
     assert result["events"][1]["matched_truth_event_id"] == "exit-1"
+
+
+def test_unavailable_inside_frames_keep_the_review_clock_but_not_their_tracks(tmp_path) -> None:
+    truth = {
+        "source_videos": {role: {"frames": 4, "fps": 10.} for role in ("inside", "outside")},
+        "events": [{"start_seconds": .2, "end_seconds": .3}],
+        "hard_negative_intervals": [{"start_seconds": .1, "end_seconds": .2}],
+    }
+    for slot in ("A", "B"):
+        with gzip.open(tmp_path / f"camera_{slot}.samples.jsonl.gz", "wt") as f:
+            for i, ms in enumerate((0, 90, 220, 310)):
+                row = {
+                    slot: {"frame_index": i, "captured_at_ns": ms * 1_000_000,
+                           "recording_available": not (slot == "A" and i == 1)},
+                    "tracks": {slot: {"frame_size": [640, 360], "tracks": []}},
+                }
+                print(json.dumps(row), file=f)
+    tape, _, aligned = _combined_recorded_runtime_tape(
+        trace_dir=tmp_path, truth=truth, normalize_legacy_to_master=False, use_recorded_clock=True,
+    )
+    assert [s.frame_index for s in tape.camera_samples if s.slot_id == "A"] == [0, 2, 3]
+    assert aligned["events"] == [{"start_seconds": .22, "end_seconds": .31}]
+    assert aligned["hard_negative_intervals"] == [{"start_seconds": .09, "end_seconds": .22}]
+    assert truth["events"][0]["start_seconds"] == .2
 
 
 def test_legacy_joint_trace_resamples_source_frames_onto_master_clock() -> None:

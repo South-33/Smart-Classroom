@@ -370,12 +370,14 @@ def _combined_recorded_runtime_tape(
     trace_dir: Path,
     truth: Mapping[str, Any],
     normalize_legacy_to_master: bool,
-) -> tuple[RuntimeTape, dict[str, Any]]:
+    use_recorded_clock: bool,
+) -> tuple[RuntimeTape, dict[str, Any], Mapping[str, Any]]:
     observations = []
     boundaries = []
     censored_births: set[tuple[str, int]] = set()
     camera_samples = []
     bindings: dict[str, Any] = {}
+    aligned_truth = truth
     for slot_id, role in CAMERA_ROLES.items():
         trace_path = trace_dir / f"camera_{slot_id}.samples.jsonl.gz"
         if not trace_path.is_file():
@@ -394,6 +396,15 @@ def _combined_recorded_runtime_tape(
                 slot_id=slot_id,
                 role=role,
                 truth=truth,
+            )
+        if use_recorded_clock and role == "inside":
+            # An unavailable detector still has a saved frame. Map review
+            # intervals before the replay adapter removes unusable evidence.
+            timestamps = [row[slot_id].get("captured_at_ns") for row in rows]
+            if any(not isinstance(ns, int) for ns in timestamps):
+                raise ValueError("Missing inside frame time in recorded Passage review")
+            aligned_truth = map_reviewed_intervals_to_capture_time(
+                truth, [ns / 1_000_000_000 for ns in timestamps],
             )
         tape = recorded_runtime_tape(rows, camera_roles={slot_id: role})
         observations.extend(tape.observations)
@@ -414,6 +425,7 @@ def _combined_recorded_runtime_tape(
             camera_samples=tuple(camera_samples),
         ),
         bindings,
+        aligned_truth,
     )
 
 
@@ -603,19 +615,14 @@ def evaluate_installed_scene_crossing(
             "development diagnostic only; legacy normalized frame position mapped to "
             "the inside-video master timeline"
         )
-    tape, trace_bindings = _combined_recorded_runtime_tape(
+    use_recorded_clock = replay_report.get("origin") == "recorded_person_metadata"
+    tape, trace_bindings, truth = _combined_recorded_runtime_tape(
         trace_dir=trace_dir,
         truth=truth,
         normalize_legacy_to_master=normalize_legacy,
+        use_recorded_clock=use_recorded_clock,
     )
-    if replay_report.get("origin") == "recorded_person_metadata":
-        # Labels stay on saved-video time. The recorded observations retain the
-        # actual capture cadence, so map each reviewed interval once for scoring.
-        inside = sorted((sample for sample in tape.camera_samples if sample.slot_id == "A"),
-                        key=lambda sample: sample.frame_index)
-        truth = map_reviewed_intervals_to_capture_time(
-            truth, [sample.timestamp_ms / 1000 for sample in inside],
-        )
+    if use_recorded_clock:
         evidence_scope = "reviewed-real recorded person observations with original capture cadence"
     runtime = SceneCrossingRuntime(
         checkpoint_path=model_path,
