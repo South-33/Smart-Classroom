@@ -183,9 +183,9 @@ def replay_staged_half_enrollment(
             if str(row["capture_id"]) in truth
         }
         evidence_truth_labels = {
-            truth[str(row["capture_id"])]
-            for row, _vector in encounter["strong"]
-            if str(row["capture_id"]) in truth
+            truth[sample.capture_id]
+            for sample in encounter["strong"]
+            if sample.capture_id in truth
         }
         person = next(iter(truth_labels)) if len(truth_labels) == 1 else None
         was_established = person is not None and person in truth_profile

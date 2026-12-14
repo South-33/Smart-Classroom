@@ -1414,38 +1414,31 @@ def test_persisted_lifecycle_naming_requires_its_exact_sources_without_using_rev
     ]
 
     apply_candidate_review_action(path, "cannot_link", members[0], members[1])
-    exported = candidate_profile_export(
-        path,
-        members[0],
+    options = dict(
         confirmed_encounter_ids=members,
-        capture_ids=source_ids,
         lifecycle_profile_id=profile["profile_id"],
         registry_path=registry,
     )
+    exported = candidate_profile_export(path, members[0], capture_ids=source_ids, **options)
     assert exported["profile_id"] == profile["profile_id"]
     assert set(exported["encounter_ids"]) == set(members)
     assert len(exported["reviewed_source_sha256s"]) == len(source_ids)
 
     with pytest.raises(ValueError, match="source faces changed"):
-        candidate_profile_export(
-            path,
-            members[0],
-            confirmed_encounter_ids=members,
-            capture_ids=source_ids[:-1],
-            lifecycle_profile_id=profile["profile_id"],
-            registry_path=registry,
-        )
+        candidate_profile_export(path, members[0], capture_ids=source_ids[:-1], **options)
 
     _write_registry(registry, [[1.0, 0.0]])
     with pytest.raises(ValueError, match="lifecycle state changed"):
-        candidate_profile_export(
-            path,
-            members[0],
-            confirmed_encounter_ids=members,
-            capture_ids=source_ids,
-            lifecycle_profile_id=profile["profile_id"],
-            registry_path=registry,
-        )
+        candidate_profile_export(path, members[0], capture_ids=source_ids, **options)
+
+    # Same count, IDs and last row. The second encounter no longer belongs.
+    _write_registry(registry, [])
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE captures SET embedding=? WHERE encounter_id=?",
+                   (np.array([0, 1], dtype="<f4").tobytes(), members[1]))
+    with pytest.raises(ValueError, match="lifecycle state changed"):
+        candidate_profile_export(path, members[0], capture_ids=source_ids, **options)
+    assert len(candidate_review_payload(path)["lifecycle_profiles"]) == 2
     store.close()
 
 

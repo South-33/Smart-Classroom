@@ -57,26 +57,27 @@ class StagedRules:
     require_face_on_track: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class StrongCapture:
+    row: Mapping[str, Any]
+    vector: np.ndarray
+    quality: Mapping[str, Any]
+
+    @property
+    def capture_id(self) -> str:
+        return str(self.row["capture_id"])
+
+
 @dataclass(slots=True)
 class HalfProfile:
     profile_id: str
-    references: list[np.ndarray]
-    reference_capture_ids: list[str]
+    references: list[StrongCapture]
     state: str = "provisional"
     encounter_ids: list[str] = field(default_factory=list)
-    view_references: dict[str, tuple[np.ndarray, str, float]] = field(
-        default_factory=dict
-    )
+    view_references: dict[str, StrongCapture] = field(default_factory=dict)
 
-    def all_references(self) -> list[np.ndarray]:
-        return list(self.references) + [
-            item[0] for item in self.view_references.values()
-        ]
-
-    def all_reference_capture_ids(self) -> list[str]:
-        return list(self.reference_capture_ids) + [
-            item[1] for item in self.view_references.values()
-        ]
+    def all_references(self) -> list[StrongCapture]:
+        return self.references + list(self.view_references.values())
 
 
 def unit_vector(values: Any, *, dimension: int | None = None) -> np.ndarray:
@@ -376,8 +377,7 @@ def build_staged_encounters(
                 )
             )
             seeds: list[np.ndarray] = []
-            strong: list[tuple[Mapping[str, Any], np.ndarray]] = []
-            qualities: list[dict[str, Any]] = []
+            strong: list[StrongCapture] = []
             conflicts: list[np.ndarray] = []
             association_conflict = False
             for row in encounter_rows:
@@ -386,7 +386,6 @@ def build_staged_encounters(
                     # Quarantine the source epoch instead of silently reseeding it.
                     association_conflict = True
                     strong.clear()
-                    qualities.clear()
                     conflicts.clear()
                     break
                 vector, quality = _routing_sample(row, prepared)
@@ -403,8 +402,7 @@ def build_staged_encounters(
                 if len(seeds) < 2:
                     seeds.append(vector)
                 if strong_norm:
-                    strong.append((row, vector))
-                    qualities.append(quality)
+                    strong.append(StrongCapture(row, vector, quality))
             result.append(
                 {
                     "dataset_index": dataset_index,
@@ -414,7 +412,6 @@ def build_staged_encounters(
                     ),
                     "rows": encounter_rows,
                     "strong": strong,
-                    "qualities": qualities,
                     "conflicts": conflicts,
                     "association_conflict": association_conflict,
                 }
@@ -509,7 +506,7 @@ def _conflicts_with_novelty(
 
 def _enrich_locked_view_references(
     profile: HalfProfile,
-    encounter: Mapping[str, Any],
+    strong: Sequence[StrongCapture],
     *,
     rules: StagedRules,
 ) -> bool:
@@ -518,25 +515,24 @@ def _enrich_locked_view_references(
     if anchor_floor is None or profile.state != "locked" or not profile.references:
         return False
     changed = False
-    root_matrix = np.stack(profile.references)
-    root_ids = set(profile.reference_capture_ids)
-    for (row, vector), quality in zip(encounter["strong"], encounter["qualities"], strict=True):
-        capture_id = str(row["capture_id"])
-        if capture_id in root_ids:
+    root_matrix = np.stack([ref.vector for ref in profile.references])
+    root_ids = {ref.capture_id for ref in profile.references}
+    for capture in strong:
+        if capture.capture_id in root_ids:
             continue
-        view = str(quality.get("view") or "unknown")
+        view = str(capture.quality.get("view") or "unknown")
         if view not in _ENRICHABLE_VIEWS:
             continue
         # Anchor directly to immutable founding roots to prevent transitive drift.
-        if float((vector.reshape(1, -1) @ root_matrix.T).max()) < anchor_floor:
+        if _score(capture.vector.reshape(1, -1), root_matrix) < anchor_floor:
             continue
-        score = float(quality["selection_score"])
+        score = float(capture.quality["selection_score"])
         current = profile.view_references.get(view)
         if (
             current is None
-            or score >= current[2] + rules.locked_view_score_improvement
+            or score >= float(current.quality["selection_score"]) + rules.locked_view_score_improvement
         ):
-            profile.view_references[view] = (vector, capture_id, score)
+            profile.view_references[view] = capture
             changed = True
     return changed
 
@@ -591,12 +587,7 @@ def route_staged_encounters(
     trace: list[dict[str, Any]] = []
 
     for encounter in encounters:
-        strong = encounter["strong"]
-        query = (
-            np.stack([vector for _row, vector in strong])
-            if strong
-            else None
-        )
+        strong: list[StrongCapture] = encounter["strong"]
         target = None
         action = "unresolved"
         reason = (
@@ -609,7 +600,8 @@ def route_staged_encounters(
         created_here = False
         updated_view = False
 
-        if query is not None:
+        if strong:
+            query = np.stack([sample.vector for sample in strong])
             full_ranked = full_groups.top_two(query)
             half_ranked = half_groups.top_two(query)
             competitors = [
@@ -651,58 +643,26 @@ def route_staged_encounters(
                             else "match_provisional"
                         )
                         reason = "clear_half_match"
+                        replace_roots = False
                         if profile.state == "mature":
                             profile.state = "locked"
                             action = "lock_half"
                             reason = "independent_return_confirms_mature_profile"
-                            updated_view = _enrich_locked_view_references(
-                                profile, encounter, rules=rules
-                            )
                         elif (
                             profile.state == "provisional"
                             and len(strong) >= rules.mature_min
                         ):
-                            if rules.preserve_founding_on_lock:
-                                profile.state = "locked"
-                                updated_view = _enrich_locked_view_references(
-                                    profile, encounter, rules=rules
-                                )
-                                if rules.locked_view_root_anchor_floor is None:
-                                    profile.references = list(
-                                        profile.references
-                                    ) + [
-                                        vector
-                                        for _row, vector in strong[
-                                            : rules.mature_min
-                                        ]
-                                    ]
-                                    profile.reference_capture_ids = list(
-                                        profile.reference_capture_ids
-                                    ) + [
-                                        str(row["capture_id"])
-                                        for row, _vector in strong[
-                                            : rules.mature_min
-                                        ]
-                                    ]
-                            else:
-                                profile.references = [
-                                    vector
-                                    for _row, vector in strong[
-                                        : rules.mature_min
-                                    ]
-                                ]
-                                profile.reference_capture_ids = [
-                                    str(row["capture_id"])
-                                    for row, _vector in strong[
-                                        : rules.mature_min
-                                    ]
-                                ]
-                                profile.state = "locked"
+                            profile.state = "locked"
+                            replace_roots = not rules.preserve_founding_on_lock
+                            if replace_roots:
+                                profile.references = strong[: rules.mature_min]
+                            elif rules.locked_view_root_anchor_floor is None:
+                                profile.references.extend(strong[: rules.mature_min])
                             action = "lock_half"
                             reason = "strict_return_supplies_mature_reference"
-                        elif profile.state == "locked":
+                        if profile.state == "locked" and not replace_roots:
                             updated_view = _enrich_locked_view_references(
-                                profile, encounter, rules=rules
+                                profile, strong, rules=rules
                             )
                         profile.encounter_ids.append(encounter["encounter_id"])
 
@@ -723,10 +683,10 @@ def route_staged_encounters(
                     full_route_id = full_ranked[0][0]
                     full_per_crop = [
                         _score(
-                            vector.reshape(1, -1),
+                            sample.vector.reshape(1, -1),
                             full_groups.matrices[full_route_id],
                         )
-                        for _row, vector in strong
+                        for sample in strong
                     ]
                     if min(full_per_crop) >= rules.full_consensus_per_crop:
                         target = f"full:{full_route_id}"
@@ -742,10 +702,10 @@ def route_staged_encounters(
                     rescue_profile = half[rescue_id]
                     per_crop = [
                         _score(
-                            vector.reshape(1, -1),
+                            sample.vector.reshape(1, -1),
                             half_groups.matrices[rescue_id],
                         )
-                        for _row, vector in strong
+                        for sample in strong
                     ]
                     margin_ok = rescue_best - second_value >= rules.margin
                     if (
@@ -799,14 +759,7 @@ def route_staged_encounters(
                     next_half += 1
                     profile = HalfProfile(
                         profile_id=profile_id,
-                        references=[
-                            vector
-                            for _row, vector in strong[: rules.mature_min]
-                        ],
-                        reference_capture_ids=[
-                            str(row["capture_id"])
-                            for row, _vector in strong[: rules.mature_min]
-                        ],
+                        references=strong[: rules.mature_min],
                         state=(
                             "mature"
                             if len(strong) >= rules.mature_min
@@ -825,7 +778,7 @@ def route_staged_encounters(
         if target is not None and target in half and (
             created_here or updated_view or action == "lock_half"
         ):
-            half_groups.set(target, np.stack(half[target].all_references()))
+            half_groups.set(target, np.stack([ref.vector for ref in half[target].all_references()]))
 
         trace.append(
             {
@@ -885,7 +838,7 @@ def route_staged_encounters(
                 "profile_id": profile.profile_id,
                 "state": profile.state,
                 "encounter_ids": list(profile.encounter_ids),
-                "reference_capture_ids": profile.all_reference_capture_ids(),
+                "reference_capture_ids": [ref.capture_id for ref in profile.all_references()],
             }
             for profile in sorted(half.values(), key=lambda item: item.profile_id)
         ],
@@ -941,9 +894,9 @@ def retention_evidence_encounters(
         )
         mature_root_references = np.stack(
             [
-                vector
+                sample.vector
                 for encounter in mature
-                for _row, vector in encounter["strong"][: rules.mature_min]
+                for sample in encounter["strong"][: rules.mature_min]
             ]
         )
         mature_query_times = np.concatenate(
@@ -954,9 +907,9 @@ def retention_evidence_encounters(
         )
         mature_query_vectors = np.stack(
             [
-                vector
+                sample.vector
                 for encounter in mature
-                for _row, vector in encounter["strong"]
+                for sample in encounter["strong"]
             ]
         )
 
@@ -976,7 +929,7 @@ def retention_evidence_encounters(
             if end <= 0:
                 confirmed_mature = False
             else:
-                query = np.stack([vector for _row, vector in strong])
+                query = np.stack([sample.vector for sample in strong])
                 confirmed_mature = (
                     float((query @ mature_root_references[:end].T).max())
                     >= rules.mature_match
@@ -1004,8 +957,8 @@ def retention_evidence_encounters(
                 continue
             provisional_references = np.stack(
                 [
-                    vector
-                    for _row, vector in strong[: rules.provisional_creation_min]
+                    sample.vector
+                    for sample in strong[: rules.provisional_creation_min]
                 ]
             )
             if (

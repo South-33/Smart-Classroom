@@ -24,6 +24,7 @@ import time
 from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 import cv2
+import msgpack
 import numpy as np
 
 from pipeline.recognition.gallery_ids import candidate_encounter_id
@@ -289,14 +290,14 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _gallery_revision(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
-    return {
-        "capture_count": len(rows),
-        "last_capture_sequence": (
-            None if not rows else int(rows[-1]["capture_sequence"])
-        ),
-        "last_capture_id": None if not rows else str(rows[-1]["capture_id"]),
-    }
+def _gallery_revision(rows: list[sqlite3.Row]) -> dict[str, Any]:
+    # Count and tail ID cannot distinguish edits or restores under the same IDs.
+    # _capture_rows supplies all routing fields and image digests, never pixels.
+    digest = hashlib.sha256()
+    pack = msgpack.Packer(use_bin_type=True).pack
+    for row in rows:
+        digest.update(pack(tuple(row)))
+    return {"capture_count": len(rows), "sha256": digest.hexdigest()}
 
 
 def _stable_lifecycle_projection(
@@ -399,7 +400,7 @@ def _derive_lifecycle_state(
 
 def _load_persisted_lifecycle_state(
     path: Path,
-    rows: list[Mapping[str, Any]],
+    rows: list[sqlite3.Row],
     registry_path: Path,
 ) -> dict[str, Any] | None:
     try:
@@ -1522,10 +1523,10 @@ def _automatic_source_ids(rows: list[sqlite3.Row]) -> set[str]:
     # Legacy captures predate the writer's face-to-body check. Do not let
     # their mismatches through or promote a later rejected crop in their place.
     return {
-        str(row["capture_id"])
+        sample.capture_id
         for encounter in build_staged_encounters([rows], rules=rules)
-        for row, _vector in encounter["strong"]
-        if stored_face_on_track(row)
+        for sample in encounter["strong"]
+        if stored_face_on_track(sample.row)
     }
 
 
