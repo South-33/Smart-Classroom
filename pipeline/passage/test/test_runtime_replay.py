@@ -13,6 +13,56 @@ from pipeline.passage.training.source_binding import (
 )
 
 
+def test_recorded_replay_batches_by_pair_not_by_camera_counter() -> None:
+    from pipeline.passage.training.runtime_tape import recorded_30fps_runtime_tape, recorded_runtime_tape
+
+    def camera(frame, ms, tid):
+        return dict(frame_index=frame, captured_at_ns=ms * 1_000_000,
+                    tracks=[dict(track_id=tid, bbox=[0, 0, 32, 48], confidence=.9)])
+
+    roles = {"A": "inside", "B": "outside"}
+    sizes = {slot: (1920, 1080) for slot in roles}
+    rows = [
+        dict(sample_index=0, subframe=True, A=camera(17, 1016, 7), B=camera(3346, 1000, 2)),
+        dict(sample_index=0, subframe=False, A=camera(18, 1049, 7), B=camera(3347, 1033, 2)),
+        dict(sample_index=1, subframe=True, A=None, B=camera(3348, 1066, 5)),
+    ]
+    dense = recorded_30fps_runtime_tape(iter(rows), camera_roles=roles, frame_sizes=sizes)
+    main = recorded_runtime_tape([
+        dict(sample_index=i, tracks={s: dict(row[s], frame_size=sizes[s]) for s in roles},
+             **{s: row[s] for s in roles})
+        for i, row in enumerate(rows[:2])
+    ], camera_roles=roles)
+
+    class Recorder:
+        settle_ms = 0.
+
+        def __init__(self):
+            self.active = {}
+            self.batches = []
+
+        def observe_stream(self, slot_id, frame_index, person_tracks, **_):
+            self.active[slot_id] = (frame_index, person_tracks[0].track_id)
+
+        def advance(self, timestamp_ms):
+            self.batches.append((timestamp_ms, self.active))
+            self.active = {}
+
+        def snapshot(self):
+            return {}
+
+        def flush(self, timestamp_ms):
+            pass
+
+    expected = [(1016, {"A": (17, 7), "B": (3346, 2)}),
+                (1049, {"A": (18, 7), "B": (3347, 2)}),
+                (1066, {"B": (3348, 5)})]
+    for tape, batches in ((main, expected[:2]), (dense, expected)):
+        recorder = Recorder()
+        replay_runtime_tape(recorder, tape)
+        assert recorder.batches == batches
+
+
 def test_runtime_tape_replay_restores_frame_batch_order() -> None:
     class RecordingRuntime:
         settle_ms = 3_000.0

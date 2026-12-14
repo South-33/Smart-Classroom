@@ -79,6 +79,8 @@ class CameraSample:
     camera_role: str
     timestamp_ms: float
     frame_index: int
+    # Paired recorder rows share a batch, not a camera frame counter.
+    batch_index: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -474,6 +476,8 @@ def recorded_runtime_tape(
                         camera_role=str(camera_role),
                         timestamp_ms=float(stream_sample_ms),
                         frame_index=stream_frame_index,
+                        # Dense main and subframes can share a sample_index.
+                        batch_index=ordinal if len(camera_roles) > 1 else None,
                     )
                 )
             first_stream_sample = slot_id not in slots_with_sample

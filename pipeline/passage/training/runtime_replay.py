@@ -16,7 +16,7 @@ from pipeline.passage.event_history import events_since
 from pipeline.runtime.types import PersonTrack
 
 from pipeline.passage.training.geometry import recording_constrained_cameras
-from pipeline.passage.training.runtime_tape import RuntimeTape, SettledEvent
+from pipeline.passage.training.runtime_tape import CameraSample, RuntimeTape, SettledEvent
 
 
 class PassageRuntime(Protocol):
@@ -106,14 +106,10 @@ def replay_runtime_tape(
         str(role): (int(camera.width), int(camera.height))
         for role, camera in recording_constrained_cameras().items()
     }
-    samples_by_frame: dict[int, list[Any]] = defaultdict(list)
+    batches: dict[int, list[CameraSample]] = defaultdict(list)
     for sample in tape.camera_samples:
-        frame_index = int(sample.frame_index)
-        samples_by_frame[frame_index].append(sample)
-    # Tape storage follows source time, so camera skew can interleave samples
-    # from adjacent engine batches. Replay the same increasing batch order the
-    # generator/engine used instead of treating storage order as batch order.
-    frame_order = sorted(samples_by_frame)
+        batch_index = sample.frame_index if sample.batch_index is None else sample.batch_index
+        batches[batch_index].append(sample)
 
     known_ids: dict[str, set[int]] = defaultdict(set)
     last_timestamp_ms = 0.0
@@ -136,8 +132,9 @@ def replay_runtime_tape(
         runtime.advance(float(timestamp_ms))
         capture_events(timestamp_ms)
 
-    for frame_index in frame_order:
-        batch = samples_by_frame[frame_index]
+    # Capture-time skew can interleave samples from adjacent batches on tape.
+    for batch_index in sorted(batches):
+        batch = batches[batch_index]
         batch_timestamp_ms = max(float(sample.timestamp_ms) for sample in batch)
         if advance_period_ms is not None and next_advance_ms is not None:
             while next_advance_ms < batch_timestamp_ms - 1e-9:
@@ -145,6 +142,7 @@ def replay_runtime_tape(
                 next_advance_ms += float(advance_period_ms)
         for sample in batch:
             slot_id = str(sample.slot_id)
+            frame_index = int(sample.frame_index)
             key = (slot_id, frame_index)
             retired_ids = {
                 int(boundary.local_track_id)
@@ -183,7 +181,7 @@ def replay_runtime_tape(
             advance_once(next_advance_ms)
             next_advance_ms += float(advance_period_ms)
 
-    if frame_order:
+    if batches:
         resolved_flush_ms = (
             max(100.0, 2.0 * float(runtime.settle_ms) + 100.0)
             if flush_ms is None
