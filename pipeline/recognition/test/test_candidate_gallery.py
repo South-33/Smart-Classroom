@@ -4,6 +4,7 @@ from contextlib import closing
 import sqlite3
 import json
 import math
+import random
 from types import SimpleNamespace
 
 import cv2
@@ -587,6 +588,23 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
     assert state.face_capture["seed_similarity_min"] is None
     assert state.second_capture_due == (20, (1000 if source_timestamp is None else source_timestamp) + 1000)
     assert "Already enrolled" not in json.dumps(payload)
+
+    expected_queued = state.queued_source()
+    expected_due = state.second_capture_due
+    for bad_clock in (math.nan, math.inf, -math.inf):
+        for candidate_clock, fallback_clock in ((bad_clock, 1000), (None, bad_clock)):
+            candidate.timestamp_ms = candidate_clock
+            decision = store.record_candidate(
+                candidate, observation, run_id="replay-or-live", slot_id="A",
+                camera_role="inside", fallback_timestamp_ms=fallback_clock,
+            )
+            assert decision.status == "invalid_timestamp"
+            assert state.face_capture["source_timestamp_ms"] is None
+            assert state.queued_source() == expected_queued
+            assert state.second_capture_due == expected_due
+            json.dumps(state.face_capture, allow_nan=False)
+    assert store.flush() == 0
+
     candidate.detection = None
     assert not store.record_candidate(candidate, observation, run_id="replay-or-live", slot_id="A",
                                       camera_role="inside", fallback_timestamp_ms=3000)
@@ -2308,16 +2326,13 @@ def test_unseen_view_replaces_redundant_duplicate_at_encounter_cap(tmp_path) -> 
             store, track_id=1, frame_index=idx, timestamp_ms=ts,
             vector=[1.0, 0.0], face_value=20 + idx * 5, quality_metrics={"capture_view": "center"},
         )
-    # Encounter is at max=3 with [center, center, center]: left/right are still needed and replaceable.
     assert store.needed_capture_views(1, 101, run_id="run-1", slot_id="A") == frozenset({"left", "right"})
     assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") is None
-    # Unseen 'left' replaces the 3rd redundant 'center' without touching anchors saved[:2].
     left_decision = _record(
         store, track_id=1, frame_index=4, timestamp_ms=1_750,
         vector=[1.0, 0.0], face_value=45, quality_metrics={"capture_view": "left"},
     )
     assert left_decision.status == "queued"
-    # Now saved is [center, center, left]: replaceable=[left] has count 1, so unique 'left' is NOT evicted.
     assert store.needed_capture_views(1, 101, run_id="run-1", slot_id="A") == frozenset()
     assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") is None
     right_decision = _record(
@@ -2326,3 +2341,87 @@ def test_unseen_view_replaces_redundant_duplicate_at_encounter_cap(tmp_path) -> 
     )
     assert right_decision.status == "encounter_full"
     store.close()
+
+
+def test_only_a_new_view_can_replace_a_better_redundant_capture(tmp_path) -> None:
+    with closing(_store(tmp_path / "faces.sqlite3")) as store:
+        def capture(index, view):
+            return _record(
+                store, track_id=1, frame_index=index, timestamp_ms=index * 1000,
+                vector=[1, 0], face_value=61, quality_metrics={"capture_view": view},
+            )
+
+        for index, view in enumerate(("center", "left", "left"), start=1):
+            assert capture(index, view).status == "queued"
+        assert capture(4, "center").status == "no_improvement"
+        assert capture(5, "right").status == "queued"
+        store.flush()
+        with closing(sqlite3.connect(store.path)) as db:
+            frames = db.execute("SELECT frame_index FROM captures ORDER BY rowid").fetchall()
+        assert frames == [(1,), (2,), (5,)]
+
+
+def test_duplicate_source_does_not_use_a_pending_or_persisted_slot(tmp_path) -> None:
+    with closing(_store(tmp_path / "faces.sqlite3")) as store:
+        def capture(index, timestamp):
+            return _record(
+                store, track_id=1, frame_index=index, timestamp_ms=timestamp,
+                vector=[1, 0], face_value=61,
+            )
+
+        assert capture(1, 1000).status == "queued"
+        assert capture(1, 5000).status == "duplicate"
+        assert store.flush() == 1
+        assert capture(1, 6000).status == "duplicate"
+        assert capture(2, 7000).status == "queued"
+        assert store.flush() == 1
+        with closing(sqlite3.connect(store.path)) as db:
+            frames = db.execute("SELECT frame_index, timestamp_ms FROM captures ORDER BY rowid").fetchall()
+        assert frames == [(1, 1000.0), (2, 7000.0)]
+
+
+def test_candidate_store_randomized_capture_stream_preserves_bounds_and_seeds(tmp_path) -> None:
+    rng = random.Random(314159)
+    max_per_enc = 4
+    max_total = 18
+    with closing(CandidateFaceStore(
+        tmp_path / "fuzz.sqlite",
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.5,
+        max_captures=max_total,
+        max_captures_per_encounter=max_per_enc,
+    )) as store:
+        base_vecs = {
+            tid: np.random.default_rng(100 + tid).standard_normal(16).tolist()
+            for tid in range(1, 6)
+        }
+        first_two_seeds: dict[str, list[str]] = {}
+        ts = 1000.0
+        for step in range(1, 90):
+            ts += rng.choice([50.0, 200.0, 600.0, 1200.0])
+            tid = rng.randint(1, 5)
+            frame_idx = rng.choice([step, max(1, step - 1)])
+            view = rng.choice(["center", "left", "right", "unknown"])
+            ied = rng.choice([30, 40, 55, 70])
+            _record(
+                store, track_id=tid, frame_index=frame_idx, timestamp_ms=ts,
+                vector=base_vecs[tid], face_value=step,
+                quality_metrics={"inter_eye_distance_px": ied, "capture_view": view},
+            )
+            for enc_id, samples in store._samples_by_encounter.items():
+                assert len(samples) <= max_per_enc
+                ids_now = [sample["capture_id"] for sample in samples]
+                assert len(ids_now) == len(set(ids_now))
+                if len(ids_now) >= 2:
+                    assert ids_now[:2] == first_two_seeds.setdefault(enc_id, ids_now[:2])
+            if step % 20 == 0:
+                store.flush()
+                total_persisted = sum(len(s) for s in store._samples_by_encounter.values())
+                assert total_persisted <= max_total
+
+        store.flush()
+        total_persisted = sum(len(s) for s in store._samples_by_encounter.values())
+        assert total_persisted <= max_total
+        for enc_id, samples in store._samples_by_encounter.items():
+            assert len(samples) <= max_per_enc
+            assert store._encounter_counts[enc_id] == len(samples)

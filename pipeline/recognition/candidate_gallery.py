@@ -15,8 +15,8 @@ from collections.abc import Iterator
 from copy import deepcopy
 from functools import lru_cache
 import hashlib
-from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256_file
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -28,6 +28,7 @@ import cv2
 import msgpack
 import numpy as np
 
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256_file
 from pipeline.recognition.gallery_ids import candidate_encounter_id
 from pipeline.recognition.face_diagnostics import measure_aligned_face
 from pipeline.recognition.half_lifecycle import (
@@ -994,6 +995,9 @@ class CandidateFaceStore:
                 observation.embedding,
             )
         )
+        source_timestamp = float(
+            candidate.timestamp_ms if candidate.timestamp_ms is not None else fallback_timestamp_ms
+        )
         decision = self.record(
             run_id=run_id,
             slot_id=slot_id,
@@ -1001,7 +1005,7 @@ class CandidateFaceStore:
             track_id=candidate.track.track_id,
             track_epoch_frame_index=candidate.track_epoch_frame_index,
             frame_index=int(candidate.frame_index or 0),
-            timestamp_ms=float(candidate.timestamp_ms if candidate.timestamp_ms is not None else fallback_timestamp_ms),
+            timestamp_ms=source_timestamp,
             embedding=observation.embedding,
             embedding_norm=observation.embedding_norm,
             aligned_face=detection.aligned,
@@ -1029,7 +1033,7 @@ class CandidateFaceStore:
         )
         capture = {
             "source_frame_index": candidate.frame_index,
-            "source_timestamp_ms": candidate.timestamp_ms if candidate.timestamp_ms is not None else fallback_timestamp_ms,
+            "source_timestamp_ms": source_timestamp if math.isfinite(source_timestamp) else None,
             "track_epoch_frame_index": candidate.track_epoch_frame_index,
             "status": decision.status,
             "pad_status": candidate.pad_status,
@@ -1098,6 +1102,9 @@ class CandidateFaceStore:
             with self._lock:
                 self._skipped_ambiguous += 1
             return CaptureDecision("association")
+        timestamp = float(timestamp_ms)
+        if not math.isfinite(timestamp):
+            return CaptureDecision("invalid_timestamp")
         vector = np.asarray(embedding, dtype="<f4").reshape(-1)
         try:
             normalized = unit_vector(vector)
@@ -1126,9 +1133,6 @@ class CandidateFaceStore:
             ),
             self.backend_id,
         )
-        timestamp = float(timestamp_ms)
-        if not np.isfinite(timestamp):
-            return CaptureDecision("invalid_timestamp")
         metrics = dict(quality_metrics or {})
         metrics.update(measure_aligned_face(face))
         metrics["capture_contract"] = CAPTURE_CONTRACT
@@ -1163,6 +1167,10 @@ class CandidateFaceStore:
             if _capture_views_complete(saved):
                 self._skipped_complete += 1
                 return CaptureDecision("complete", quality)
+            introduces_new_view = quality["view"] in _ALL_CAPTURE_VIEWS and not any(
+                sample["quality"]["eligible"] and sample["quality"]["view"] == quality["view"]
+                for sample in saved
+            )
             replacement = None
             replaceable = saved[2:]
             same_view = [sample for sample in replaceable if sample["quality"]["view"] == quality["view"]]
@@ -1179,21 +1187,14 @@ class CandidateFaceStore:
                     self._skipped_encounter_full += 1
                     return CaptureDecision("encounter_full", quality)
                 weakest = min(candidates, key=lambda sample: sample["quality"]["selection_score"])
-                fills_view = not same_view and quality["view"] != "unknown"
-                if not fills_view and quality["selection_score"] < weakest["quality"]["selection_score"] + SAMPLE_IMPROVEMENT:
+                if (
+                    not introduces_new_view
+                    and quality["selection_score"] < weakest["quality"]["selection_score"] + SAMPLE_IMPROVEMENT
+                ):
                     self._skipped_no_improvement += 1
                     return CaptureDecision("no_improvement", quality)
                 replacement = str(weakest["capture_id"])
             previous = self._last_by_encounter.get(encounter_id)
-            existing_views = {
-                str(sample["quality"]["view"])
-                for sample in saved
-                if sample["quality"]["eligible"]
-            }
-            introduces_new_view = (
-                quality["view"] in _ALL_CAPTURE_VIEWS
-                and quality["view"] not in existing_views
-            )
             required_interval_ms = self.min_interval_ms
             if count < 2 or introduces_new_view:
                 required_interval_ms = self.burst_interval_ms
