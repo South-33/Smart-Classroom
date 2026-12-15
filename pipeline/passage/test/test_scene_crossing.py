@@ -1935,8 +1935,8 @@ def test_scene_crossing_supervision_ignores_unobservable_physical_event() -> Non
     camera_meta = torch.zeros(
         (len(timestamps), len(CAMERA_ROLES), CAMERA_META_DIM), dtype=torch.float32
     )
-    camera_meta[2, 1, 3] = 1.0 / MAX_PEOPLE  # entry source: outside
-    camera_meta[20:26, 0, 3] = 1.0 / MAX_PEOPLE  # fresh entry destination
+    camera_meta[2, 1, 3] = 1.0 / MAX_PEOPLE
+    camera_meta[20:26, 0, 3] = 1.0 / MAX_PEOPLE
     camera_meta[50:70, 0, 3] = 1.0 / MAX_PEOPLE
 
     labels, mask = _supervision_for(
@@ -1968,8 +1968,8 @@ def test_scene_crossing_supervision_delays_target_until_both_cameras_have_eviden
     camera_meta = torch.zeros(
         (len(timestamps), len(CAMERA_ROLES), CAMERA_META_DIM), dtype=torch.float32
     )
-    camera_meta[18, 0, 3] = 1.0 / MAX_PEOPLE  # inside at 900 ms
-    camera_meta[44, 1, 3] = 1.0 / MAX_PEOPLE  # outside at 2200 ms
+    camera_meta[18, 0, 3] = 1.0 / MAX_PEOPLE
+    camera_meta[44, 1, 3] = 1.0 / MAX_PEOPLE
 
     labels, mask = _supervision_for(
         timestamps,
@@ -1992,8 +1992,8 @@ def test_scene_crossing_unobservable_event_cannot_mask_nearby_observable_heatmap
     camera_meta = torch.zeros(
         (len(timestamps), len(CAMERA_ROLES), CAMERA_META_DIM), dtype=torch.float32
     )
-    camera_meta[2, 1, 3] = 1.0 / MAX_PEOPLE  # entry source: outside
-    camera_meta[20:26, 0, 3] = 1.0 / MAX_PEOPLE  # fresh entry destination
+    camera_meta[2, 1, 3] = 1.0 / MAX_PEOPLE
+    camera_meta[20:26, 0, 3] = 1.0 / MAX_PEOPLE
     camera_meta[45:55, 0, 3] = 1.0 / MAX_PEOPLE
 
     labels, mask = _supervision_for(

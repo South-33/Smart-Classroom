@@ -2912,7 +2912,6 @@ def test_retention_auto_expires_old_empty_background_while_keeping_people_and_ev
 
 def test_30fps_tracks_sidecar_written_and_compressed_for_high_fps_only(tmp_path) -> None:
     pixels = np.zeros((24, 32, 3), dtype=np.uint8)
-    # High-rate (15 FPS) session writes tracks_30fps.jsonl with paired subframes + main frames
     high_rec = DualPreviewRecorder(tmp_path, fps=15.0)
     high_dir = high_rec.start(camera_metadata={}, metadata={"retention_class": "event"})
     base_ns = time.monotonic_ns()
@@ -2928,9 +2927,8 @@ def test_30fps_tracks_sidecar_written_and_compressed_for_high_fps_only(tmp_path)
     manifest = json.loads((high_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest.get("tracks_30fps_file") == TRACKS_30FPS_JSONL
     rows = [json.loads(line) for line in open_jsonl_text(high_dir / TRACKS_30FPS_JSONL)]
-    assert len(rows) == 8  # 4 subframes + 4 main frames
+    assert len(rows) == 8
     assert [r["subframe"] for r in rows] == [True, False] * 4
-    # Compressing sidecars atomically compresses tracks_30fps.jsonl too
     reclaimed = compress_samples_sidecar(high_dir, min_bytes=1)
     assert reclaimed > 0
     assert (high_dir / TRACKS_30FPS_JSONL_GZ).is_file()
@@ -2938,7 +2936,6 @@ def test_30fps_tracks_sidecar_written_and_compressed_for_high_fps_only(tmp_path)
     manifest_after = json.loads((high_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest_after.get("tracks_30fps_file") == TRACKS_30FPS_JSONL_GZ
 
-    # Low-rate (2 FPS) background session does NOT write tracks_30fps.jsonl
     low_rec = DualPreviewRecorder(tmp_path, fps=2.0)
     low_dir = low_rec.start(camera_metadata={}, metadata={"retention_class": "background"})
     fa = RecordingFrame("A", 1, 1, base_ns, base_ns, pixels, {})

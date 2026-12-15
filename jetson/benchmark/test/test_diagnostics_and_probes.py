@@ -144,12 +144,10 @@ def test_frame_budget_anomalies_and_gzipped_query(tmp_path: Path) -> None:
             for row in payload:
                 fh.write(json.dumps(row) + "\n")
 
-    # Verify cgroup pressure deltas in report.service_cgroup_summary
     cg_summary = report.service_cgroup_summary(status)
     assert cg_summary[0]["pressure_deltas"]["memory_high_events"] == 5
     assert cg_summary[0]["pressure_deltas"]["cpu_throttled_ms"] == 4.0
 
-    # Verify vmstat delta & frame budget hint
     delta = diagnostics.vmstat_stall_delta(status)
     assert delta == {"allocstall": 2, "pgscan_direct": 40, "pgsteal_direct": 30, "pgmajfault": 1, "compact_stall": 1}
     budget = diagnostics.frame_budget_summary(
@@ -163,7 +161,6 @@ def test_frame_budget_anomalies_and_gzipped_query(tmp_path: Path) -> None:
     assert budget["over_budget_batches"] == 1
     assert budget["bottleneck_hint"] == "memory_reclaim"
 
-    # Verify query_run works directly over gzipped telemetry in all 3 modes
     anoms = diagnostics.query_run(tmp_path, mode="anomalies", phase="overload", limit=5)
     kinds = [row["kind"] for row in anoms["anomalies_by_phase"]["overload"]]
     assert kinds == ["oc3_overcurrent", "python_gc_pause", "over_budget_batch"]
