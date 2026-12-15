@@ -1384,9 +1384,14 @@ class TrackPairRuntime:
             for ep_id, ep in list(endpoints.items()):
                 if ep.consumed or now_ms - ep.anchor_ms > expire_ms:
                     self._remove_endpoint(ep_id)
+        for key, live in list(self._tracks.items()):
+            if now_ms - live.last_ms > expire_ms + 1_000.0:
+                self._tracks.pop(key, None)
 
     def advance(self, timestamp_ms: float) -> None:
         now_ms = float(timestamp_ms)
+        if not math.isfinite(now_ms):
+            return
         self._last_advance_ms = max(self._last_advance_ms, now_ms)
         self.sample_count += 1
         self._score_unscored_pairs(now_ms, force_ready=False)
