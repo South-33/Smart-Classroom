@@ -435,27 +435,104 @@ def _score(query: np.ndarray, references: np.ndarray) -> float:
 RankCache = dict[bytes, tuple[tuple[str, float], ...]]
 
 
+class _BatchGroup:
+    __slots__ = ("keys", "slots", "buf", "count")
+
+    def __init__(self, width: int, dim: int, dtype: np.dtype) -> None:
+        self.keys: list[str] = []
+        self.slots: dict[str, int] = {}
+        self.buf = np.empty((8, width, dim), dtype=dtype)
+        self.count = 0
+
+    def put(self, key: str, matrix: np.ndarray) -> None:
+        slot = self.slots.get(key)
+        if slot is not None:
+            self.buf[slot] = matrix
+            return
+        if self.count == len(self.buf):
+            grown = np.empty(
+                (len(self.buf) * 2, self.buf.shape[1], self.buf.shape[2]),
+                dtype=self.buf.dtype,
+            )
+            grown[: self.count] = self.buf
+            self.buf = grown
+        slot = self.count
+        self.keys.append(key)
+        self.slots[key] = slot
+        self.buf[slot] = matrix
+        self.count += 1
+
+    def remove(self, key: str) -> None:
+        slot = self.slots.pop(key, None)
+        if slot is None:
+            return
+        last = self.count - 1
+        if slot != last:
+            moved_key = self.keys[last]
+            self.keys[slot] = moved_key
+            self.slots[moved_key] = slot
+            self.buf[slot] = self.buf[last]
+        self.keys.pop()
+        self.count = last
+
+
+def _top_two_in_scores(keys: list[str], scores: np.ndarray) -> list[tuple[str, float]]:
+    count = len(keys)
+    if count == 0:
+        return []
+    if count <= 4:
+        ranked = list(zip(keys, scores.tolist(), strict=True))
+        ranked.sort(key=lambda item: (-item[1], item[0]))
+        return ranked[:2]
+    max_val = float(scores.max())
+    first_indices = np.flatnonzero(scores == max_val)
+    if len(first_indices) >= 2:
+        tied = sorted(keys[int(i)] for i in first_indices)
+        return [(tied[0], max_val), (tied[1], max_val)]
+    first_idx = int(first_indices[0])
+    first_key = keys[first_idx]
+    saved = scores[first_idx]
+    scores[first_idx] = -np.inf
+    second_val = float(scores.max())
+    second_indices = np.flatnonzero(scores == second_val)
+    scores[first_idx] = saved
+    if len(second_indices) == 1:
+        second_key = keys[int(second_indices[0])]
+    else:
+        second_key = min(keys[int(i)] for i in second_indices)
+    return [(first_key, max_val), (second_key, second_val)]
+
+
 class _ReferenceGroups:
     """Batch equal-size profiles without changing the shape of any dot product."""
 
     def __init__(self, previous: RankCache | None = None) -> None:
         self.matrices: dict[str, np.ndarray] = {}
-        self._batches: dict[tuple[int, np.dtype], tuple[list[str], np.ndarray]] = {}
+        self._groups: dict[tuple[int, int, np.dtype], _BatchGroup] = {}
         self._previous = previous
         self._history = hashlib.sha256()
         self.ranks: RankCache = {}
 
     def set(self, key: str, matrix: np.ndarray) -> None:
         if self._previous is not None:
-            # Include each replacement, even if the number of references stays
-            # the same. Earlier queries must see the old view, later ones the new.
             self._history.update(repr((key, matrix.shape, matrix.dtype.str)).encode())
             self._history.update(np.ascontiguousarray(matrix))
+        new_shape = (int(matrix.shape[0]), int(matrix.shape[1]), matrix.dtype)
         if key in self.matrices:
             old = self.matrices[key]
-            self._batches.pop((len(old), old.dtype), None)
+            old_shape = (int(old.shape[0]), int(old.shape[1]), old.dtype)
+            if old_shape != new_shape:
+                old_group = self._groups.get(old_shape)
+                if old_group is not None:
+                    old_group.remove(key)
+                    if old_group.count == 0:
+                        del self._groups[old_shape]
         self.matrices[key] = matrix
-        self._batches.pop((len(matrix), matrix.dtype), None)
+        group = self._groups.get(new_shape)
+        if group is None:
+            group = _BatchGroup(new_shape[0], new_shape[1], new_shape[2])
+            self._groups[new_shape] = group
+        group.put(key, matrix)
 
     def top_two(self, query: np.ndarray) -> list[tuple[str, float]]:
         if self._previous is not None:
@@ -468,19 +545,13 @@ class _ReferenceGroups:
                 self.ranks[digest] = prior
                 return list(prior)
 
-        # Rebuild only sizes affected by a new or updated reference set.
-        missing: dict[tuple[int, np.dtype], list[str]] = defaultdict(list)
-        for key, matrix in self.matrices.items():
-            shape = (len(matrix), matrix.dtype)
-            if shape not in self._batches:
-                missing[shape].append(key)
-        for shape, keys in missing.items():
-            self._batches[shape] = keys, np.stack([self.matrices[key] for key in keys])
-
         ranked: list[tuple[str, float]] = []
-        for keys, batch in self._batches.values():
+        for group in self._groups.values():
+            if group.count == 0:
+                continue
+            batch = group.buf[: group.count]
             scores = (query @ batch.swapaxes(1, 2)).max(axis=(1, 2))
-            ranked.extend(zip(keys, scores.tolist(), strict=True))
+            ranked.extend(_top_two_in_scores(group.keys, scores))
         ranked.sort(key=lambda item: (-item[1], item[0]))
         if self._previous is not None:
             self.ranks[digest] = tuple(ranked[:2])
@@ -707,7 +778,12 @@ def route_staged_encounters(
                         )
                         for sample in strong
                     ]
-                    margin_ok = rescue_best - second_value >= rules.margin
+                    best_rival = (
+                        second_value
+                        if competitors[0][0] == rescue_id
+                        else competitors[0][1]
+                    )
+                    margin_ok = rescue_best - best_rival >= rules.margin
                     if (
                         rescue_profile.state == "locked"
                         and rules.locked_consensus_min_strong >= 2
@@ -881,58 +957,63 @@ def retention_evidence_encounters(
     for namespace_rows in namespaces.values():
         encounters = build_staged_encounters([namespace_rows], rules=rules)
         mature = [
-            encounter
-            for encounter in encounters
+            (index, encounter)
+            for index, encounter in enumerate(encounters)
             if len(encounter["strong"]) >= rules.mature_min
         ]
         if not mature:
             continue
-        protected.update(str(encounter["encounter_id"]) for encounter in mature)
-        mature_times = np.repeat(
-            np.asarray([float(encounter["created_at"]) for encounter in mature]),
+        protected.update(str(encounter["encounter_id"]) for _, encounter in mature)
+        mature_indices = np.repeat(
+            np.asarray([index for index, _ in mature], dtype=np.int64),
             rules.mature_min,
         )
         mature_root_references = np.stack(
             [
                 sample.vector
-                for encounter in mature
+                for _, encounter in mature
                 for sample in encounter["strong"][: rules.mature_min]
             ]
         )
-        mature_query_times = np.concatenate(
+        mature_query_indices = np.concatenate(
             [
-                np.full(len(encounter["strong"]), float(encounter["created_at"]))
-                for encounter in mature
+                np.full(len(encounter["strong"]), index, dtype=np.int64)
+                for index, encounter in mature
             ]
         )
         mature_query_vectors = np.stack(
             [
                 sample.vector
-                for encounter in mature
+                for _, encounter in mature
                 for sample in encounter["strong"]
             ]
         )
 
-        for encounter in encounters:
+        mature_confirm_floor = rules.mature_match
+        if rules.locked_view_root_anchor_floor is not None:
+            mature_confirm_floor = min(
+                mature_confirm_floor, rules.locked_view_root_anchor_floor
+            )
+        lockable_provisionals: list[tuple[int, np.ndarray]] = []
+
+        for index, encounter in enumerate(encounters):
             strong = encounter["strong"]
             if not strong or len(strong) >= rules.mature_min:
                 continue
-            # Mature roots are chronological. Only roots that existed before
-            # this encounter can supply independent confirmation evidence.
             end = int(
                 np.searchsorted(
-                    mature_times,
-                    float(encounter["created_at"]),
+                    mature_indices,
+                    index,
                     side="left",
                 )
             )
+            query = np.stack([sample.vector for sample in strong])
             if end <= 0:
                 confirmed_mature = False
             else:
-                query = np.stack([sample.vector for sample in strong])
                 confirmed_mature = (
                     float((query @ mature_root_references[:end].T).max())
-                    >= rules.mature_match
+                    >= mature_confirm_floor
                 )
             if confirmed_mature:
                 protected.add(str(encounter["encounter_id"]))
@@ -943,32 +1024,57 @@ def retention_evidence_encounters(
                 < rules.mature_min
             ):
                 continue
-            # A provisional root can become locked when a later strict return
-            # itself supplies a mature-sized bundle. Preserve that original
-            # creation evidence as well as the already-protected later bundle.
             start = int(
                 np.searchsorted(
-                    mature_query_times,
-                    float(encounter["created_at"]),
+                    mature_query_indices,
+                    index,
                     side="right",
                 )
             )
             if start >= len(mature_query_vectors):
                 continue
-            provisional_references = np.stack(
+            provisional_references = query
+            similarities = provisional_references @ mature_query_vectors[start:].T
+            if float(similarities.max()) >= rules.provisional_match:
+                protected.add(str(encounter["encounter_id"]))
+                if rules.locked_view_root_anchor_floor is not None:
+                    lock_matches = np.flatnonzero(
+                        similarities.max(axis=0) >= rules.provisional_match
+                    )
+                    first_lock_index = int(
+                        mature_query_indices[start + int(lock_matches[0])]
+                    )
+                    lockable_provisionals.append(
+                        (first_lock_index, provisional_references)
+                    )
+
+        if lockable_provisionals and rules.locked_view_root_anchor_floor is not None:
+            view_floor = min(
+                rules.locked_match, rules.locked_view_root_anchor_floor
+            )
+            lockable_provisionals.sort(key=lambda item: item[0])
+            prov_lock_indices = np.concatenate(
                 [
-                    sample.vector
-                    for sample in strong[: rules.provisional_creation_min]
+                    np.full(len(refs), lock_idx, dtype=np.int64)
+                    for lock_idx, refs in lockable_provisionals
                 ]
             )
-            if (
-                float(
-                    (
-                        provisional_references
-                        @ mature_query_vectors[start:].T
-                    ).max()
+            prov_root_vectors = np.concatenate(
+                [refs for _, refs in lockable_provisionals], axis=0
+            )
+            for index, encounter in enumerate(encounters):
+                enc_id = str(encounter["encounter_id"])
+                if enc_id in protected:
+                    continue
+                strong = encounter["strong"]
+                if not strong:
+                    continue
+                end = int(
+                    np.searchsorted(prov_lock_indices, index, side="left")
                 )
-                >= rules.provisional_match
-            ):
-                protected.add(str(encounter["encounter_id"]))
+                if end <= 0:
+                    continue
+                query = np.stack([sample.vector for sample in strong])
+                if float((query @ prov_root_vectors[:end].T).max()) >= view_floor:
+                    protected.add(enc_id)
     return protected
