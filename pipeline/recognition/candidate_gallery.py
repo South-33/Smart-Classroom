@@ -147,6 +147,7 @@ def replay_review_topology(
     profile_of = {encounter_id: encounter_id for encounter_id in saved_ids}
     cannot_link: set[frozenset[str]] = set()
     replay = {"actions": 0, "applied": 0, "noop": 0, "stale": 0, "invalid": 0}
+    split_nonce = 0
 
     def profiles_conflict(first_profile: str, second_profile: str) -> bool:
         return any(
@@ -196,6 +197,9 @@ def replay_review_topology(
                 continue
             profiles[source].remove(first)
             target = f"split:{item.sequence}:{first}"
+            while target in profiles:
+                split_nonce += 1
+                target = f"split:{item.sequence}:{split_nonce}:{first}"
             profiles[target] = {first}
             profile_of[first] = target
         elif item.action == "cannot_link":
@@ -1130,12 +1134,21 @@ class CandidateFaceStore:
             self.backend_id,
         )
         timestamp = float(timestamp_ms)
+        if not np.isfinite(timestamp):
+            return CaptureDecision("invalid_timestamp")
         metrics = dict(quality_metrics or {})
         metrics.update(measure_aligned_face(face))
         metrics["capture_contract"] = CAPTURE_CONTRACT
         metrics["runtime_decision_status"] = str(decision_status)
         metrics["runtime_best_score"] = None if best_score is None else float(best_score)
         quality = sample_quality(metrics, face_bbox, float(metrics.get("face_confidence", 1.0)))
+        source_key = (
+            f"{run_id}:{slot_id}:{int(frame_index)}:{int(track_id)}:"
+            f"{track_epoch_frame_index}:{self.backend_id}"
+        )
+        capture_id = hashlib.sha256(
+            source_key.encode("utf-8")
+        ).hexdigest()[:32]
         with self._lock:
             if not quality["eligible"]:
                 self._skipped_quality += 1
@@ -1145,6 +1158,8 @@ class CandidateFaceStore:
                 return CaptureDecision("deleted", quality)
             count = self._encounter_counts.get(encounter_id, 0)
             saved = self._samples_by_encounter.get(encounter_id, [])
+            if any(sample["capture_id"] == capture_id for sample in saved):
+                return CaptureDecision("duplicate", quality)
             if any(
                 sample["embedding"].shape != normalized.shape
                 or float(sample["embedding"] @ normalized) < PROFILE_MATCH_THRESHOLD
@@ -1207,13 +1222,6 @@ class CandidateFaceStore:
                 self._dropped_pending += 1
                 return CaptureDecision("pending_full", quality)
 
-            source_key = (
-                f"{run_id}:{slot_id}:{int(frame_index)}:{int(track_id)}:"
-                f"{track_epoch_frame_index}:{self.backend_id}"
-            )
-            capture_id = hashlib.sha256(
-                source_key.encode("utf-8")
-            ).hexdigest()[:32]
             replacement_target = replacement
             if replacement:
                 pending_original = next(
