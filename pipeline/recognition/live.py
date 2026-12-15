@@ -559,7 +559,6 @@ class RecognitionPipeline:
         context_frame: np.ndarray | None = None,
     ) -> PreparedRecognition:
         started_at = time.perf_counter()
-        capture_scene = None
         self._sequence += 1
         try:
             has_auxiliary = len(auxiliary_detections) > 0
@@ -595,52 +594,11 @@ class RecognitionPipeline:
             and not self._approved_faces
         )
         labels: dict[int, str] = {}
-        pixel_frame: np.ndarray | None = None
-
-        def pixels() -> np.ndarray:
-            nonlocal pixel_frame
-            if pixel_frame is None:
-                pixel_frame = yuyv_to_bgr(frame) if is_yuyv_frame(frame) else frame
-            return pixel_frame
-        candidates: list[FaceCandidate] = []
-        face_candidate_ms = 0.0
-        quality_ms = 0.0
         face_path_metrics = {
             "pose_face_ms": 0.0,
             "pose_candidates": 0.0,
             "anti_spoof_prepare_ms": 0.0,
         }
-        current_pose_face_bboxes: dict[int, tuple[int, int, int, int]] = {}
-
-        def record_face_path_call() -> None:
-            selected_path = str(
-                getattr(self.face_embedder, "last_selected_path", "pose")
-            )
-            if selected_path == "pose":
-                face_path_metrics["pose_candidates"] += 1.0
-            face_path_metrics["pose_face_ms"] += float(
-                getattr(self.face_embedder, "last_pose_detection_ms", 0.0)
-            )
-
-        def evaluate_quality(
-            detection: Any,
-            offset: tuple[int, int],
-        ) -> tuple[Any, tuple[int, int, int, int]]:
-            nonlocal quality_ms
-            ox, oy = offset
-            face_bbox = tuple(
-                int(value)
-                for value in (
-                    ox + detection.bbox[0],
-                    oy + detection.bbox[1],
-                    ox + detection.bbox[2],
-                    oy + detection.bbox[3],
-                )
-            )
-            quality_started = time.perf_counter()
-            metrics = detection.metrics
-            quality_ms += (time.perf_counter() - quality_started) * 1000.0
-            return metrics, face_bbox
 
         for track in tracks:
             state = self._state_for(track)
@@ -689,10 +647,51 @@ class RecognitionPipeline:
                 geometry_for_tracks=geometry_for_tracks,
                 copy_opportunity=copy_opportunity,
                 face_is_shared=face_is_shared,
-                face_candidate_ms=face_candidate_ms,
                 face_path_metrics=face_path_metrics,
-                current_pose_face_bboxes=current_pose_face_bboxes,
             )
+
+        capture_scene: CaptureScene | None = None
+        pixel_frame: np.ndarray | None = None
+
+        def pixels() -> np.ndarray:
+            nonlocal pixel_frame
+            if pixel_frame is None:
+                pixel_frame = yuyv_to_bgr(frame) if is_yuyv_frame(frame) else frame
+            return pixel_frame
+
+        candidates: list[FaceCandidate] = []
+        face_candidate_ms = 0.0
+        quality_ms = 0.0
+
+        def record_face_path_call() -> None:
+            selected_path = str(
+                getattr(self.face_embedder, "last_selected_path", "pose")
+            )
+            if selected_path == "pose":
+                face_path_metrics["pose_candidates"] += 1.0
+            face_path_metrics["pose_face_ms"] += float(
+                getattr(self.face_embedder, "last_pose_detection_ms", 0.0)
+            )
+
+        def evaluate_quality(
+            detection: Any,
+            offset: tuple[int, int],
+        ) -> tuple[Any, tuple[int, int, int, int]]:
+            nonlocal quality_ms
+            ox, oy = offset
+            face_bbox = tuple(
+                int(value)
+                for value in (
+                    ox + detection.bbox[0],
+                    oy + detection.bbox[1],
+                    ox + detection.bbox[2],
+                    oy + detection.bbox[3],
+                )
+            )
+            quality_started = time.perf_counter()
+            metrics = detection.metrics
+            quality_ms += (time.perf_counter() - quality_started) * 1000.0
+            return metrics, face_bbox
 
         ordered_tracks = list(tracks)
         if self._last_attempted_track_id is not None:
@@ -781,10 +780,8 @@ class RecognitionPipeline:
         geometry_for_track: Any,
         geometry_for_tracks: Any,
         copy_opportunity: Any,
-        face_is_shared: Any,
-        face_candidate_ms: float,
+        face_is_shared: Callable[[int], bool],
         face_path_metrics: dict[str, float],
-        current_pose_face_bboxes: dict[int, tuple[int, int, int, int]],
     ) -> PreparedRecognition:
         # Round-robin unknown tracks so every new track gets a queue turn before repeats.
         never_admitted = [
@@ -823,7 +820,6 @@ class RecognitionPipeline:
             harvest_started = time.perf_counter()
             geometries = list(geometry_for_tracks(eligible_tracks, frame.shape))
             elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
-            face_candidate_ms += elapsed_ms
             face_path_metrics["pose_face_ms"] += elapsed_ms
             if len(geometries) != len(eligible_tracks):
                 raise RuntimeError("pose geometry batch did not cover every eligible track")
@@ -832,10 +828,10 @@ class RecognitionPipeline:
                 harvest_started = time.perf_counter()
                 geometries.append(geometry_for_track(track, frame.shape))
                 elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
-                face_candidate_ms += elapsed_ms
                 face_path_metrics["pose_face_ms"] += elapsed_ms
 
         capture_scene: CaptureScene | None = None
+        current_pose_face_bboxes: dict[int, tuple[int, int, int, int]] = {}
         for track, (geometry, rejection) in zip(eligible_tracks, geometries, strict=True):
             state = self.states[track.track_id]
             bbox = None if geometry is None else geometry.bbox
@@ -901,7 +897,6 @@ class RecognitionPipeline:
             ):
                 capture_scene = CaptureScene(context_frame.copy(), frame.shape[:2])
             copy_ms = (time.perf_counter() - copy_started) * 1000.0
-            face_candidate_ms += copy_ms
             face_path_metrics["pose_face_ms"] += copy_ms
             if opportunity is None:
                 state.last_face_rejection = "Pose face crop unavailable"
@@ -944,7 +939,7 @@ class RecognitionPipeline:
             labels=labels,
             candidates=[],
             started_at=started_at,
-            face_candidate_ms=face_candidate_ms,
+            face_candidate_ms=face_path_metrics["pose_face_ms"],
             quality_ms=0.0,
             face_path_metrics=face_path_metrics,
             current_pose_face_bboxes=current_pose_face_bboxes,

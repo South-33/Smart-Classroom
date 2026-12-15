@@ -432,6 +432,12 @@ def _score(query: np.ndarray, references: np.ndarray) -> float:
     return float((query @ references.T).max())
 
 
+def _crop_consensus(
+    strong: Sequence[StrongCapture], references: np.ndarray, floor: float,
+) -> bool:
+    return all(_score(sample.vector.reshape(1, -1), references) >= floor for sample in strong)
+
+
 RankCache = dict[bytes, tuple[tuple[str, float], ...]]
 
 
@@ -752,14 +758,9 @@ def route_staged_encounters(
                     and full_best - second_value >= rules.margin
                 ):
                     full_route_id = full_ranked[0][0]
-                    full_per_crop = [
-                        _score(
-                            sample.vector.reshape(1, -1),
-                            full_groups.matrices[full_route_id],
-                        )
-                        for sample in strong
-                    ]
-                    if min(full_per_crop) >= rules.full_consensus_per_crop:
+                    if _crop_consensus(
+                        strong, full_groups.matrices[full_route_id], rules.full_consensus_per_crop
+                    ):
                         target = f"full:{full_route_id}"
                         action = "match_full"
                         reason = "full_multi_crop_consensus"
@@ -771,13 +772,6 @@ def route_staged_encounters(
                 ):
                     rescue_id, rescue_best = half_ranked[0]
                     rescue_profile = half[rescue_id]
-                    per_crop = [
-                        _score(
-                            sample.vector.reshape(1, -1),
-                            half_groups.matrices[rescue_id],
-                        )
-                        for sample in strong
-                    ]
                     best_rival = (
                         second_value
                         if competitors[0][0] == rescue_id
@@ -792,7 +786,9 @@ def route_staged_encounters(
                         and rules.locked_consensus_per_crop is not None
                         and rescue_best >= rules.locked_consensus_peak
                         and margin_ok
-                        and min(per_crop) >= rules.locked_consensus_per_crop
+                        and _crop_consensus(
+                            strong, half_groups.matrices[rescue_id], rules.locked_consensus_per_crop
+                        )
                     ):
                         target = rescue_id
                         action = "match_locked"
@@ -807,8 +803,9 @@ def route_staged_encounters(
                         and rules.provisional_consensus_per_crop is not None
                         and rescue_best >= rules.provisional_consensus_peak
                         and margin_ok
-                        and min(per_crop)
-                        >= rules.provisional_consensus_per_crop
+                        and _crop_consensus(
+                            strong, half_groups.matrices[rescue_id], rules.provisional_consensus_per_crop
+                        )
                     ):
                         target = rescue_id
                         action = "match_provisional"
