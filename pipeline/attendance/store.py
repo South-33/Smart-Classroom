@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from bisect import bisect_left, insort
+from bisect import bisect_left
 from collections import OrderedDict
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -48,17 +48,17 @@ def merge_attendance_evidence(
     identity sighting from two persistence paths.
     """
 
-    journal = [dict(event) for event in journal_events]
+    merged = [dict(event) for event in journal_events]
     passage_ids = {
         str(event["passage_event_id"]).strip()
-        for event in journal if event.get("passage_event_id")
+        for event in merged if event.get("passage_event_id")
     }
     presence_times: dict[tuple[str, str], list[float]] = {}
-    for event in journal:
+    for event in merged:
         kind = str(event.get("kind") or "")
         if kind not in {"seen_inside", "seen_outside"}:
             continue
-        occurred_at = _event_time(event)
+        occurred_at = _finite(event.get("occurred_at"))
         if occurred_at is None:
             continue
         key = (str(event.get("subject_id") or ""), kind)
@@ -66,7 +66,6 @@ def merge_attendance_evidence(
     for times in presence_times.values():
         times.sort()
 
-    merged = list(journal)
     for raw_event in recording_events:
         event = dict(raw_event)
         kind = str(event.get("kind") or "")
@@ -77,7 +76,7 @@ def merge_attendance_evidence(
             passage_ids.add(passage_id)
         if kind in {"seen_inside", "seen_outside"}:
             subject_id = str(event.get("subject_id") or "")
-            occurred_at = _event_time(event)
+            occurred_at = _finite(event.get("occurred_at"))
             if occurred_at is not None:
                 key = (subject_id, kind)
                 times = presence_times.setdefault(key, [])
@@ -89,21 +88,30 @@ def merge_attendance_evidence(
                     or (following is not None and following - occurred_at <= 2.0)
                 ):
                     continue
-                insort(times, occurred_at)
+                times.insert(position, occurred_at)
         merged.append(event)
-    return sorted(merged, key=_event_sort_key)
+    merged.sort(key=_event_sort_key)
+    return merged
 
 
-def _event_time(event: Mapping[str, Any]) -> float | None:
+def _finite(raw: Any) -> float | None:
     try:
-        value = float(event.get("occurred_at"))
-    except (TypeError, ValueError):
+        value = float(raw)
+    except (TypeError, ValueError, OverflowError):
         return None
     return value if math.isfinite(value) else None
 
 
+def _track_id(raw: Any) -> int | None:
+    try:
+        value = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return value if -(1 << 63) <= value < (1 << 63) else None
+
+
 def _event_sort_key(event: Mapping[str, Any]) -> tuple[float, str]:
-    occurred_at = _event_time(event)
+    occurred_at = _finite(event.get("occurred_at"))
     if occurred_at is None:
         occurred_at = float("inf")
     return occurred_at, str(event.get("event_id") or "")
@@ -143,20 +151,23 @@ class AttendanceStore:
         role = str(camera_role).strip().lower()
         if not normalized or role not in {"inside", "outside"}:
             return False
-        timestamp = float(timestamp_ms)
+        timestamp = _finite(timestamp_ms)
+        track = _track_id(track_id)
+        if timestamp is None or track is None:
+            return False
         with self._lock:
             previous = self._last_presence.get(normalized)
             if previous is not None:
                 previous_role, previous_track, previous_timestamp = previous
                 elapsed = max(0.0, timestamp - previous_timestamp)
                 same_role = previous_role == role
-                same_track = previous_track == int(track_id)
+                same_track = previous_track == track
                 if same_role and same_track and elapsed < PRESENCE_HEARTBEAT_MS:
                     return False
                 if same_role and not same_track and elapsed < TRACK_CHANGE_MIN_INTERVAL_MS:
-                    self._last_presence[normalized] = (role, int(track_id), timestamp)
+                    self._last_presence[normalized] = (role, track, timestamp)
                     return False
-            self._last_presence[normalized] = (role, int(track_id), timestamp)
+            self._last_presence[normalized] = (role, track, timestamp)
             event_id = f"presence:{self.run_id}:{next(self._next_presence)}"
             payload = {
                 "event_id": event_id,
@@ -166,8 +177,8 @@ class AttendanceStore:
                 "subject_id": f"known:{normalized}",
                 "identity_label": normalized,
                 "camera_role": role,
-                "track_id": int(track_id),
-                "confidence": None if confidence is None else float(confidence),
+                "track_id": track,
+                "confidence": _finite(confidence),
                 "certainty": "observed",
                 "passage_event_id": None,
                 "detail": "Accepted face identity on the current camera track",
@@ -189,30 +200,18 @@ class AttendanceStore:
             or status != "confirmed"
         ):
             return False
-        try:
-            timestamp_ms = float(event.get("timestamp_ms"))
-        except (TypeError, ValueError):
-            return False
-        if not math.isfinite(timestamp_ms):
+        timestamp_ms = _finite(event.get("timestamp_ms"))
+        if timestamp_ms is None:
             return False
         confidence = event.get("identity_confidence")
         if confidence is None:
             confidence = event.get("confidence")
-        try:
-            confidence_value = None if confidence is None else float(confidence)
-        except (TypeError, ValueError):
-            confidence_value = None
         source = event.get("source")
         source = source if isinstance(source, Mapping) else {}
         arrival = event.get("arrival")
         arrival = arrival if isinstance(arrival, Mapping) else {}
         endpoint = arrival if direction == "entry" else source
         camera_role = str(endpoint.get("camera_role") or "").strip().casefold() or None
-        track_id = endpoint.get("track_id")
-        try:
-            track_id_value = None if track_id is None else int(track_id)
-        except (TypeError, ValueError):
-            track_id_value = None
         with self._lock:
             if event_id in self._seen_passage_ids:
                 return False
@@ -228,8 +227,8 @@ class AttendanceStore:
                     "subject_id": f"known:{label}",
                     "identity_label": label,
                     "camera_role": camera_role,
-                    "track_id": track_id_value,
-                    "confidence": confidence_value,
+                    "track_id": _track_id(endpoint.get("track_id")),
+                    "confidence": _finite(confidence),
                     "certainty": "confirmed",
                     "passage_event_id": event_id,
                     "detail": "Confirmed Passage crossing with accepted endpoint identity",
@@ -484,7 +483,7 @@ def set_manual_passage_correction(
                 None if direction is None else str(direction),
                 None if status is None else str(status),
                 None if camera_role is None else str(camera_role),
-                None if confidence is None else float(confidence),
+                _finite(confidence),
             ),
         )
         database.commit()
@@ -641,7 +640,7 @@ def _manual_correction_attendance_event(
     direction = str(correction.get("direction") or "").casefold()
     if direction not in {"entry", "exit"}:
         return None
-    occurred_at = _event_time(correction)
+    occurred_at = _finite(correction.get("occurred_at"))
     if occurred_at is None or not (start_epoch <= occurred_at < end_epoch):
         return None
     label = str(correction.get("identity_label") or "").strip()

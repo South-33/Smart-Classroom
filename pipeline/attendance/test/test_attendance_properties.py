@@ -1,92 +1,62 @@
-from __future__ import annotations
-
 import math
-import numpy as np
+from random import Random
 
-from pipeline.attendance.store import merge_attendance_evidence
+from pipeline.attendance.store import AttendanceStore, merge_attendance_evidence, read_attendance_events
 
 
-def test_merge_attendance_evidence_rejects_nonfinite_timestamps_without_breaking_order_or_dedup() -> None:
-    journal = [
-        {"event_id": "j1", "kind": "seen_inside", "subject_id": "alice", "occurred_at": 10.0},
-        {"event_id": "j2", "kind": "seen_inside", "subject_id": "alice", "occurred_at": float("nan")},
-        {"event_id": "j3", "kind": "seen_inside", "subject_id": "alice", "occurred_at": 5.0},
-        {"event_id": "j4", "kind": "seen_inside", "subject_id": "alice", "occurred_at": float("inf")},
+def test_bad_clocks_do_not_poison_heartbeat_passage_dedup_or_flush(tmp_path) -> None:
+    store = AttendanceStore(tmp_path / "attendance.sqlite3")
+    presence = dict(label="A", camera_role="inside", confidence=math.nan)
+    passage = dict(event_id="p", status="confirmed", direction="entry", identity_label="A",
+                   confidence=math.inf, arrival={"track_id": 2**63})
+    for bad in (math.nan, math.inf, -math.inf, 10**400, "bad", None):
+        assert not store.record_presence(**presence, timestamp_ms=bad, track_id=1)
+        assert not store.record_passage(dict(passage, timestamp_ms=bad))
+    assert not store.record_presence(**presence, timestamp_ms=1, track_id=2**63)
+    assert store.record_presence(**presence, timestamp_ms=1, track_id=1)
+    assert store.record_passage(dict(passage, timestamp_ms=2))
+    assert store.flush() == 2
+    events = read_attendance_events(path=store.path)["events"]
+    assert [(e["kind"], e["confidence"], e["track_id"]) for e in events] == [
+        ("seen_inside", None, 1), ("entered", None, None),
     ]
-    recording = [
-        {"event_id": "r1", "kind": "seen_inside", "subject_id": "alice", "occurred_at": 5.5},
-        {"event_id": "r2", "kind": "seen_inside", "subject_id": "alice", "occurred_at": 10.5},
-        {"event_id": "r3", "kind": "seen_inside", "subject_id": "alice", "occurred_at": 20.0},
-    ]
 
+
+def test_invalid_journal_times_sort_last_without_affecting_presence_dedup() -> None:
+    def seen(event_id, time):
+        return dict(event_id=event_id, kind="seen_inside", subject_id="alice", occurred_at=time)
+
+    journal = [seen("j1", 10), seen("j2", math.nan), seen("j3", 5), seen("j4", math.inf)]
+    recording = [seen("r1", 5.5), seen("r2", 10.5), seen("r3", 20)]
     merged = merge_attendance_evidence(journal, recording)
-    ids = [e["event_id"] for e in merged]
-    assert "r1" not in ids
-    assert "r2" not in ids
-    assert "r3" in ids
-
-    finite_times = [
-        float(e["occurred_at"])
-        for e in merged
-        if isinstance(e.get("occurred_at"), (int, float)) and math.isfinite(float(e["occurred_at"]))
-    ]
-    assert finite_times == sorted(finite_times)
-    assert finite_times == [5.0, 10.0, 20.0]
+    assert [e["event_id"] for e in merged] == ["j3", "j1", "r3", "j2", "j4"]
 
 
 def test_merge_attendance_evidence_randomized_invariants() -> None:
-    rng = np.random.default_rng(404)
-    kinds = ("seen_inside", "seen_outside", "entered", "exited")
-    subjects = ("alice", "bob", "carol")
+    rng = Random(404)
+
+    def events(prefix):
+        for i in range(rng.randrange(15)):
+            kind = rng.choice(("seen_inside", "seen_outside", "entered", "exited"))
+            t = rng.uniform(0, 30)
+            if prefix == "j" and i % 7 == 0:
+                t = rng.choice((t, math.nan, math.inf))
+            event = dict(event_id=f"{prefix}{i}", kind=kind, occurred_at=t,
+                         subject_id=rng.choice(("alice", "bob", "carol")))
+            if kind in {"entered", "exited"}:
+                event["passage_event_id"] = f"p{rng.randrange(6)}"
+            yield event
 
     for _ in range(100):
-        journal = []
-        recording = []
-        for i in range(int(rng.integers(0, 15))):
-            kind = str(rng.choice(kinds))
-            t = (
-                float(rng.choice([rng.uniform(0, 30), float("nan"), float("inf")]))
-                if i % 7 == 0
-                else float(rng.uniform(0, 30))
-            )
-            ev = {
-                "event_id": f"j{i}",
-                "kind": kind,
-                "subject_id": str(rng.choice(subjects)),
-                "occurred_at": t,
-            }
-            if kind in {"entered", "exited"}:
-                ev["passage_event_id"] = f"p{int(rng.integers(0, 6))}"
-            journal.append(ev)
-        for i in range(int(rng.integers(0, 15))):
-            kind = str(rng.choice(kinds))
-            ev = {
-                "event_id": f"r{i}",
-                "kind": kind,
-                "subject_id": str(rng.choice(subjects)),
-                "occurred_at": float(rng.uniform(0, 30)),
-            }
-            if kind in {"entered", "exited"}:
-                ev["passage_event_id"] = f"p{int(rng.integers(0, 6))}"
-            recording.append(ev)
-
+        journal, recording = list(events("j")), list(events("r"))
         merged = merge_attendance_evidence(journal, recording)
-
-        merged_ids = {e["event_id"] for e in merged}
-        for j in journal:
-            assert j["event_id"] in merged_ids
-
-        finite_times = [
-            float(e["occurred_at"])
-            for e in merged
-            if isinstance(e.get("occurred_at"), (int, float)) and math.isfinite(float(e["occurred_at"]))
-        ]
-        assert finite_times == sorted(finite_times)
-
-        merged_again = merge_attendance_evidence(merged, recording)
-        assert [e["event_id"] for e in merged_again] == [e["event_id"] for e in merged]
-
-        journal_pids = {str(e["passage_event_id"]) for e in journal if e.get("passage_event_id")}
-        for e in merged:
-            if e["event_id"].startswith("r") and e.get("passage_event_id"):
-                assert str(e["passage_event_id"]) not in journal_pids
+        ids = [e["event_id"] for e in merged]
+        assert {e["event_id"] for e in journal} <= set(ids)
+        times = [e["occurred_at"] for e in merged if math.isfinite(e["occurred_at"])]
+        assert times == sorted(times)
+        assert [e["event_id"] for e in merge_attendance_evidence(merged, recording)] == ids
+        journal_pids = {e["passage_event_id"] for e in journal if "passage_event_id" in e}
+        recovered = [e["passage_event_id"] for e in merged
+                     if e["event_id"].startswith("r") and "passage_event_id" in e]
+        assert not journal_pids.intersection(recovered)
+        assert len(set(recovered)) == len(recovered)
