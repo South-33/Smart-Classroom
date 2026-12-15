@@ -21,6 +21,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from pipeline.runtime.tensorrt_manifest import file_sha256
 from pipeline.runtime.timing_trace import stage_marker
 from pipeline.recognition.live import (
     PreparedRecognition,
@@ -44,14 +45,7 @@ MODEL_BATCH_CONTRACT_LIVE_ONLY_EDGES = (
 def sha256_file(path: str | Path) -> str | None:
     """Return a bounded, reusable source/config digest for contract evidence."""
 
-    candidate = Path(path)
-    if not candidate.is_file():
-        return None
-    digest = hashlib.sha256()
-    with candidate.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return file_sha256(path) if Path(path).is_file() else None
 
 
 def _contract_digest(payload: object) -> str:

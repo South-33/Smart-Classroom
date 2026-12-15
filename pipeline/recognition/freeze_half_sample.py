@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 from contextlib import closing
 from datetime import datetime
-from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import json
 from pathlib import Path
 import shutil
@@ -18,6 +17,7 @@ import sqlite3
 from typing import Any
 
 from pipeline.recording.library import SITE_TIME_ZONE
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 
 
 SCHEMA_VERSION = 1

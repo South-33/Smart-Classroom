@@ -15,7 +15,6 @@ from collections import Counter, defaultdict
 from contextlib import closing
 import datetime as dt
 import hashlib
-from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import io
 import json
 import math
@@ -41,6 +40,7 @@ from pipeline.recognition.half_lifecycle import (
 from pipeline.recording.library import SITE_TIME_ZONE
 from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.timing import load_timing_rows
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 
 
 RECORDING_CONTEXT_MAX_TIME_DELTA_MS = 3_000.0

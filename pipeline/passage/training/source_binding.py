@@ -7,22 +7,15 @@ implementation shared by installed replay and synthetic runtime matrices.
 
 from __future__ import annotations
 
-import hashlib
 import os
 from pathlib import Path
 from typing import Mapping
 
+from pipeline.runtime.tensorrt_manifest import file_sha256 as sha256_file
+
 
 ROOT = Path(__file__).resolve().parents[3]
 _EXCLUDED_SOURCE_PARTS = {"test", "tests", "experiment", "output", "tmp", "data", "__pycache__"}
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def artifact_binding(path: Path | None) -> dict[str, str] | None:

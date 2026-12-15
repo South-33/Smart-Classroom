@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 
 from pipeline.recognition.backend_ids import INSIGHTFACE_BACKEND_ID
+from pipeline.runtime.tensorrt_manifest import file_sha256
 from pipeline.runtime.types import MatchResult
 from pipeline.runtime.utils import json_ready_float_list
 
@@ -41,12 +42,7 @@ def normalize_identity_roles(value: object) -> tuple[str, ...]:
 
 @lru_cache(maxsize=16)
 def _file_sha256(path: str, _modified_ns: int, _size_bytes: int) -> str | None:
-    source = Path(path)
-    digest = hashlib.sha256()
-    with source.open("rb") as handle:
-        while chunk := handle.read(1024 * 1024):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return file_sha256(path)
 
 
 def build_embedding_model_manifest(

@@ -24,7 +24,7 @@ class ArtifactSpec:
     required: bool = True
 
 
-def _sha256(path: Path) -> str | None:
+def optional_file_sha256(path: Path) -> str | None:
     if not path.is_file():
         return None
     try:
@@ -96,7 +96,7 @@ def build_source_manifest(
 
     files: list[dict[str, object]] = []
     for display_path, path in sorted(candidates.items()):
-        digest = _sha256(path)
+        digest = optional_file_sha256(path)
         files.append(
             {
                 "path": display_path,
@@ -146,7 +146,7 @@ def build_artifact_manifest(
             )
             continue
         path = Path(spec.path).expanduser().resolve()
-        digest = _sha256(path)
+        digest = optional_file_sha256(path)
         files.append(
             {
                 "name": spec.name,

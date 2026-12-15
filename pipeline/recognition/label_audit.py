@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import hashlib
-from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import html
 import json
 import math
@@ -18,8 +17,15 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import sys
 import tempfile
 from typing import Any
+
+if __package__ in (None, ""):
+    # Keep path-style CLI invocations working without an installed package.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 
 
 def _atomic_write(path: Path, text: str) -> None:

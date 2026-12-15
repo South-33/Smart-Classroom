@@ -14,7 +14,6 @@ from dataclasses import replace
 from functools import partial
 from datetime import datetime, timezone
 import gc
-import hashlib
 import importlib.metadata
 import json
 import math
@@ -72,7 +71,7 @@ from pipeline.runtime.inference_batch import (
     sha256_file,
     validate_model_batch_contract,
 )
-from pipeline.runtime.runtime_provenance import ArtifactSpec, build_runtime_provenance
+from pipeline.runtime.runtime_provenance import ArtifactSpec, build_runtime_provenance, optional_file_sha256
 from pipeline.runtime.passage_publish import PassageObservationBatch, PassageStreamObservation
 from pipeline.runtime.config import load_production_config  # noqa: E402
 from pipeline.recognition.live import RecognitionPipeline  # noqa: E402
@@ -413,19 +412,6 @@ def _summary_values(values: list[float]) -> dict[str, float | None]:
         "max": round(max(values), 3),
         "mean": round(statistics.fmean(values), 3),
     }
-
-
-def _file_sha256(path: Path) -> str | None:
-    if not path.is_file():
-        return None
-    digest = hashlib.sha256()
-    try:
-        with path.open("rb") as handle:
-            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                digest.update(chunk)
-    except OSError:
-        return None
-    return digest.hexdigest()
 
 
 def _command_text(command: list[str], *, timeout: float = 3.0) -> str | None:
@@ -955,16 +941,16 @@ def _runtime_metadata(
         "git_commit": _command_text(["git", "rev-parse", "HEAD"]),
         "git_dirty": bool(_command_text(["git", "status", "--porcelain"])),
         "arguments": {key: str(value) for key, value in vars(args).items()},
-        "config_sha256": _file_sha256(Path(args.config)),
+        "config_sha256": optional_file_sha256(Path(args.config)),
         "config_path": str(args.config),
         "adaface_model_path": str(model_path),
-        "adaface_model_sha256": _file_sha256(model_path),
+        "adaface_model_sha256": optional_file_sha256(model_path),
         "face_detector_resident": getattr(source_embedder, "detector", None) is not None,
-        "benchmark_source_sha256": _file_sha256(Path(__file__).resolve()),
-        "production_adapter_source_sha256": _file_sha256(
+        "benchmark_source_sha256": optional_file_sha256(Path(__file__).resolve()),
+        "production_adapter_source_sha256": optional_file_sha256(
             SRC / "pipeline" / "runtime" / "engine.py"
         ),
-        "shared_execution_module_sha256": _file_sha256(shared_execution_module),
+        "shared_execution_module_sha256": optional_file_sha256(shared_execution_module),
         "runtime_provenance": runtime_provenance,
         "embedding_backend": source_embedder.backend_id,
         "package_versions": package_versions,
@@ -1454,7 +1440,7 @@ def _video_metadata(path: Path, capture: cv2.VideoCapture) -> dict[str, object]:
     height = capture.get(cv2.CAP_PROP_FRAME_HEIGHT)
     return {
         "path": str(path),
-        "sha256": _file_sha256(path),
+        "sha256": optional_file_sha256(path),
         "bytes": path.stat().st_size if path.is_file() else None,
         "width": None if width <= 0 else int(round(width)),
         "height": None if height <= 0 else int(round(height)),
