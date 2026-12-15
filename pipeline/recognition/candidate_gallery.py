@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from copy import deepcopy
 from functools import lru_cache
 import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256_file
 import json
 import os
 from pathlib import Path
@@ -284,14 +285,6 @@ def _atomic_private_json_write(path: Path, payload: Mapping[str, Any]) -> None:
             path.chmod(0o600)
     finally:
         temporary.unlink(missing_ok=True)
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _gallery_revision(rows: list[sqlite3.Row]) -> dict[str, Any]:

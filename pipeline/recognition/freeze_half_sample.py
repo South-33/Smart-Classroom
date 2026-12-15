@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 from contextlib import closing
 from datetime import datetime
-import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import json
 from pathlib import Path
 import shutil
@@ -23,14 +23,6 @@ from pipeline.recording.library import SITE_TIME_ZONE
 SCHEMA_VERSION = 1
 TOOL_ID = "pipeline.recognition.freeze_half_sample/v1"
 REVIEW_TABLES = ("review_actions", "deleted_encounters", "source_confirmations")
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _parse_time(value: str) -> datetime:

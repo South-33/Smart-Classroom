@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import math
 from pathlib import Path
 import time
@@ -36,14 +36,6 @@ LOST_HOLD_MS = 350.0
 CAUSAL_TARGET_DELAY_MS = 600.0
 PEAK_CONFIRM_MS = 800.0
 MIN_PEAK_SEP_MS = 1_100.0
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 @dataclass(slots=True)

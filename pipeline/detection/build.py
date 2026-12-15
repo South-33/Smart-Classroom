@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import importlib.util
 import json
 from pathlib import Path
@@ -45,14 +45,6 @@ def _positive_int(value: str) -> int:
     if parsed < 1:
         raise argparse.ArgumentTypeError("value must be >= 1")
     return parsed
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:

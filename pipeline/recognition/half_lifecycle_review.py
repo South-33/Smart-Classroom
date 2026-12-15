@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from contextlib import closing
 import datetime as dt
 import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import io
 import json
 import math
@@ -129,14 +130,6 @@ def _visit_nominations(
             encounter_to_nomination[str(encounter_id)] = nomination_id
 
     return groups, unassigned, encounter_to_nomination
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _rows(path: Path) -> list[sqlite3.Row]:

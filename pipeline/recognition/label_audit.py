@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import html
 import json
 import math
@@ -19,10 +20,6 @@ import re
 import sqlite3
 import tempfile
 from typing import Any
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _atomic_write(path: Path, text: str) -> None:

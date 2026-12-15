@@ -15,7 +15,7 @@ import base64
 import gzip
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import json
 import math
 import os
@@ -122,14 +122,6 @@ def _json(path: Path) -> dict[str, Any]:
 def _write(path: Path, value: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _require_sha256(path: Path, expected_sha256: str, *, label: str) -> None:

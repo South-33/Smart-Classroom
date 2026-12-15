@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import math
 from pathlib import Path
 import time
@@ -132,14 +132,6 @@ def _bbox_ios(inner: TrackObs, outer: TrackObs) -> float:
     inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
     area = max(1e-6, inner.w * inner.h)
     return inter / area
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 @dataclass(frozen=True, slots=True)

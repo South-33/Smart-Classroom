@@ -12,7 +12,7 @@ All fusion thresholds are calibrated strictly on synthetic dev worlds.
 from __future__ import annotations
 
 from collections import deque
-import hashlib
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -38,14 +38,6 @@ DUAL_PASSAGE_CHECKPOINT_VERSION = "dual-passage-v1"
 DEFAULT_CORROBORATE_WINDOW_MS = 1_500.0
 DEFAULT_SOLO_DEDUP_WINDOW_MS = 1_500.0
 DEFAULT_SCENE_SOLO_WAIT_MS = 2_600.0
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def upgrade_scene_payload_to_physical_time(
