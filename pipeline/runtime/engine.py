@@ -25,6 +25,7 @@ from pipeline.runtime.inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
+    ProcessedModelBatch,
     build_model_batch_contract,
     capture_model_batch_input_metadata,
     finalize_model_batch_input_manifest,
@@ -171,43 +172,18 @@ def _refresh_exposure_metering_faces(
     stream: StreamRuntime,
     snapshots: list[RecognitionSnapshot],
 ) -> list[RecognitionSnapshot]:
-    """Give Camera A only current recognition-owned face ROIs for exposure.
-
-    The room owns normal indoor exposure.  A face is allowed to pull exposure
-    down only while the recognition path is actively working with a current
-    usable face opportunity.  Do not solve an extra exposure-only face, and do
-    not keep a projected/stale face alive after recognition work is finished.
-    """
-    if str(getattr(stream.profile, "role", "")).strip().lower() != "inside_cam":
+    """Camera A may use a current face, never a projected one."""
+    if not snapshots or stream.profile.role.strip().lower() != "inside_cam":
         return snapshots
 
     refreshed: list[RecognitionSnapshot] = []
     for snapshot in snapshots:
-        current_pose_face_bbox = getattr(snapshot, "current_pose_face_bbox", None)
-        if current_pose_face_bbox is not None:
-            refreshed.append(
-                replace(
-                    snapshot,
-                    metering_face_bbox=tuple(
-                        int(value) for value in current_pose_face_bbox
-                    ),
-                )
-            )
-            continue
-        current_face_bbox = (
-            getattr(snapshot, "face_bbox", None)
-            if getattr(snapshot, "face_age_frames", None) == 0
-            else None
-        )
+        face = snapshot.current_pose_face_bbox
+        if face is None and snapshot.face_age_frames == 0:
+            face = snapshot.face_bbox
+        metering = None if face is None else tuple(int(value) for value in face)
         refreshed.append(
-            replace(
-                snapshot,
-                metering_face_bbox=(
-                    None
-                    if current_face_bbox is None
-                    else tuple(int(value) for value in current_face_bbox)
-                ),
-            )
+            snapshot if snapshot.metering_face_bbox == metering else replace(snapshot, metering_face_bbox=metering)
         )
     return refreshed
 
@@ -1260,7 +1236,6 @@ class ProductionEngine:
             ) = self._publish_camera_outputs(
                 packets=packets,
                 processed=processed,
-                inference_enabled=inference_enabled,
                 tracker_lifecycle_by_slot=tracker_lifecycle_by_slot,
             )
             self.global_metrics.add("batch_exposure_ms", batch_exposure_ms)
@@ -1299,7 +1274,7 @@ class ProductionEngine:
         self,
         *,
         inference_enabled: Sequence[bool],
-        processed: Any,
+        processed: ProcessedModelBatch,
         manifest_ms: float,
         model_ms: float,
     ) -> None:
@@ -1326,18 +1301,9 @@ class ProductionEngine:
             float(getattr(self.tracker, "last_topdown_pose_cached_instances", 0)),
         )
         self.global_metrics.add("tracking_ms", self.tracker.last_tracking_ms)
-        recognition_active = any(
-            bool(item.tracks) or bool(item.candidates)
-            for item in processed.prepared
-        )
-        recognition_ms = (
-            float(processed.prepare_ms)
-            + float(processed.adaface_ms)
-            + float(processed.matching_ms)
-            if recognition_active
-            else 0.0
-        )
-        self.global_metrics.add("recognition_ms", recognition_ms)
+        recognition_active = any(item.tracks or item.candidates for item in processed.prepared)
+        recognition_ms = processed.prepare_ms + processed.adaface_ms + processed.matching_ms
+        self.global_metrics.add("recognition_ms", recognition_ms if recognition_active else 0.0)
         self.global_metrics.add("recognition_prepare_ms", processed.prepare_ms)
         self.global_metrics.add("inline_adaface_ms", processed.adaface_ms)
         self.global_metrics.add("recognition_resolve_ms", processed.matching_ms)
@@ -1347,9 +1313,7 @@ class ProductionEngine:
             float(self.tracker.last_predict_ms)
             + float(self.tracker.last_pose_decode_ms)
             + float(self.tracker.last_tracking_ms)
-            + float(processed.prepare_ms)
-            + float(processed.adaface_ms)
-            + float(processed.matching_ms)
+            + recognition_ms
         )
         self.global_metrics.add("batch_model_residual_ms", max(0.0, model_ms - known_model_ms))
         self.global_metrics.add("batch_model_overlap_ms", max(0.0, known_model_ms - model_ms))
@@ -1377,7 +1341,6 @@ class ProductionEngine:
             role = _camera_role(self.streams[packet.slot_id].profile.role)
             if role is None:
                 continue
-            lifecycle = tracker_lifecycle_by_slot[packet.slot_id]
             observations.append(
                 PassageStreamObservation(
                     slot_id=packet.slot_id,
@@ -1386,10 +1349,7 @@ class ProductionEngine:
                     frame_index=packet.frame_index,
                     frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
                     person_tracks=tuple(tracked_result.person_tracks),
-                    tracker_lifecycle={
-                        "active_track_ids": tuple(lifecycle["active_track_ids"]),
-                        "lost_track_ids": tuple(lifecycle["lost_track_ids"]),
-                    },
+                    tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
                 )
             )
         self.passage_worker.submit(
@@ -1407,27 +1367,9 @@ class ProductionEngine:
         self,
         *,
         packets: Sequence[FramePacket],
-        processed: Any,
-        inference_enabled: Sequence[bool],
+        processed: ProcessedModelBatch,
         tracker_lifecycle_by_slot: Mapping[str, dict[str, tuple[int, ...]]],
     ) -> tuple[float, float, float]:
-        for packet, item, tracked_result, tracking_ms in zip(
-            packets,
-            processed.prepared,
-            processed.tracked,
-            self.tracker.last_tracking_ms_by_stream,
-            strict=True,
-        ):
-            stream = self.streams[packet.slot_id]
-            stream.latest_auxiliary_detections = tuple(
-                getattr(tracked_result, "auxiliary_detections", ())
-            )
-            stream.stage_metrics.add("tracking_ms", tracking_ms)
-            stream.stage_metrics.add("face_candidate_ms", item.face_candidate_ms)
-            for metric_name, metric_value in item.face_path_metrics.items():
-                stream.stage_metrics.add(metric_name, metric_value)
-            stream.stage_metrics.add("quality_ms", item.quality_ms)
-
         batch_exposure_ms = 0.0
         batch_preview_submit_ms = 0.0
         batch_recording_hotpath_ms = 0.0
@@ -1435,16 +1377,22 @@ class ProductionEngine:
         assert self.recording_preview is not None
         recording_dispatch_id = f"{self.run_id}:{self.batch_count}"
         total_candidate_count = sum(len(item.candidates) for item in processed.prepared)
-        for packet, item, snapshots, detector_signal_usable, tracked_result in zip(
+        for packet, item, snapshots, tracked_result, tracking_ms in zip(
             packets,
             processed.prepared,
             processed.snapshots,
-            inference_enabled,
             processed.tracked,
+            self.tracker.last_tracking_ms_by_stream,
             strict=True,
         ):
             candidate_count = len(item.candidates)
             stream = self.streams[packet.slot_id]
+            stream.latest_auxiliary_detections = tuple(getattr(tracked_result, "auxiliary_detections", ()))
+            stream.stage_metrics.add("tracking_ms", tracking_ms)
+            stream.stage_metrics.add("face_candidate_ms", item.face_candidate_ms)
+            for name, value in item.face_path_metrics.items():
+                stream.stage_metrics.add(name, value)
+            stream.stage_metrics.add("quality_ms", item.quality_ms)
             if candidate_count:
                 stream.stage_metrics.add(
                     "adaface_ms",
@@ -1483,10 +1431,8 @@ class ProductionEngine:
                     packet.detector_frame,
                     packet.frame.shape,
                 )
-                preview_lease = None
             else:
                 preview_frame, preview_scale = packet.frame, 1.0
-                preview_lease = packet.retain()
             preview_submit_started = time.perf_counter()
             detector_boxes = ()
             if self.preview.overlay_options()["diagnostics"]:
@@ -1506,17 +1452,15 @@ class ProductionEngine:
                     frame=preview_frame,
                     snapshots=snapshot_tuple,
                     annotation_scale=preview_scale,
-                    lease=preview_lease,
                     copy_frame=packet.detector_frame is None,
                     detector_boxes=detector_boxes,
                     tracker_lost_ids=tracked_result.tracker_lost_ids,
+                    lease=packet.retain() if packet.detector_frame is None else None,
                 )
             )
             batch_preview_submit_ms += (time.perf_counter() - preview_submit_started) * 1000.0
             recording_hotpath_started = time.perf_counter()
-            detector_signal = packet.detector_signal
-            recording_available = detector_signal_usable
-            recording_lease = packet.retain() if recording_available else None
+            recording_available = packet.inference_enabled
             recording_items.append(
                 RecordingPublishItem(
                     slot_id=packet.slot_id,
@@ -1546,15 +1490,19 @@ class ProductionEngine:
                     recording_unavailable_reason=(
                         None if recording_available else "low_light"
                     ),
-                    detector_signal=detector_signal,
+                    detector_signal=packet.detector_signal,
                     tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
                     exposure=stream.exposure.recording_telemetry(),
-                    lease=recording_lease,
+                    lease=packet.lease if recording_available else None,
                 )
             )
             batch_recording_hotpath_ms += (time.perf_counter() - recording_hotpath_started) * 1000.0
         if recording_items:
             recording_submit_started = time.perf_counter()
+            # Retain only once the whole pair is ready; a failed second camera must not pin the first.
+            for item in recording_items:
+                if item.lease is not None:
+                    item.lease.retain()
             self.recording_preview.submit_batch(recording_items)
             batch_recording_hotpath_ms += (time.perf_counter() - recording_submit_started) * 1000.0
         return batch_exposure_ms, batch_preview_submit_ms, batch_recording_hotpath_ms

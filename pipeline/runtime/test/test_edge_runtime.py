@@ -988,6 +988,59 @@ def test_scheduler_nominal_slack_reserves_the_next_camera_tick() -> None:
     assert not scheduler.has_nominal_slack(0.0)
 
 
+@pytest.mark.parametrize("fail_second", [False, True])
+def test_recording_handoff_only_retains_a_complete_camera_pair(fail_second) -> None:
+    released, published = [], []
+    frame = np.zeros((8, 8, 3), dtype=np.uint8)
+    packets = [
+        FramePacket(slot, 0, 1.0, 1.0, None, frame, lease=FrameLease(frame, lambda s=slot: released.append(s)))
+        for slot in ("A", "B")
+    ]
+
+    def telemetry(slot):
+        if slot == "B" and fail_second:
+            raise RuntimeError("second camera unavailable")
+        return {}
+
+    engine = ProductionEngine.__new__(ProductionEngine)
+    engine.streams = {
+        p.slot_id: SimpleNamespace(
+            stage_metrics=SimpleNamespace(add=lambda *_: None),
+            capture=SimpleNamespace(restart_count=0, reconnect_count=0),
+            exposure_capture_state=(0, 0),
+            exposure=SimpleNamespace(update=lambda *a, **kw: None, recording_telemetry=lambda s=p.slot_id: telemetry(s)),
+            processed_rate=SimpleNamespace(mark=lambda: None),
+        )
+        for p in packets
+    }
+    engine.tracker = SimpleNamespace(last_tracking_ms_by_stream=(0.0, 0.0))
+    engine.passage_identity = SimpleNamespace(observe=lambda *a, **kw: None)
+    engine.run_id, engine.batch_count = "test", 1
+    engine.preview = SimpleNamespace(overlay_options=lambda: {"diagnostics": False}, submit=lambda item: item.release())
+    engine.recording_preview = SimpleNamespace(submit_batch=published.extend)
+    prepared = SimpleNamespace(candidates=[], face_candidate_ms=0, face_path_metrics={}, quality_ms=0, match_ms=0)
+    tracked = SimpleNamespace(person_tracks=[], tracker_lost_ids=())
+    batch = SimpleNamespace(prepared=[prepared] * 2, tracked=[tracked] * 2, snapshots=[[], []])
+
+    def publish():
+        engine._publish_camera_outputs(packets=packets, processed=batch, tracker_lifecycle_by_slot={"A": {}, "B": {}})
+
+    if fail_second:
+        with pytest.raises(RuntimeError, match="second camera"):
+            publish()
+        assert not published
+    else:
+        publish()
+        assert [item.slot_id for item in published] == ["A", "B"]
+    for packet in packets:
+        packet.release()
+    if not fail_second:
+        assert not released
+        for item in published:
+            item.release()
+    assert released == ["A", "B"]
+
+
 def test_frame_lease_releases_only_after_last_consumer() -> None:
     released: list[str] = []
     lease = FrameLease(
