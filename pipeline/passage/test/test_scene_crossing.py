@@ -2629,3 +2629,17 @@ def test_pack_people_prioritizes_doorway_proximity_when_crowded() -> None:
     assert count_out == MAX_PEOPLE
     assert int(mask_out.sum()) == MAX_PEOPLE
     assert float(people_out[0, 0]) > 0.90
+
+
+def test_scene_feature_clock_recovers_from_non_finite_input() -> None:
+    stream = SceneCrossingFeatureStream()
+    for invalid_time in (float("nan"), float("inf"), float("-inf")):
+        assert stream.observe_stream(
+            slot_id="A", camera_role="inside", timestamp_ms=invalid_time,
+            frame_size=(640, 480), person_tracks=(PersonTrack(4, (5, 5, 50, 50), 0.9),),
+        ) == ()
+        assert stream.advance(invalid_time) is None
+    frame = stream.advance(1_000.0)
+    assert frame is not None
+    assert frame.timestamp_ms == 1_000.0
+    assert not bool(frame.people_mask.any())

@@ -380,6 +380,7 @@ def _combined_recorded_runtime_tape(
     boundaries = []
     censored_births: set[tuple[str, int]] = set()
     camera_samples = []
+    crosses_engine_restart = False
     bindings: dict[str, Any] = {}
     aligned_truth = truth
     for slot_id, role in CAMERA_ROLES.items():
@@ -415,6 +416,7 @@ def _combined_recorded_runtime_tape(
         boundaries.extend(tape.boundaries)
         censored_births.update(tape.censored_births)
         camera_samples.extend(tape.camera_samples)
+        crosses_engine_restart |= tape.crosses_engine_restart
         bindings[slot_id] = {
             "path": str(trace_path),
             "sha256": sha256_file(trace_path),
@@ -427,6 +429,7 @@ def _combined_recorded_runtime_tape(
             boundaries=tuple(boundaries),
             censored_births=frozenset(censored_births),
             camera_samples=tuple(camera_samples),
+            crosses_engine_restart=crosses_engine_restart,
         ),
         bindings,
         aligned_truth,

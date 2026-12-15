@@ -1392,7 +1392,10 @@ class TrackPairRuntime:
         self._prune(now_ms)
 
     def flush(self, timestamp_ms: float) -> None:
-        now_ms = max(self._last_advance_ms, float(timestamp_ms))
+        now_ms = float(timestamp_ms)
+        if not math.isfinite(now_ms):
+            return
+        now_ms = max(self._last_advance_ms, now_ms)
         self._score_unscored_pairs(now_ms, force_ready=True)
         self._settle_direction("entry", now_ms, force_flush=True)
         self._settle_direction("exit", now_ms, force_flush=True)

@@ -1,8 +1,16 @@
 from __future__ import annotations
 
+import math
+from unittest.mock import Mock
+
+import pytest
 import torch
 
-from pipeline.passage.doorway_flow import CausalTCNBlock, DoorwayFlowModel, META_DIM, TOK_DIM
+from pipeline.passage import doorway_flow
+from pipeline.passage.doorway_flow import (
+    CausalTCNBlock, DoorwayFlowModel, DoorwayFlowRuntime, META_DIM, TOK_DIM,
+)
+from pipeline.runtime.types import PersonTrack
 
 
 def test_causal_tcn_block_step_matches_offline_forward() -> None:
@@ -44,3 +52,34 @@ def test_doorway_flow_model_streaming_matches_offline_forward() -> None:
             streamed.append(model.head(h))
         online = torch.stack(streamed, dim=1)
     assert torch.allclose(offline, online, atol=1e-5)
+
+
+def test_doorway_flow_invalid_times_do_not_advance_or_poison_the_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doorway_flow, "_BatchedDoorwayFlowStepper", Mock())
+    runtime = DoorwayFlowRuntime(model=DoorwayFlowModel(
+        tok_hidden=8, pool_heads=2, tcn_channels=16, dilations=(1,),
+    ))
+
+    def step_tick(timestamp_ms: float) -> None:
+        assert math.isfinite(timestamp_ms) and timestamp_ms <= 1_000.0
+
+    step = Mock(side_effect=step_tick)
+    decode = Mock()
+    monkeypatch.setattr(runtime, "_step_tick", step)
+    monkeypatch.setattr(runtime, "_decode_peaks", decode)
+    for invalid_time in (float("nan"), float("inf"), float("-inf")):
+        runtime.observe_stream(
+            slot_id="A", camera_role="inside", timestamp_ms=invalid_time, frame_index=0,
+            frame_size=(640, 480), person_tracks=(PersonTrack(4, (5, 5, 50, 50), 0.9),),
+            tracker_lifecycle={},
+        )
+        runtime.advance(invalid_time)
+        runtime.flush(invalid_time)
+    runtime.advance(1e308)
+    runtime.advance(1_000.0)
+    step.assert_called_once_with(1_000.0)
+    decode.assert_not_called()
+    assert runtime.snapshot()["sample_total"] == 1
+    assert runtime.snapshot()["active_track_buffers"] == 0

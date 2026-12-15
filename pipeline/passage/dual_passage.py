@@ -12,7 +12,7 @@ All fusion thresholds are calibrated strictly on synthetic dev worlds.
 from __future__ import annotations
 
 from collections import deque
-from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
+import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -31,6 +31,7 @@ from pipeline.passage.track_pair import (
     TrackPairRuntime,
 )
 from pipeline.passage.event_history import EVENT_HISTORY_LIMIT, events_since
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 from pipeline.runtime.types import PersonTrack
 
 
@@ -672,6 +673,8 @@ class DualPassageRuntime:
 
     def advance(self, timestamp_ms: float) -> None:
         now_ms = float(timestamp_ms)
+        if not math.isfinite(now_ms):
+            return
         self._last_advance_ms = max(self._last_advance_ms, now_ms)
         self.sample_count += 1
         self.track_pair.advance(now_ms)
@@ -695,7 +698,10 @@ class DualPassageRuntime:
         self._harvest_and_settle(now_ms, force_flush=False)
 
     def flush(self, timestamp_ms: float) -> None:
-        now_ms = max(self._last_advance_ms, float(timestamp_ms))
+        now_ms = float(timestamp_ms)
+        if not math.isfinite(now_ms):
+            return
+        now_ms = max(self._last_advance_ms, now_ms)
         self.track_pair.flush(now_ms)
         self.scene.flush(now_ms)
         ls = self.scene._latest_scores

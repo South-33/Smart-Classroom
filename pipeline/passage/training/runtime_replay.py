@@ -83,14 +83,19 @@ def replay_runtime_tape(
     ``RuntimeTape`` stores active tracker observations and terminal boundaries,
     while production Passage receives active plus lost tracker IDs.  Reconstruct
     the lost set causally from observations and retirements; do not invent a
-    retirement for censored recordings.
+    retirement for censored recordings. A tape spanning engine restarts must
+    be split so model histories cannot cross from one engine run to another.
     """
 
+    if tape.crosses_engine_restart:
+        raise ValueError("Recording contains more than one engine run; split the tape at the engine restart")
     if advance_period_ms is not None and (
         not math.isfinite(float(advance_period_ms)) or advance_period_ms <= 0.0
     ):
         raise ValueError("advance_period_ms must be finite and positive")
 
+    if flush_ms is not None and (not math.isfinite(flush_ms) or flush_ms < 0.0):
+        raise ValueError("runtime tape flush duration must be finite and non-negative")
     observations: dict[tuple[str, int], list[Mapping[str, Any]]] = defaultdict(list)
     boundaries: dict[tuple[str, int], list[Any]] = defaultdict(list)
     observed_sizes: dict[str, tuple[int, int]] = {}
@@ -102,15 +107,26 @@ def replay_runtime_tape(
     for boundary in tape.boundaries:
         boundaries[(str(boundary.slot_id), int(boundary.frame_index))].append(boundary)
 
+    batches: dict[int, list[CameraSample]] = defaultdict(list)
+    seen_frames: set[tuple[str, int]] = set()
+    for sample in tape.camera_samples:
+        key = (str(sample.slot_id), int(sample.frame_index))
+        if key in seen_frames:
+            # Rows and retirements lack a separate run key. Replaying reused
+            # frame indices together would feed post-restart evidence to the old run.
+            raise ValueError(f"Camera frame {key!r} was reused; split the tape at the engine restart")
+        if not math.isfinite(sample.timestamp_ms):
+            raise ValueError("Camera sample time must be finite")
+        if advance_period_ms is not None and sample.timestamp_ms + advance_period_ms <= sample.timestamp_ms:
+            raise ValueError("advance_period_ms is too small for the camera time")
+        seen_frames.add(key)
+        batch_index = sample.frame_index if sample.batch_index is None else sample.batch_index
+        batches[batch_index].append(sample)
+
     default_size_by_role = {
         str(role): (int(camera.width), int(camera.height))
         for role, camera in recording_constrained_cameras().items()
     }
-    batches: dict[int, list[CameraSample]] = defaultdict(list)
-    for sample in tape.camera_samples:
-        batch_index = sample.frame_index if sample.batch_index is None else sample.batch_index
-        batches[batch_index].append(sample)
-
     known_ids: dict[str, set[int]] = defaultdict(set)
     last_timestamp_ms = 0.0
     next_advance_ms: float | None = None
@@ -190,9 +206,9 @@ def replay_runtime_tape(
             if flush_ms is None
             else float(flush_ms)
         )
-        if resolved_flush_ms < 0.0:
-            raise ValueError("runtime tape flush duration must be non-negative")
         flush_timestamp_ms = last_timestamp_ms + resolved_flush_ms
+        if not math.isfinite(flush_timestamp_ms):
+            raise ValueError("runtime tape flush time must be finite")
         flush = getattr(runtime, "flush", None)
         if callable(flush):
             flush(flush_timestamp_ms)

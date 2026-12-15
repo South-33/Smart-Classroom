@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import numpy as np
 import pytest
 
@@ -8,6 +10,7 @@ from pipeline.passage.settlement import (
     BoundaryPrediction,
     settle_boundary_predictions,
 )
+from pipeline.passage.training.runtime_replay import replay_runtime_tape
 from pipeline.passage.training.runtime_tape import (
     RUNTIME_OBSERVATION_KEYS,
     recorded_runtime_tape,
@@ -34,31 +37,27 @@ def test_anonymous_boundary_settler_polling_invariance_memory_and_causality() ->
                 pred_by_id[p.evidence_id] = p
             preds.sort(key=lambda item: (item.decision_timestamp_ms, item.evidence_id))
 
-            s1 = AnonymousBoundarySettler(settle_ms=500.0, collapse_balanced_ambiguity=collapse)
-            out1 = []
-            for p in preds:
-                out1.extend(s1.observe(p))
-            out1.extend(s1.finish())
-            out1.sort(key=lambda e: (e.emitted_at_ms, e.stream_id, e.direction, e.evidence_ids))
-            assert s1._ambiguous_evidence_ids == set()
+            def run(poll):
+                settler = AnonymousBoundarySettler(settle_ms=500.0, collapse_balanced_ambiguity=collapse)
+                output = []
+                for prediction in preds:
+                    if poll:
+                        output.extend(settler.advance(prediction.decision_timestamp_ms))
+                    output.extend(settler.observe(prediction))
+                if poll:
+                    output.extend(settler.advance(50_000.0))
+                output.extend(settler.finish())
+                assert not settler._ambiguous_evidence_ids
+                return sorted(output, key=lambda e: (e.emitted_at_ms, e.stream_id, e.direction, e.evidence_ids))
 
-            s2 = AnonymousBoundarySettler(settle_ms=500.0, collapse_balanced_ambiguity=collapse)
-            out2 = []
-            for p in preds:
-                out2.extend(s2.advance(p.decision_timestamp_ms))
-                out2.extend(s2.observe(p))
-            out2.extend(s2.advance(50_000.0))
-            out2.extend(s2.finish())
-            out2.sort(key=lambda e: (e.emitted_at_ms, e.stream_id, e.direction, e.evidence_ids))
-            assert s2._ambiguous_evidence_ids == set()
-
-            assert out1 == out2
+            events = run(poll=False)
+            assert events == run(poll=True)
             if not collapse:
-                assert tuple(out1) == settle_boundary_predictions(preds, settle_ms=500.0)
+                assert tuple(events) == settle_boundary_predictions(preds, settle_ms=500.0)
 
             accounted: set[str] = set()
             primary_seen: list[str] = []
-            for ev in out1:
+            for ev in events:
                 primary_seen.extend(ev.evidence_ids)
                 accounted.update(ev.evidence_ids)
                 accounted.update(ev.corroborating_evidence_ids)
@@ -74,6 +73,17 @@ def test_anonymous_boundary_settler_polling_invariance_memory_and_causality() ->
                     assert abs(a.decision_timestamp_ms - b.decision_timestamp_ms) <= 500.0 + 1e-9
             assert len(primary_seen) == len(set(primary_seen))
             assert accounted == set(pred_by_id)
+
+
+@pytest.mark.parametrize("invalid_time", [float("nan"), float("inf"), float("-inf")])
+def test_settlement_rejects_non_finite_clocks_without_stranding_evidence(invalid_time: float) -> None:
+    with pytest.raises(ValueError, match="duration must be finite"):
+        AnonymousBoundarySettler(settle_ms=invalid_time)
+    settler = AnonymousBoundarySettler(settle_ms=500.0)
+    with pytest.raises(ValueError, match="deadline must be finite"):
+        settler.observe(BoundaryPrediction("door", "bad", "outside", 4, "end", 900.0, invalid_time))
+    settler.observe(BoundaryPrediction("door", "good", "outside", 5, "end", 1_000.0, 1_000.0))
+    assert [event.evidence_ids for event in settler.finish()] == [("good",)]
 
 
 def _make_sample(
@@ -119,9 +129,10 @@ def _make_sample(
     }
 
 
-def test_recorded_runtime_tape_handles_engine_restart_frame_index_reset() -> None:
+@pytest.mark.parametrize("prior_frame", [0, 10])
+def test_recorded_runtime_tape_handles_engine_restart_frame_index_reset(prior_frame: int) -> None:
     samples = [
-        _make_sample(0, 0, 1_000.0, run_id="run-1", track_id=4, active=[4]),
+        _make_sample(0, prior_frame, 1_000.0, run_id="run-1", track_id=4, active=[4]),
         _make_sample(1, 0, 2_000.0, run_id="run-2", track_id=9, active=[9]),
     ]
     tape = recorded_runtime_tape(samples, camera_roles={"A": "inside"})
@@ -132,6 +143,21 @@ def test_recorded_runtime_tape_handles_engine_restart_frame_index_reset() -> Non
         (4, "censored"),
         (9, "censored"),
     }
+    assert tape.crosses_engine_restart
+    runtime = Mock()
+    with pytest.raises(ValueError, match="split the tape at the engine restart"):
+        replay_runtime_tape(runtime, tape)
+    assert runtime.mock_calls == []
+
+
+def test_recorded_runtime_tape_does_not_retire_a_lost_id_from_another_run() -> None:
+    samples = [
+        _make_sample(0, 10, 1_000.0, run_id="run-1", track_id=4, active=[4]),
+        _make_sample(1, 11, 1_100.0, run_id="run-2", track_id=None, active=[], lost=[4]),
+        _make_sample(2, 12, 1_200.0, run_id="run-2", track_id=None, active=[]),
+    ]
+    tape = recorded_runtime_tape(samples, camera_roles={"A": "inside"})
+    assert [(b.local_track_id, b.kind) for b in tape.boundaries] == [(4, "censored")]
 
 
 def test_recorded_runtime_tape_rejects_conflicting_clocks_within_same_run() -> None:
@@ -149,3 +175,14 @@ def test_recorded_runtime_tape_deduplicates_repeated_camera_frames() -> None:
     tape = recorded_runtime_tape([sample, repeated, repeated], camera_roles={"A": "inside"})
     assert len(tape.observations) == 1
     assert len(tape.camera_samples) == 1
+
+
+def test_replay_rejects_stalled_or_non_finite_clocks_before_observation() -> None:
+    sample = _make_sample(0, 1, 1_000.0, run_id="run-1", track_id=4, active=[4])
+    tape = recorded_runtime_tape([sample], camera_roles={"A": "inside"})
+    runtime = Mock()
+    with pytest.raises(ValueError, match="advance_period_ms"):
+        replay_runtime_tape(runtime, tape, advance_period_ms=1e-25)
+    with pytest.raises(ValueError, match="flush duration"):
+        replay_runtime_tape(runtime, tape, flush_ms=float("nan"))
+    assert runtime.mock_calls == []

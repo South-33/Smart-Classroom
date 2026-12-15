@@ -4,8 +4,10 @@ import itertools
 import random
 
 import numpy as np
+import pytest
 import torch
 
+from pipeline.passage import track_pair
 from pipeline.passage.track_pair import (
     PersonTrack,
     TrackPairCrossingModel,
@@ -44,20 +46,19 @@ def test_linear_sum_assignment_matches_brute_force_on_random_matrices() -> None:
         assert len(row_ind) == k and len(col_ind) == k
         assert len(set(row_ind)) == k and len(set(col_ind)) == k
         got = sum(cost[r, c] for r, c in zip(row_ind, col_ind, strict=True))
-        if rows <= cols:
-            best = min(
-                sum(cost[r, perm[r]] for r in range(rows))
-                for perm in itertools.permutations(range(cols), rows)
-            )
-        else:
-            best = min(
-                sum(cost[perm[c], c] for c in range(cols))
-                for perm in itertools.permutations(range(rows), cols)
-            )
+        oriented = cost if rows <= cols else cost.T
+        best = min(
+            sum(oriented[i, j] for i, j in enumerate(perm))
+            for perm in itertools.permutations(range(max(rows, cols)), k)
+        )
         assert abs(got - best) <= 1e-9, f"trial {trial}: got {got} != best {best}"
 
 
-def test_track_pair_runtime_invariants_and_bounded_state_on_random_streams() -> None:
+def test_track_pair_runtime_invariants_and_bounded_state_on_random_streams(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Only histories vary between trials; the frozen weights and kernels are identical.
+    monkeypatch.setattr(track_pair, "_TP_JIT_CACHE", {})
     rng = random.Random(98765)
     model = _positive_model()
     total_events = 0
@@ -70,40 +71,26 @@ def test_track_pair_runtime_invariants_and_bounded_state_on_random_streams() -> 
             entry_threshold=0.5,
             exit_threshold=0.5,
             device=torch.device("cpu"),
+            cache_key="random-stream-test",
         )
-        rt.observe_stream(
-            slot_id="cam_a",
-            camera_role="inside",
-            timestamp_ms=0.0,
-            frame_index=0,
-            frame_size=(640, 480),
-            person_tracks=[],
-            tracker_lifecycle={},
-        )
-        rt.observe_stream(
-            slot_id="cam_b",
-            camera_role="outside",
-            timestamp_ms=0.0,
-            frame_index=0,
-            frame_size=(640, 480),
-            person_tracks=[],
-            tracker_lifecycle={},
-        )
+        def observe(role, index, timestamp, tracks):
+            rt.observe_stream(
+                slot_id="cam_a" if role == "inside" else "cam_b",
+                camera_role=role,
+                timestamp_ms=timestamp,
+                frame_index=index,
+                frame_size=(640, 480),
+                person_tracks=tracks,
+                tracker_lifecycle={},
+            )
 
-        t_in = 0.0
-        t_out = 0.0
+        clocks = {"inside": 0.0, "outside": 0.0}
+        for role in clocks:
+            observe(role, 0, 0.0, [])
         for step in range(1, 70):
             dt = rng.choice([50.0, 100.0, 200.0, 500.0, 1200.0])
             role = rng.choice(["inside", "outside"])
-            if role == "inside":
-                t_in += dt
-                ts = t_in
-                slot = "cam_a"
-            else:
-                t_out += dt
-                ts = t_out
-                slot = "cam_b"
-
+            clocks[role] += dt
             tracks = []
             for _ in range(rng.randint(0, 3)):
                 tid = rng.randint(1, 5)
@@ -119,29 +106,16 @@ def test_track_pair_runtime_invariants_and_bounded_state_on_random_streams() -> 
                     )
                 )
 
-            rt.observe_stream(
-                slot_id=slot,
-                camera_role=role,
-                timestamp_ms=ts,
-                frame_index=step,
-                frame_size=(640, 480),
-                person_tracks=tracks,
-                tracker_lifecycle={},
-            )
+            observe(role, step, clocks[role], tracks)
             if rng.random() < 0.1:
-                rt.observe_stream(
-                    slot_id=slot,
-                    camera_role=role,
-                    timestamp_ms=float("nan"),
-                    frame_index=step,
-                    frame_size=(640, 480),
-                    person_tracks=tracks,
-                    tracker_lifecycle={},
-                )
+                before = rt.snapshot()
+                observe(role, step, float("nan"), tracks)
                 rt.advance(float("nan"))
-            rt.advance(max(t_in, t_out))
+                rt.flush(float("inf"))
+                assert rt.snapshot() == before
+            rt.advance(max(clocks.values()))
 
-        far_future = max(t_in, t_out) + rt.endpoint_expire_ms + 5_000.0
+        far_future = max(clocks.values()) + rt.endpoint_expire_ms + 5_000.0
         rt.advance(far_future)
         snap = rt.snapshot()
         events = snap["events"]

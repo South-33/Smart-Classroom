@@ -8,6 +8,7 @@ cross-camera person stitching surface.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Literal, Sequence
 
 
@@ -50,6 +51,12 @@ class SettledEvent:
     corroborating_evidence_ids: tuple[str, ...] = ()
 
 
+def _ordered_events(events: list[SettledEvent]) -> tuple[SettledEvent, ...]:
+    if len(events) > 1:
+        events.sort(key=lambda e: (e.emitted_at_ms, e.stream_id, e.direction, e.evidence_ids))
+    return tuple(events)
+
+
 def predicted_direction(*, camera_role: str, boundary: DecisionBoundary) -> Direction:
     role = str(camera_role).strip().casefold()
     if role not in {"inside", "outside"}:
@@ -76,9 +83,9 @@ class AnonymousBoundarySettler:
         settle_ms: float,
         collapse_balanced_ambiguity: bool = False,
     ) -> None:
-        if settle_ms < 0.0:
-            raise ValueError("settlement duration must be non-negative")
         self.settle_ms = float(settle_ms)
+        if not math.isfinite(self.settle_ms) or self.settle_ms < 0.0:
+            raise ValueError("settlement duration must be finite and non-negative")
         self.collapse_balanced_ambiguity = bool(collapse_balanced_ambiguity)
         self._pending: list[BoundaryPrediction] = []
         self._ambiguous_evidence_ids: set[str] = set()
@@ -132,10 +139,6 @@ class AnonymousBoundarySettler:
                 if len(pairs) != 1:
                     continue
                 source, destination = pairs[0]
-                if sum(self._compatible(source, item) for item in destinations) != 1:
-                    continue
-                if sum(self._compatible(item, destination) for item in sources) != 1:
-                    continue
                 self._pending.remove(source)
                 self._pending.remove(destination)
                 self._ambiguous_evidence_ids.discard(source.evidence_id)
@@ -270,32 +273,20 @@ class AnonymousBoundarySettler:
             )
             output.extend(self._pair_all_unique(deadline))
         output.extend(self._pair_all_unique(now_ms))
-        output.sort(
-            key=lambda event: (
-                event.emitted_at_ms,
-                event.stream_id,
-                event.direction,
-                event.evidence_ids,
-            )
-        )
-        return tuple(output)
+        return _ordered_events(output)
 
     def observe(self, prediction: BoundaryPrediction) -> tuple[SettledEvent, ...]:
         """Add one causal positive decision and emit events made decidable by it."""
 
+        if not math.isfinite(prediction.evidence_timestamp_ms) or not math.isfinite(
+            prediction.decision_timestamp_ms + self.settle_ms
+        ):
+            raise ValueError("settlement evidence time and deadline must be finite")
         output = list(self.advance(prediction.decision_timestamp_ms))
         self._pending.append(prediction)
         self._mark_current_ambiguity()
         output.extend(self._pair_all_unique(prediction.decision_timestamp_ms))
-        output.sort(
-            key=lambda event: (
-                event.emitted_at_ms,
-                event.stream_id,
-                event.direction,
-                event.evidence_ids,
-            )
-        )
-        return tuple(output)
+        return _ordered_events(output)
 
     def finish(self) -> tuple[SettledEvent, ...]:
         """Flush every pending item at its normal deadline (offline/replay only)."""
@@ -306,15 +297,7 @@ class AnonymousBoundarySettler:
                 item.decision_timestamp_ms + self.settle_ms for item in self._pending
             )
             output.extend(self.advance(next_deadline))
-        output.sort(
-            key=lambda event: (
-                event.emitted_at_ms,
-                event.stream_id,
-                event.direction,
-                event.evidence_ids,
-            )
-        )
-        return tuple(output)
+        return _ordered_events(output)
 
 
 def settle_boundary_predictions(
@@ -332,12 +315,4 @@ def settle_boundary_predictions(
     ):
         emitted.extend(settler.observe(prediction))
     emitted.extend(settler.finish())
-    emitted.sort(
-        key=lambda event: (
-            event.emitted_at_ms,
-            event.stream_id,
-            event.direction,
-            event.evidence_ids,
-        )
-    )
-    return tuple(emitted)
+    return _ordered_events(emitted)

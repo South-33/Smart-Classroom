@@ -1,5 +1,6 @@
 from collections import deque
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -136,6 +137,17 @@ def test_offline_replay_preserves_every_event_from_a_bounded_runtime():
     assert [e["event_id"] for e in result["events"]] == [str(i) for i in range(601)]
 
 
+@pytest.mark.parametrize("invalid_time", [float("nan"), float("inf"), float("-inf")])
+def test_replay_rejects_invalid_clocks_before_sending_work_to_the_runtime(invalid_time):
+    runtime = Mock()
+    tape = RuntimeTape(observations=(), camera_samples=(CameraSample("A", "inside", invalid_time, 0),))
+    with pytest.raises(ValueError, match="sample time must be finite"):
+        replay_runtime_tape(runtime, tape, advance_period_ms=100.0)
+    with pytest.raises(ValueError, match="flush duration must be finite"):
+        replay_runtime_tape(runtime, tape, flush_ms=invalid_time)
+    assert runtime.mock_calls == []
+
+
 def test_doorway_flow_decoder_bounds_history_without_resetting_lifetime_count():
     from pipeline.passage.doorway_flow import DoorwayFlowModel, DoorwayFlowRuntime
 
@@ -150,6 +162,20 @@ def test_doorway_flow_decoder_bounds_history_without_resetting_lifetime_count():
     assert snapshot["events"][-1]["event_id"].endswith(":600")
     assert snapshot["events"][-1]["status"] == "confirmed"
     assert snapshot["events"][-1]["confidence"] == snapshot["events"][-1]["probability"]
+
+
+def test_dual_passage_does_not_forward_non_finite_clocks():
+    runtime = _fusion()
+    runtime.track_pair = Mock()
+    runtime.scene = Mock()
+    runtime.flow = Mock()
+    runtime._last_advance_ms = 1_000.0
+    runtime.sample_count = 0
+    for invalid_time in (float("nan"), float("inf"), float("-inf")):
+        runtime.advance(invalid_time)
+        runtime.flush(invalid_time)
+    assert all(not child.mock_calls for child in (runtime.track_pair, runtime.scene, runtime.flow))
+    assert runtime.sample_count == 0
 
 
 def test_dual_passage_emits_confirmed_status_and_confidence():

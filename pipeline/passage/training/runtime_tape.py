@@ -94,6 +94,7 @@ class RuntimeTape:
     # Processed ticks let synchronized context distinguish an empty camera from
     # a missing camera without inventing person observations.
     camera_samples: tuple[CameraSample, ...] = ()
+    crosses_engine_restart: bool = False
 
 
 
@@ -382,13 +383,15 @@ def recorded_runtime_tape(
     last_seen: dict[tuple[str, int], tuple[str, float, int]] = {}
     censored_births: set[tuple[str, int]] = set()
     slots_with_sample: set[str] = set()
-    previous_tracker_state: dict[str, tuple[str, frozenset[int]]] = {}
+    previous_tracker_state: dict[str, frozenset[int]] = {}
     retired_boundaries: dict[tuple[str, int], TrackBoundary] = {}
     censored_boundaries: dict[tuple[str, int], TrackBoundary] = {}
     track_run_ids: dict[tuple[str, int], str] = {}
     lifecycle_censored_births: set[tuple[str, int]] = set()
     slot_last_sample: dict[str, tuple[float, int]] = {}
     frame_sources: dict[tuple[str, str, int], float | None] = {}
+    slot_run_ids: dict[str, str] = {}
+    crosses_engine_restart = False
 
     def censor_open_tracks(slot: str, at_ms: float, frame: int, *, run_id: str | None = None) -> None:
         for key, (role, _, _) in last_seen.items():
@@ -449,21 +452,33 @@ def recorded_runtime_tape(
             if stream_sample_ms is not None:
                 slot_last_sample[slot_id] = (float(stream_sample_ms), stream_frame_index)
 
+            if run_id:
+                prior_run_id = slot_run_ids.get(slot_id, run_id)
+                if prior_run_id != run_id:
+                    crosses_engine_restart = True
+                    slots_with_sample.discard(slot_id)
+                    previous_tracker_state.pop(slot_id, None)
+                    if stream_sample_ms is not None:
+                        censor_open_tracks(slot_id, stream_sample_ms, stream_frame_index, run_id=prior_run_id)
+                slot_run_ids[slot_id] = run_id
+
             live_ids = _recorded_tracker_live_ids(camera_root.get("tracker_lifecycle"))
             previous = previous_tracker_state.get(slot_id)
-            reset = slot_id not in slots_with_sample or bool(run_id and previous and previous[0] != run_id)
+            reset = slot_id not in slots_with_sample
             if run_id and live_ids is not None:
-                if previous is None or previous[0] != run_id:
+                if previous is None:
                     lifecycle_censored_births.update(
                         (slot_id, int(track_id)) for track_id in live_ids
                     )
-                    if previous is not None and stream_sample_ms is not None:
-                        censor_open_tracks(slot_id, stream_sample_ms, stream_frame_index, run_id=previous[0])
                 else:
-                    for retired_track_id in sorted(previous[1] - live_ids):
+                    for retired_track_id in sorted(previous - live_ids):
                         key = (slot_id, int(retired_track_id))
-                        last = last_seen.get(key)
-                        if last is None or key in retired_boundaries or stream_sample_ms is None:
+                        if (
+                            key not in last_seen
+                            or track_run_ids.get(key) != run_id
+                            or key in retired_boundaries
+                            or stream_sample_ms is None
+                        ):
                             continue
                         retired_boundaries[key] = TrackBoundary(
                             slot_id=slot_id,
@@ -473,7 +488,7 @@ def recorded_runtime_tape(
                             timestamp_ms=float(stream_sample_ms),
                             frame_index=stream_frame_index,
                         )
-                previous_tracker_state[slot_id] = (run_id, live_ids)
+                previous_tracker_state[slot_id] = live_ids
 
             frame_size = stream.get("frame_size")
             if not isinstance(frame_size, Sequence) or len(frame_size) != 2:
@@ -597,6 +612,7 @@ def recorded_runtime_tape(
         tuple(boundaries),
         frozenset(censored_births),
         tuple(camera_samples),
+        crosses_engine_restart=crosses_engine_restart,
     )
 
 

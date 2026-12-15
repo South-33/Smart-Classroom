@@ -555,6 +555,8 @@ class DoorwayFlowFeatureBuilder:
         if role not in self._tracks:
             return
         ts = float(timestamp_ms)
+        if not math.isfinite(ts):
+            return
         first_frame = role not in self._initialized
         self._initialized.add(role)
         self._last_cam_ms[role] = max(ts, self._last_cam_ms.get(role, -1e12))
@@ -827,6 +829,8 @@ class DoorwayFlowRuntime:
 
     def advance(self, timestamp_ms: float) -> None:
         now_ms = float(timestamp_ms)
+        if not math.isfinite(now_ms) or now_ms + TICK_MS <= now_ms:
+            return
         self._last_advance_ms = max(self._last_advance_ms, now_ms)
         self.sample_count += 1
         if self._next_tick_ms is None:
@@ -839,7 +843,10 @@ class DoorwayFlowRuntime:
             self._next_tick_ms += TICK_MS
 
     def flush(self, timestamp_ms: float) -> None:
-        now_ms = max(self._last_advance_ms, float(timestamp_ms))
+        now_ms = float(timestamp_ms)
+        if not math.isfinite(now_ms):
+            return
+        now_ms = max(self._last_advance_ms, now_ms)
         self._decode_peaks(now_ms, force_flush=True)
 
     def snapshot(self) -> dict[str, Any]:

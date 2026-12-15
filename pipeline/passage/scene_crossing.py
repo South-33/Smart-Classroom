@@ -1643,6 +1643,9 @@ class SceneCrossingFeatureStream:
     ) -> tuple[_EndpointLifecycleEdge, ...]:
         if camera_role not in CAMERA_ROLES:
             raise ValueError(f"unsupported scene crossing camera role: {camera_role!r}")
+        timestamp_ms = float(timestamp_ms)
+        if not math.isfinite(timestamp_ms):
+            return ()
         existing = self._latest.get(camera_role)
         if existing is not None and existing.slot_id != slot_id:
             raise ValueError(f"scene crossing role {camera_role!r} changed slots")
@@ -1677,6 +1680,8 @@ class SceneCrossingFeatureStream:
 
     def advance(self, timestamp_ms: float) -> SceneCrossingFrame | None:
         now_ms = float(timestamp_ms)
+        if not math.isfinite(now_ms):
+            return None
         if self._next_sample_ms is None:
             self._next_sample_ms = now_ms
         if now_ms + 1e-9 < self._next_sample_ms:
@@ -2723,7 +2728,10 @@ class SceneCrossingSettlement:
     def flush(self, timestamp_ms: float) -> None:
         """Advance bounded settlement state without fabricating a model frame."""
 
-        self._settle_pending_support(float(timestamp_ms))
+        now_ms = float(timestamp_ms)
+        if math.isfinite(now_ms):
+            self._settle_pending_support(now_ms)
+
 
 class SceneCrossingRuntime(SceneCrossingSettlement):
     """Bounded continuous runtime for one anonymous two-camera event model."""
