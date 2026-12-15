@@ -138,6 +138,8 @@ class AnonymousBoundarySettler:
                     continue
                 self._pending.remove(source)
                 self._pending.remove(destination)
+                self._ambiguous_evidence_ids.discard(source.evidence_id)
+                self._ambiguous_evidence_ids.discard(destination.evidence_id)
                 return SettledEvent(
                     stream_id=stream_id,
                     direction=direction,  # type: ignore[arg-type]
@@ -206,6 +208,7 @@ class AnonymousBoundarySettler:
         sources, destinations = component
         for item in (*sources, *destinations):
             self._pending.remove(item)
+            self._ambiguous_evidence_ids.discard(item.evidence_id)
         corroborating_ids = tuple(item.evidence_id for item in destinations)
         return [
             SettledEvent(
@@ -236,11 +239,12 @@ class AnonymousBoundarySettler:
                 expired,
                 key=lambda value: (value.decision_timestamp_ms, value.evidence_id),
             )
+            deadline = item.decision_timestamp_ms + self.settle_ms
             if self.collapse_balanced_ambiguity:
-                collapsed = self._collapse_balanced_component(item, now_ms)
+                collapsed = self._collapse_balanced_component(item, deadline)
                 if collapsed is not None:
                     output.extend(collapsed)
-                    output.extend(self._pair_all_unique(now_ms))
+                    output.extend(self._pair_all_unique(deadline))
                     continue
             competing = [
                 other
@@ -248,21 +252,23 @@ class AnonymousBoundarySettler:
                 if other is not item and self._compatible(item, other)
             ]
             self._pending.remove(item)
+            was_ambiguous = item.evidence_id in self._ambiguous_evidence_ids
+            self._ambiguous_evidence_ids.discard(item.evidence_id)
             output.append(
                 SettledEvent(
                     stream_id=item.stream_id,
                     direction=item.direction,
-                    emitted_at_ms=item.decision_timestamp_ms + self.settle_ms,
+                    emitted_at_ms=deadline,
                     evidence_ids=(item.evidence_id,),
                     evidence_timestamps_ms=(item.evidence_timestamp_ms,),
                     settlement=(
                         "ambiguous_single"
-                        if competing or item.evidence_id in self._ambiguous_evidence_ids
+                        if competing or was_ambiguous
                         else "single"
                     ),
                 )
             )
-            output.extend(self._pair_all_unique(now_ms))
+            output.extend(self._pair_all_unique(deadline))
         output.extend(self._pair_all_unique(now_ms))
         output.sort(
             key=lambda event: (
