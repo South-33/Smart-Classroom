@@ -443,8 +443,6 @@ class PairDataset(Dataset):
                 and self.linger_floor_hn_prob > 0.0
                 and random.random() < self.linger_floor_hn_prob
             ):
-                # Upgrade easy negative into doorway threshold-linger or outside bottom-edge pass-by
-                # hard negative while keeping pos:neg class prior 100% unchanged.
                 d_key = 1 if float(pair_extra[2]) > 0.5 else 0
                 pos_pool = self._pos_by_dir.get(d_key)
                 if pos_pool:
@@ -465,7 +463,6 @@ class PairDataset(Dataset):
                     valid_d = np.flatnonzero(dst_mask)
                     if len(valid_d) >= 2:
                         if (not self.linger_only) and d_key == 1 and random.random() < 0.5:
-                            # Outside bottom-edge floor pass-by (cy=0.88..0.95, h=0.12..0.24)
                             h0 = random.uniform(0.12, 0.24)
                             cy0 = random.uniform(max(0.88, 1.0 - 0.5 * h0 - 0.04), min(0.95, 1.0 - 0.5 * h0))
                             w0 = h0 * random.uniform(0.45, 0.90)
@@ -479,7 +476,6 @@ class PairDataset(Dataset):
                             pair_extra[7] = float(cy0)
                             pair_extra[8] = float(h0)
                         else:
-                            # Doorway threshold-linger: motionless close-up box stuck in doorway
                             cx0 = float(dst_steps[valid_d[0], 0])
                             cy0 = random.uniform(0.48, 0.56)
                             h0 = random.uniform(0.88, 0.99)
@@ -504,9 +500,6 @@ class PairDataset(Dataset):
                     y_pair = 0.0
                     y_src = 1.0
                     y_dst = 0.0
-            # 0. Synthetic hard-negative synthesis (100% synthetic, zero real data):
-            # teaches off-doorway geometry, tiny stationary bottom-edge noise,
-            # and kinematic directionality via time-reversal.
             if (y_pair > 0.5 or (y_src > 0.5 and y_dst > 0.5)) and self.hard_neg_prob > 0.0 and random.random() < self.hard_neg_prob:
                 kind = random.randrange(3)
                 corrupt_src = random.random() < 0.5
@@ -516,14 +509,12 @@ class PairDataset(Dataset):
                 valid_idx = np.flatnonzero(mask)
                 if len(valid_idx) >= 2:
                     if kind == 0:
-                        # Off-doorway position shift: outside -> far left/mid [0.02..0.44], inside -> far right [0.60..0.96]
                         is_inside_cam = float(steps[valid_idx[0], 12]) > 0.5
                         target_cx = random.uniform(0.60, 0.96) if is_inside_cam else random.uniform(0.02, 0.44)
                         anchor_cx = float(steps[valid_idx[-1 if corrupt_src else 0], 0])
                         shift = target_cx - anchor_cx
                         steps[valid_idx, 0] = np.clip(steps[valid_idx, 0] + shift, -0.2, 1.2)
                     elif kind == 1:
-                        # Strictly stationary seated/standing distractor (covers seated students h=0.10..0.45)
                         cx0 = random.uniform(0.05, 0.95)
                         cy0 = random.uniform(0.72, 0.94)
                         h0 = random.uniform(0.10, 0.45)
@@ -539,14 +530,12 @@ class PairDataset(Dataset):
                         summ[3] = 0.0
                         summ[4] = 0.0
                     else:
-                        # Kinematic time-reversal (approach -> retreat, emergence -> return)
                         rev_vals = steps[valid_idx][::-1].copy()
                         steps[valid_idx, 0:6] = rev_vals[:, 0:6]
                         steps[valid_idx, 6:10] = -rev_vals[:, 6:10]
                         summ[2] = -summ[2]
                         summ[3] = -summ[3]
                         summ[4] = -summ[4]
-                    # Sync pair_extra anchor coords
                     if corrupt_src:
                         a_i = int(valid_idx[-1])
                         pair_extra[3] = float(steps[a_i, 0])
@@ -562,10 +551,6 @@ class PairDataset(Dataset):
                     pair_extra[9] = max(-2.5, min(2.5, math.log(max(float(pair_extra[8]), 1e-4) / max(float(pair_extra[5]), 1e-4))))
                     y_pair = 0.0
             elif y_pair > 0.5 or (y_src > 0.5 and y_dst > 0.5):
-                # 0b. Physically consistent partial-occlusion & close-up proximity
-                # augmentation on positive tracklets (100% synthetic):
-                # closes the sim-to-real gap for partially occluded doorway
-                # births/ends (h=0.12..0.35) and close-up lens passes (h=0.90..1.00).
                 for is_src_side, steps, mask, summ in (
                     (True, src_steps, src_mask, src_summary),
                     (False, dst_steps, dst_mask, dst_summary),
@@ -575,8 +560,6 @@ class PairDataset(Dataset):
                         continue
                     r_aug = random.random()
                     if r_aug < 0.18:
-                        # Partial occlusion (head/shoulders or lower-body crop):
-                        # shrink h while preserving doorway cx and horizontal motion vx.
                         scale_h = random.uniform(0.28, 0.62)
                         old_h = steps[valid_idx, 3].copy()
                         new_h = np.clip(old_h * scale_h, 0.09, 0.99)
@@ -601,7 +584,6 @@ class PairDataset(Dataset):
                             pair_extra[8] = float(steps[a_i, 3])
                         pair_extra[9] = max(-2.5, min(2.5, math.log(max(float(pair_extra[8]), 1e-4) / max(float(pair_extra[5]), 1e-4))))
                     elif r_aug < 0.30:
-                        # Close-up camera proximity: person fills vertical frame (h=0.90..0.99, cy~0.50)
                         scale_up = random.uniform(1.25, 1.85)
                         new_h = np.clip(steps[valid_idx, 3] * scale_up, 0.15, 0.99)
                         new_w = np.clip(steps[valid_idx, 2] * scale_up, 0.05, 0.95)
@@ -620,8 +602,6 @@ class PairDataset(Dataset):
                             pair_extra[8] = float(steps[a_i, 3])
                         pair_extra[9] = max(-2.5, min(2.5, math.log(max(float(pair_extra[8]), 1e-4) / max(float(pair_extra[5]), 1e-4))))
 
-            # 1. Causal prefix truncation on destination tracklet so model is
-            # calibrated for 0.50s..1.50s post-birth streaming observations
             if random.random() < 0.40:
                 valid_d = np.flatnonzero(dst_mask)
                 if len(valid_d) > 3:
@@ -642,8 +622,6 @@ class PairDataset(Dataset):
                         )
                         dst_summary[5] = 0.0
 
-            # 1b. Brief-source suffix truncation on positive source tracklets so model is
-            # calibrated for 2..4-frame real outside tracks before doorway entry/exit.
             if self.brief_src_prob > 0.0 and random.random() < self.brief_src_prob:
                 valid_s = np.flatnonzero(src_mask)
                 if len(valid_s) > 4:
@@ -664,7 +642,6 @@ class PairDataset(Dataset):
                     )
                     src_summary[5] = 0.0
 
-            # 2. Variable-FPS frame drops and mild detector bbox jitter
             for steps, mask in ((src_steps, src_mask), (dst_steps, dst_mask)):
                 valid_idx = np.flatnonzero(mask)
                 if len(valid_idx) > 3 and random.random() < 0.35:

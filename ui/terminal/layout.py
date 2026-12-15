@@ -60,11 +60,6 @@ def _presence_snapshot(
     return (False, 0, (), 0)
 
 
-def attendance_labels(status: dict[str, Any] | None) -> tuple[str, ...]:
-    """Return the ordered, de-duplicated labels shown by the roster."""
-    return _presence_snapshot(status)[2]
-
-
 def inside_count(status: dict[str, Any] | None) -> int:
     """Return the current live inside-track count when that source is usable."""
     available, total, _labels, _anonymous = _presence_snapshot(status)
@@ -117,7 +112,6 @@ def attendance_canvas(
 
     count_y = max(38, round(52 * scale))
     divider_y = min(height - 1, round(66 * scale))
-    # Big, bold, bright pure white occupancy count
     put(
         f"{total} INSIDE" if available else "-- INSIDE",
         padding,
@@ -171,7 +165,6 @@ def attendance_canvas(
 
 __all__ = [
     "attendance_canvas",
-    "attendance_labels",
     "attendance_signature",
     "inside_count",
     "TERMINAL_HEIGHT",

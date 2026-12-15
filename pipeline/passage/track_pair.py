@@ -356,7 +356,6 @@ class TrackletEncoder(nn.Module):
         pooled = torch.einsum("bl,bld->bd", weights, seq_out)
         if not self.rich_encoder:
             return self.out_proj(torch.cat((pooled, summary), dim=-1))
-        # Extract exact first and last valid step embeddings alongside attention pool
         bsz, seq_len, _ = seq_out.shape
         idx = torch.arange(seq_len, device=seq_out.device).unsqueeze(0).expand(bsz, -1)
         first_idx = torch.where(mask, idx, torch.full_like(idx, seq_len)).min(dim=1).values.clamp(0, seq_len - 1)
@@ -592,7 +591,7 @@ class _Endpoint:
     slot_id: str
     camera_role: str
     track_id: int
-    kind: str  # "end" or "start"
+    kind: str
     anchor_ms: float
     ready_ms: float
     track_first_ms: float
@@ -770,7 +769,7 @@ class _BatchedPairScoreKernel(nn.Module):
         feat = torch.cat((src_emb, dst_emb, src_emb * dst_emb, src_emb - dst_emb, extra), dim=-1)
         h = F.silu(_batched_layer_norm(torch.bmm(feat, self.w0) + self.b0, self.ln0_w, self.ln0_b))
         h = F.silu(_batched_layer_norm(torch.bmm(h, self.w1) + self.b1, self.ln1_w, self.ln1_b))
-        logits = (torch.bmm(h, self.w2) + self.b2).squeeze(-1)  # [M, P]
+        logits = (torch.bmm(h, self.w2) + self.b2).squeeze(-1)
         return torch.sigmoid(logits.mean(dim=0))
 
 
@@ -1189,7 +1188,7 @@ class TrackPairRuntime:
             u_mask = torch.from_numpy(np.stack([ep.mask for ep in uncached])).to(self.device)
             u_sum = torch.from_numpy(np.stack([ep.summary for ep in uncached])).to(self.device)
             if self._enc_kernel is not None:
-                batched_embeds = self._enc_kernel(u_steps, u_mask, u_sum)  # [M, U, E]
+                batched_embeds = self._enc_kernel(u_steps, u_mask, u_sum)
                 for idx, ep in enumerate(uncached):
                     ep.cached_embeds = batched_embeds[:, idx, :]
             else:

@@ -28,7 +28,7 @@ from pipeline.runtime.types import PersonTrack
 
 
 DOORWAY_FLOW_CHECKPOINT_VERSION = "doorway-flow-v1"
-TICK_MS = 1_000.0 / 15.0  # 66.6667 ms fixed physical-time grid
+TICK_MS = 1_000.0 / 15.0
 MAX_SLOTS = 24
 TOK_DIM = 14
 META_DIM = 6
@@ -79,14 +79,12 @@ class DoorwaySetPool(nn.Module):
         self.attn = nn.Linear(hidden_dim, heads)
 
     def forward(self, toks: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-        # toks: [..., S, TOK_DIM], mask: [..., S]
         h = self.enc(toks)
-        logits = self.attn(h)  # [..., S, H]
+        logits = self.attn(h)
         logits = logits.masked_fill(~mask.unsqueeze(-1), -1e4)
         w = torch.softmax(logits, dim=-2)
         any_valid = mask.any(dim=-1, keepdim=True).unsqueeze(-1).to(h.dtype)
         w = w * any_valid
-        # Weighted sum per head -> [..., H, D] -> [..., H * D]
         pooled = torch.einsum("...sh,...sd->...hd", w, h)
         return pooled.reshape(*toks.shape[:-2], self.heads * self.hidden_dim)
 
@@ -106,7 +104,6 @@ class CausalTCNBlock(nn.Module):
         self.drop = nn.Dropout(dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, C, T]
         h = F.pad(x, (self.pad, 0))
         h = F.silu(self.norm1(self.conv1(h).transpose(1, 2)).transpose(1, 2))
         h = self.drop(h)
@@ -124,11 +121,10 @@ class CausalTCNBlock(nn.Module):
         x_t: torch.Tensor,
         state: tuple[deque[torch.Tensor], deque[torch.Tensor]],
     ) -> torch.Tensor:
-        # Exact O(1) streaming step equivalent to forward() at the latest timestep.
         b1, b2 = state
         d = self.dilation
         b1.append(x_t)
-        w1 = self.conv1.weight  # [C, C, 3]
+        w1 = self.conv1.weight
         y1 = F.linear(b1[0], w1[:, :, 0]) + F.linear(b1[d], w1[:, :, 1]) + F.linear(b1[2 * d], w1[:, :, 2], self.conv1.bias)
         y1 = F.silu(self.norm1(y1))
         b2.append(y1)
@@ -177,10 +173,9 @@ class DoorwayFlowModel(nn.Module):
         out_mask: torch.Tensor,
         meta: torch.Tensor,
     ) -> torch.Tensor:
-        # All inputs: [B, T, ...]
         p_in = self.in_pool(in_toks, in_mask)
         p_out = self.out_pool(out_toks, out_mask)
-        x = self.in_proj(torch.cat((p_in, p_out, meta), dim=-1))  # [B, T, C]
+        x = self.in_proj(torch.cat((p_in, p_out, meta), dim=-1))
         return self.forward_tcn(x)
 
     def encode_frame(
@@ -191,13 +186,11 @@ class DoorwayFlowModel(nn.Module):
         out_mask: torch.Tensor,
         meta: torch.Tensor,
     ) -> torch.Tensor:
-        # Inputs: [1, S, TOK_DIM], [1, S], ..., [1, META_DIM] -> [1, C]
         p_in = self.in_pool(in_toks, in_mask)
         p_out = self.out_pool(out_toks, out_mask)
         return self.in_proj(torch.cat((p_in, p_out, meta), dim=-1))
 
     def forward_tcn(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, T, C] -> [B, T, 2]
         h = x.transpose(1, 2)
         for blk in self.blocks:
             h = blk(h)
@@ -290,8 +283,6 @@ class _DoorwayFlowTcnStepKernel(nn.Module):
         t2_0: torch.Tensor,
         t2_1: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        # h: [M, C], t*_*: [M, B, C]
-        # Returns: probs [2], new_b1_in [M, B, C], new_b2_in [M, B, C]
         all_b1: list[torch.Tensor] = []
         all_b2: list[torch.Tensor] = []
         logits_acc: torch.Tensor | None = None
@@ -366,7 +357,6 @@ class _BatchedDoorwayFlowStepper:
         self._in_ln_w = torch.stack([m.in_proj[1].weight.detach() for m in members]).to(device).contiguous()
         self._in_ln_b = torch.stack([m.in_proj[1].bias.detach() for m in members]).to(device).contiguous()
 
-        # Precompute exact embedding for an empty frame (0 inside, 0 outside, meta=0)
         zero_fused = torch.zeros((self.num_members, 1, 2 * self.pool_out_dim + META_DIM), dtype=torch.float32, device=device)
         self._empty_emb = F.silu(
             _batched_layer_norm(
@@ -425,9 +415,9 @@ class _BatchedDoorwayFlowStepper:
         x = torch.from_numpy(toks_active[:n_valid]).to(self.device).unsqueeze(0).expand(self.num_members, -1, -1)
         h = F.silu(_batched_layer_norm(torch.bmm(x, w0) + b0, ln0_w, ln0_b))
         h = F.silu(_batched_layer_norm(torch.bmm(h, w1) + b1, ln1_w, ln1_b))
-        logits = torch.bmm(h, aw) + ab  # [M, K, H]
-        w = torch.softmax(logits, dim=1)  # [M, K, H]
-        pooled = torch.bmm(w.transpose(1, 2), h)  # [M, H, D]
+        logits = torch.bmm(h, aw) + ab
+        w = torch.softmax(logits, dim=1)
+        pooled = torch.bmm(w.transpose(1, 2), h)
         return pooled.reshape(self.num_members, self.pool_out_dim)
 
     def step(
@@ -652,10 +642,8 @@ class DoorwayFlowFeatureBuilder:
             mask = np.zeros((MAX_SLOTS,), dtype=np.bool_)
             bucket = self._tracks[role]
             cam_now = self._last_cam_ms.get(role, tick_ms)
-            # Prune expired tracks
             for tid in [k for k, v in bucket.items() if tick_ms - v.last_ms > LOST_HOLD_MS + 100.0]:
                 bucket.pop(tid, None)
-            # Collect active + recently-lost tracks, prioritize doorway proximity if > MAX_SLOTS
             items = list(bucket.values())
             if len(items) > MAX_SLOTS:
                 # Inside doorway is left edge (cx~0); outside doorway is right edge (cx~1)
@@ -809,7 +797,6 @@ class DoorwayFlowRuntime:
             hist = list(self._score_hist[direction])
             if not hist:
                 continue
-            # Find confirmed local peak at least PEAK_CONFIRM_MS in the past (or any on flush)
             best_t = None
             best_p = -1.0
             for i, (t, p) in enumerate(hist):
@@ -819,7 +806,6 @@ class DoorwayFlowRuntime:
                     continue
                 if t - self._last_emit_ms[direction] < MIN_PEAK_SEP_MS:
                     continue
-                # Must be local maximum within +-500ms
                 is_max = True
                 for t2, p2 in hist:
                     if abs(t2 - t) <= 500.0 and p2 > p + 1e-6:
