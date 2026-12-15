@@ -2,13 +2,12 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { sendControl } from "../api";
 import { CaptureImage } from "../components/CaptureImage";
 import { IDENTITY_ROLES, identityRoleLabels } from "../lib/identityRoles";
-import type { FaceGalleryReviewPayload } from "../types";
+import { useReviewSources } from "../lib/profileReview";
+import type { FaceGalleryProfile as Profile, FaceGalleryEncounter as Encounter, FaceGalleryReviewPayload } from "../types";
 import { captureTime, message, roster, useSnapshot, type Status } from "../common";
 
 const ReviewGroups = lazy(async () => ({default:(await import("./CandidateProfiles")).CandidateProfilesPage}));
 
-type Profile = NonNullable<FaceGalleryReviewPayload["lifecycle_profiles"]>[number];
-type Encounter = NonNullable<FaceGalleryReviewPayload["encounters"]>[number];
 type Review = { profile: Profile; encounters: Encounter[] };
 const shortName = (p: Profile) => "Profile " + p.profile_id.split(":").at(-1)!.slice(-6);
 
@@ -31,17 +30,13 @@ function Naming({
   const [role, setRole] = useState("");
   const [error, setError] = useState("");
   const [confirming, confirm] = useState(false);
-  const [loaded, markLoaded] = useState<Set<string>>(() => new Set());
   const people = roster(status);
   const label = name.trim();
   const chosen = people.find((p) => p.label === label && p.enrolled);
   const duplicate = !existing && people.some((p) => p.label.toLowerCase() === label.toLowerCase());
-  const faces = encounters.flatMap((e) => e.captures ?? []).filter((c) => c.eligible && c.capture_id);
-  const unique = new Set(faces.map((f) => f.face_sha256 || f.capture_id)).size;
-  const ready = profile.current_crop_contract && unique >= 2 && encounters.length === profile.encounter_ids.length;
+  const { captureIds, blocked, onAvailability } = useReviewSources(profile, encounters, true);
   const valid =
-    ready &&
-    faces.every((f) => loaded.has(f.capture_id!)) &&
+    !blocked &&
     status &&
     label &&
     (existing ? !!chosen : !!role && !duplicate);
@@ -58,7 +53,7 @@ function Naming({
         lifecycle_profile_id: profile.profile_id,
         encounter_id: profile.encounter_id,
         confirmed_encounter_ids: encounters.map((e) => e.encounter_id),
-        capture_ids: faces.map((f) => f.capture_id),
+        capture_ids: captureIds,
         label,
       });
       if (result.ok === false) throw new Error(String(result.error || "Could not save profile"));
@@ -86,17 +81,12 @@ function Naming({
         {encounters.length} capture {encounters.length === 1 ? "set" : "sets"}
       </p>
       <div className="evidence">
-        {faces.map((f) => (
-          <CaptureImage
-            className="photo"
-            key={f.capture_id}
-            id={f.capture_id!}
-            onReady={() => markLoaded((ids) => new Set(ids).add(f.capture_id!))}
-          />
+        {captureIds.map((id) => (
+          <CaptureImage className="photo" key={id} id={id} onAvailability={onAvailability} />
         ))}
       </div>
-      {!ready ? (
-        <p>Needs at least two distinct, eligible captures from a complete profile.</p>
+      {blocked ? (
+        <p>{blocked}</p>
       ) : (
         <form
           onSubmit={(e) => {
@@ -160,7 +150,7 @@ function Naming({
           {error && <p role="alert">{error}</p>}
           {confirming && (
             <p>
-              Do all {faces.length} captures belong to <b>{label}</b>?
+              Do all {captureIds.length} captures belong to <b>{label}</b>? Leave the group unnamed if any image shows another person.
             </p>
           )}
           <footer>

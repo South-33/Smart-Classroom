@@ -18,6 +18,7 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.useFakeTimers();
   vi.mocked(apiGet).mockReset();
+  vi.mocked(sendControl).mockReset();
   vi.mocked(getFaceGalleryCaptureImage).mockReset();
   vi.mocked(getFaceGalleryCaptureImage).mockResolvedValue("data:image/png;base64,AA==");
   vi.mocked(setFaceGalleryReviewAction).mockReset();
@@ -42,9 +43,9 @@ function candidateReport(): FaceGalleryReviewPayload {
       slots: [{ view: "center", label: "Forward", capture_id: "capture-a", selection_score: 0.8 }],
     }],
     encounters: [
-      { encounter_id: "encounter-a", captures: [{ capture_id: "capture-a", eligible: true, selection_score: 0.8, native_face_side_px: 112 }] },
+      { encounter_id: "encounter-a", captures: [{ capture_id: "capture-a", face_sha256: "pixels-a", eligible: true, selection_score: 0.8, native_face_side_px: 112 }] },
       { encounter_id: "encounter-b", captures: [
-        { capture_id: "capture-b", eligible: true, selection_score: 0.75, native_face_side_px: 80, defects: [] },
+        { capture_id: "capture-b", face_sha256: "pixels-b", eligible: true, selection_score: 0.75, native_face_side_px: 80, defects: [] },
         { capture_id: "capture-poor", eligible: false, selection_score: 0.99, native_face_side_px: 45, defects: ["Small native face"] },
       ] },
     ],
@@ -79,7 +80,13 @@ it("shows the automatic lifecycle only as a read-only preview", async () => {
   expect(host.textContent).toContain("Not yet persisted; automatic profiles are read-only; review groups remain operator-controlled and do not route identities.");
 });
 
-it("names a persisted automatic profile from its exact lifecycle source snapshot", async () => {
+async function loadSourceImages() {
+  await act(async () => {
+    host.querySelectorAll(".candidate-source-faces img").forEach((img) => img.dispatchEvent(new Event("load")));
+  });
+}
+
+it.each(["ready", "not-ready", "duplicate", "incomplete", "unavailable"])("requires distinct usable automatic references: %s", async (state) => {
   const report = candidateReport();
   report.lifecycle = {
     candidate_id: "adaface-staged-provisional-v4",
@@ -93,7 +100,14 @@ it("names a persisted automatic profile from its exact lifecycle source snapshot
     profile_id: "half:encounter-a",
     display_name: "Unnamed encounter-a",
     lifecycle_state: "locked",
+    capture_count: 4,
+    ready_to_review: state !== "not-ready",
+    selected_capture_ids: ["capture-a", "capture-b"],
   }];
+  // The full confirmation includes a third quality pass that cannot rescue a bad reference set.
+  report.encounters![0].captures!.push({ capture_id: "extra", face_sha256: "pixels-c", eligible: true });
+  if (state === "duplicate") report.encounters![1].captures![0].face_sha256 = "pixels-a";
+  if (state === "incomplete") report.encounters![1].captures!.pop();
   report.encounters = [...(report.encounters ?? [])].reverse();
   vi.mocked(apiGet).mockResolvedValue(report);
   vi.mocked(sendControl).mockResolvedValue({ ok: true });
@@ -108,12 +122,23 @@ it("names a persisted automatic profile from its exact lifecycle source snapshot
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Student One");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  const submit = host.querySelector<HTMLButtonElement>(".candidate-profile-name button")!;
+  expect(submit.disabled).toBe(true);
+  await loadSourceImages();
+  if (state === "unavailable") {
+    await act(async () => host.querySelector(".candidate-source-faces img")!.dispatchEvent(new Event("error")));
+  }
+  expect(submit.disabled).toBe(state !== "ready");
   await act(async () => host.querySelector<HTMLFormElement>(".candidate-profile-name")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  if (state !== "ready") {
+    expect(sendControl).not.toHaveBeenCalled();
+    return;
+  }
   expect(sendControl).toHaveBeenCalledWith("face_gallery.promote", {
     encounter_id: "encounter-a",
     label: "Student One",
     confirmed_encounter_ids: ["encounter-a", "encounter-b"],
-    capture_ids: ["capture-a", "capture-b"],
+    capture_ids: ["capture-a", "extra", "capture-b"],
     lifecycle_profile_id: "half:encounter-a",
   });
 });
@@ -173,6 +198,7 @@ it("names only explicitly included encounters and the displayed source faces", a
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Student One");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  await loadSourceImages();
   await act(async () => host.querySelector<HTMLFormElement>(".candidate-profile-name")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(sendControl).toHaveBeenCalledWith("face_gallery.promote", {
     encounter_id: "encounter-a", label: "Student One",
@@ -242,7 +268,6 @@ it("keeps rejected evidence inspectable without offering it for enrollment", asy
   report.profiles![0].ready_to_review = false;
   for (const encounter of report.encounters!) for (const capture of encounter.captures!) capture.eligible = false;
   vi.mocked(apiGet).mockResolvedValue(report);
-  vi.mocked(sendControl).mockClear();
   await act(async () => root.render(<CandidateProfilesPage active />));
   expect(host.querySelector(".candidate-profile-card")).toBeNull();
   const show = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.startsWith("Show excluded profiles"))!;

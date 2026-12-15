@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { sendControl, setFaceGalleryReviewAction } from "../api";
 import { Picker } from "../components/Controls";
 import { number, record, text } from "../lib/data";
+import { useReviewSources } from "../lib/profileReview";
 import { captureTime, message as errorText, useSnapshot } from "../common";
 import { CaptureImage } from "../components/CaptureImage";
 import type { FaceGalleryReviewPayload, SmartCampusStatus } from "../types";
@@ -55,10 +56,7 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
   const selectedFromLifecycle = selectedSource === "lifecycle";
   const members = snapshot?.encounters ?? [];
   const included = selectedFromLifecycle ? members : members.filter((encounter) => !excluded.includes(text(encounter.encounter_id)));
-  const sourceIds = included.flatMap((encounter) => (encounter.captures ?? []).filter((capture) => capture.eligible === true).map((capture) => text(capture.capture_id)));
-  const distinctSources = new Set(included.flatMap((encounter) =>
-    (encounter.captures ?? []).filter((capture) => capture.eligible === true).map((capture) => text(capture.face_sha256, text(capture.capture_id))),
-  )).size;
+  const { captureIds, blocked, onAvailability } = useReviewSources(selected, included, selectedFromLifecycle);
   const lastPage = Math.max(0, Math.ceil(profiles.length / 24) - 1);
   const currentPage = Math.min(page, lastPage);
   const capacity = number(record(record(status?.health).face_gallery).max_captures);
@@ -112,13 +110,13 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
 
   async function nameProfile(event: React.FormEvent) {
     event.preventDefault();
-    if (!selected || !selected.current_crop_contract || !name.trim() || distinctSources < 2) return;
+    if (!selected || blocked || !name.trim() || working) return;
     await updateReview(async () => {
       const params: Record<string, unknown> = {
         encounter_id: selectedFromLifecycle ? selected.encounter_id : text(included[0]?.encounter_id),
         label: name.trim(),
         confirmed_encounter_ids: included.map((encounter) => text(encounter.encounter_id)),
-        capture_ids: sourceIds,
+        capture_ids: captureIds,
       };
       if (selectedFromLifecycle) params.lifecycle_profile_id = selected.profile_id;
       const result = await sendControl("face_gallery.promote", params);
@@ -238,8 +236,8 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
           <form className="candidate-profile-name" onSubmit={(event) => void nameProfile(event)}>
             <label htmlFor="candidate-profile-name">{selectedFromLifecycle ? "Name for this automatic half profile" : "Name for the included faces"}</label>
             <div><input className="field" id="candidate-profile-name" value={name} onChange={(event) => setName(event.target.value)} disabled={working} autoComplete="off" />
-              <button className="btn" type="submit" disabled={working || !selected.current_crop_contract || !name.trim() || distinctSources < 2}>Name and enroll</button></div>
-            {distinctSources < 2 && <span>Waiting for two distinct faces that pass quality checks.</span>}
+              <button className="btn" type="submit" disabled={working || !!blocked || !name.trim()}>Name and enroll</button></div>
+            {blocked && <span>{blocked}</span>}
           </form>
           <div className="candidate-profile-encounters" aria-label="Profile source encounters">
             {members.map((encounter) => {
@@ -253,7 +251,7 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
                     <button className="btn btn--ghost btn--sm" disabled={working} onClick={() => void remove(encounterId)}>Delete</button></div>
                 </>}</header>
                 <div className="candidate-source-faces">{(encounter.captures ?? []).map((capture) => <figure key={capture.capture_id}>
-                  <CaptureImage id={text(capture.capture_id)} />
+                  <CaptureImage id={text(capture.capture_id)} onAvailability={onAvailability} />
                   <figcaption>{number(capture.native_face_side_px)} native px · {capture.eligible ? `rank ${Math.round(number(capture.selection_score) * 100)}` : "Excluded from enrollment"}
                     <span>{(capture.defects ?? []).join(" · ")}</span></figcaption>
                 </figure>)}</div>

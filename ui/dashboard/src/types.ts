@@ -54,7 +54,7 @@ interface FaceGalleryCapture extends UnknownRecord {
   view?: string;
 }
 
-interface FaceGalleryEncounter extends UnknownRecord {
+export interface FaceGalleryEncounter extends UnknownRecord {
   encounter_id?: string;
   created_at?: number;
   run_id?: string;
@@ -70,6 +70,24 @@ interface FaceGalleryEncounter extends UnknownRecord {
   captures?: FaceGalleryCapture[];
 }
 
+export interface FaceGalleryProfile {
+  profile_id: string;
+  display_name: string;
+  encounter_id: string;
+  encounter_ids: string[];
+  capture_count: number;
+  usable_capture_count: number;
+  selected_capture_ids: string[];
+  created_at: number;
+  last_seen_at: number;
+  suggested_group: boolean;
+  lifecycle_state?: "provisional" | "mature" | "locked";
+  current_crop_contract: boolean;
+  coverage_complete: boolean;
+  ready_to_review: boolean;
+  slots: Array<{ view: string; label: string; capture_id: string | null; selection_score: number | null }>;
+}
+
 export interface FaceGalleryReviewPayload extends UnknownRecord {
   available?: boolean;
   revision?: string;
@@ -79,40 +97,8 @@ export interface FaceGalleryReviewPayload extends UnknownRecord {
   grouping_role?: string;
   reason?: string;
   encounters?: FaceGalleryEncounter[];
-  profiles?: Array<{
-    profile_id: string;
-    display_name: string;
-    encounter_id: string;
-    encounter_ids: string[];
-    capture_count: number;
-    usable_capture_count: number;
-    selected_capture_ids: string[];
-    created_at: number;
-    last_seen_at: number;
-    suggested_group: boolean;
-    lifecycle_state?: "provisional" | "mature" | "locked";
-    current_crop_contract: boolean;
-    coverage_complete: boolean;
-    ready_to_review: boolean;
-    slots: Array<{ view: string; label: string; capture_id: string | null; selection_score: number | null }>;
-  }>;
-  lifecycle_profiles?: Array<{
-    profile_id: string;
-    display_name: string;
-    encounter_id: string;
-    encounter_ids: string[];
-    capture_count: number;
-    usable_capture_count: number;
-    selected_capture_ids: string[];
-    created_at: number;
-    last_seen_at: number;
-    suggested_group: boolean;
-    lifecycle_state?: "provisional" | "mature" | "locked";
-    current_crop_contract: boolean;
-    coverage_complete: boolean;
-    ready_to_review: boolean;
-    slots: Array<{ view: string; label: string; capture_id: string | null; selection_score: number | null }>;
-  }>;
+  profiles?: FaceGalleryProfile[];
+  lifecycle_profiles?: FaceGalleryProfile[];
   lifecycle?: {
     candidate_id?: string;
     full_profiles_loaded?: number;
