@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import importlib.util
 import json
 from pathlib import Path
@@ -37,6 +36,7 @@ from pipeline.runtime.config import (
 from pipeline.runtime.tensorrt_manifest import (
     TENSORRT_DEVICE_MANIFEST_SCHEMA,
     build_device_fingerprint,
+    file_sha256 as _sha256,
 )
 
 

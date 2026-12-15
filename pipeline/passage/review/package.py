@@ -9,7 +9,6 @@ import argparse
 import base64
 import functools
 import hashlib
-from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import json
 import math
 import re
@@ -30,6 +29,7 @@ _PIPELINE_SRC = _REPO_ROOT / "."
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 from pipeline.recording.writer import (
     PASSAGE_BOTTOM_CONTACT_RATIO,
     REVIEW_SUMMARY_VERSION,

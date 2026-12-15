@@ -15,7 +15,6 @@ import base64
 import gzip
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 import json
 import math
 import os
@@ -43,6 +42,7 @@ REVIEW_OUTPUT_RELATIVE = REVIEW_OUTPUT_ROOT.relative_to(_REPO_ROOT).as_posix()
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
+from pipeline.runtime.tensorrt_manifest import file_sha256 as _sha256
 from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
 from pipeline.recording.sidecars import (
