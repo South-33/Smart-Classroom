@@ -1222,73 +1222,11 @@ class ProductionEngine:
                     self._detector_prefetch_key = tuple(
                         (packet.slot_id, packet.frame_index) for packet in next_packets
                     )
-            self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
-            for component in ("preprocess", "inference", "postprocess", "output_copy", "rows_decode"):
-                value = self.tracker.last_predict_breakdown_ms.get(component)
-                if value is not None:
-                    self.global_metrics.add(f"yolo_{component}_ms", value)
-            pose_batch_size = int(getattr(self.tracker, "last_topdown_pose_batch_size", 0))
-            if any(inference_enabled) and pose_batch_size > 0:
-                pose_ms = 0.0
-                for component in ("preprocess", "inference", "postprocess"):
-                    elapsed_ms = float(getattr(self.tracker, f"last_topdown_pose_{component}_ms", 0.0))
-                    self.global_metrics.add(f"pose_{component}_ms", elapsed_ms)
-                    pose_ms += elapsed_ms
-                self.global_metrics.add("pose_decode_ms", pose_ms)
-                self.global_metrics.add("pose_batch_size", pose_batch_size)
-            self.global_metrics.add(
-                "pose_fresh_count",
-                float(getattr(self.tracker, "last_topdown_pose_fresh_instances", 0)),
-            )
-            self.global_metrics.add(
-                "pose_cached_count",
-                float(getattr(self.tracker, "last_topdown_pose_cached_instances", 0)),
-            )
-            self.global_metrics.add("tracking_ms", self.tracker.last_tracking_ms)
-            recognition_active = any(
-                bool(item.tracks) or bool(item.candidates)
-                for item in processed.prepared
-            )
-            recognition_ms = (
-                float(processed.prepare_ms)
-                + float(processed.adaface_ms)
-                + float(processed.matching_ms)
-                if recognition_active
-                else 0.0
-            )
-            self.global_metrics.add("recognition_ms", recognition_ms)
-            self.global_metrics.add("recognition_prepare_ms", processed.prepare_ms)
-            self.global_metrics.add("inline_adaface_ms", processed.adaface_ms)
-            self.global_metrics.add("recognition_resolve_ms", processed.matching_ms)
-            self.global_metrics.add("batch_manifest_ms", manifest_ms)
-            self.global_metrics.add("batch_model_ms", model_ms)
-            known_model_ms = (
-                float(self.tracker.last_predict_ms)
-                + float(self.tracker.last_pose_decode_ms)
-                + float(self.tracker.last_tracking_ms)
-                + float(processed.prepare_ms)
-                + float(processed.adaface_ms)
-                + float(processed.matching_ms)
-            )
-            self.global_metrics.add(
-                "batch_model_residual_ms",
-                max(0.0, model_ms - known_model_ms),
-            )
-            self.global_metrics.add(
-                "batch_model_overlap_ms",
-                max(0.0, known_model_ms - model_ms),
-            )
-            self.global_metrics.add(
-                "detection_count",
-                sum(self.tracker.last_detection_counts),
-            )
-            self.global_metrics.add(
-                "tracker_active_count",
-                sum(active for active, _lost in self.tracker.last_tracker_state_counts),
-            )
-            self.global_metrics.add(
-                "tracker_lost_count",
-                sum(lost for _active, lost in self.tracker.last_tracker_state_counts),
+            self._record_batch_model_metrics(
+                inference_enabled=inference_enabled,
+                processed=processed,
+                manifest_ms=manifest_ms,
+                model_ms=model_ms,
             )
             tracker_lifecycle_by_slot = {
                 packet.slot_id: {
@@ -1303,44 +1241,11 @@ class ProductionEngine:
                     packets, processed.tracked, strict=True
                 )
             }
-            passage_ms = 0.0
-            if self.passage is not None:
-                passage_started = time.perf_counter()
-                observations: list[PassageStreamObservation] = []
-                for packet, tracked_result in zip(
-                    packets,
-                    processed.tracked,
-                    strict=True,
-                ):
-                    role = _camera_role(self.streams[packet.slot_id].profile.role)
-                    if role is None:
-                        continue
-                    lifecycle = tracker_lifecycle_by_slot[packet.slot_id]
-                    observations.append(
-                        PassageStreamObservation(
-                            slot_id=packet.slot_id,
-                            camera_role=role,
-                            timestamp_ms=packet.captured_at * 1_000.0,
-                            frame_index=packet.frame_index,
-                            frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
-                            person_tracks=tuple(tracked_result.person_tracks),
-                            tracker_lifecycle={
-                                "active_track_ids": tuple(lifecycle["active_track_ids"]),
-                                "lost_track_ids": tuple(lifecycle["lost_track_ids"]),
-                            },
-                        )
-                    )
-                self.passage_worker.submit(
-                    PassageObservationBatch(
-                        streams=tuple(observations),
-                        advance_timestamp_ms=max(
-                            packet.captured_at * 1_000.0 for packet in packets
-                        ),
-                        submitted_at=time.monotonic(),
-                    )
-                )
-                passage_ms = (time.perf_counter() - passage_started) * 1_000.0
-                self.global_metrics.add("passage_ms", passage_ms)
+            passage_ms = self._submit_passage_batch(
+                packets,
+                processed.tracked,
+                tracker_lifecycle_by_slot,
+            )
             self.global_metrics.add("batch_wait_ms", waited * 1000.0)
             self.global_metrics.add("batch_size", len(packets))
             self.batch_count += 1
@@ -1348,166 +1253,16 @@ class ProductionEngine:
             if len(packets) > 1:
                 self.paired_batch_count += 1
 
-            for packet, item, tracked_result, tracking_ms in zip(
-                packets,
-                processed.prepared,
-                processed.tracked,
-                self.tracker.last_tracking_ms_by_stream,
-                strict=True,
-            ):
-                stream = self.streams[packet.slot_id]
-                stream.latest_auxiliary_detections = tuple(
-                    getattr(tracked_result, "auxiliary_detections", ())
-                )
-                stream.stage_metrics.add("tracking_ms", tracking_ms)
-                stream.stage_metrics.add("face_candidate_ms", item.face_candidate_ms)
-                for metric_name, metric_value in item.face_path_metrics.items():
-                    stream.stage_metrics.add(metric_name, metric_value)
-                stream.stage_metrics.add("quality_ms", item.quality_ms)
-
-            batch_exposure_ms = 0.0
-            batch_preview_submit_ms = 0.0
-            batch_recording_hotpath_ms = 0.0
-            recording_items: list[RecordingPublishItem] = []
-            assert self.recording_preview is not None
-            recording_dispatch_id = f"{self.run_id}:{self.batch_count}"
-            total_candidate_count = sum(
-                len(item.candidates) for item in processed.prepared
+            (
+                batch_exposure_ms,
+                batch_preview_submit_ms,
+                batch_recording_hotpath_ms,
+            ) = self._publish_camera_outputs(
+                packets=packets,
+                processed=processed,
+                inference_enabled=inference_enabled,
+                tracker_lifecycle_by_slot=tracker_lifecycle_by_slot,
             )
-            for packet, item, snapshots, detector_signal_usable, tracked_result in zip(
-                packets,
-                processed.prepared,
-                processed.snapshots,
-                inference_enabled,
-                processed.tracked,
-                strict=True,
-            ):
-                candidate_count = len(item.candidates)
-                stream = self.streams[packet.slot_id]
-                if candidate_count:
-                    stream.stage_metrics.add(
-                        "adaface_ms",
-                        processed.adaface_ms * candidate_count / total_candidate_count,
-                    )
-                if item.match_ms > 0.0:
-                    stream.stage_metrics.add("matching_ms", item.match_ms)
-                snapshots = _refresh_exposure_metering_faces(
-                    stream,
-                    snapshots,
-                )
-                snapshot_tuple = tuple(snapshots)
-                self.passage_identity.observe(
-                    packet.slot_id,
-                    snapshot_tuple,
-                    now_ms=packet.captured_at * 1_000.0,
-                )
-                _sync_exposure_if_capture_changed(stream)
-                exposure_started = time.perf_counter()
-                stream.exposure.update(
-                    packet.frame,
-                    snapshots,
-                    now=time.monotonic(),
-                    captured_at=packet.captured_at,
-                )
-                exposure_ms = (time.perf_counter() - exposure_started) * 1000.0
-                stream.stage_metrics.add(
-                    "exposure_ms",
-                    exposure_ms,
-                )
-                batch_exposure_ms += exposure_ms
-                stream.latest_snapshots = snapshot_tuple
-                stream.latest_frame_index = packet.frame_index
-                stream.latest_captured_at = packet.captured_at
-                stream.latest_frame_size = (packet.frame.shape[1], packet.frame.shape[0])
-                _update_person_activity(stream, packet, tracked_result)
-                stream.processed_rate.mark()
-                assert self.preview is not None
-                if packet.detector_frame is not None:
-                    # The prepared pixels are independent of the camera ring.
-                    preview_frame, preview_scale = prepared_detector_content(
-                        packet.detector_frame,
-                        packet.frame.shape,
-                    )
-                    preview_lease = None
-                else:
-                    preview_frame, preview_scale = packet.frame, 1.0
-                    preview_lease = packet.retain()
-                preview_submit_started = time.perf_counter()
-                detector_boxes = ()
-                if self.preview.overlay_options()["diagnostics"]:
-                    rows = getattr(tracked_result, "detection_rows", None)
-                    shape = getattr(tracked_result, "detection_frame_shape", None)
-                    if rows is not None:
-                        detector_boxes = tuple(
-                            tuple(detector_to_original_xyxy(row[:4], shape, packet.frame.shape[:2])) + (float(row[4]),)
-                            if shape is not None else tuple(float(v) for v in row[:5])
-                            for row in rows
-                        )
-                self.preview.submit(
-                    PreviewItem(
-                        slot_id=packet.slot_id,
-                        frame_index=packet.frame_index,
-                        captured_at=packet.captured_at,
-                        frame=preview_frame,
-                        snapshots=snapshot_tuple,
-                        annotation_scale=preview_scale,
-                        lease=preview_lease,
-                        copy_frame=packet.detector_frame is None,
-                        detector_boxes=detector_boxes,
-                        tracker_lost_ids=tracked_result.tracker_lost_ids,
-                    )
-                )
-                batch_preview_submit_ms += (
-                    time.perf_counter() - preview_submit_started
-                ) * 1000.0
-                recording_hotpath_started = time.perf_counter()
-                detector_signal = packet.detector_signal
-                recording_available = detector_signal_usable
-                recording_lease = packet.retain() if recording_available else None
-                recording_items.append(
-                    RecordingPublishItem(
-                        slot_id=packet.slot_id,
-                        frame_index=packet.frame_index,
-                        captured_at=packet.captured_at,
-                        frame=packet.frame if recording_available else None,
-                        source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
-                        snapshots=snapshot_tuple if recording_available else (),
-                        person_tracks=(
-                            tuple(tracked_result.person_tracks)
-                            if recording_available
-                            else ()
-                        ),
-                        detection_rows=(
-                            getattr(tracked_result, "detection_rows", None)
-                            if recording_available
-                            else None
-                        ),
-                        detection_frame_shape=getattr(
-                            tracked_result,
-                            "detection_frame_shape",
-                            None,
-                        ),
-                        engine_run_id=self.run_id,
-                        dispatch_id=recording_dispatch_id,
-                        recording_available=recording_available,
-                        recording_unavailable_reason=(
-                            None if recording_available else "low_light"
-                        ),
-                        detector_signal=detector_signal,
-                        tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
-                        exposure=stream.exposure.recording_telemetry(),
-                        lease=recording_lease,
-                    )
-                )
-                batch_recording_hotpath_ms += (
-                    time.perf_counter() - recording_hotpath_started
-                ) * 1000.0
-            if recording_items:
-                recording_submit_started = time.perf_counter()
-                self.recording_preview.submit_batch(recording_items)
-                batch_recording_hotpath_ms += (
-                    time.perf_counter() - recording_submit_started
-                ) * 1000.0
             self.global_metrics.add("batch_exposure_ms", batch_exposure_ms)
             self.global_metrics.add("batch_preview_submit_ms", batch_preview_submit_ms)
             self.global_metrics.add(
@@ -1537,31 +1292,293 @@ class ProductionEngine:
                 self._request_status("running")
                 last_status_at = now
             if now - last_health_log_at >= HEALTH_LOG_INTERVAL_SECONDS:
-                combined_fps = sum(
-                    stream.processed_rate.snapshot(now=now)["current_2s"]
-                    for stream in self.streams.values()
-                )
-                logger.info(
-                    "health %s",
-                    json.dumps(
-                        {
-                            "event": "engine_health",
-                            "uptime_seconds": round(now - self.started_at, 1),
-                            "combined_fps": round(combined_fps, 2),
-                            "pairing_ratio": round(self._pairing_ratio(), 4),
-                            "batch_ms": round(
-                                (time.perf_counter() - batch_started) * 1000.0,
-                                2,
-                            ),
-                            "memory_pressure": self._memory_snapshot().get(
-                                "memory_pressure"
-                            ),
-                            "camera_states": self.scheduler.slot_states(),
-                        },
-                        separators=(",", ":"),
-                    ),
-                )
+                self._log_health_snapshot(now=now, batch_started=batch_started)
                 last_health_log_at = now
+
+    def _record_batch_model_metrics(
+        self,
+        *,
+        inference_enabled: Sequence[bool],
+        processed: Any,
+        manifest_ms: float,
+        model_ms: float,
+    ) -> None:
+        self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
+        for component in ("preprocess", "inference", "postprocess", "output_copy", "rows_decode"):
+            value = self.tracker.last_predict_breakdown_ms.get(component)
+            if value is not None:
+                self.global_metrics.add(f"yolo_{component}_ms", value)
+        pose_batch_size = int(getattr(self.tracker, "last_topdown_pose_batch_size", 0))
+        if any(inference_enabled) and pose_batch_size > 0:
+            pose_ms = 0.0
+            for component in ("preprocess", "inference", "postprocess"):
+                elapsed_ms = float(getattr(self.tracker, f"last_topdown_pose_{component}_ms", 0.0))
+                self.global_metrics.add(f"pose_{component}_ms", elapsed_ms)
+                pose_ms += elapsed_ms
+            self.global_metrics.add("pose_decode_ms", pose_ms)
+            self.global_metrics.add("pose_batch_size", pose_batch_size)
+        self.global_metrics.add(
+            "pose_fresh_count",
+            float(getattr(self.tracker, "last_topdown_pose_fresh_instances", 0)),
+        )
+        self.global_metrics.add(
+            "pose_cached_count",
+            float(getattr(self.tracker, "last_topdown_pose_cached_instances", 0)),
+        )
+        self.global_metrics.add("tracking_ms", self.tracker.last_tracking_ms)
+        recognition_active = any(
+            bool(item.tracks) or bool(item.candidates)
+            for item in processed.prepared
+        )
+        recognition_ms = (
+            float(processed.prepare_ms)
+            + float(processed.adaface_ms)
+            + float(processed.matching_ms)
+            if recognition_active
+            else 0.0
+        )
+        self.global_metrics.add("recognition_ms", recognition_ms)
+        self.global_metrics.add("recognition_prepare_ms", processed.prepare_ms)
+        self.global_metrics.add("inline_adaface_ms", processed.adaface_ms)
+        self.global_metrics.add("recognition_resolve_ms", processed.matching_ms)
+        self.global_metrics.add("batch_manifest_ms", manifest_ms)
+        self.global_metrics.add("batch_model_ms", model_ms)
+        known_model_ms = (
+            float(self.tracker.last_predict_ms)
+            + float(self.tracker.last_pose_decode_ms)
+            + float(self.tracker.last_tracking_ms)
+            + float(processed.prepare_ms)
+            + float(processed.adaface_ms)
+            + float(processed.matching_ms)
+        )
+        self.global_metrics.add("batch_model_residual_ms", max(0.0, model_ms - known_model_ms))
+        self.global_metrics.add("batch_model_overlap_ms", max(0.0, known_model_ms - model_ms))
+        self.global_metrics.add("detection_count", sum(self.tracker.last_detection_counts))
+        self.global_metrics.add(
+            "tracker_active_count",
+            sum(active for active, _lost in self.tracker.last_tracker_state_counts),
+        )
+        self.global_metrics.add(
+            "tracker_lost_count",
+            sum(lost for _active, lost in self.tracker.last_tracker_state_counts),
+        )
+
+    def _submit_passage_batch(
+        self,
+        packets: Sequence[FramePacket],
+        tracked: Sequence[Any],
+        tracker_lifecycle_by_slot: Mapping[str, dict[str, tuple[int, ...]]],
+    ) -> float:
+        if self.passage is None:
+            return 0.0
+        passage_started = time.perf_counter()
+        observations: list[PassageStreamObservation] = []
+        for packet, tracked_result in zip(packets, tracked, strict=True):
+            role = _camera_role(self.streams[packet.slot_id].profile.role)
+            if role is None:
+                continue
+            lifecycle = tracker_lifecycle_by_slot[packet.slot_id]
+            observations.append(
+                PassageStreamObservation(
+                    slot_id=packet.slot_id,
+                    camera_role=role,
+                    timestamp_ms=packet.captured_at * 1_000.0,
+                    frame_index=packet.frame_index,
+                    frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
+                    person_tracks=tuple(tracked_result.person_tracks),
+                    tracker_lifecycle={
+                        "active_track_ids": tuple(lifecycle["active_track_ids"]),
+                        "lost_track_ids": tuple(lifecycle["lost_track_ids"]),
+                    },
+                )
+            )
+        self.passage_worker.submit(
+            PassageObservationBatch(
+                streams=tuple(observations),
+                advance_timestamp_ms=max(packet.captured_at * 1_000.0 for packet in packets),
+                submitted_at=time.monotonic(),
+            )
+        )
+        passage_ms = (time.perf_counter() - passage_started) * 1_000.0
+        self.global_metrics.add("passage_ms", passage_ms)
+        return passage_ms
+
+    def _publish_camera_outputs(
+        self,
+        *,
+        packets: Sequence[FramePacket],
+        processed: Any,
+        inference_enabled: Sequence[bool],
+        tracker_lifecycle_by_slot: Mapping[str, dict[str, tuple[int, ...]]],
+    ) -> tuple[float, float, float]:
+        for packet, item, tracked_result, tracking_ms in zip(
+            packets,
+            processed.prepared,
+            processed.tracked,
+            self.tracker.last_tracking_ms_by_stream,
+            strict=True,
+        ):
+            stream = self.streams[packet.slot_id]
+            stream.latest_auxiliary_detections = tuple(
+                getattr(tracked_result, "auxiliary_detections", ())
+            )
+            stream.stage_metrics.add("tracking_ms", tracking_ms)
+            stream.stage_metrics.add("face_candidate_ms", item.face_candidate_ms)
+            for metric_name, metric_value in item.face_path_metrics.items():
+                stream.stage_metrics.add(metric_name, metric_value)
+            stream.stage_metrics.add("quality_ms", item.quality_ms)
+
+        batch_exposure_ms = 0.0
+        batch_preview_submit_ms = 0.0
+        batch_recording_hotpath_ms = 0.0
+        recording_items: list[RecordingPublishItem] = []
+        assert self.recording_preview is not None
+        recording_dispatch_id = f"{self.run_id}:{self.batch_count}"
+        total_candidate_count = sum(len(item.candidates) for item in processed.prepared)
+        for packet, item, snapshots, detector_signal_usable, tracked_result in zip(
+            packets,
+            processed.prepared,
+            processed.snapshots,
+            inference_enabled,
+            processed.tracked,
+            strict=True,
+        ):
+            candidate_count = len(item.candidates)
+            stream = self.streams[packet.slot_id]
+            if candidate_count:
+                stream.stage_metrics.add(
+                    "adaface_ms",
+                    processed.adaface_ms * candidate_count / total_candidate_count,
+                )
+            if item.match_ms > 0.0:
+                stream.stage_metrics.add("matching_ms", item.match_ms)
+            snapshots = _refresh_exposure_metering_faces(stream, snapshots)
+            snapshot_tuple = tuple(snapshots)
+            self.passage_identity.observe(
+                packet.slot_id,
+                snapshot_tuple,
+                now_ms=packet.captured_at * 1_000.0,
+            )
+            _sync_exposure_if_capture_changed(stream)
+            exposure_started = time.perf_counter()
+            stream.exposure.update(
+                packet.frame,
+                snapshots,
+                now=time.monotonic(),
+                captured_at=packet.captured_at,
+            )
+            exposure_ms = (time.perf_counter() - exposure_started) * 1000.0
+            stream.stage_metrics.add("exposure_ms", exposure_ms)
+            batch_exposure_ms += exposure_ms
+            stream.latest_snapshots = snapshot_tuple
+            stream.latest_frame_index = packet.frame_index
+            stream.latest_captured_at = packet.captured_at
+            stream.latest_frame_size = (packet.frame.shape[1], packet.frame.shape[0])
+            _update_person_activity(stream, packet, tracked_result)
+            stream.processed_rate.mark()
+            assert self.preview is not None
+            if packet.detector_frame is not None:
+                # The prepared pixels are independent of the camera ring.
+                preview_frame, preview_scale = prepared_detector_content(
+                    packet.detector_frame,
+                    packet.frame.shape,
+                )
+                preview_lease = None
+            else:
+                preview_frame, preview_scale = packet.frame, 1.0
+                preview_lease = packet.retain()
+            preview_submit_started = time.perf_counter()
+            detector_boxes = ()
+            if self.preview.overlay_options()["diagnostics"]:
+                rows = getattr(tracked_result, "detection_rows", None)
+                shape = getattr(tracked_result, "detection_frame_shape", None)
+                if rows is not None:
+                    detector_boxes = tuple(
+                        tuple(detector_to_original_xyxy(row[:4], shape, packet.frame.shape[:2])) + (float(row[4]),)
+                        if shape is not None else tuple(float(v) for v in row[:5])
+                        for row in rows
+                    )
+            self.preview.submit(
+                PreviewItem(
+                    slot_id=packet.slot_id,
+                    frame_index=packet.frame_index,
+                    captured_at=packet.captured_at,
+                    frame=preview_frame,
+                    snapshots=snapshot_tuple,
+                    annotation_scale=preview_scale,
+                    lease=preview_lease,
+                    copy_frame=packet.detector_frame is None,
+                    detector_boxes=detector_boxes,
+                    tracker_lost_ids=tracked_result.tracker_lost_ids,
+                )
+            )
+            batch_preview_submit_ms += (time.perf_counter() - preview_submit_started) * 1000.0
+            recording_hotpath_started = time.perf_counter()
+            detector_signal = packet.detector_signal
+            recording_available = detector_signal_usable
+            recording_lease = packet.retain() if recording_available else None
+            recording_items.append(
+                RecordingPublishItem(
+                    slot_id=packet.slot_id,
+                    frame_index=packet.frame_index,
+                    captured_at=packet.captured_at,
+                    frame=packet.frame if recording_available else None,
+                    source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
+                    snapshots=snapshot_tuple if recording_available else (),
+                    person_tracks=(
+                        tuple(tracked_result.person_tracks)
+                        if recording_available
+                        else ()
+                    ),
+                    detection_rows=(
+                        getattr(tracked_result, "detection_rows", None)
+                        if recording_available
+                        else None
+                    ),
+                    detection_frame_shape=getattr(
+                        tracked_result,
+                        "detection_frame_shape",
+                        None,
+                    ),
+                    engine_run_id=self.run_id,
+                    dispatch_id=recording_dispatch_id,
+                    recording_available=recording_available,
+                    recording_unavailable_reason=(
+                        None if recording_available else "low_light"
+                    ),
+                    detector_signal=detector_signal,
+                    tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
+                    exposure=stream.exposure.recording_telemetry(),
+                    lease=recording_lease,
+                )
+            )
+            batch_recording_hotpath_ms += (time.perf_counter() - recording_hotpath_started) * 1000.0
+        if recording_items:
+            recording_submit_started = time.perf_counter()
+            self.recording_preview.submit_batch(recording_items)
+            batch_recording_hotpath_ms += (time.perf_counter() - recording_submit_started) * 1000.0
+        return batch_exposure_ms, batch_preview_submit_ms, batch_recording_hotpath_ms
+
+    def _log_health_snapshot(self, *, now: float, batch_started: float) -> None:
+        combined_fps = sum(
+            stream.processed_rate.snapshot(now=now)["current_2s"]
+            for stream in self.streams.values()
+        )
+        logger.info(
+            "health %s",
+            json.dumps(
+                {
+                    "event": "engine_health",
+                    "uptime_seconds": round(now - self.started_at, 1),
+                    "combined_fps": round(combined_fps, 2),
+                    "pairing_ratio": round(self._pairing_ratio(), 4),
+                    "batch_ms": round((time.perf_counter() - batch_started) * 1000.0, 2),
+                    "memory_pressure": self._memory_snapshot().get("memory_pressure"),
+                    "camera_states": self.scheduler.slot_states(),
+                },
+                separators=(",", ":"),
+            ),
+        )
 
     def _release_inflight_packets(self) -> None:
         packets = self._inflight_packets
