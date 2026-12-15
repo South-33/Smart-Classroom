@@ -96,9 +96,10 @@ def merge_attendance_evidence(
 
 def _event_time(event: Mapping[str, Any]) -> float | None:
     try:
-        return float(event.get("occurred_at"))
+        value = float(event.get("occurred_at"))
     except (TypeError, ValueError):
         return None
+    return value if math.isfinite(value) else None
 
 
 def _event_sort_key(event: Mapping[str, Any]) -> tuple[float, str]:

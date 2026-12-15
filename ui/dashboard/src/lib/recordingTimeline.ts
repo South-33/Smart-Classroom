@@ -94,7 +94,7 @@ export function buildTimelineSegments(recordings: RecordingItem[], dayStartMs?: 
       const recordingStart = recordingStartMs(item);
       const recordingEnd = recordingEndMs(item);
       if (recordingStart === null || recordingEnd === null || recordingEnd <= recordingStart || !item.playable) return [];
-      const duration = Math.max(0, Number(item.duration_seconds ?? 0));
+      const duration = (recordingEnd - recordingStart) / 1000;
       const indexed = (item.coverage_intervals ?? [])
         .map((interval) => ({
           start: Math.max(0, Number(interval.start_seconds ?? 0)),

@@ -335,4 +335,18 @@ describe("recording timeline", () => {
     }]);
     expect(timelineGapAt(segments, gapTime)?.durationMs).toBe(10_000);
   });
+
+  it("derives segment duration from finished_at when duration_seconds is zero", () => {
+    const segments = buildTimelineSegments([
+      recording({
+        session_id: "finished-only",
+        started_at: "2026-08-25T08:00:00.000Z",
+        finished_at: "2026-08-25T08:00:12.000Z",
+        duration_seconds: 0,
+      }),
+    ]);
+    expect(segments).toHaveLength(1);
+    expect(segments[0].endMs - segments[0].startMs).toBe(12_000);
+    expect(segments[0].mediaEndSeconds).toBe(12);
+  });
 });
