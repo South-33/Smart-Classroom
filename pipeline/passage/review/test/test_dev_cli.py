@@ -29,6 +29,7 @@ def test_default_test_discovery_runs_nested_test_files_exactly_once(tmp_path):
     python = checkout / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
     python.parent.mkdir(parents=True)
     python.touch()
+    (checkout / ".venv/Lib/site-packages/xdist").mkdir(parents=True)
     subprocess.run(["git", "init", "--quiet", str(checkout)], check=True)
     source = (Path(__file__).resolve().parents[4] / "dev.ps1").read_text(encoding="utf-8-sig")
     stub = r'''
@@ -42,12 +43,15 @@ function Invoke-NativeChecked {
     result = subprocess.run(
         [POWERSHELL, "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(script), "test", "-q"],
         cwd=checkout, capture_output=True, text=True, timeout=15,
+        env={**os.environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": "1"},
     )
     assert result.returncode == 0, result.stdout + result.stderr
     calls = [json.loads(line) for line in (checkout / "calls.jsonl").read_text(encoding="utf-8-sig").splitlines()]
     tested = [name.replace("\\", "/") for args in calls if args[:2] == ["-m", "pytest"]
               for name in args[2:] if name != "-q"]
     assert sorted(tested) == sorted(expected)
+    checked = [path for args in calls if args[:2] == ["-m", "pyflakes"] for path in args[2:]]
+    assert sorted(checked) == sorted(expected + ["pipeline/passage/module.py"])
 
 
 def test_clean_preserves_evidence_and_dependencies_while_removing_caches(tmp_path):

@@ -239,105 +239,69 @@ function Invoke-PythonTests {
     Require-VenvPython
 
     Write-Host "Checking Python static analysis and tests..."
-    # Keep static analysis scoped to the same owned Python surface as pytest.
-    # Pytest accepts directories as first-class targets, and our most common
-    # domain loops use them (for example `test pipeline/passage`).
-    # Treating only explicit *.py arguments as targeted made those directory
-    # loops pay for a full-repository pyflakes scan on every iteration.
-    $specificPythonTargets = [System.Collections.Generic.List[string]]::new()
-    foreach ($argument in $PytestArgs) {
-        if (-not $argument -or $argument.StartsWith("-")) { continue }
-        $candidate = ($argument -replace '::.*$', '')
-        if (-not (Test-Path -LiteralPath $candidate)) { continue }
-        $item = Get-Item -LiteralPath $candidate
-        if (-not $item.PSIsContainer) {
-            if ($item.Extension -eq ".py") { $specificPythonTargets.Add($item.FullName) }
-            continue
+    $targets = @(
+        foreach ($argument in $PytestArgs) {
+            if (-not $argument -or $argument.StartsWith("-")) { continue }
+            $candidate = $argument -replace '::.*$', ''
+            if (Test-Path -LiteralPath $candidate) { $candidate }
         }
-        & git ls-files --cached --others --exclude-standard -- $item.FullName |
+    )
+    # Let Git exclude generated and dependency trees, including for directory targets.
+    $pythonSources = @(
+        & git --literal-pathspecs ls-files --cached --others --exclude-standard -- @targets |
             Where-Object { $_ -like '*.py' -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
-            ForEach-Object { $specificPythonTargets.Add((Join-Path $repoRoot $_)) }
-        if ($LASTEXITCODE -ne 0) { throw "Targeted Python source discovery failed" }
+            Sort-Object -Unique
+    )
+    if ($LASTEXITCODE -ne 0) { throw "Python source discovery failed (exit $LASTEXITCODE)" }
+    Write-Host ("Static check: {0} Python files" -f $pythonSources.Count)
+    for ($offset = 0; $offset -lt $pythonSources.Count; $offset += 100) {
+        $end = [Math]::Min($offset + 99, $pythonSources.Count - 1)
+        Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $pythonSources[$offset..$end]) "Python static checks failed"
     }
-    $specificPythonTargets = @($specificPythonTargets | Sort-Object -Unique)
-    if ($specificPythonTargets.Count -gt 0) {
-        # A targeted pytest run should stay targeted. Full repository pyflakes
-        # remains part of unscoped `test` and `verify`, while focused iterations
-        # check the files they named instead of paying the whole-repo scan cost.
-        for ($offset = 0; $offset -lt $specificPythonTargets.Count; $offset += 100) {
-            $end = [Math]::Min($offset + 99, $specificPythonTargets.Count - 1)
-            Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $specificPythonTargets[$offset..$end]) "Targeted Python static checks failed"
-        }
-    }
-    else {
-        # Walking all of ui also walks node_modules/build trees. Check owned
-        # Python files, including new untracked source. Keep the file discovery in
-        # PowerShell so Python source never has to survive Windows `-c` quoting.
-        # Run pyflakes in bounded batches to stay below command-line length limits.
-        $pythonSources = @(
-            & git ls-files --cached --others --exclude-standard |
-                Where-Object { $_ -like '*.py' -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
-                Sort-Object -Unique
-        )
-        if ($LASTEXITCODE -ne 0) {
-            throw "Python source discovery failed (exit $LASTEXITCODE)"
-        }
-        Write-Host ("Static check: {0} repository Python files" -f $pythonSources.Count)
-        $batchSize = 100
-        for ($offset = 0; $offset -lt $pythonSources.Count; $offset += $batchSize) {
-            $end = [Math]::Min($offset + $batchSize - 1, $pythonSources.Count - 1)
-            Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $pythonSources[$offset..$end]) "Python static checks failed"
-        }
-    }
-    # A monolithic 1,000+ test process accumulates imported model/runtime state
-    # and makes late suites dramatically slower. Keep the default run isolated
-    # at the ownership boundaries already represented by the test tree.
-    # Explicit/filtered runs still execute exactly once with the caller's args.
-    $hasPositionalPytestArg = @(
-        $PytestArgs | Where-Object { $_ -and -not $_.StartsWith("-") }
-    ).Count -gt 0
-    if ($specificPythonTargets.Count -eq 0 -and -not $hasPositionalPytestArg) {
-        $testFiles = @(
-            $pythonSources |
-                Where-Object {
-                    (Split-Path -Leaf $_) -like 'test_*.py' -or
-                    (Split-Path -Leaf $_) -like '*_test.py'
-                }
-        )
-        $callerSetWorkers = @(
-            $PytestArgs | Where-Object { $_ -eq "-n" -or $_ -like "-n*" -or $_ -like "--numprocesses*" }
-        ).Count -gt 0
-        $hasXdist = (
-            (Test-Path -LiteralPath (Join-Path $repoRoot ".venv/Lib/site-packages/xdist") -PathType Container) -or
-            (@(Get-ChildItem -Path (Join-Path $repoRoot ".venv/lib") -Filter "xdist" -Directory -Recurse -Depth 2 -ErrorAction SilentlyContinue).Count -gt 0)
-        )
-        if ($hasXdist -and -not $callerSetWorkers -and $testFiles.Count -gt 1) {
-            $workers = [Math]::Max(2, [Math]::Min(6, [int][Math]::Floor([Environment]::ProcessorCount / 2)))
-            $prevOmp = $env:OMP_NUM_THREADS
-            $prevMkl = $env:MKL_NUM_THREADS
-            try {
-                $env:OMP_NUM_THREADS = "1"
-                $env:MKL_NUM_THREADS = "1"
-                Write-Host ("Tests: {0} files across {1} workers" -f $testFiles.Count, $workers)
-                Invoke-NativeChecked $venvPython (@("-m", "pytest", "-n", "$workers", "--dist", "worksteal") + $testFiles + $PytestArgs) "Python tests failed"
-            }
-            finally {
-                $env:OMP_NUM_THREADS = $prevOmp
-                $env:MKL_NUM_THREADS = $prevMkl
-            }
-        }
-        else {
-            $testGroups = @($testFiles | Group-Object { Split-Path -Parent $_ })
-            foreach ($group in $testGroups) {
-                # Explicit files prevent a parent owner from recursively collecting
-                # nested owners that will run in their own process later.
-                Write-Host ("Tests: {0}" -f $group.Name)
-                Invoke-NativeChecked $venvPython (@("-m", "pytest") + @($group.Group) + $PytestArgs) "$($group.Name) tests failed"
-            }
-        }
-    }
-    else {
+    if (@($PytestArgs | Where-Object { $_ -and -not $_.StartsWith("-") }).Count) {
         Invoke-NativeChecked $venvPython (@("-m", "pytest") + $PytestArgs) "Tests failed"
+        return
+    }
+
+    $testFiles = @(
+        $pythonSources |
+            Where-Object {
+                (Split-Path -Leaf $_) -like 'test_*.py' -or
+                (Split-Path -Leaf $_) -like '*_test.py'
+            }
+    )
+    $callerSetWorkers = @(
+        $PytestArgs | Where-Object { $_ -eq "-n" -or $_ -like "-n*" -or $_ -like "--numprocesses*" }
+    ).Count -gt 0
+    $hasXdist = (
+        (Test-Path -LiteralPath (Join-Path $repoRoot ".venv/Lib/site-packages/xdist") -PathType Container) -or
+        (@(Get-ChildItem -Path (Join-Path $repoRoot ".venv/lib") -Filter "xdist" -Directory -Recurse -Depth 2 -ErrorAction SilentlyContinue).Count -gt 0)
+    )
+    $workers = [Math]::Max(2, [Math]::Min(6, [int][Math]::Floor([Environment]::ProcessorCount / 2)))
+    if ($env:PYTEST_XDIST_AUTO_NUM_WORKERS) {
+        $workers = [Math]::Min($workers, [int]$env:PYTEST_XDIST_AUTO_NUM_WORKERS)
+    }
+    if ($hasXdist -and -not $callerSetWorkers -and $workers -gt 1 -and $testFiles.Count -gt 1) {
+        $prevOmp = $env:OMP_NUM_THREADS
+        $prevMkl = $env:MKL_NUM_THREADS
+        try {
+            $env:OMP_NUM_THREADS = "1"
+            $env:MKL_NUM_THREADS = "1"
+            Write-Host ("Tests: {0} files across {1} workers" -f $testFiles.Count, $workers)
+            Invoke-NativeChecked $venvPython (@("-m", "pytest", "-n", "$workers", "--dist", "worksteal") + $testFiles + $PytestArgs) "Python tests failed"
+        }
+        finally {
+            $env:OMP_NUM_THREADS = $prevOmp
+            $env:MKL_NUM_THREADS = $prevMkl
+        }
+    }
+    else {
+        $testGroups = @($testFiles | Group-Object { Split-Path -Parent $_ })
+        foreach ($group in $testGroups) {
+            # Isolate heavy imports by owner without rediscovering nested suites.
+            Write-Host ("Tests: {0}" -f $group.Name)
+            Invoke-NativeChecked $venvPython (@("-m", "pytest") + @($group.Group) + $PytestArgs) "$($group.Name) tests failed"
+        }
     }
 }
 
@@ -345,10 +309,6 @@ function Invoke-Verify {
     if ($ActionArgs.Count) { throw "Usage: .\dev.ps1 verify (use test for targeted pytest arguments)" }
     Require-VenvPython
 
-    # Python and the browser frontends are independent verification domains. A
-    # failure in one should not hide the others and force another full slow run
-    # just to discover the next problem. Report
-    # all failures together at the end.
     $failures = [System.Collections.Generic.List[string]]::new()
     $runStep = {
         param(
