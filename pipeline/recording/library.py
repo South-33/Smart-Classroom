@@ -29,7 +29,7 @@ from pipeline.recording.writer import (
     REVIEW_SUMMARY_VERSION,
     load_manifest,
 )
-from pipeline.recording.sidecars import open_jsonl_binary, open_jsonl_text
+from pipeline.recording.sidecars import open_jsonl_binary, open_jsonl_text, recorded_passage_status
 from pipeline.recording.timing import TimingIndex, sample_capture_ns
 
 
@@ -2409,12 +2409,6 @@ class RecordingLibrary:
         passage = metadata.get("passage")
         if isinstance(passage, Mapping) and passage.get("shadow") is True:
             return []
-        passage_mode = (
-            str(passage.get("mode") or "").casefold()
-            if isinstance(passage, Mapping)
-            else ""
-        )
-        implicit_confirmed = passage_mode in {"dual_passage", "track_pair", "doorway_flow"}
         review = manifest.get("review_summary")
         review = review if isinstance(review, Mapping) else {}
         linked_event_ids = {
@@ -2474,9 +2468,12 @@ class RecordingLibrary:
                 continue
             existing = passages.get(event_id)
             merged = dict(existing or event)
+            # A late identity link may have no verdict. It must not turn an
+            # explicit rejection into an implicit legacy confirmation.
+            if event["status"].strip():
+                merged["status"] = event["status"]
             for key in (
                 "direction",
-                "status",
                 "identity_label",
                 "identity_source",
                 "identity_confidence",
@@ -2493,10 +2490,8 @@ class RecordingLibrary:
             for event in passages.values()
             if str(event.get("event_id") or "").strip() in footage_backed
         ]
-        if implicit_confirmed:
-            for event in events:
-                if not str(event.get("status") or "").strip():
-                    event["status"] = "confirmed"
+        for event in events:
+            event["status"] = recorded_passage_status(event.get("status"), passage)
         if not manual_corrections:
             return events
         return [
@@ -2680,7 +2675,7 @@ class RecordingLibrary:
         return {
             "event_id": event_id,
             "direction": str(event.get("direction") or ""),
-            "status": str(event.get("status") or ""),
+            "status": "" if event.get("status") is None else str(event["status"]),
             "identity_label": (
                 None if event.get("identity_label") in (None, "") else str(event.get("identity_label"))
             ),

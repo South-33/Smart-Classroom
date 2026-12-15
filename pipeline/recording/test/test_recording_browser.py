@@ -768,7 +768,7 @@ def test_dual_passage_blank_status_events_recover_as_confirmed_not_review(tmp_pa
     manifest["metadata"]["passage"] = {"enabled": True, "mode": "dual_passage"}
     manifest["metadata"]["trigger_reasons"] = ["passage_confirmed"]
     manifest["metadata"]["linked_event_ids"] = []
-    manifest["metadata"]["linked_events"] = []
+    manifest["metadata"]["linked_events"] = [{"event_id": "dual:3", "direction": "exit"}]
     manifest["review_summary"]["version"] = 9
     manifest["review_summary"]["passage_events"] = [entry, exit_event, explicit_review]
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")

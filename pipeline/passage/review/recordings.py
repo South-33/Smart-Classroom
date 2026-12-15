@@ -45,7 +45,9 @@ if str(_PIPELINE_SRC) not in sys.path:
 
 from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
-from pipeline.recording.sidecars import camera_evidence_unavailable, loads_person_sample, open_jsonl_text
+from pipeline.recording.sidecars import (
+    camera_evidence_unavailable, loads_person_sample, open_jsonl_text, recorded_passage_status,
+)
 from pipeline.recording.timing import (
     MAX_AUDIT_SOURCE_GAP_MS, TimingIndex, audit_source_gap_eligible, load_timing_rows, measured_camera_rates,
     measured_source_cadence, sample_capture_ns, verified_audit_source_fps,
@@ -739,11 +741,10 @@ def catalog(
             "source_started_at": timing.get("coverage_started_at"),
         }
         if mode == "discovery":
-            in_clip_events = _in_clip_passage_events(manifest)
+            count_sequence = include_events and quality and (not date_key or session.name.startswith(date_key))
+            in_clip_events = _in_clip_passage_events(manifest, counters if count_sequence else None)
             if include_events:
                 row["passage_events"] = in_clip_events
-                if quality and (not date_key or session.name.startswith(date_key)):
-                    _collect_confirmation_counters(manifest, counters)
             row.update({
                 "known_labels": list(summary.get("known_labels") or []),
                 "known_count": int(summary.get("known_count") or 0),
@@ -866,33 +867,38 @@ def catalog(
     }
 
 
-def _collect_confirmation_counters(manifest: Mapping[str, Any], counters: dict[str, set[int]]) -> None:
-    """DualPassage numbers confirmations per engine run, not per file or day."""
+def _in_clip_passage_events(
+    manifest: Mapping[str, Any], counters: dict[str, set[int]] | None = None,
+) -> list[dict[str, Any]]:
+    """Keep nearby events for navigation, but only count actual source coverage."""
     metadata = manifest.get("metadata")
     passage = metadata.get("passage") if isinstance(metadata, Mapping) else None
-    if not isinstance(passage, Mapping) or passage.get("mode") != "dual_passage":
-        return
-    run = passage.get("run_id")
-    if not isinstance(run, str) or not run or run != metadata.get("engine_run_id"):
-        return
-    summary = manifest.get("review_summary") or {}
-    for event in summary.get("passage_events") or ():
-        if not isinstance(event, Mapping) or event.get("status") != "confirmed":
-            continue
-        prefix, _, number = str(event.get("event_id") or "").rpartition(":")
-        if prefix == run and re.fullmatch(r"[1-9][0-9]{0,15}", number):
-            counters.setdefault(run, set()).add(int(number))
-
-
-def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Keep nearby events for navigation, but only count actual source coverage."""
+    run = None
+    if isinstance(passage, Mapping):
+        if passage.get("shadow") is True:
+            return []
+        if str(passage.get("mode") or "").casefold() == "dual_passage":
+            run = passage.get("run_id")
+            if not isinstance(run, str) or run != metadata.get("engine_run_id"):
+                run = None
     summary = manifest.get("review_summary") if isinstance(manifest.get("review_summary"), Mapping) else {}
     duration = _review_duration_seconds(manifest)
     timing = manifest.get("timing")
     intervals = timing.get("coverage_intervals") if isinstance(timing, Mapping) else None
     rows: list[dict[str, Any]] = []
     for raw in summary.get("passage_events") or []:
-        if not isinstance(raw, Mapping) or not isinstance(raw.get("at_seconds"), (int, float)):
+        if not isinstance(raw, Mapping):
+            continue
+        event_id = str(raw.get("event_id") or "").strip()
+        if not event_id:
+            continue
+        status = recorded_passage_status(raw.get("status"), passage).casefold()
+        # Sequence numbers span a run, including evidence outside this clip.
+        if counters is not None and run and status == "confirmed":
+            prefix, _, number = event_id.rpartition(":")
+            if prefix == run and re.fullmatch(r"[1-9][0-9]{0,15}", number):
+                counters.setdefault(run, set()).add(int(number))
+        if type(raw.get("at_seconds")) not in (int, float):
             continue
         at_seconds = float(raw["at_seconds"])
         if not math.isfinite(at_seconds) or at_seconds < -2.0:
@@ -908,12 +914,12 @@ def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]
             for part in intervals
         )
         rows.append({
-            "event_id": str(raw.get("event_id") or ""),
+            "event_id": event_id,
             "within_capture": in_span and not in_gap,
             "in_capture_gap": in_gap,
             "at_seconds": round(max(0.0, at_seconds), 3),
             "direction": raw.get("direction"),
-            "status": raw.get("status"),
+            "status": status,
             "confidence": raw.get("confidence"),
             "reason": raw.get("reason"),
         })

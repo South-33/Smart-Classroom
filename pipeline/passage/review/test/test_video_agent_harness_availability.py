@@ -349,20 +349,27 @@ def test_discovery_reads_compact_last_event_without_double_counting(tmp_path: Pa
 def test_unconfirmed_audit_is_aggregate_only_and_keeps_unknowns(tmp_path: Path) -> None:
     from pipeline.passage.review.recordings import unconfirmed_activity
 
-    def clip(name: str, *, confirmation=False, edge=False, missing=False, blackout=False, at=3.2):
+    def clip(name: str, *, legacy=False, status=None, edge=False, missing=False, blackout=False, at=3.2):
         directory = tmp_path / f"20261212_{name}"
         directory.mkdir()
-        events = [{"event_id": "private-event", "status": "confirmed", "at_seconds": at}]
+        events = [
+            {"event_id": "private-event", "at_seconds": at},
+            {"event_id": "private-rejected", "at_seconds": 1.0, "status": "expired"},
+        ]
+        if status is not None:
+            events[0]["status"] = status
         metadata = {
             "state": "complete", "paired_samples": 61, "target_fps": 10, "duration_seconds": 0.3,
             "timing": {"sample_count": 61, "quality": "source_indexed", "coverage_duration_seconds": 6.1},
             "cameras": {"A": {"role": "inside"}, "B": {"role": "outside"}},
             "review_summary": {
                 "has_people": True, "known_labels": ["private-label"], "known_count": 1,
-                "passage_events": events if confirmation else [],
+                "passage_events": events,
                 "cameras": {k: {"has_bottom_contact": True, "samples_with_people": 10} for k in "AB"},
             },
         }
+        if legacy:
+            metadata["metadata"] = {"passage": {"mode": "dual_passage"}}
         if name == "gap":
             metadata["timing"]["coverage_intervals"] = [
                 {"start_seconds": 0, "end_seconds": 3.2}, {"start_seconds": 3.4, "end_seconds": 6.1},
@@ -387,15 +394,16 @@ def test_unconfirmed_audit_is_aggregate_only_and_keeps_unknowns(tmp_path: Path) 
     clip("edge", edge=True)
     clip("blackout", blackout=True)
     clip("missing", missing=True)
-    clip("confirmed", confirmation=True, missing=True)
-    clip("before", confirmation=True, at=-.44)
-    clip("after", confirmation=True, at=6.1)
-    clip("gap", confirmation=True, at=3.2)
+    clip("confirmed", status="confirmed", missing=True)
+    clip("implicit", legacy=True, missing=True)
+    clip("before", legacy=True, at=-.44)
+    clip("after", legacy=True, at=6.1)
+    clip("gap", legacy=True, status=" ", at=3.2)
     before = sorted(tmp_path.rglob("*"))
     report = unconfirmed_activity(tmp_path, date="2026-12-12")
     assert sorted(tmp_path.rglob("*")) == before
-    assert report["paired_clips_with_usable_cadence"] == 8
-    assert report["clips_with_saved_confirmation"] == report["saved_confirmations"] == 1
+    assert report["paired_clips_with_usable_cadence"] == 9
+    assert report["clips_with_saved_confirmation"] == report["saved_confirmations"] == 2
     assert report["neighbor_confirmations_outside_capture"] == 2
     assert report["day_confirmation_sequence"]["absent_between_saved_numbers"] is None
     assert report["confirmations_inside_capture_gaps"] == 1
@@ -409,21 +417,26 @@ def test_unconfirmed_audit_is_aggregate_only_and_keeps_unknowns(tmp_path: Path) 
 def test_confirmation_gaps_use_all_retained_summaries_but_never_join_runs_or_days(tmp_path: Path) -> None:
     from pipeline.passage.review.recordings import unconfirmed_activity
 
-    def save(directory, run, numbers):
+    def save(directory, run, numbers, *, shadow=False):
         path = tmp_path / directory
         path.mkdir()
         manifest = {
             "state": "complete",
-            "metadata": {"engine_run_id": run, "passage": {"run_id": run, "mode": "dual_passage"}},
+            "metadata": {"engine_run_id": run, "passage": {"run_id": run, "mode": "dual_passage", "shadow": shadow}},
             "review_summary": {"passage_events": [
-                {"event_id": f"{run}:{n}", "status": "confirmed", "at_seconds": .1} for n in numbers
-            ] + [{"event_id": "other:100", "status": "confirmed", "at_seconds": .3}]},
+                {"event_id": f"{run}:{n}", "status": "" if n == 8 else "confirmed", "at_seconds": .1}
+                for n in numbers
+            ] + [
+                {"event_id": f"{run}:9", "status": "ambiguous", "at_seconds": .3},
+                {"event_id": "other:100", "status": "confirmed", "at_seconds": .3},
+            ]},
         }
         (path / "manifest.json").write_text(json.dumps(manifest))
 
     save("20261212_01", "private-first", [7, 8])
     save("20261212_02", "private-first", [8, 11, "not-a-counter"])
     save("20261212_03", "private-second", [85])
+    save("20261212_04", "private-first", [10], shadow=True)
     save("20261213_01", "private-second", [90])
     report = unconfirmed_activity(tmp_path, date="2026-12-12")
     assert report["day_confirmation_sequence"] == {

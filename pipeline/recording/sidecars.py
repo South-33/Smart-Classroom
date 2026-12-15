@@ -49,6 +49,16 @@ def loads_person_sample(line: str) -> dict[str, Any]:
     return row
 
 
+def recorded_passage_status(status: Any, passage: Any) -> str:
+    """Older event-only models emitted confirmations without a status field."""
+    if status is not None and str(status).strip():
+        return str(status)
+    if isinstance(passage, Mapping) and passage.get("shadow") is not True:
+        if str(passage.get("mode") or "").casefold() in {"dual_passage", "track_pair", "doorway_flow"}:
+            return "confirmed"
+    return ""
+
+
 def camera_evidence_unavailable(row: Mapping[str, Any], side: str) -> bool:
     """Treat explicit camera/model unavailability as unknown evidence, never absence."""
 
