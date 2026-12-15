@@ -17,7 +17,7 @@ import {
   buildPassageTimelineEvents,
   buildTimelineSegments,
   containingTimelineSegment,
-  focusedPassageEvent,
+  mergeRecordingPages,
   mergedCoverageSeconds,
   playbackTargetMs,
   recordingStartMs,
@@ -108,7 +108,7 @@ function isSupersededRecordingRequest(error: unknown): boolean {
 }
 
 function eventPrimaryLabel(event: TimelineEvent): string {
-  const passage = focusedPassageEvent(event);
+  const passage = event.passage;
   const direction = String(passage?.direction || "").toLowerCase();
   const confirmed = String(passage?.status || "").toLowerCase() === "confirmed";
   const identity = passageIdentityLabel(passage);
@@ -120,13 +120,13 @@ function eventPrimaryLabel(event: TimelineEvent): string {
   return event.entries > 0 ? "Entry" : event.exits > 0 ? "Exit" : "Crossing";
 }
 
-function passageIdentityLabel(event?: TimelineEvent["passageEvents"][number]): string | null {
+function passageIdentityLabel(event?: TimelineEvent["passage"]): string | null {
   const label = String(event?.identity_label || "").trim();
   if (!label || label.toLowerCase().startsWith("unknown")) return null;
   return label;
 }
 
-function passageConfidenceLabel(event?: TimelineEvent["passageEvents"][number]): string | null {
+function passageConfidenceLabel(event?: TimelineEvent["passage"]): string | null {
   if (event?.confidence === null || event?.confidence === undefined) return null;
   const confidence = Number(event.confidence);
   if (!Number.isFinite(confidence)) return null;
@@ -134,7 +134,7 @@ function passageConfidenceLabel(event?: TimelineEvent["passageEvents"][number]):
 }
 
 function eventLocationLabel(event: TimelineEvent): string {
-  const passage = focusedPassageEvent(event);
+  const passage = event.passage;
   const direction = String(passage?.direction || "").toLowerCase();
   if (direction === "entry") return "Outside to inside";
   if (direction === "exit") return "Inside to outside";
@@ -349,10 +349,7 @@ export function RecordingsPage({
       const merged = saved?.revision === next.revision && previous.length > incoming.length
         ? {
             ...next,
-            recordings: [
-              ...incoming,
-              ...previous.filter((oldItem) => !incoming.some((newItem) => newItem.session_id === oldItem.session_id)),
-            ],
+            recordings: mergeRecordingPages(incoming, previous),
             next_before: saved?.next_before ?? next.next_before,
           }
         : next;
@@ -387,10 +384,7 @@ export function RecordingsPage({
         ...(current ?? {}),
         ...older,
         revision: current?.revision,
-        recordings: [
-          ...currentItems,
-          ...olderItems.filter((item) => !currentItems.some((existing) => existing.session_id === item.session_id)),
-        ],
+        recordings: mergeRecordingPages(currentItems, olderItems),
       };
       remember(catalogCache.current, date, merged, CATALOG_CACHE_SIZE);
       setPayload(merged);
@@ -558,10 +552,7 @@ export function RecordingsPage({
           const incoming = next.recordings ?? [];
           const merged = {
             ...next,
-            recordings: [
-              ...incoming,
-              ...(previous?.recordings ?? []).filter((item) => !incoming.some((value) => value.session_id === item.session_id)),
-            ],
+            recordings: mergeRecordingPages(incoming, previous?.recordings ?? []),
           };
           remember(catalogCache.current, requestedDay, merged, CATALOG_CACHE_SIZE);
           currentSegments = buildTimelineSegments(merged.recordings, siteDayStartMs(requestedDay) ?? undefined);
@@ -996,7 +987,7 @@ export function RecordingsPage({
       ?? markerEvents.find((event) => event.id === selectedEventId)
       ?? null
     : null;
-  const selectedPassage = selectedEvent ? focusedPassageEvent(selectedEvent) : undefined;
+  const selectedPassage = selectedEvent?.passage;
   const selectedPassageIdentity = passageIdentityLabel(selectedPassage);
   const selectedPassageManual = String(selectedPassage?.identity_source || "").toLowerCase() === "manual";
   const selectedPassageConfidence = passageConfidenceLabel(selectedPassage);
@@ -1279,7 +1270,7 @@ export function RecordingsPage({
               ) : (
                 <>
                   {visibleEvents.map((event) => {
-                    const passage = focusedPassageEvent(event);
+                    const passage = event.passage;
                     const confidence = passageConfidenceLabel(passage);
                     return (
                       <button className="item" type="button" key={event.id} aria-pressed={selectedEventId === event.id} onClick={() => queueEventJump(event)}>

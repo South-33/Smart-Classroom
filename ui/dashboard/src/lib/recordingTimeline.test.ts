@@ -4,7 +4,7 @@ import {
   buildCoveragePeriods,
   buildPassageTimelineEvents,
   buildTimelineSegments,
-  focusedPassageEvent,
+  mergeRecordingPages,
   mergedCoverageSeconds,
   playbackTargetMs,
   resolveTimelineTime,
@@ -36,6 +36,44 @@ describe("recording playback clock", () => {
 });
 
 describe("recording timeline", () => {
+  it("keeps new catalog rows ahead of older pages without reviving stale duplicates", () => {
+    const fresh = recording({ session_id: "a", duration_seconds: 12 });
+    const older = recording({ session_id: "b" });
+    expect(mergeRecordingPages([fresh], [recording({ session_id: "a" }), older])).toEqual([fresh, older]);
+  });
+
+  it("does not invent full coverage for empty, invalid or out-of-bounds source indexes", () => {
+    const indexed = { timing_quality: "source_indexed", duration_seconds: 2 };
+    const segments = buildTimelineSegments([
+      recording({ ...indexed, coverage_intervals: [] }),
+      recording({ ...indexed, coverage_intervals: [{ end_seconds: 1 }, { start_seconds: 3, end_seconds: 4 }] }),
+      recording({ ...indexed, session_id: "compact" }),
+    ]);
+    expect(segments.map((s) => s.item.session_id)).toEqual(["compact"]);
+  });
+
+  it("snaps to the last covered frame even if a nested event file starts later", () => {
+    const background = recording({ duration_seconds: 60 });
+    const nested = recording({ started_at: "2026-08-25T08:00:10Z", duration_seconds: 5 });
+    const next = recording({ started_at: "2026-08-25T08:01:15Z", duration_seconds: 5 });
+    const segments = buildTimelineSegments([background, nested, next]);
+    const request = segments[0].endMs + 1000;
+    expect(resolveTimelineTime(segments, request)?.timeMs).toBe(segments[0].endMs - 1);
+    expect(resolveTimelineTime(segments, request, "forward")?.segment.item).toBe(next);
+    expect(resolveTimelineTime(segments.slice(0, 2), request)?.segment.item).toBe(background);
+    expect(resolveTimelineTime(segments.slice(0, 2), request, "forward")).toBeNull();
+    expect(resolveTimelineTime(segments, NaN)).toBeNull();
+  });
+
+  it("keeps event and group IDs containing separators distinct", () => {
+    const events = buildPassageTimelineEvents([
+      recording({ event_group_id: "a:b", passage_events: [{ event_id: "c", at_seconds: 0 }] }),
+      recording({ event_group_id: "a", passage_events: [{ event_id: "b:c", at_seconds: 0 }] }),
+    ]);
+    expect(new Set(events.map((event) => event.id)).size).toBe(2);
+  });
+
+
   it("clips a midnight-spanning session to the selected campus day without changing source offsets", () => {
     const dayStart = Date.parse("2026-10-29T00:00:00+07:00");
     const nextStart = dayStart + 24 * 60 * 60 * 1000;
@@ -238,8 +276,8 @@ describe("recording timeline", () => {
       }),
     ])[0];
 
-    expect(focusedPassageEvent(event)?.identity_label).toBe("Bob");
-    expect(focusedPassageEvent(event)?.identity_source).toBe("manual");
+    expect(event.passage.identity_label).toBe("Bob");
+    expect(event.passage.identity_source).toBe("manual");
   });
 
   it("ignores copied passage metadata without timing when a later clip has the exact occurrence", () => {
@@ -286,9 +324,9 @@ describe("recording timeline", () => {
     })])[0];
 
     expect(event.focusEventId).toBe("confirmed");
-    expect(focusedPassageEvent(event)?.event_id).toBe("confirmed");
-    expect(focusedPassageEvent(event)?.direction).toBe("entry");
-    expect(focusedPassageEvent(event)?.status).toBe("confirmed");
+    expect(event.passage.event_id).toBe("confirmed");
+    expect(event.passage.direction).toBe("entry");
+    expect(event.passage.status).toBe("confirmed");
   });
 
   it("turns passage facts into individual movement moments", () => {
