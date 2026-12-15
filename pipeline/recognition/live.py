@@ -676,167 +676,20 @@ class RecognitionPipeline:
         geometry_for_tracks = getattr(self.face_embedder, "geometry_for_tracks", None)
         copy_opportunity = getattr(self.face_embedder, "copy_opportunity", None)
         if geometry_for_track is not None and copy_opportunity is not None:
-            # Round-robin unknown tracks so every new track gets a queue turn before repeats.
-            never_admitted = [
-                track
-                for track in tracks
-                if self.states[track.track_id].first_admitted_frame_index is None
-            ]
-            already_admitted = [
-                track
-                for track in tracks
-                if self.states[track.track_id].first_admitted_frame_index is not None
-            ]
-
-            def rotate_after(values: list[PersonTrack]) -> list[PersonTrack]:
-                if self._last_harvest_track_id is None:
-                    return values
-                for index, value in enumerate(values):
-                    if value.track_id == self._last_harvest_track_id:
-                        return values[index + 1 :] + values[: index + 1]
-                return values
-
-            ordered_tracks = rotate_after(never_admitted) + rotate_after(already_admitted)
-            device_regions: list[tuple[tuple[int, int, int, int], Any]] | None = None
-            eligible_tracks: list[PersonTrack] = []
-            for track in ordered_tracks:
-                state = self.states[track.track_id]
-                if not self._should_check(state, timestamp_ms, track.track_id) or track.pose_keypoints is None:
-                    continue
-                if face_is_shared(track.track_id):
-                    continue
-                self._last_harvest_track_id = track.track_id
-                eligible_tracks.append(track)
-
-            geometries: list[tuple[Any | None, str | None]] = []
-            if geometry_for_tracks is not None and eligible_tracks:
-                harvest_started = time.perf_counter()
-                geometries = list(geometry_for_tracks(eligible_tracks, frame.shape))
-                elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
-                face_candidate_ms += elapsed_ms
-                face_path_metrics["pose_face_ms"] += elapsed_ms
-                if len(geometries) != len(eligible_tracks):
-                    raise RuntimeError("pose geometry batch did not cover every eligible track")
-            else:
-                for track in eligible_tracks:
-                    harvest_started = time.perf_counter()
-                    geometries.append(geometry_for_track(track, frame.shape))
-                    elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
-                    face_candidate_ms += elapsed_ms
-                    face_path_metrics["pose_face_ms"] += elapsed_ms
-
-            for track, (geometry, rejection) in zip(
-                eligible_tracks, geometries, strict=True
-            ):
-                state = self.states[track.track_id]
-                bbox = None if geometry is None else geometry.bbox
-                score = None if geometry is None else float(geometry.score)
-                if bbox is None or score is None:
-                    state.last_face_rejection = rejection
-                    continue
-                state.last_face_rejection = None
-                if state.first_eligible_frame_index is None:
-                    state.first_eligible_frame_index = int(frame_index)
-                    state.first_eligible_timestamp_ms = float(timestamp_ms)
-                face_path_metrics["pose_candidates"] += 1.0
-                current_pose_face_bboxes[track.track_id] = bbox
-                anti_spoof_priority = 0.0
-                if self.anti_spoof_policy.enabled:
-                    if device_regions is None:
-                        device_regions = [
-                            (tuple(int(value) for value in auxiliary_bbox), auxiliary)
-                            for auxiliary in (auxiliary_detections or ())
-                            if (auxiliary_bbox := getattr(auxiliary, "bbox", None)) is not None
-                        ]
-                    for auxiliary_bbox, auxiliary in device_regions:
-                        overlap = _intersection_over_smaller(
-                            bbox, auxiliary_bbox
-                        )
-                        if overlap <= anti_spoof_priority:
-                            continue
-                        anti_spoof_priority = overlap
-                        if overlap > state.pad_device_overlap:
-                            state.pad_device_overlap = overlap
-                            state.pad_device_class = str(
-                                getattr(auxiliary, "class_name", "display")
-                            )
-                existing = self._pending_faces.get(track.track_id)
-                needed = (
-                    self.needed_views(track.track_id, state.gallery_epoch_frame_index)
-                    if self.needed_views is not None
-                    else None
-                )
-                if existing is not None:
-                    existing.needed_views = needed
-                if (
-                    existing is not None
-                    and state.rank_opportunity(
-                        geometry, bbox, score, needed, state.gallery_epoch_frame_index, timestamp_ms,
-                    )
-                    <= existing.capture_rank
-                ):
-                    continue
-                if (
-                    existing is None
-                    and len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM
-                    and (
-                        state.locked_label is not None
-                        or not any(item.evidence.locked_label is not None for item in self._pending_faces.values())
-                    )
-                ):
-                    state.admission_rejections += 1
-                    continue
-                copy_started = time.perf_counter()
-                opportunity = copy_opportunity(frame, geometry)
-                if (opportunity is not None and capture_scene is None
-                        and context_frame is not None and self.collection_interval is not None):
-                    capture_scene = CaptureScene(context_frame.copy(), frame.shape[:2])
-                copy_ms = (time.perf_counter() - copy_started) * 1000.0
-                face_candidate_ms += copy_ms
-                face_path_metrics["pose_face_ms"] += copy_ms
-                if opportunity is None:
-                    state.last_face_rejection = "Pose face crop unavailable"
-                    continue
-                anti_spoof_crop = None
-                if self.anti_spoof_policy.enabled:
-                    pad_prepare_started = time.perf_counter()
-                    anti_spoof_crop = expanded_face_crop(
-                        frame,
-                        bbox,
-                        scale=self.anti_spoof_policy.crop_scale,
-                    )
-                    face_path_metrics["anti_spoof_prepare_ms"] += (
-                        time.perf_counter() - pad_prepare_started
-                    ) * 1000.0
-                self._store_pending_face(
-                    track.track_id,
-                    PendingFace(
-                        track=track,
-                        evidence=state,
-                        opportunity=opportunity,
-                        detection=None,
-                        face_bbox=bbox,
-                        score=score,
-                        selected_path="pose",
-                        frame_index=frame_index,
-                        timestamp_ms=timestamp_ms,
-                        queue_entered_at_ms=time.monotonic() * 1_000.0,
-                        track_epoch_frame_index=state.gallery_epoch_frame_index,
-                        anti_spoof_crop=anti_spoof_crop,
-                        anti_spoof_priority=anti_spoof_priority,
-                        scene=capture_scene,
-                        needed_views=needed,
-                    ),
-                )
-            return PreparedRecognition(
-                frame_index=frame_index,
-                timestamp_ms=timestamp_ms,
+            return self._prepare_with_geometry(
+                frame=frame,
                 tracks=tracks,
                 labels=labels,
-                candidates=[],
+                frame_index=frame_index,
+                timestamp_ms=timestamp_ms,
                 started_at=started_at,
+                context_frame=context_frame,
+                auxiliary_detections=auxiliary_detections,
+                geometry_for_track=geometry_for_track,
+                geometry_for_tracks=geometry_for_tracks,
+                copy_opportunity=copy_opportunity,
+                face_is_shared=face_is_shared,
                 face_candidate_ms=face_candidate_ms,
-                quality_ms=0.0,
                 face_path_metrics=face_path_metrics,
                 current_pose_face_bboxes=current_pose_face_bboxes,
             )
@@ -912,6 +765,189 @@ class RecognitionPipeline:
             face_candidate_ms=face_candidate_ms,
             quality_ms=quality_ms,
             face_path_metrics=face_path_metrics,
+        )
+
+    def _prepare_with_geometry(
+        self,
+        *,
+        frame: np.ndarray,
+        tracks: list[PersonTrack],
+        labels: dict[int, str],
+        frame_index: int,
+        timestamp_ms: float,
+        started_at: float,
+        context_frame: np.ndarray | None,
+        auxiliary_detections: Sequence[Any] | None,
+        geometry_for_track: Any,
+        geometry_for_tracks: Any,
+        copy_opportunity: Any,
+        face_is_shared: Any,
+        face_candidate_ms: float,
+        face_path_metrics: dict[str, float],
+        current_pose_face_bboxes: dict[int, tuple[int, int, int, int]],
+    ) -> PreparedRecognition:
+        # Round-robin unknown tracks so every new track gets a queue turn before repeats.
+        never_admitted = [
+            track
+            for track in tracks
+            if self.states[track.track_id].first_admitted_frame_index is None
+        ]
+        already_admitted = [
+            track
+            for track in tracks
+            if self.states[track.track_id].first_admitted_frame_index is not None
+        ]
+
+        def rotate_after(values: list[PersonTrack]) -> list[PersonTrack]:
+            if self._last_harvest_track_id is None:
+                return values
+            for index, value in enumerate(values):
+                if value.track_id == self._last_harvest_track_id:
+                    return values[index + 1 :] + values[: index + 1]
+            return values
+
+        ordered_tracks = rotate_after(never_admitted) + rotate_after(already_admitted)
+        device_regions: list[tuple[tuple[int, int, int, int], Any]] | None = None
+        eligible_tracks: list[PersonTrack] = []
+        for track in ordered_tracks:
+            state = self.states[track.track_id]
+            if not self._should_check(state, timestamp_ms, track.track_id) or track.pose_keypoints is None:
+                continue
+            if face_is_shared(track.track_id):
+                continue
+            self._last_harvest_track_id = track.track_id
+            eligible_tracks.append(track)
+
+        geometries: list[tuple[Any | None, str | None]] = []
+        if geometry_for_tracks is not None and eligible_tracks:
+            harvest_started = time.perf_counter()
+            geometries = list(geometry_for_tracks(eligible_tracks, frame.shape))
+            elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
+            face_candidate_ms += elapsed_ms
+            face_path_metrics["pose_face_ms"] += elapsed_ms
+            if len(geometries) != len(eligible_tracks):
+                raise RuntimeError("pose geometry batch did not cover every eligible track")
+        else:
+            for track in eligible_tracks:
+                harvest_started = time.perf_counter()
+                geometries.append(geometry_for_track(track, frame.shape))
+                elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
+                face_candidate_ms += elapsed_ms
+                face_path_metrics["pose_face_ms"] += elapsed_ms
+
+        capture_scene: CaptureScene | None = None
+        for track, (geometry, rejection) in zip(eligible_tracks, geometries, strict=True):
+            state = self.states[track.track_id]
+            bbox = None if geometry is None else geometry.bbox
+            score = None if geometry is None else float(geometry.score)
+            if bbox is None or score is None:
+                state.last_face_rejection = rejection
+                continue
+            state.last_face_rejection = None
+            if state.first_eligible_frame_index is None:
+                state.first_eligible_frame_index = int(frame_index)
+                state.first_eligible_timestamp_ms = float(timestamp_ms)
+            face_path_metrics["pose_candidates"] += 1.0
+            current_pose_face_bboxes[track.track_id] = bbox
+            anti_spoof_priority = 0.0
+            if self.anti_spoof_policy.enabled:
+                if device_regions is None:
+                    device_regions = [
+                        (tuple(int(value) for value in auxiliary_bbox), auxiliary)
+                        for auxiliary in (auxiliary_detections or ())
+                        if (auxiliary_bbox := getattr(auxiliary, "bbox", None)) is not None
+                    ]
+                for auxiliary_bbox, auxiliary in device_regions:
+                    overlap = _intersection_over_smaller(bbox, auxiliary_bbox)
+                    if overlap <= anti_spoof_priority:
+                        continue
+                    anti_spoof_priority = overlap
+                    if overlap > state.pad_device_overlap:
+                        state.pad_device_overlap = overlap
+                        state.pad_device_class = str(getattr(auxiliary, "class_name", "display"))
+            existing = self._pending_faces.get(track.track_id)
+            needed = (
+                self.needed_views(track.track_id, state.gallery_epoch_frame_index)
+                if self.needed_views is not None
+                else None
+            )
+            if existing is not None:
+                existing.needed_views = needed
+            if (
+                existing is not None
+                and state.rank_opportunity(
+                    geometry, bbox, score, needed, state.gallery_epoch_frame_index, timestamp_ms,
+                )
+                <= existing.capture_rank
+            ):
+                continue
+            if (
+                existing is None
+                and len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM
+                and (
+                    state.locked_label is not None
+                    or not any(item.evidence.locked_label is not None for item in self._pending_faces.values())
+                )
+            ):
+                state.admission_rejections += 1
+                continue
+            copy_started = time.perf_counter()
+            opportunity = copy_opportunity(frame, geometry)
+            if (
+                opportunity is not None
+                and capture_scene is None
+                and context_frame is not None
+                and self.collection_interval is not None
+            ):
+                capture_scene = CaptureScene(context_frame.copy(), frame.shape[:2])
+            copy_ms = (time.perf_counter() - copy_started) * 1000.0
+            face_candidate_ms += copy_ms
+            face_path_metrics["pose_face_ms"] += copy_ms
+            if opportunity is None:
+                state.last_face_rejection = "Pose face crop unavailable"
+                continue
+            anti_spoof_crop = None
+            if self.anti_spoof_policy.enabled:
+                pad_prepare_started = time.perf_counter()
+                anti_spoof_crop = expanded_face_crop(
+                    frame,
+                    bbox,
+                    scale=self.anti_spoof_policy.crop_scale,
+                )
+                face_path_metrics["anti_spoof_prepare_ms"] += (
+                    time.perf_counter() - pad_prepare_started
+                ) * 1000.0
+            self._store_pending_face(
+                track.track_id,
+                PendingFace(
+                    track=track,
+                    evidence=state,
+                    opportunity=opportunity,
+                    detection=None,
+                    face_bbox=bbox,
+                    score=score,
+                    selected_path="pose",
+                    frame_index=frame_index,
+                    timestamp_ms=timestamp_ms,
+                    queue_entered_at_ms=time.monotonic() * 1_000.0,
+                    track_epoch_frame_index=state.gallery_epoch_frame_index,
+                    anti_spoof_crop=anti_spoof_crop,
+                    anti_spoof_priority=anti_spoof_priority,
+                    scene=capture_scene,
+                    needed_views=needed,
+                ),
+            )
+        return PreparedRecognition(
+            frame_index=frame_index,
+            timestamp_ms=timestamp_ms,
+            tracks=tracks,
+            labels=labels,
+            candidates=[],
+            started_at=started_at,
+            face_candidate_ms=face_candidate_ms,
+            quality_ms=0.0,
+            face_path_metrics=face_path_metrics,
+            current_pose_face_bboxes=current_pose_face_bboxes,
         )
 
     @staticmethod
