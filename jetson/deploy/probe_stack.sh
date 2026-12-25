@@ -104,6 +104,9 @@ except (FileNotFoundError, OSError, ValueError, IndexError, TypeError) as exc:
     print(f"telemetry: unavailable ({type(exc).__name__})")
     raise SystemExit(1)
 age_seconds = max(0.0, time.time() - stat.st_mtime)
+pipeline = payload.get("pipeline") or {}
+face_gallery = pipeline.get("face_gallery") or {}
+passage_worker = pipeline.get("passage_worker") or {}
 print(json.dumps({
     "path": str(path),
     "size_bytes": stat.st_size,
@@ -112,9 +115,12 @@ print(json.dumps({
     "availability": (payload.get("status") or {}).get("availability"),
     "engine_pid": (payload.get("engine") or {}).get("pid"),
     "engine_state": (payload.get("engine") or {}).get("state"),
-    "combined_fps_2s": (payload.get("pipeline") or {}).get("combined_processed_fps_2s"),
-    "batch_cycle_max_ms_30s": (payload.get("pipeline") or {}).get("batch_cycle_max_ms_30s"),
-    "publication_max_ms_30s": (payload.get("pipeline") or {}).get("publication_max_ms_30s"),
+    "combined_fps_2s": pipeline.get("combined_processed_fps_2s"),
+    "batch_cycle_max_ms_30s": pipeline.get("batch_cycle_max_ms_30s"),
+    "publication_max_ms_30s": pipeline.get("publication_max_ms_30s"),
+    "passage_dropped_batches": passage_worker.get("dropped_batches"),
+    "gallery_captured": face_gallery.get("captured"),
+    "gallery_skipped_pad": face_gallery.get("skipped_pad"),
 }, indent=2))
 if (
     payload.get("record_type") != "engine_health"
