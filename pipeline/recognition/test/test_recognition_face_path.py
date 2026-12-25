@@ -856,6 +856,45 @@ def test_locked_early_collection_skips_ambiguous_pad_for_adaface_and_throttles_p
     assert approved.frame_index == 5
 
 
+def test_locked_early_collection_skips_small_and_edge_faces_before_pad() -> None:
+    pipeline = _anti_spoof_pipeline()
+    pipeline.collection_interval = lambda _track, _epoch: 0.35
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=1000.0)
+    _lock_state(pipeline, 7, "Alice", timestamp_ms=1000.0)
+
+    # Small face (< MIN_CAPTURE_EYE_SPAN_PX / MIN_CAPTURE_FACE_SIDE_PX) must be skipped before PAD on early poll.
+    small_points = np.zeros((17, 3), dtype=np.float32)
+    small_points[0] = (320.0, 220.0, 0.95)
+    small_points[1] = (310.0, 215.0, 0.95)
+    small_points[2] = (330.0, 215.0, 0.95)
+    small_points[5] = (280.0, 300.0, 0.95)
+    small_points[6] = (360.0, 300.0, 0.95)
+    small_track = PersonTrack(
+        track_id=7,
+        bbox=(260, 180, 380, 420),
+        confidence=0.95,
+        pose_keypoints=tuple(tuple(float(v) for v in pt) for pt in small_points),
+    )
+    pipeline.prepare(frame, [small_track], frame_index=2, timestamp_ms=1350.0)
+    assert pipeline.pop_pending_anti_spoof_candidate() is None
+
+    # Face touching the left frame edge (< 2px margin) must also be skipped before PAD on early poll.
+    edge_track = PersonTrack(
+        track_id=7,
+        bbox=(0, 140, 260, 680),
+        confidence=0.95,
+        pose_keypoints=_pose_points(offset_x=-260.0),
+    )
+    pipeline.prepare(frame, [edge_track], frame_index=3, timestamp_ms=1700.0)
+    assert pipeline.pop_pending_anti_spoof_candidate() is None
+
+    # Once the 6s locked identity recheck is due, even a small face still enters PAD for reverification.
+    due_ms = 1000.0 + LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
+    pipeline.prepare(frame, [small_track], frame_index=4, timestamp_ms=due_ms)
+    assert pipeline.pop_pending_anti_spoof_candidate() is not None
+
+
 def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
     pipeline = _anti_spoof_pipeline()
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)

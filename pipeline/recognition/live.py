@@ -875,12 +875,26 @@ class RecognitionPipeline:
             )
             if existing is not None:
                 existing.needed_views = needed
+            identity_check_due = (
+                state.locked_label is None
+                or state.last_match_timestamp_ms is None
+                or (
+                    timestamp_ms - state.last_match_timestamp_ms
+                    >= LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
+                )
+            )
+            candidate_rank = state.rank_opportunity(
+                geometry, bbox, score, needed, state.gallery_epoch_frame_index, timestamp_ms,
+            )
+            if not identity_check_due:
+                touches_edge = (
+                    min(bbox[0], bbox[1], frame.shape[1] - bbox[2], frame.shape[0] - bbox[3]) < 2
+                )
+                if candidate_rank[1] == 0 or touches_edge or (needed and not candidate_rank[0]):
+                    continue
             if (
                 existing is not None
-                and state.rank_opportunity(
-                    geometry, bbox, score, needed, state.gallery_epoch_frame_index, timestamp_ms,
-                )
-                <= existing.capture_rank
+                and candidate_rank <= existing.capture_rank
             ):
                 continue
             if (
