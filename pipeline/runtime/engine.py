@@ -776,6 +776,10 @@ class ProductionEngine:
                     gallery_policy.max_captures_per_encounter
                 ),
             )
+            try:
+                self.face_gallery.flush(force_lifecycle=True)
+            except Exception:
+                logger.exception("Could not warm candidate face lifecycle state")
         calibration_kwargs = dict(
             min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
             min_eye_span_ratio=recognition_policy.pose_min_eye_span_ratio,

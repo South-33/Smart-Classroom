@@ -530,12 +530,16 @@ class RecognitionPipeline:
             retired["admission_rejections"] = state.admission_rejections
             retired["queue_evictions"] = state.queue_evictions
 
+    @staticmethod
+    def _identity_check_due(state: IdentityEvidence, timestamp_ms: float) -> bool:
+        return (
+            state.locked_label is None
+            or state.last_match_timestamp_ms is None
+            or (timestamp_ms - state.last_match_timestamp_ms >= LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0)
+        )
+
     def _should_check(self, state: IdentityEvidence, timestamp_ms: float, track_id: int) -> bool:
-        if state.locked_label is None:
-            return True
-        if state.last_match_timestamp_ms is None:
-            return True
-        if timestamp_ms - state.last_match_timestamp_ms >= LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0:
+        if self._identity_check_due(state, timestamp_ms):
             return True
         if self.collection_interval is not None:
             requested = self.collection_interval(track_id, state.gallery_epoch_frame_index)
@@ -875,14 +879,7 @@ class RecognitionPipeline:
             )
             if existing is not None:
                 existing.needed_views = needed
-            identity_check_due = (
-                state.locked_label is None
-                or state.last_match_timestamp_ms is None
-                or (
-                    timestamp_ms - state.last_match_timestamp_ms
-                    >= LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
-                )
-            )
+            identity_check_due = self._identity_check_due(state, timestamp_ms)
             candidate_rank = state.rank_opportunity(
                 geometry, bbox, score, needed, state.gallery_epoch_frame_index, timestamp_ms,
             )
@@ -1190,15 +1187,7 @@ class RecognitionPipeline:
 
         candidate.pending.pad_status = state.pad_status
         candidate.pending.pad_live_score = float(result.live_score)
-        identity_check_due = (
-            state.locked_label is None
-            or state.last_match_timestamp_ms is None
-            or (
-                float(candidate.pending.timestamp_ms)
-                - float(state.last_match_timestamp_ms)
-                >= LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
-            )
-        )
+        identity_check_due = self._identity_check_due(state, float(candidate.pending.timestamp_ms))
         if state.pad_status == "live" or (
             state.pad_status != "spoof" and identity_check_due
         ):
