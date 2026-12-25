@@ -3,10 +3,13 @@ from __future__ import annotations
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import importlib.util
 import json
 import logging
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -131,14 +134,108 @@ class HostedEnrollmentAlreadyClaimed(RuntimeError):
     """Another worker atomically claimed the uploaded session first."""
 
 
+_SUBPROCESS_SUBSCRIBE_SCRIPT = """
+import json, sys
+try:
+    from convex import ConvexClient
+    spec = json.loads(sys.stdin.read())
+    client = ConvexClient(spec["url"])
+    for value in client.subscribe(spec["path"], spec["args"]):
+        sys.stdout.write(json.dumps({"value": value}, separators=(",", ":")) + "\\n")
+        sys.stdout.flush()
+except Exception as exc:
+    sys.stdout.write(json.dumps({"error": f"{type(exc).__name__}: {exc}"}) + "\\n")
+    sys.stdout.flush()
+    sys.exit(1)
+""".strip()
+
+
+class _SubprocessQuerySubscription:
+    """Runs convex-py's GIL-blocking Rust WebSocket subscription in a child process."""
+
+    def __init__(self, proc: subprocess.Popen[str]) -> None:
+        self._proc = proc
+        self._closed = False
+        self._lock = threading.Lock()
+
+    def __aiter__(self) -> _SubprocessQuerySubscription:
+        return self
+
+    async def __anext__(self) -> Any:
+        line = await asyncio.to_thread(self._readline)
+        if not line:
+            if self._closed:
+                raise StopAsyncIteration
+            code = self._proc.poll()
+            if code not in (None, 0):
+                raise HostedEnrollmentTransportError(
+                    f"Convex subscription subprocess exited with code {code}"
+                )
+            raise StopAsyncIteration
+        payload = json.loads(line)
+        if "error" in payload:
+            raise HostedEnrollmentTransportError(str(payload["error"]))
+        return payload["value"]
+
+    def _readline(self) -> str:
+        stdout = self._proc.stdout
+        if stdout is None or self._closed:
+            return ""
+        try:
+            return stdout.readline()
+        except (OSError, ValueError):
+            return ""
+
+    def unsubscribe(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            proc = self._proc
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    proc.kill()
+                    proc.wait(timeout=1.0)
+                except Exception:
+                    pass
+        if proc.stdout is not None:
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
+
+
+class _SubprocessConvexClient:
+    def __init__(self, url: str, *, script: str = _SUBPROCESS_SUBSCRIBE_SCRIPT) -> None:
+        self._url = str(url)
+        self._script = script
+
+    def subscribe(self, path: str, args: dict[str, Any]) -> _SubprocessQuerySubscription:
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-c", self._script],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            bufsize=1,
+        )
+        assert proc.stdin is not None
+        proc.stdin.write(json.dumps({"url": self._url, "path": path, "args": args}))
+        proc.stdin.close()
+        return _SubprocessQuerySubscription(proc)
+
+
 def _create_reactive_convex_client(url: str):
-    try:
-        from convex import ConvexClient as ReactiveConvexClient
-    except ImportError as exc:
+    if importlib.util.find_spec("convex") is None:
         raise RuntimeError(
             "Reactive Convex enrollment requires the pinned 'convex' Python package"
-        ) from exc
-    return ReactiveConvexClient(url)
+        )
+    return _SubprocessConvexClient(url)
 
 
 def _embedding_key(embedding: object) -> str:

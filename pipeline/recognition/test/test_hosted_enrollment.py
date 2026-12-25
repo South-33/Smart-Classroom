@@ -1108,3 +1108,45 @@ def test_identity_controls_update_cloud_before_local_state() -> None:
         ),
         ("local", ("adaface-test", "alice", ["student", "admin"])),
     ]
+
+
+def test_subprocess_convex_client_streams_updates_and_unsubscribes_cleanly() -> None:
+    import asyncio
+    from pipeline.recognition.hosted_enrollment import (
+        HostedEnrollmentTransportError,
+        _SubprocessConvexClient,
+    )
+
+    stream_script = (
+        "import json, sys, time; "
+        "spec = json.loads(sys.stdin.read()); "
+        "print(json.dumps({'value': {'path': spec['path'], 'token': spec['args']['workerToken']}}), flush=True); "
+        "time.sleep(30)"
+    )
+    client = _SubprocessConvexClient("https://example.convex.cloud", script=stream_script)
+    sub = client.subscribe("enrollment:listUploadedSessionsForWorker", {"workerToken": "secret"})
+
+    async def _read_one():
+        async for item in sub:
+            return item
+        return None
+
+    first = asyncio.run(_read_one())
+    assert first == {
+        "path": "enrollment:listUploadedSessionsForWorker",
+        "token": "secret",
+    }
+    sub.unsubscribe()
+    assert sub._proc.poll() is not None
+
+    error_script = (
+        "import json, sys; "
+        "sys.stdin.read(); "
+        "print(json.dumps({'error': 'boom'}), flush=True); "
+        "sys.exit(1)"
+    )
+    err_client = _SubprocessConvexClient("https://example.convex.cloud", script=error_script)
+    err_sub = err_client.subscribe("identitySync:snapshotForWorker", {})
+    with pytest.raises(HostedEnrollmentTransportError, match="boom"):
+        asyncio.run(err_sub.__anext__())
+    err_sub.unsubscribe()
