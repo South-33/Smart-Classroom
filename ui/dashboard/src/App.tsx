@@ -249,6 +249,8 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const today = siteDayValue();
   const [selected, select] = useState(today);
   const [unnamed, setUnnamed] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const phoneReport = phone && page === "attendance" && reporting && !review;
   const room = useRoom(admin && visible && (page === "home" || page === "room"));
   const [playerDate, setPlayerDate] = useState(today);
   const syncPlayerDay = useCallback(
@@ -262,7 +264,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const date = page === "attendance" ? selected : page === "home" ? today : playerDate;
   const showRoster = page === "attendance" || page === "home";
   const showPlayer = allowed.includes("recordings") && (!phone || review || page === "recordings");
-  const day = useDay(date, visible && (showRoster || showPlayer), showRoster ? status : null);
+  const day = useDay(date, visible && !phoneReport && (showRoster || showPlayer), showRoster ? status : null);
   const otherDay = useDay(playerDate, visible && showPlayer && date !== playerDate, null);
   const rosterNotice = (!admin || phone) && !Array.isArray(status?.enrollment?.identity_states)
     ? !status && !statusIssue ? "Checking the student list…" : "Student list unavailable. Retrying…"
@@ -485,7 +487,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         </nav>
         {!phone && <div className="utilities">{engine}</div>}
       </header>
-      <Video
+      {!phoneReport && <Video
         status={status}
         phone={phone}
         returnLive={closeReview}
@@ -501,7 +503,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         saved={saved}
         setSaved={setSaved}
         notify={notify}
-      />
+      />}
       <main className="desk" aria-label={pages[page]}>
         {page === "health" && ((!admin || phone) && !status ? (
           <section className="sheet" role="status">
@@ -521,7 +523,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
           />
         )}
         {page === "attendance" && (
-          <Attendance {...{ day, selected, select, unnamed, setUnnamed, open, visible, rosterNotice, phone }} />
+          <Attendance onReport={setReporting} {...{ day, selected, select, unnamed, setUnnamed, open, visible, rosterNotice, phone }} />
         )}
         {admin && page === "cameras" && <Cameras status={status} notify={notify} />}
         {admin && page === "room" && <Room room={room} notify={notify} />}

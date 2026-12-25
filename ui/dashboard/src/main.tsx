@@ -5,6 +5,7 @@ import "./styles.css";
 import "./design.css";
 import "./layout.css";
 import "./views.css";
+import "./attendance.css";
 import "./timeline.css";
 
 prefetchGet("/api/v1/bootstrap");

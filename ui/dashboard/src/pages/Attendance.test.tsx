@@ -369,3 +369,91 @@ it("animates week changes in the requested direction without remounting day cont
   expect(host.querySelector(".week")?.getAttribute("data-back")).toBe("false");
   expect(host.querySelector('[aria-label="Previous week"]')).toBe(previous);
 });
+
+
+const tap = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click());
+async function enterValue(selector: string, value: string) {
+  const input = host.querySelector<HTMLInputElement>(selector)!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  await act(async () => input.dispatchEvent(new Event("input", { bubbles: true })));
+}
+
+const roster = { enrollment: { identity_states: ["Ada", "Dalin"].map((label) => ({ label, roles: ["student"] })) } } as never;
+
+it.each([false, true])("keeps the chosen student from annual totals through calendar, evidence and back (phone=%s)", async (phone) => {
+  vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
+  const at = Date.parse("2026-09-10T08:15:00+07:00") / 1000;
+  const rangeReads: string[] = [];
+  const dayReads: string[] = [];
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    const params = new URL(path, "http://test").searchParams;
+    const date = params.get("date");
+    if (path.includes("/history?")) {
+      rangeReads.push(path);
+      return { available: true, rows: [
+        { label: "Dalin", date: "2026-09-10", visits: 2, seconds: 9000, first_entry: at, last_exit: at + 14000, unpaired: 0 },
+        { label: "Dalin", date: "2026-09-09", visits: 0, seconds: null, first_entry: null, last_exit: at - 86400, unpaired: 1 },
+        { label: "Guest", date: "2026-09-10", visits: 1, seconds: 60, unpaired: 0 },
+      ] };
+    }
+    if (path.includes("/attendance?")) dayReads.push(date!);
+    return { available: true, date, days: [], journal_available: true, recording_available: true,
+      events: path.includes("/attendance?") ? [
+        { event_id: "a", subject_id: "known:Dalin", kind: "entered", occurred_at: at },
+        { event_id: "b", subject_id: "known:Dalin", kind: "exited", occurred_at: at + 3600, visit_seconds: 3600 },
+        { event_id: "c", subject_id: "known:Dalin", kind: "entered", occurred_at: at + 8600 },
+        { event_id: "d", subject_id: "known:Dalin", kind: "exited", occurred_at: at + 14000, visit_seconds: 5400 },
+      ] : [] };
+  });
+  await act(async () => root.render(<AttendancePage status={roster} active phone={phone} />));
+  await tap(".period-tabs button:nth-child(3)");
+  expect(rangeReads).toEqual(["/api/v1/attendance/history?start=2026-01-01&end=2026-10-19"]);
+  expect(host.querySelectorAll(".history-roster button")).toHaveLength(2);
+  await enterValue("input[type=search]", " dAL ");
+  expect(host.querySelectorAll(".history-roster button")).toHaveLength(1);
+  if (phone) expect(host.querySelector(".student-record")).toBeNull();
+  await tap("[data-student=Dalin]");
+  if (phone) expect(host.querySelector(".history-roster")).toBeNull();
+  expect([...host.querySelectorAll(".stay-summary dd")].map((item) => item.textContent)).toEqual(["2", "2h 30m"]);
+  expect(host.querySelector(".stay-note")?.textContent).toContain("1h 15m on average");
+  expect(host.querySelector(".stay-note summary")?.textContent).toContain("1 incomplete day");
+  await tap('[data-date="2026-09-01"]');
+  expect(rangeReads[1]).toBe("/api/v1/attendance/history?start=2026-09-01&end=2026-09-30");
+  expect(host.querySelector(".visit-log")?.textContent).toContain("08:15");
+  expect(host.querySelector(".visit-log")?.textContent).toContain("Unknown");
+  await tap(".student-title button");
+  expect(host.querySelectorAll(".student-calendar button")).toHaveLength(2);
+  expect(dayReads).toEqual(["2026-10-19"]);
+  await tap('[data-date="2026-09-10"]');
+  expect(dayReads).toEqual(["2026-10-19", "2026-09-10"]);
+  expect(host.textContent).toContain("2h 30m");
+  expect(host.textContent).toContain("1h 30m");
+  await tap(".back-period");
+  expect(host.querySelector(".student-record h2")?.textContent).toBe("Dalin");
+  expect(host.querySelector(".student-calendar")).not.toBeNull();
+  if (phone) await tap(".back-period");
+  expect(host.querySelector<HTMLInputElement>("input[type=search]")?.value).toBe(" dAL ");
+});
+
+it("only loads an applied, valid custom range and never reports an unavailable history as zero", async () => {
+  vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
+  const reads: string[] = [];
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/history?")) {
+      reads.push(path);
+      return { available: false, error: "Journal unavailable" };
+    }
+    return { available: true, date: "2026-10-19", days: [], events: [] };
+  });
+  await act(async () => root.render(<AttendancePage status={roster} active />));
+  await tap(".period-tabs button:nth-child(4)");
+  await enterValue(".custom-dates input", "2024-01-01");
+  expect(host.querySelector<HTMLButtonElement>(".custom-dates button")?.disabled).toBe(true);
+  expect(host.textContent).toContain("366 days");
+  await enterValue(".custom-dates input", "2026-09-21");
+  expect(reads).toHaveLength(1);
+  await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(reads.at(-1)).toBe("/api/v1/attendance/history?start=2026-09-21&end=2026-10-19");
+  expect(host.textContent).toContain("Try again");
+  expect(host.querySelector(".history-roster")).toBeNull();
+});

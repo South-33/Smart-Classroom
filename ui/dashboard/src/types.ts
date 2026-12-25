@@ -113,6 +113,7 @@ export interface FaceGalleryReviewPayload extends UnknownRecord {
 }
 
 export interface AttendanceEvent extends UnknownRecord {
+  visit_seconds?: number;
   event_id?: string;
   occurred_at?: number;
   monotonic_ms?: number;
@@ -155,6 +156,26 @@ export interface AttendanceDayPayload extends UnknownRecord {
     session_id?: string;
     at_seconds?: number | null;
   }>;
+  error?: string;
+}
+
+export interface StudentDay {
+  date: string;
+  label: string;
+  first_entry: number | null;
+  last_exit: number | null;
+  visits: number;
+  seconds: number | null;
+  unpaired: number;
+}
+
+export interface AttendanceHistoryPayload {
+  available: boolean;
+  start: string;
+  end: string;
+  rows: StudentDay[];
+  revision?: string;
+  warning?: string;
   error?: string;
 }
 

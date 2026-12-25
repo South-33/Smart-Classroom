@@ -8,7 +8,7 @@ export interface CalendarCell {
   content: ReactNode;
 }
 
-function monthCells(month: string): Array<{ day: string | null; date: number | null }> {
+export function monthCells(month: string): Array<{ day: string | null; date: number | null }> {
   const [year, monthNumber] = month.split("-").map(Number);
   if (!year || !monthNumber) return [];
   const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
