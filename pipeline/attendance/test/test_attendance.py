@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from pipeline.attendance.calendar import AttendanceCalendar
+from pipeline.attendance.calendar import AttendanceCalendar, annotate_visits
 from pipeline.attendance.store import (
     AttendanceStore,
     merge_attendance_evidence,
@@ -645,6 +645,10 @@ def test_history_counts_distinct_campus_days_and_only_completed_stays(tmp_path) 
     ]
     partial = cal.history("2026-10-01", "2026-10-01")
     assert partial["warning"] and partial["rows"] == result["rows"][:1]
+    daily = read_attendance_journal_day("2026-10-01", path=path)["events"]
+    annotate_visits(daily)
+    assert sorted(event["visit_seconds"] for event in daily if "visit_seconds" in event) == [60, 120]
+    assert all(event["kind"] == "exited" for event in daily if "visit_seconds" in event)
     assert not cal.history("2026-10-02", "2026-10-02")["available"]
     for first, last in [("2026-10-02", "2026-10-01"), ("2026-01-01", "2027-01-02"), ("bad", "2026-01-01")]:
         with pytest.raises(ValueError):

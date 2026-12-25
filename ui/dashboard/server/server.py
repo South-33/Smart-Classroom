@@ -40,7 +40,7 @@ from pipeline.attendance.store import (
     read_attendance_day,
     read_attendance_journal_day,
 )
-from pipeline.attendance.calendar import AttendanceCalendar
+from pipeline.attendance.calendar import AttendanceCalendar, annotate_visits
 from pipeline.runtime.control_ipc import send_control_request
 from pipeline.recording.status import read_recorder_status
 from pipeline.recording.library import RecordingLibrary
@@ -830,6 +830,7 @@ class RemoteServer:
                             if anonymous["available"] and raw["available"] and raw["complete"] else None
                         ),
                     })
+                    annotate_visits(result["events"])
                     return {**result, "revision": _payload_revision(result)}
                 payload = await self._shared_cache.get(
                     ("attendance", day),
@@ -840,6 +841,7 @@ class RemoteServer:
                 result = await read_attendance_day(
                     day, path=self.attendance_path, recordings=self.recordings,
                 )
+                annotate_visits(result["events"])
                 payload = {**result, "revision": _payload_revision(result)}
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)

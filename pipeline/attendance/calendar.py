@@ -4,6 +4,7 @@ from calendar import monthrange
 from collections import OrderedDict
 from datetime import date, timedelta
 import hashlib
+from itertools import pairwise
 import json
 import math
 import os
@@ -24,27 +25,40 @@ from pipeline.recording.writer import load_manifest
 Days = dict[str, dict[str, list[tuple[float, str]]]]
 
 
-def _stay(events: list[tuple[float, str]]) -> dict[str, Any]:
-    """Pair adjacent entry/exit events only. A repeat entry supersedes the open one."""
-    first = last = pending = None
-    seconds = 0.0
-    visits = 0
-    for at, kind in sorted(events):
-        if kind == "entered":
-            if first is None:
-                first = at
-            pending = at
-        else:
-            last = at
-            if pending is not None and at > pending:
-                seconds += at - pending
-                visits += 1
-            pending = None
+def _completed_visits(events: list[tuple[float, str]]) -> dict[float, float]:
+    """Only an adjacent entry and exit on one campus day establish elapsed time."""
     return {
-        "first_entry": first, "last_exit": last, "visits": visits,
-        "seconds": round(seconds, 3) if visits else None,
-        "unpaired": len(events) - 2 * visits,
+        end: end - start
+        for (start, before), (end, after) in pairwise(sorted(events))
+        if before == "entered" and after == "exited" and end > start
     }
+
+
+def _stay(events: list[tuple[float, str]]) -> dict[str, Any]:
+    visits = _completed_visits(events)
+    return {
+        "first_entry": min((at for at, kind in events if kind == "entered"), default=None),
+        "last_exit": max((at for at, kind in events if kind == "exited"), default=None),
+        "visits": len(visits),
+        "seconds": round(sum(visits.values()), 3) if visits else None,
+        "unpaired": len(events) - 2 * len(visits),
+    }
+
+
+def annotate_visits(events: list[dict[str, Any]]) -> None:
+    """Attach each completed visit to its exit in the resolved day response."""
+    people: dict[str, list[tuple[float, str]]] = {}
+    exits: dict[tuple[str, float], dict[str, Any]] = {}
+    for event in events:
+        label, at, kind = event.get("identity_label"), event.get("occurred_at"), event.get("kind")
+        if not label or not isinstance(at, (float, int)) or kind not in ("entered", "exited"):
+            continue
+        people.setdefault(label, []).append((at, kind))
+        if kind == "exited":
+            exits[label, at] = event
+    for label, crossings in people.items():
+        for at, seconds in _completed_visits(crossings).items():
+            exits[label, at]["visit_seconds"] = round(seconds, 3)
 
 
 class AttendanceCalendar:
