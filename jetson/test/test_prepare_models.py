@@ -221,6 +221,52 @@ def test_seed_candidate_does_not_alias_selected_engine(tmp_path: Path) -> None:
     assert output_manifest.read_bytes() == b"selected-manifest"
 
 
+def test_promote_candidate_rejects_empty_engine_or_manifest(tmp_path: Path) -> None:
+    output = tmp_path / "model.engine"
+    candidate = tmp_path / ".model.candidate.engine"
+    candidate_manifest = candidate.with_suffix(".engine.json")
+    candidate.write_bytes(b"")
+    candidate_manifest.write_bytes(b"{}")
+
+    with pytest.raises(RuntimeError, match="empty engine or manifest"):
+        prepare_models.promote_candidate(candidate, output)
+
+
+def test_prepare_skips_promoting_unchanged_current_engine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selected = _selected(tmp_path, pad_enabled=False)
+    detector = tmp_path / "detect.pt"
+    detector.write_bytes(b"selected source")
+    output = tmp_path / "detect.engine"
+    output_manifest = output.with_suffix(".engine.json")
+    output.write_bytes(b"existing-engine")
+    output_manifest.write_bytes(b'{"current": true}')
+    counter = tmp_path / "oc3_event_cnt"
+    counter.write_text("82", encoding="utf-8")
+
+    class Lease:
+        def acquire(self):
+            return True
+
+        def release(self):
+            return True
+
+    monkeypatch.setattr(prepare_models, "load_production_config", lambda _: selected)
+    monkeypatch.setattr(prepare_models, "discover_oc3_counter_paths", lambda: (counter,))
+    monkeypatch.setattr(prepare_models, "JetsonPerformanceLease", lambda **_kwargs: Lease())
+    monkeypatch.setattr(prepare_models, "run_monitored_build", lambda *_a, **_kw: None)
+    monkeypatch.setattr(
+        prepare_models,
+        "promote_candidate",
+        lambda *_a, **_kw: pytest.fail("unchanged current engine must not be replaced"),
+    )
+
+    prepare_models.prepare(tmp_path / "config.json", components=("detector",))
+    assert output.read_bytes() == b"existing-engine"
+    assert output_manifest.read_bytes() == b'{"current": true}'
+
+
 def test_prepare_refuses_build_when_balanced_profile_cannot_activate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

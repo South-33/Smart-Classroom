@@ -104,14 +104,40 @@ def _candidate_path(output: Path, index: int) -> Path:
     )
 
 
+def _file_signature(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    if stat.st_size <= 0:
+        return None
+    return (stat.st_size, stat.st_mtime_ns)
+
+
+def _fsync_file(path: Path) -> None:
+    with path.open("r+b") as handle:
+        os.fsync(handle.fileno())
+
+
+def _fsync_dir(directory: Path) -> None:
+    o_directory = getattr(os, "O_DIRECTORY", None)
+    if o_directory is None:
+        return
+    fd = os.open(str(directory), os.O_RDONLY | o_directory)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def seed_candidate(output: Path, candidate: Path) -> None:
     """Copy the selected plan aside so builders can check it without touching it."""
 
     output_manifest = _manifest_path(output)
     candidate_manifest = _manifest_path(candidate)
-    if output.is_file():
+    if output.is_file() and output.stat().st_size > 0:
         shutil.copy2(output, candidate)
-    if output_manifest.is_file():
+    if output_manifest.is_file() and output_manifest.stat().st_size > 0:
         shutil.copy2(output_manifest, candidate_manifest)
 
 
@@ -122,7 +148,11 @@ def promote_candidate(candidate: Path, output: Path) -> None:
     output_manifest = _manifest_path(output)
     if not candidate.is_file() or not candidate_manifest.is_file():
         raise RuntimeError(f"Model builder did not produce candidate engine and manifest: {candidate}")
+    if candidate.stat().st_size <= 0 or candidate_manifest.stat().st_size <= 0:
+        raise RuntimeError(f"Model builder produced an empty engine or manifest: {candidate}")
     output.parent.mkdir(parents=True, exist_ok=True)
+    _fsync_file(candidate)
+    _fsync_file(candidate_manifest)
     backup = output.with_name(output.name + ".previous")
     backup_manifest = output_manifest.with_name(output_manifest.name + ".previous")
     if backup.exists() or backup_manifest.exists():
@@ -136,6 +166,7 @@ def promote_candidate(candidate: Path, output: Path) -> None:
             os.replace(output_manifest, backup_manifest)
         os.replace(candidate, output)
         os.replace(candidate_manifest, output_manifest)
+        _fsync_dir(output.parent)
     except BaseException:
         # A failed backup rename leaves the original in place. Restore only
         # files actually moved; never delete an untouched selected artifact.
@@ -152,6 +183,7 @@ def promote_candidate(candidate: Path, output: Path) -> None:
         # If rollback itself fails, retain its backups for recovery.
         backup.unlink(missing_ok=True)
         backup_manifest.unlink(missing_ok=True)
+        _fsync_dir(output.parent)
 
 
 MODEL_COMPONENTS = ("detector", "pose", "adaface", "pad")
@@ -208,6 +240,10 @@ def prepare(
             candidate.unlink(missing_ok=True)
             candidate_manifest.unlink(missing_ok=True)
             seed_candidate(output_path, candidate)
+            seeded_signatures = (
+                _file_signature(candidate),
+                _file_signature(candidate_manifest),
+            )
             command = [
                 sys.executable, "-m", module,
                 "--model", source,
@@ -230,7 +266,19 @@ def prepare(
                         f"OC3 hardware overcurrent changed after model build: "
                         f"{oc3_baseline} -> {current}"
                     )
-                promote_candidate(candidate, output_path)
+                built_signatures = (
+                    _file_signature(candidate),
+                    _file_signature(candidate_manifest),
+                )
+                unchanged = (
+                    seeded_signatures[0] is not None
+                    and seeded_signatures[1] is not None
+                    and built_signatures == seeded_signatures
+                    and _file_signature(output_path) == seeded_signatures[0]
+                    and _file_signature(_manifest_path(output_path)) == seeded_signatures[1]
+                )
+                if not unchanged:
+                    promote_candidate(candidate, output_path)
             finally:
                 candidate.unlink(missing_ok=True)
                 candidate_manifest.unlink(missing_ok=True)
