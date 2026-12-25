@@ -120,3 +120,73 @@ def test_ambiguous_or_contradictory_single_track_does_not_qualify() -> None:
     assert resolver.resolve_event(event)["identity_label"] is None
     resolver.observe("B", [_snapshot(7, "One", 980.), _snapshot(7, "Two", 999.)], now_ms=1_000.)
     assert resolver.resolve_event(event)["identity_label"] is None
+
+
+def _dual_event(
+    event_id: str,
+    direction: str,
+    src_slot: str,
+    src_track: int,
+    src_ts: float,
+    arr_slot: str,
+    arr_track: int,
+    arr_ts: float,
+) -> dict:
+    return {
+        "event_id": event_id,
+        "direction": direction,
+        "status": "confirmed",
+        "reason": "dual_corroborated",
+        "timestamp_ms": arr_ts,
+        "identity_label": None,
+        "source": {"slot_id": src_slot, "track_id": src_track, "evidence_timestamp_ms": src_ts},
+        "arrival": {"slot_id": arr_slot, "track_id": arr_track, "evidence_timestamp_ms": arr_ts},
+    }
+
+
+def test_dual_corroborated_reversal_inherits_one_causal_hop_when_tracks_are_clean() -> None:
+    resolver = PassageIdentityResolver()
+    resolver.observe("A", [_snapshot(7849, "Visal", 10_000.0, 0.62)], now_ms=10_000.0)
+    exit_ev = _dual_event("run:112", "exit", "A", 7849, 10_100.0, "B", 7853, 10_400.0)
+    reentry_ev = _dual_event("run:113", "entry", "B", 7853, 12_400.0, "A", 7854, 12_800.0)
+    third_ev = _dual_event("run:114", "exit", "A", 7854, 14_000.0, "B", 7860, 14_300.0)
+
+    resolved = resolver.resolve_snapshot({"events": [exit_ev, reentry_ev, third_ev]})
+    assert resolved["events"][0]["identity_label"] == "Visal"
+    assert resolved["events"][0]["identity_source"] == "passage_endpoint_tracks"
+    assert resolved["events"][1]["identity_label"] == "Visal"
+    assert resolved["events"][1]["identity_source"] == "passage_endpoint_handoff"
+    # Strict 1-hop limit: handoff-resolved event does not propagate a second hop.
+    assert resolved["events"][2]["identity_label"] is None
+
+
+def test_ambiguous_or_conflicting_track_blocks_causal_handoff() -> None:
+    # Case 1: arrival track had association_ambiguous -> no handoff.
+    resolver = PassageIdentityResolver()
+    resolver.observe("A", [_snapshot(7849, "Visal", 10_000.0, 0.62)], now_ms=10_000.0)
+    ambig_b = _snapshot(7853, "", 10_400.0, 0.0)
+    ambig_b.decision_status = "unknown"
+    ambig_b.association_ambiguous = True
+    resolver.observe("B", [ambig_b], now_ms=10_400.0)
+    exit_ev = _dual_event("run:112", "exit", "A", 7849, 10_100.0, "B", 7853, 10_400.0)
+    reentry_ev = _dual_event("run:113", "entry", "B", 7853, 12_400.0, "A", 7854, 12_800.0)
+    resolved = resolver.resolve_snapshot({"events": [exit_ev, reentry_ev]})
+    assert resolved["events"][0]["identity_label"] == "Visal"
+    assert resolved["events"][1]["identity_label"] is None
+
+    # Case 2: direct conflicting face evidence on reversal's arrival -> stays unnamed.
+    resolver2 = PassageIdentityResolver()
+    resolver2.observe("A", [_snapshot(7849, "Visal", 10_000.0, 0.62)], now_ms=10_000.0)
+    resolver2.observe("A", [_snapshot(7854, "Dalinn", 12_900.0, 0.70)], now_ms=12_900.0)
+    resolved2 = resolver2.resolve_snapshot({"events": [exit_ev, reentry_ev]})
+    assert resolved2["events"][0]["identity_label"] == "Visal"
+    assert resolved2["events"][1]["identity_label"] is None
+
+
+def test_constant_label_evidence_coalesces_without_growing_per_frame() -> None:
+    resolver = PassageIdentityResolver()
+    for i in range(100):
+        resolver.observe("A", [_snapshot(10, "Dalinn", 1_000.0 + i * 33.0, 0.65)], now_ms=1_000.0 + i * 33.0)
+    assert len(resolver._evidence[("A", 10)]) == 2
+    resolved = resolver.resolve_event(_event(source_track=None, arrival_track=10))
+    assert resolved["identity_label"] == "Dalinn"

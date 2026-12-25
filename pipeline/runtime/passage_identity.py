@@ -19,6 +19,7 @@ class PassageIdentityEvidence:
     timestamp_ms: float
     label: str
     score: float | None
+    source: str = "direct"
 
 
 class PassageIdentityResolver:
@@ -36,9 +37,11 @@ class PassageIdentityResolver:
         if retention_ms <= 0:
             raise ValueError("retention_ms must be positive")
         self.retention_ms = float(retention_ms)
-        self._evidence: deque[PassageIdentityEvidence] = deque()
+        self._evidence: dict[tuple[str, int], deque[PassageIdentityEvidence]] = {}
+        self._ambiguous_tracks: dict[tuple[str, int], float] = {}
         self._waiting: dict[str, set[int]] = {}
         self._decisions: dict[str, dict[str, Any]] = {}
+        self._handoff_events: set[str] = set()
         self._cutoff_ms = -math.inf
         self._lock = threading.Lock()
 
@@ -53,10 +56,12 @@ class PassageIdentityResolver:
         if not slot:
             return
         rows: list[PassageIdentityEvidence] = []
+        ambiguous: list[tuple[int, float]] = []
         waiting = set()
         for snapshot in snapshots:
             label = str(snapshot.decision_label or "").strip()
             if getattr(snapshot, "association_ambiguous", False):
+                ambiguous.append((int(snapshot.track_id), float(snapshot.timestamp_ms)))
                 continue
             if snapshot.decision_status != "accepted" or not label:
                 if getattr(snapshot, "face_work_status", None) in {"waiting_id", "waiting_pad"}:
@@ -78,8 +83,104 @@ class PassageIdentityResolver:
         with self._lock:
             self._waiting[slot] = waiting
             self._cutoff_ms = float(now_ms) - self.retention_ms
-            self._evidence = deque(e for e in self._evidence if e.timestamp_ms >= self._cutoff_ms)
-            self._evidence.extend(rows)
+            self._prune_locked()
+            for track_id, ts in ambiguous:
+                key = (slot, track_id)
+                prev = self._ambiguous_tracks.get(key)
+                if prev is None or ts > prev:
+                    self._ambiguous_tracks[key] = ts
+            for row in rows:
+                self._append_evidence_locked(row)
+
+    def _prune_locked(self) -> None:
+        cutoff = self._cutoff_ms
+        expired_ambig = [k for k, ts in self._ambiguous_tracks.items() if ts < cutoff]
+        for key in expired_ambig:
+            del self._ambiguous_tracks[key]
+        empty_keys: list[tuple[str, int]] = []
+        for key, bucket in self._evidence.items():
+            while bucket and bucket[0].timestamp_ms < cutoff:
+                bucket.popleft()
+            if not bucket:
+                empty_keys.append(key)
+            elif any(e.timestamp_ms < cutoff for e in bucket):
+                kept = deque(e for e in bucket if e.timestamp_ms >= cutoff)
+                if kept:
+                    self._evidence[key] = kept
+                else:
+                    empty_keys.append(key)
+        for key in empty_keys:
+            self._evidence.pop(key, None)
+
+    def _append_evidence_locked(self, row: PassageIdentityEvidence) -> None:
+        key = (row.slot_id, row.track_id)
+        bucket = self._evidence.get(key)
+        if bucket is None:
+            self._evidence[key] = deque((row,))
+            return
+        if (
+            len(bucket) >= 2
+            and bucket[-1].label == row.label
+            and bucket[-1].score == row.score
+            and bucket[-1].source == row.source
+            and bucket[-2].label == row.label
+            and bucket[-2].score == row.score
+            and bucket[-2].source == row.source
+            and row.timestamp_ms >= bucket[-1].timestamp_ms
+        ):
+            bucket[-1] = row
+            return
+        if (
+            row.source == "passage_handoff"
+            and any(
+                e.source == "passage_handoff"
+                and e.label == row.label
+                and e.timestamp_ms == row.timestamp_ms
+                for e in bucket
+            )
+        ):
+            return
+        bucket.append(row)
+
+    def _record_causal_handoff_locked(
+        self,
+        event: Mapping[str, Any],
+        decision: Mapping[str, Any],
+    ) -> None:
+        """Propagate one causal hop across a clean dual-corroborated crossing."""
+        if (
+            decision.get("identity_source") != "passage_endpoint_tracks"
+            or not decision.get("identity_label")
+            or event.get("status") != "confirmed"
+            or event.get("reason") != "dual_corroborated"
+        ):
+            return
+        event_id = str(event.get("event_id") or "")
+        if event_id and event_id in self._handoff_events:
+            return
+        src = self._endpoint(event.get("source"))
+        arr = self._endpoint(event.get("arrival"))
+        if src is None or arr is None:
+            return
+        if (src[0], src[1]) in self._ambiguous_tracks or (arr[0], arr[1]) in self._ambiguous_tracks:
+            return
+        label = str(decision["identity_label"])
+        confidence = decision.get("identity_confidence")
+        for slot, track, ts in (src, arr):
+            if ts < self._cutoff_ms:
+                continue
+            self._append_evidence_locked(
+                PassageIdentityEvidence(
+                    slot_id=slot,
+                    track_id=track,
+                    timestamp_ms=ts,
+                    label=label,
+                    score=None if confidence is None else float(confidence),
+                    source="passage_handoff",
+                )
+            )
+        if event_id:
+            self._handoff_events.add(event_id)
 
     def resolve_event(self, event: Mapping[str, Any]) -> dict[str, Any]:
         with self._lock:
@@ -90,6 +191,7 @@ class PassageIdentityResolver:
             return {}
         label = None
         scores = []
+        used_direct = False
         for side in ("source", "arrival"):
             endpoint = self._endpoint(event.get(side))
             if endpoint is None:
@@ -99,10 +201,15 @@ class PassageIdentityResolver:
                 continue
             if track in self._waiting.get(slot, ()):
                 return None
+            key = (slot, track)
+            bucket = self._evidence.get(key)
+            if not bucket:
+                continue
+            track_is_ambiguous = key in self._ambiguous_tracks
             nearest = None
             best_delta = math.inf
-            for evidence in self._evidence:
-                if evidence.slot_id != slot or evidence.track_id != track:
+            for evidence in bucket:
+                if evidence.source == "passage_handoff" and track_is_ambiguous:
                     continue
                 delta = abs(evidence.timestamp_ms - timestamp)
                 if not math.isfinite(delta) or delta > self.retention_ms:
@@ -110,6 +217,8 @@ class PassageIdentityResolver:
                 if label is not None and evidence.label != label:
                     return {}
                 label = evidence.label
+                if evidence.source == "direct":
+                    used_direct = True
                 if delta < best_delta:
                     nearest, best_delta = evidence.score, delta
             if nearest is not None:
@@ -118,7 +227,9 @@ class PassageIdentityResolver:
             return None
         return {
             "identity_label": label,
-            "identity_source": "passage_endpoint_tracks",
+            "identity_source": (
+                "passage_endpoint_tracks" if used_direct else "passage_endpoint_handoff"
+            ),
             "identity_confidence": min(scores, default=None),
         }
 
@@ -136,6 +247,7 @@ class PassageIdentityResolver:
             # Freeze a match or conflict for this ring entry. No evidence yet can still resolve.
             if event_id and decision is not None:
                 retained[event_id] = decision
+                self._record_causal_handoff_locked(event, decision)
             return {**event, **(decision or {})}
 
         with self._lock:
@@ -146,6 +258,7 @@ class PassageIdentityResolver:
             if isinstance(last, Mapping):
                 resolved["last_event"] = resolve(last)
             self._decisions = retained
+            self._handoff_events.intersection_update(retained)
         return resolved
 
     @staticmethod
