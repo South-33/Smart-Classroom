@@ -140,6 +140,11 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "enabled": True,
             "worker": {"state": "running", "queue_depth": 0, "dropped_batches": 2,
                        "compute_ms": {"p95_30s": 6.2}, "private": "Private Person"},
+            "fusion_counts": {
+                "dual_corroborated": 4,
+                "sc_dropped": 1,
+                "private": "Private Person",
+            },
             "mode": "pilot",
             "candidate_id": "candidate-private-but-nonidentity",
             "occupancy": {"named": ["Private Person"]},
@@ -192,6 +197,10 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["pipeline"]["passage_enabled"] is True
     assert record["pipeline"]["passage_worker"]["compute_ms"]["p95_30s"] == 6.2
     assert record["pipeline"]["passage_worker"]["dropped_batches"] == 2
+    assert record["pipeline"]["passage_worker"]["fusion_counts"] == {
+        "dual_corroborated": 4,
+        "sc_dropped": 1,
+    }
     assert record["resources"]["oc3_count"] == 18
     assert record["resources"]["board_power_w"] == 11.25
     assert record["resources"]["performance_oc3_fallback_mhz"] == 816

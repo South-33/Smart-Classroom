@@ -263,6 +263,8 @@ class DualPassageRuntime:
         self._events: deque[dict[str, Any]] = deque(maxlen=EVENT_HISTORY_LIMIT)
         self._sc_dedup_consumed: set[str] = set()
         self._event_count = 0
+        self._fusion_counts: dict[str, int] = {}
+        self._recent_dropped: deque[dict[str, Any]] = deque(maxlen=8)
         self.sample_count = 0
         self._last_advance_ms = 0.0
 
@@ -480,6 +482,23 @@ class DualPassageRuntime:
             rec["span_lo_ms"] = round(float(min(span_lo_ms, span_hi_ms)), 3)
             rec["span_hi_ms"] = round(float(max(span_lo_ms, span_hi_ms)), 3)
         self._events.append(rec)
+        counts = getattr(self, "_fusion_counts", None)
+        if counts is None:
+            counts = {}
+            self._fusion_counts = counts
+        counts[settlement] = counts.get(settlement, 0) + 1
+
+    def _record_dropped(self, counter_key: str, entry: dict[str, Any]) -> None:
+        counts = getattr(self, "_fusion_counts", None)
+        if counts is None:
+            counts = {}
+            self._fusion_counts = counts
+        counts[counter_key] = counts.get(counter_key, 0) + 1
+        recent = getattr(self, "_recent_dropped", None)
+        if recent is None:
+            recent = deque(maxlen=8)
+            self._recent_dropped = recent
+        recent.append(entry)
 
     def _harvest_and_settle(self, now_ms: float, *, force_flush: bool = False) -> None:
         tp_events = self.track_pair._events
@@ -589,6 +608,19 @@ class DualPassageRuntime:
                 )
             elif not force_flush and now_ms < (max(ts, dst_ts) if is_long_gap else ts) + self.corroborate_window_ms:
                 still_tp.append(ev)
+            else:
+                self._record_dropped(
+                    "tp_dropped",
+                    {
+                        "source_model": "track_pair",
+                        "direction": d,
+                        "timestamp_ms": round(ts, 1),
+                        "probability": round(p_tp, 4),
+                        "scene_peak": round(p_sc, 4),
+                        "flow_peak": round(p_df, 4),
+                        "reason": "uncorroborated",
+                    },
+                )
         self._pending_tp = still_tp
 
         still_sc: list[dict[str, Any]] = []
@@ -615,6 +647,19 @@ class DualPassageRuntime:
                 )
                 if not force_flush and can_still_corroborate and now_ms < ts + self.scene_solo_wait_ms:
                     still_sc.append(ev)
+                else:
+                    self._record_dropped(
+                        "sc_dropped",
+                        {
+                            "source_model": "scene_crossing",
+                            "direction": d,
+                            "timestamp_ms": round(ts, 1),
+                            "probability": round(p_sc, 4),
+                            "flow_peak": round(p_df, 4),
+                            "has_weak_tp": has_weak_tp,
+                            "reason": "uncorroborated",
+                        },
+                    )
                 continue
             if not force_flush and now_ms < ts + self.scene_solo_wait_ms:
                 still_sc.append(ev)
@@ -668,6 +713,18 @@ class DualPassageRuntime:
                         probability=0.5 * (p_df + p_sc),
                         evidence_ids=[f"{self.run_id}:df:{d}:{int(round(sc_ts))}"],
                         settlement="tri_flow_scene_joint",
+                    )
+                else:
+                    self._record_dropped(
+                        "df_dropped",
+                        {
+                            "source_model": "doorway_flow",
+                            "direction": d,
+                            "timestamp_ms": round(ts, 1),
+                            "probability": round(p_df, 4),
+                            "scene_peak": round(p_sc, 4),
+                            "reason": "below_joint_threshold",
+                        },
                     )
             self._pending_df = still_df
 
@@ -747,5 +804,7 @@ class DualPassageRuntime:
             "sample_total": self.sample_count,
             "active_track_buffers": len(self.track_pair._tracks),
             "pending_boundary_evidence": len(self._pending_tp) + len(self._pending_sc),
+            "fusion_counts": dict(getattr(self, "_fusion_counts", {})),
+            "recent_dropped": list(getattr(self, "_recent_dropped", ())),
             "latest_scores": self.scene._latest_scores,
         }

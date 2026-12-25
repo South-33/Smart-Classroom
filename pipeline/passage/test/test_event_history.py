@@ -197,3 +197,26 @@ def test_dual_passage_emits_confirmed_status_and_confidence():
     assert event["status"] == "confirmed"
     assert event["confidence"] == 0.875
     assert event["reason"] == "dual_corroborated"
+
+
+def test_dual_passage_tracks_fusion_counts_and_recent_dropped():
+    runtime = _fusion()
+    runtime.scene_solo_th = {"entry": 0.75, "exit": 0.75}
+    runtime.weak_pair_th = 0.25
+    runtime.scene_solo_wait_ms = 2_000.0
+    # Uncorroborated scene_crossing candidate below solo threshold -> dropped & logged.
+    runtime.scene._events.append({
+        "event_id": "sc:1",
+        "direction": "entry",
+        "timestamp_ms": 1_000.0,
+        "confidence": 0.53,
+    })
+    runtime.scene._event_count = 1
+    runtime._harvest_and_settle(5_000.0, force_flush=True)
+    assert runtime._fusion_counts["sc_dropped"] == 1
+    assert len(runtime._recent_dropped) == 1
+    dropped = runtime._recent_dropped[0]
+    assert dropped["source_model"] == "scene_crossing"
+    assert dropped["direction"] == "entry"
+    assert dropped["probability"] == 0.53
+    assert dropped["reason"] == "uncorroborated"

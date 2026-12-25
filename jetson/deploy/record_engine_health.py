@@ -288,6 +288,24 @@ def build_health_record(
                         key: passage_worker.get(key)
                         for key in ("state", "queue_depth", "dropped_batches", "last_completed_age_seconds")
                     },
+                    "fusion_counts": {
+                        key: count
+                        for key in (
+                            "dual_corroborated",
+                            "dual_track_solo",
+                            "dual_scene_solo",
+                            "dual_scene_corroborated",
+                            "tri_scene_flow_corroborated",
+                            "tri_flow_scene_joint",
+                            "tp_dropped",
+                            "sc_dropped",
+                            "df_dropped",
+                        )
+                        if isinstance(
+                            count := _metric_value(passage_state.get("fusion_counts"), key),
+                            int,
+                        )
+                    },
                     **{
                         name: {
                             key: _metric_value(passage_worker.get(name), key)
