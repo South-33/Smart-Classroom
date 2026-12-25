@@ -162,6 +162,11 @@ class RollingMetric:
             ),
             "p50_30s": cached_p50,
             "p95_30s": cached_p95,
+            "max_30s": (
+                None
+                if window_count == 0
+                else round(float(val_copy.max()), 3)
+            ),
             "lifetime_mean": (
                 None
                 if not lifetime_count

@@ -2215,6 +2215,68 @@ def test_retention_retires_oldest_unreviewed_provisional_before_dropping_new_cap
     store.close()
 
 
+def test_retention_retires_stale_provisionals_with_headroom(tmp_path) -> None:
+    registry_path = tmp_path / "enrollment_registry.json"
+    _write_registry(registry_path, [])
+    path = tmp_path / "candidate_faces.sqlite3"
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.0,
+        max_captures=20,
+        max_captures_per_encounter=2,
+        registry_path=registry_path,
+    )
+    basis = np.eye(12, dtype=np.float32)
+    for track in range(1, 11):
+        for index in (1, 2):
+            assert _record(
+                store,
+                track_id=track,
+                frame_index=track * 10 + index,
+                timestamp_ms=track * 10000 + index * 1000,
+                vector=basis[track - 1].tolist(),
+                face_value=40 + track * 10 + index,
+            )
+    store.flush(force_lifecycle=True)
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("UPDATE captures SET created_at=timestamp_ms/1000")
+        db.commit()
+
+    # Exceed cap by 2 (22 > 20): target = excess (2) + 10% headroom (2) = 4.
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=11,
+            frame_index=110 + index,
+            timestamp_ms=110000 + index * 1000,
+            vector=basis[10].tolist(),
+            face_value=160 + index,
+        )
+    store.flush(force_lifecycle=True)
+    after_evict = store.status()
+    assert after_evict["persisted"] == 18
+    assert after_evict["last_flush"]["evicted"] == 4
+    assert after_evict["last_flush"]["evict_ms"] > 0.0
+
+    # Next 2 captures fit in the restored headroom without re-running eviction.
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=12,
+            frame_index=120 + index,
+            timestamp_ms=120000 + index * 1000,
+            vector=basis[11].tolist(),
+            face_value=180 + index,
+        )
+    store.flush(force_lifecycle=True)
+    after_headroom = store.status()
+    assert after_headroom["persisted"] == 20
+    assert after_headroom["last_flush"]["evicted"] == 0
+    assert after_headroom["last_flush"]["evict_ms"] == 0.0
+    store.close()
+
+
 def test_delete_action_removes_all_confirmed_profile_encounters_atomically(tmp_path) -> None:
     path = tmp_path / "candidates.sqlite3"
     store = _store(path)

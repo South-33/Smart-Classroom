@@ -1051,7 +1051,22 @@ class ProductionEngine:
     def _record_publication_time(self, stage: str, started: float) -> None:
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         self.global_metrics.add(stage, elapsed_ms)
-        if elapsed_ms > STATUS_INTERVAL_SECONDS * 1000:
+        threshold_ms = 150.0 if stage == "gallery_flush_ms" else STATUS_INTERVAL_SECONDS * 1000
+        if elapsed_ms > threshold_ms:
+            if stage == "gallery_flush_ms" and self.face_gallery is not None:
+                detail = self.face_gallery.status().get("last_flush") or {}
+                if detail:
+                    logger.warning(
+                        "Slow publication stage %s: %.1f ms (write=%.1fms evict=%.1fms refresh=%.1fms flushed=%s evicted=%s)",
+                        stage,
+                        elapsed_ms,
+                        float(detail.get("write_ms", 0.0)),
+                        float(detail.get("evict_ms", 0.0)),
+                        float(detail.get("refresh_ms", 0.0)),
+                        detail.get("flushed", 0),
+                        detail.get("evicted", 0),
+                    )
+                    return
             logger.warning("Slow publication stage %s: %.1f ms", stage, elapsed_ms)
 
     def _run_status_publisher(self) -> None:

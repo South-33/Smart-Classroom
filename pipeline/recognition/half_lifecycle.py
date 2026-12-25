@@ -75,10 +75,25 @@ class HalfProfile:
     state: str = "provisional"
     encounter_ids: list[str] = field(default_factory=list)
     view_references: dict[str, StrongCapture] = field(default_factory=dict)
+    _root_cache_key: tuple[str, ...] = field(default=(), repr=False, compare=False)
+    _root_matrix: np.ndarray | None = field(default=None, repr=False, compare=False)
+    _root_ids: frozenset[str] = field(default=frozenset(), repr=False, compare=False)
 
     def all_references(self) -> list[StrongCapture]:
         return self.references + list(self.view_references.values())
 
+    def root_anchors(self) -> tuple[np.ndarray, frozenset[str]]:
+        key = tuple(ref.capture_id for ref in self.references)
+        if self._root_matrix is None or self._root_cache_key != key:
+            self._root_cache_key = key
+            self._root_matrix = np.stack([ref.vector for ref in self.references])
+            self._root_ids = frozenset(key)
+        return self._root_matrix, self._root_ids
+
+
+_REGISTRY_REFERENCE_CACHE: dict[tuple[str, int, int, str, int, bool], dict[str, tuple[np.ndarray, ...]]] = {}
+_CANDIDATE_RULES_CACHE: dict[tuple[str, int, int], tuple[str, StagedRules]] = {}
+_MAX_FILE_CACHE_ENTRIES = 16
 
 def unit_vector(values: Any, *, dimension: int | None = None) -> np.ndarray:
     vector = np.asarray(values, dtype=np.float32).reshape(-1)
@@ -123,6 +138,18 @@ def load_full_registry_references(
     allow_missing: bool = False,
 ) -> dict[str, list[np.ndarray]]:
     """Load enabled compatible full identities using opaque route IDs."""
+    stat = registry_path.stat()
+    cache_key = (
+        str(registry_path.resolve()),
+        int(stat.st_mtime_ns),
+        int(stat.st_size),
+        str(backend_id),
+        int(embedding_dim),
+        bool(allow_missing),
+    )
+    cached = _REGISTRY_REFERENCE_CACHE.get(cache_key)
+    if cached is not None:
+        return {key: list(vectors) for key, vectors in cached.items()}
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
     stores = [
         item
@@ -156,10 +183,20 @@ def load_full_registry_references(
         if not vectors:
             raise ValueError("enabled full identity has no usable references")
         result[f"registry:{index:04d}"] = vectors
+    if len(_REGISTRY_REFERENCE_CACHE) >= _MAX_FILE_CACHE_ENTRIES:
+        _REGISTRY_REFERENCE_CACHE.clear()
+    _REGISTRY_REFERENCE_CACHE[cache_key] = {
+        key: tuple(vectors) for key, vectors in result.items()
+    }
     return result
 
 
 def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
+    stat = path.stat()
+    cache_key = (str(path.resolve()), int(stat.st_mtime_ns), int(stat.st_size))
+    cached = _CANDIDATE_RULES_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
     document = json.loads(path.read_text(encoding="utf-8"))
     rules = document.get("rules") or {}
     full = rules.get("full_identity") or {}
@@ -335,7 +372,11 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
     candidate_id = document.get("candidate_id")
     if not isinstance(candidate_id, str) or not candidate_id:
         raise ValueError("frozen candidate requires candidate_id")
-    return candidate_id, staged
+    parsed = (candidate_id, staged)
+    if len(_CANDIDATE_RULES_CACHE) >= _MAX_FILE_CACHE_ENTRIES:
+        _CANDIDATE_RULES_CACHE.clear()
+    _CANDIDATE_RULES_CACHE[cache_key] = parsed
+    return parsed
 
 
 def _routing_sample(
@@ -592,8 +633,7 @@ def _enrich_locked_view_references(
     if anchor_floor is None or profile.state != "locked" or not profile.references:
         return False
     changed = False
-    root_matrix = np.stack([ref.vector for ref in profile.references])
-    root_ids = {ref.capture_id for ref in profile.references}
+    root_matrix, root_ids = profile.root_anchors()
     for capture in strong:
         if capture.capture_id in root_ids:
             continue

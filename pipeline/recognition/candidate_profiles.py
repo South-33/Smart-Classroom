@@ -239,9 +239,32 @@ def select_capture_ids(rows: Sequence[Mapping[str, Any]], maximum: int = 5) -> l
     return [str(row["capture_id"]) for row in selected[:maximum]]
 
 
-def _vectors(rows: Sequence[Mapping[str, Any]]) -> np.ndarray | None:
+def _prepared_sample(
+    row: Mapping[str, Any],
+    prepared: Mapping[str, Mapping[str, Any]] | None,
+) -> Mapping[str, Any] | None:
+    if not prepared:
+        return None
+    sample = prepared.get(str(row["capture_id"]))
+    if (
+        sample is not None
+        and sample.get("source") == (row["embedding"], row["quality_json"], row["face_bbox_json"])
+        and len(sample["embedding"]) == int(row["embedding_dim"])
+    ):
+        return sample
+    return None
+
+
+def _vectors(
+    rows: Sequence[Mapping[str, Any]],
+    prepared: Mapping[str, Mapping[str, Any]] | None = None,
+) -> np.ndarray | None:
     values = []
     for row in rows:
+        sample = _prepared_sample(row, prepared)
+        if sample is not None:
+            values.append(sample["embedding"])
+            continue
         vector = np.frombuffer(row["embedding"], dtype="<f4")
         norm = float(np.linalg.norm(vector))
         if vector.size != int(row["embedding_dim"]) or not np.isfinite(vector).all() or norm <= 0:
@@ -278,9 +301,13 @@ def matching_root(source_scores: np.ndarray) -> int | None:
         return None
     best = int(np.argmax(source_scores[0]))
     chosen = source_scores[:, best]
+    if np.any(chosen < PROFILE_MATCH_THRESHOLD):
+        return None
+    if source_scores.shape[1] == 1:
+        return best
     rivals = np.max(source_scores, axis=1,
                     where=np.arange(source_scores.shape[1]) != best, initial=-np.inf)
-    if np.any(chosen < PROFILE_MATCH_THRESHOLD) or np.any(chosen - rivals < PROFILE_MATCH_MARGIN):
+    if np.any(chosen - rivals < PROFILE_MATCH_MARGIN):
         return None
     return best
 
@@ -290,6 +317,7 @@ def build_candidate_profiles(
     topology: Mapping[str, Any],
     *,
     decisions: list[dict[str, Any]] | None = None,
+    prepared: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Suggest direct seed matches, never a transitive similarity chain.
 
@@ -313,10 +341,11 @@ def build_candidate_profiles(
         windows[member] = (str(row["run_id"]), str(row["slot_id"]),
                            min(bounds[2], timestamp) if bounds else timestamp,
                            max(bounds[3], timestamp) if bounds else timestamp)
-        quality = capture_quality(row)
+        sample = _prepared_sample(row, prepared)
+        quality = sample["quality"] if sample is not None else capture_quality(row)
         qualities.append(quality)
         sequence.append(float(row["capture_sequence"]) if "capture_sequence" in row.keys() else float(row["created_at"]))
-        contract = str(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") or "")
+        contract = CAPTURE_CONTRACT if "Old crop contract" not in quality["defects"] else ""
         namespace = (str(row["backend_id"]), int(row["embedding_dim"]), contract)
         if quality["eligible"]:
             namespaces.setdefault(namespace, []).append(position)
@@ -326,7 +355,7 @@ def build_candidate_profiles(
     for namespace, positions in namespaces.items():
         if namespace[2] != CAPTURE_CONTRACT:
             continue
-        matrix = _vectors([rows[position] for position in positions])
+        matrix = _vectors([rows[position] for position in positions], prepared=prepared)
         if matrix is not None:
             comparisons[namespace] = matrix @ matrix.T
             local_position.update({position: index for index, position in enumerate(positions)})
@@ -335,6 +364,7 @@ def build_candidate_profiles(
     cannot_link = {frozenset(pair) for pair in topology["cannot_link_pairs"]}
     groups: list[_Group] = []
     eligible_seeds: dict[tuple[str, int, str], list[_Group]] = {}
+    seed_local_positions: dict[tuple[str, int, str], list[int]] = {}
 
     def matching_group(component: set[str], positions: list[int], namespace: tuple[str, int, str] | None, *, original: _Group | None = None) -> _Group | None:
         matrix = comparisons.get(namespace)
@@ -366,8 +396,8 @@ def build_candidate_profiles(
         if not seeds:
             return finish("no_compatible_root")
         query_positions = [local_position[position] for position in positions]
-        seed_positions = [local_position[position] for group in seeds for position in group.seed]
-        source_scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=2)
+        seed_positions = seed_local_positions[namespace]
+        source_scores = matrix[query_positions][:, seed_positions].reshape(len(positions), len(seeds), 2).min(axis=2)
         if decisions is not None:
             for row, scores in zip(captures, source_scores, strict=True):
                 best_index = int(np.argmax(scores))
@@ -419,6 +449,7 @@ def build_candidate_profiles(
                 indices = [local_position[position] for position in seed]
                 if float(matrix[np.ix_(indices, indices)].min()) >= PROFILE_MATCH_THRESHOLD:
                     eligible_seeds.setdefault(namespace, []).append(group)
+                    seed_local_positions.setdefault(namespace, []).extend(indices)
 
     rejected = [(group, component, positions) for group in groups for component, positions in group.admissions
                 if matching_group(component, positions, group.namespace, original=group) is not group]

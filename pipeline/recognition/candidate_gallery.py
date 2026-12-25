@@ -580,6 +580,8 @@ class CandidateFaceStore:
             "locked_half_profiles": 0,
             "error": None,
         }
+        self._last_flush_ms: dict[str, Any] = {}
+        self._last_evict_stats: tuple[int, float] = (0, 0.0)
         self._samples_by_encounter: dict[str, list[dict[str, Any]]] = {}
         self._storage_signature: _DatabaseSignature | None = None
         self._persisted = 0
@@ -1321,8 +1323,25 @@ class CandidateFaceStore:
 
     def flush(self, *, force_lifecycle: bool = False) -> int:
         with self._flush_lock:
+            started = time.perf_counter()
+            self._last_evict_stats = (0, 0.0)
             flushed = self._flush_pending()
+            after_write = time.perf_counter()
+            evicted, evict_ms = self._last_evict_stats
             self._refresh_state(force=force_lifecycle, wrote=bool(flushed))
+            finished = time.perf_counter()
+            total_ms = (finished - started) * 1000.0
+            write_total_ms = (after_write - started) * 1000.0
+            refresh_ms = (finished - after_write) * 1000.0
+            with self._lock:
+                self._last_flush_ms = {
+                    "total_ms": round(total_ms, 3),
+                    "write_ms": round(max(0.0, write_total_ms - evict_ms), 3),
+                    "evict_ms": round(evict_ms, 3),
+                    "refresh_ms": round(refresh_ms, 3),
+                    "flushed": int(flushed),
+                    "evicted": int(evicted),
+                }
             return flushed
 
     def _flush_pending(self) -> int:
@@ -1373,18 +1392,23 @@ class CandidateFaceStore:
                 review_protected = set(protected)
                 derived_lifecycle: dict[str, Any] | None = None
                 rows: list[sqlite3.Row] = []
+                removed = 0
+                target = 0
+                evict_started: float | None = None
                 if excess > 0:
+                    evict_started = time.perf_counter()
                     # Evict full groups and leave 10% headroom to avoid re-grouping at the cap.
                     target = excess + max(1, self.max_captures // 10)
                     topology = replay_review_topology(_existing_encounter_ids(database), actions)
                     rows = _capture_rows(database)
+                    prepared = self._prepared_samples()
                     lifecycle_protected: set[str] | None = None
                     if self.registry_path.is_file():
                         try:
                             derived_lifecycle, lifecycle_protected = _derive_lifecycle_state(
                                 rows,
                                 self.registry_path,
-                                prepared=self._prepared_samples(),
+                                prepared=prepared,
                                 rank_cache=self._rank_cache,
                             )
                         except Exception:
@@ -1394,8 +1418,7 @@ class CandidateFaceStore:
                         protected.update(lifecycle_protected)
                     else:
                         protected.update(retention_evidence_encounters(rows))
-                    profiles = build_candidate_profiles(rows, topology)
-                    removed = 0
+                    profiles = build_candidate_profiles(rows, topology, prepared=prepared)
                     for profile in sorted(profiles, key=lambda item: (item["last_seen_at"], item["profile_id"])):
                         if protected.intersection(profile["encounter_ids"]):
                             continue
@@ -1429,13 +1452,21 @@ class CandidateFaceStore:
                         and str(state["encounter_ids"][0]) not in batch_encounters
                     ]
                     for _seen, encounter_id in sorted(stale_provisionals):
-                        if remaining_excess <= 0:
+                        # Leave the same 10% headroom when retiring stale provisionals so
+                        # the store does not re-run full eviction on every new capture.
+                        if removed >= target and remaining_excess <= 0:
                             break
-                        deleted = database.execute(
-                            "DELETE FROM captures WHERE encounter_id=?",
-                            (encounter_id,),
-                        ).rowcount
-                        remaining_excess -= max(0, int(deleted))
+                        deleted_count = max(
+                            0,
+                            int(
+                                database.execute(
+                                    "DELETE FROM captures WHERE encounter_id=?",
+                                    (encounter_id,),
+                                ).rowcount
+                            ),
+                        )
+                        removed += deleted_count
+                        remaining_excess -= deleted_count
                 if remaining_excess > 0:
                     for item in reversed(batch):
                         if remaining_excess <= 0:
@@ -1447,6 +1478,8 @@ class CandidateFaceStore:
                         remaining_excess -= max(0, int(deleted))
                 if remaining_excess > 0:
                     raise RuntimeError("candidate face retention cap could not be restored")
+                if evict_started is not None:
+                    self._last_evict_stats = (removed, (time.perf_counter() - evict_started) * 1000.0)
                 database.commit()
             _tighten_private_permissions(self.path)
         except Exception:
@@ -1486,6 +1519,7 @@ class CandidateFaceStore:
                 "stores_exact_aligned_faces": True,
                 "automatic_linking": False,
                 "lifecycle": dict(self._lifecycle_status),
+                "last_flush": dict(self._last_flush_ms),
             }
 
     def close(self) -> None:

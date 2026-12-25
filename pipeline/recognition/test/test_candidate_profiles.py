@@ -268,3 +268,25 @@ def test_capture_rank_switches_to_missing_side_view_after_center_is_covered() ->
     assert capture_rank(left, bbox, 0.5, needed_views=frozenset({"left", "right"})) > capture_rank(
         center, bbox, 0.9, needed_views=frozenset({"left", "right"})
     )
+
+
+def test_build_candidate_profiles_matches_with_prepared_cache() -> None:
+    from pipeline.recognition.candidate_profiles import capture_quality
+    from pipeline.recognition.half_lifecycle import unit_vector
+
+    rows = [
+        *_rows("enc-a", [0.0, 4.0], visit=1),
+        *_rows("enc-b", [2.0, 6.0], visit=2),
+        *_rows("enc-c", [88.0, 92.0], visit=3),
+    ]
+    topology = replay_review_topology({row["encounter_id"] for row in rows}, [])
+    prepared = {
+        str(row["capture_id"]): {
+            "capture_id": str(row["capture_id"]),
+            "source": (row["embedding"], row["quality_json"], row["face_bbox_json"]),
+            "embedding": unit_vector(np.frombuffer(row["embedding"], dtype="<f4")),
+            "quality": capture_quality(row),
+        }
+        for row in rows
+    }
+    assert build_candidate_profiles(rows, topology, prepared=prepared) == build_candidate_profiles(rows, topology)

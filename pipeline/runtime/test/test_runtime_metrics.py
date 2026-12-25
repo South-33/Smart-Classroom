@@ -43,6 +43,7 @@ def test_rolling_metric_handles_ring_wraparound_and_growth() -> None:
     assert snap["lifetime_count"] == 1500
     assert snap["p50_30s"] == 49.0
     assert snap["p95_30s"] == 94.0
+    assert snap["max_30s"] == 99.0
     assert snap["lifetime_min"] == 0.0
     assert snap["lifetime_max"] == 99.0
 
@@ -52,5 +53,6 @@ def test_rolling_metric_handles_ring_wraparound_and_growth() -> None:
     assert snap2["count_30s"] <= 1001
     assert snap2["p50_30s"] == 50.0
     assert snap2["p95_30s"] == 50.0
+    assert snap2["max_30s"] == 50.0
     assert snap2["current_2s"] == 50.0
     assert snap2["lifetime_count"] == 2600

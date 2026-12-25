@@ -24,11 +24,12 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "batching_ratio": 1.0,
             "batch_rate": {"current_2s": 28.5},
             "global_stages": {
-                "status_ms": {"lifetime_max": 11.5},
-                "gallery_flush_ms": {"lifetime_max": 3544.0, "private": "Private Person"},
+                "status_ms": {"lifetime_max": 11.5, "max_30s": 4.2},
+                "gallery_flush_ms": {"lifetime_max": 3544.0, "max_30s": 88.5, "private": "Private Person"},
                 "deferred_adaface_ms": {"current_2s": 10.2, "p95_30s": 12.3},
                 "yolo_ms": {"p50_30s": 14.5, "p95_30s": 18.0},
                 "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
+                "batch_cycle_ms": {"max_30s": 24.5},
                 "batch_wait_ms": {"p50_30s": 8.0},
                 "passage_ms": {
                     "current_2s": 1.2,
@@ -164,6 +165,8 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["streams"]["B"]["source_frame_index"] == 42
     assert record["pipeline"]["stages_ms"]["face_inference"]["current_2s"] == 10.2
     assert record["pipeline"]["publication_max_ms"] == {"status": 11.5, "attendance": None, "gallery": 3544.0}
+    assert record["pipeline"]["publication_max_ms_30s"] == {"status": 4.2, "attendance": None, "gallery": 88.5}
+    assert record["pipeline"]["batch_cycle_max_ms_30s"] == 24.5
     assert record["pipeline"]["face_queue"] == {"pending": 2, "approved_for_id": 1}
     gallery = record["pipeline"]["face_gallery"]
     assert gallery["captured"] == 7

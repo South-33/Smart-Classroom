@@ -148,6 +148,8 @@ def build_health_record(
     yolo = yolo if isinstance(yolo, dict) else {}
     batch_total = stages.get("batch_total_ms")
     batch_total = batch_total if isinstance(batch_total, dict) else {}
+    batch_cycle = stages.get("batch_cycle_ms")
+    batch_cycle = batch_cycle if isinstance(batch_cycle, dict) else {}
     batch_wait = stages.get("batch_wait_ms")
     batch_wait = batch_wait if isinstance(batch_wait, dict) else {}
     passage_state = status.get("passage")
@@ -204,12 +206,21 @@ def build_health_record(
                 "detector_p95_ms_30s": yolo.get("p95_30s"),
                 "batch_total_p50_ms_30s": batch_total.get("p50_30s"),
                 "batch_total_p95_ms_30s": batch_total.get("p95_30s"),
+                "batch_cycle_max_ms_30s": batch_cycle.get("max_30s"),
                 "batch_wait_p50_ms_30s": batch_wait.get("p50_30s"),
                 "passage_enabled": passage_state.get("enabled"),
                 # Rare multi-second stalls can be invisible at p95. Keep
                 # each process high-water mark, even on a quiet sample.
                 "publication_max_ms": {
                     label: _metric_value(stages.get(name), "lifetime_max")
+                    for label, name in (
+                        ("status", "status_ms"),
+                        ("attendance", "attendance_flush_ms"),
+                        ("gallery", "gallery_flush_ms"),
+                    )
+                },
+                "publication_max_ms_30s": {
+                    label: _metric_value(stages.get(name), "max_30s")
                     for label, name in (
                         ("status", "status_ms"),
                         ("attendance", "attendance_flush_ms"),
