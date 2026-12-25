@@ -54,7 +54,12 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "performance_profile_active": True,
             "performance_oc3_fallback_mhz": 816,
             "effective_config_sha256": "config-sha",
-            "anti_spoof": {"pending": 2, "approved_for_id": 1, "private": "Private Person"},
+            "anti_spoof": {
+                "pending": 2,
+                "approved_for_id": 1,
+                "status_counts": {"live": 42, "ambiguous": 18, "spoof": 1, "private": "Private Person"},
+                "private": "Private Person",
+            },
             "face_gallery": {
                 "enabled": True, "captured": 7, "skipped_quality": 12,
                 "lifecycle": {"last_refresh_at": 12345.5, "last_refresh_ms": 3478.0, "error": "Private Person"},
@@ -167,7 +172,11 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["pipeline"]["publication_max_ms"] == {"status": 11.5, "attendance": None, "gallery": 3544.0}
     assert record["pipeline"]["publication_max_ms_30s"] == {"status": 4.2, "attendance": None, "gallery": 88.5}
     assert record["pipeline"]["batch_cycle_max_ms_30s"] == 24.5
-    assert record["pipeline"]["face_queue"] == {"pending": 2, "approved_for_id": 1}
+    assert record["pipeline"]["face_queue"] == {
+        "pending": 2,
+        "approved_for_id": 1,
+        "pad_status_counts": {"live": 42, "ambiguous": 18, "spoof": 1},
+    }
     gallery = record["pipeline"]["face_gallery"]
     assert gallery["captured"] == 7
     assert gallery["lifecycle_refresh_at"] == 12345.5

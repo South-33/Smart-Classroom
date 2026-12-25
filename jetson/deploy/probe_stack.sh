@@ -112,6 +112,9 @@ print(json.dumps({
     "availability": (payload.get("status") or {}).get("availability"),
     "engine_pid": (payload.get("engine") or {}).get("pid"),
     "engine_state": (payload.get("engine") or {}).get("state"),
+    "combined_fps_2s": (payload.get("pipeline") or {}).get("combined_processed_fps_2s"),
+    "batch_cycle_max_ms_30s": (payload.get("pipeline") or {}).get("batch_cycle_max_ms_30s"),
+    "publication_max_ms_30s": (payload.get("pipeline") or {}).get("publication_max_ms_30s"),
 }, indent=2))
 if (
     payload.get("record_type") != "engine_health"

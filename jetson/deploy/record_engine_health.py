@@ -243,8 +243,18 @@ def build_health_record(
                     )
                 },
                 "face_queue": {
-                    key: anti_spoof.get(key)
-                    for key in ("pending", "approved_for_id")
+                    **{
+                        key: anti_spoof.get(key)
+                        for key in ("pending", "approved_for_id")
+                    },
+                    "pad_status_counts": {
+                        status: count
+                        for status in ("live", "ambiguous", "spoof")
+                        if isinstance(
+                            count := _metric_value(anti_spoof.get("status_counts"), status),
+                            int,
+                        )
+                    },
                 },
                 "face_gallery": {
                     "lifecycle_refresh_at": _metric_value(face_gallery.get("lifecycle"), "last_refresh_at"),
