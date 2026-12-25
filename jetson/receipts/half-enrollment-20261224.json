@@ -1,0 +1,73 @@
+{
+  "scope": "Aggregate-only native check on sealed Dec 24, 2026 freeze packet (2026-12-24T00:00:00+07:00 to 2026-12-25T00:00:00+07:00). No raw media, source keys, names, or embeddings stored here.",
+  "freeze": {
+    "manifest_sha256": "978935258ad101294184f6bf70b122b0a092c41012baf404562e7594696c8f7a",
+    "candidate_sha256": "fb93c0c1453321c34637556f443384bdb5587f593187a12da5e08aab8427b50e",
+    "start_local_inclusive": "2026-12-24T00:00:00+07:00",
+    "end_local_exclusive": "2026-12-25T00:00:00+07:00",
+    "first_capture_local": "2026-12-24T10:02:07.536213+07:00",
+    "last_capture_local": "2026-12-24T14:58:57.814816+07:00",
+    "captures": 81,
+    "encounters": 29,
+    "scene_frames": 80,
+    "boundary_epochs_excluded": 0,
+    "slots": {
+      "A": 55,
+      "B": 26
+    }
+  },
+  "capture_yield": {
+    "inside": {
+      "epochs": 19,
+      "raw_pairs": 18,
+      "usable_pairs": 18,
+      "usable_pair_fraction": 0.9473684210526315,
+      "no_usable_crop": 0
+    },
+    "outside": {
+      "epochs": 10,
+      "raw_pairs": 9,
+      "usable_pairs": 9,
+      "usable_pair_fraction": 0.9,
+      "no_usable_crop": 0
+    }
+  },
+  "full_gallery_replay": {
+    "routing_input_captures": 1500,
+    "tracker_epochs": 614,
+    "full_profiles_loaded": 6,
+    "identity_grade_crops": 1448,
+    "v5": {
+      "half_profiles": 203,
+      "locked_half_profiles": 84,
+      "mature_half_profiles": 11,
+      "provisional_half_profiles": 108,
+      "unresolved": 24
+    },
+    "v7": {
+      "half_profiles": 202,
+      "locked_half_profiles": 84,
+      "mature_half_profiles": 11,
+      "provisional_half_profiles": 107,
+      "unresolved": 25,
+      "dec24_decision_differences_vs_v5": 0
+    }
+  },
+  "blind_visual_helper_audit": {
+    "helper": "agy (Gemini Helium Medium blind contact-sheet pass + Gemini Helium High zoomed pair check)",
+    "encounters_reviewed": 29,
+    "crop_usability": {
+      "good": 10,
+      "usable_partial": 16,
+      "poor_blur_or_clipped": 3,
+      "off_body_or_bad": 0
+    },
+    "confirmed_wrong_joins_dec24": 0,
+    "verified_cross_camera_return_clusters": {
+      "clusters": 3,
+      "encounters": 16,
+      "matched_to_single_locked_profile": 16
+    },
+    "notes": "Helper visual check (not formal human physical-visit attestation). Two initially flagged joins were confirmed same-person on zoomed High-effort review (AdaFace cosine 0.624-0.716 and 0.572-0.641). One initially flagged split was downgraded to uncertain (AdaFace cosine 0.059-0.238). Main remaining crop defect is outdoor/window backlighting clipping and magenta cast."
+  }
+}

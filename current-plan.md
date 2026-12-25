@@ -156,6 +156,17 @@ v5 and v7 made 13 reuse decisions, created 9 cards and deferred 17 epochs.
 No independent labels yet. No inside crops were saved; all 10 sampled inside
 quality decisions after live PAD were too bright and clipped.
 
+The [Dec 24 read-only check](jetson/receipts/half-enrollment-20261224.json) froze
+29 native encounters (`81` captures: `55` inside, `26` outside; `0` boundary
+exclusions) on the running v5 build. Usable pair yield reached `18/19` (`94.74%`)
+inside and `9/10` (`90.0%`) outside with `0` `no_usable_crop`. On the full
+1,500-capture gallery replay, `v5` and `v7` made identical decisions on Dec 24
+(`0` window differences; `v7` differed only on 1 pre-Dec-24 epoch). An
+independent blind helper visual audit (`Gemini Helium`) rated `10` good, `16`
+usable partial, `3` poor blur/clipped, and `0` off-body crops, with `0`
+confirmed wrong joins on Dec 24 and `16/16` cross-camera return encounters
+matching single locked profiles; keep `v5` active.
+
 All 17 source gaps across 38 high-rate clips overlapped slow gallery writes
 despite zero reported writer drops. Reusing unchanged rankings cut median
 routing CPU from 457 to 88 ms in 50 paired offline replays with identical
