@@ -809,6 +809,53 @@ def test_known_visitor_finishes_initial_collection_then_returns_to_sparse_rechec
     assert pipeline.pop_pending_anti_spoof_candidate() is not None
 
 
+def test_locked_early_collection_skips_ambiguous_pad_for_adaface_and_throttles_pad() -> None:
+    pipeline = _anti_spoof_pipeline()
+    pipeline.collection_interval = lambda _track, _epoch: 0.35
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=1000.0)
+    _lock_state(pipeline, 7, "Alice", timestamp_ms=1000.0)
+
+    # Early collection poll with ambiguous PAD must NOT enqueue AdaFace.
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=1350.0)
+    pad_candidate = pipeline.pop_pending_anti_spoof_candidate()
+    assert pad_candidate is not None
+    assert pipeline.resolve_anti_spoof(
+        pad_candidate,
+        AntiSpoofResult(live_score=0.60, spoof_score=0.20, predicted_class=1),
+    ) == "ambiguous"
+    assert pipeline.pop_pending_candidate() is None
+
+    # Must respect collection_interval before re-polling PAD (no 30 FPS spin).
+    pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=1699.0)
+    assert pipeline.pop_pending_anti_spoof_candidate() is None
+
+    # At next collection interval, a live PAD crop DOES enqueue AdaFace.
+    pipeline.prepare(frame, [_track()], frame_index=4, timestamp_ms=1700.0)
+    pad_candidate = pipeline.pop_pending_anti_spoof_candidate()
+    assert pad_candidate is not None
+    assert pipeline.resolve_anti_spoof(
+        pad_candidate,
+        AntiSpoofResult(live_score=0.99, spoof_score=0.005, predicted_class=1),
+    ) == "live"
+    approved = pipeline.pop_pending_candidate()
+    assert approved is not None
+    assert approved.frame_index == 4
+
+    # Once the 6s locked identity recheck is due, even ambiguous PAD runs AdaFace.
+    due_ms = 1000.0 + LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
+    pipeline.prepare(frame, [_track()], frame_index=5, timestamp_ms=due_ms)
+    pad_candidate = pipeline.pop_pending_anti_spoof_candidate()
+    assert pad_candidate is not None
+    assert pipeline.resolve_anti_spoof(
+        pad_candidate,
+        AntiSpoofResult(live_score=0.60, spoof_score=0.20, predicted_class=1),
+    ) == "ambiguous"
+    approved = pipeline.pop_pending_candidate()
+    assert approved is not None
+    assert approved.frame_index == 5
+
+
 def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
     pipeline = _anti_spoof_pipeline()
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)

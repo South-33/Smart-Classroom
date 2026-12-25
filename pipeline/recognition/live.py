@@ -65,6 +65,7 @@ class IdentityEvidence:
     pad_last_live_score: float | None = None
     pad_last_spoof_score: float | None = None
     pad_last_frame_index: int | None = None
+    pad_last_timestamp_ms: float | None = None
     pad_device_overlap: float = 0.0
     pad_device_class: str | None = None
 
@@ -424,6 +425,7 @@ class RecognitionPipeline:
             or ambiguity_started
         ):
             state.gallery_epoch_frame_index = int(frame_index)
+            state.pad_last_timestamp_ms = None
         state.last_present_sequence = self._sequence
         state.gallery_association_ambiguous = ambiguous
 
@@ -533,12 +535,16 @@ class RecognitionPipeline:
             return True
         if state.last_match_timestamp_ms is None:
             return True
-        interval = LOCKED_IDENTITY_RECHECK_SECONDS
+        if timestamp_ms - state.last_match_timestamp_ms >= LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0:
+            return True
         if self.collection_interval is not None:
             requested = self.collection_interval(track_id, state.gallery_epoch_frame_index)
             if requested is not None:
-                interval = min(interval, requested)
-        return timestamp_ms - state.last_match_timestamp_ms >= interval * 1000.0
+                last_attempt_ms = state.last_match_timestamp_ms
+                if state.pad_last_timestamp_ms is not None:
+                    last_attempt_ms = max(last_attempt_ms, state.pad_last_timestamp_ms)
+                return timestamp_ms - last_attempt_ms >= requested * 1000.0
+        return False
 
     def _detect_face(
         self,
@@ -1157,6 +1163,7 @@ class RecognitionPipeline:
         state.pad_last_live_score = float(result.live_score)
         state.pad_last_spoof_score = float(result.spoof_score)
         state.pad_last_frame_index = candidate.pending.frame_index
+        state.pad_last_timestamp_ms = float(candidate.pending.timestamp_ms)
         strong_live = result.live_score >= policy.live_threshold
         strong_spoof = result.spoof_score >= policy.spoof_threshold
 
@@ -1169,7 +1176,18 @@ class RecognitionPipeline:
 
         candidate.pending.pad_status = state.pad_status
         candidate.pending.pad_live_score = float(result.live_score)
-        if state.pad_status != "spoof":
+        identity_check_due = (
+            state.locked_label is None
+            or state.last_match_timestamp_ms is None
+            or (
+                float(candidate.pending.timestamp_ms)
+                - float(state.last_match_timestamp_ms)
+                >= LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
+            )
+        )
+        if state.pad_status == "live" or (
+            state.pad_status != "spoof" and identity_check_due
+        ):
             candidate.pending.queue_entered_at_ms = time.monotonic() * 1_000.0
             if self.needed_views is not None:
                 needed = self.needed_views(
