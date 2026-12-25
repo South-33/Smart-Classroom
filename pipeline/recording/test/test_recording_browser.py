@@ -1751,10 +1751,11 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
 
         manifest = json.loads((second / "manifest.json").read_text(encoding="utf-8"))
         corrections, _revision = library._manual_identity_state()
-        assert library.passage_labels_by_day(
+        crossings = library.named_crossings_by_day(
             second, manifest,
             manual_corrections=corrections,
-        ) == {"2026-08-25": {"event-1": "Bob"}}
+        )
+        assert crossings["2026-08-25"]["event-1"][0] == "Bob"
 
         removed = library.set_manual_passage_identity(
             second.name,
@@ -1879,7 +1880,10 @@ def test_calendar_does_not_count_stale_name_for_journal_crossing(tmp_path):
         })
         store.flush()
         for location in (cache, tmp_path / "cold"):
-            result = AttendanceCalendar(library, store.path, location).month("2026-08")
+            calendar = AttendanceCalendar(library, store.path, location)
+            result = calendar.month("2026-08")
+            history = calendar.history("2026-08-01", "2026-08-31")
+            assert [(row["label"], row["unpaired"]) for row in history["rows"]] == [("Accepted", 1), ("Other", 1)]
             assert result["days"] == [{"date": "2026-08-25", "labels": ["Accepted", "Other"]}]
     finally:
         library.close()

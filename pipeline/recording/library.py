@@ -951,7 +951,7 @@ class RecordingLibrary:
         if selected and self.attendance_path is not None:
             try:
                 rows = named_passages(self.attendance_path, day_start, day_end, corrections)
-                named.update(key for _, key, _ in rows)
+                named.update(key for _, key, _, _ in rows)
             except (OSError, sqlite3.Error):
                 return {"available": False, "date": normalized_day, "events": []}, {}
         events = sorted(
@@ -2503,14 +2503,13 @@ class RecordingLibrary:
         ]
 
     @staticmethod
-    def passage_labels_by_day(
+    def named_crossings_by_day(
         session_dir: Path,
         manifest: Mapping[str, Any],
         *,
         manual_corrections: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> dict[str, dict[str, str]]:
-        labels: dict[str, dict[str, str]] = {}
-
+    ) -> dict[str, dict[str, tuple[str, float, str]]]:
+        crossings: dict[str, dict[str, tuple[str, float, str]]] = {}
         for event in RecordingLibrary._recording_passage_events(
             manifest,
             manual_corrections=manual_corrections,
@@ -2526,8 +2525,10 @@ class RecordingLibrary:
             ):
                 occurred = RecordingLibrary._passage_occurrence_epoch(session_dir, manifest, event)
                 if occurred is not None:
-                    labels.setdefault(RecordingLibrary.site_day(occurred), {})[event["event_id"]] = label
-        return labels
+                    crossings.setdefault(RecordingLibrary.site_day(occurred), {})[event["event_id"]] = (
+                        label, occurred, "entered" if direction == "entry" else "exited",
+                    )
+        return crossings
 
     @staticmethod
     def _available_videos(session_dir: Path, manifest: Mapping[str, Any]) -> dict[str, bool]:

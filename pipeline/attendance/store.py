@@ -669,28 +669,28 @@ def named_passages(
     start: float,
     end: float,
     corrections: Mapping[str, Mapping[str, Any]],
-) -> list[tuple[float, str, str]]:
+) -> list[tuple[float, str, str, str]]:
     """Compact journal projection for the calendar and anonymous-crossing filter."""
     remaining = dict(corrections)
     result = []
     if path.exists():
         with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)) as db:
             rows = db.execute(
-                "SELECT occurred_at, passage_event_id, TRIM(identity_label) "
+                "SELECT occurred_at, passage_event_id, TRIM(identity_label), kind "
                 "FROM attendance_events WHERE occurred_at >= ? AND occurred_at < ? "
                 "AND kind IN ('entered', 'exited') AND TRIM(identity_label) != ''",
                 (start, end),
             )
-            for timestamp, passage_id, label in rows:
+            for timestamp, passage_id, label, kind in rows:
                 remaining.pop(passage_id, None)
                 override = corrections.get(passage_id, {}).get("identity_label")
-                result.append((timestamp, passage_id or "", str(override or label).strip()))
+                result.append((timestamp, passage_id or "", str(override or label).strip(), kind))
     for passage_id, correction in remaining.items():
         event = _manual_correction_attendance_event(
             passage_id, correction, start_epoch=start, end_epoch=end
         )
         if event is not None:
-            result.append((event["occurred_at"], passage_id, event["identity_label"]))
+            result.append((event["occurred_at"], passage_id, event["identity_label"], event["kind"]))
     return result
 
 

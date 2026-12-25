@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from calendar import monthrange
 from collections import OrderedDict
+from datetime import date, timedelta
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -17,10 +20,37 @@ from pipeline.recording.library import (
 from pipeline.recording.writer import load_manifest
 
 
+# Campus date, then identity, then confirmed crossings.
+Days = dict[str, dict[str, list[tuple[float, str]]]]
+
+
+def _stay(events: list[tuple[float, str]]) -> dict[str, Any]:
+    """Pair adjacent entry/exit events only. A repeat entry supersedes the open one."""
+    first = last = pending = None
+    seconds = 0.0
+    visits = 0
+    for at, kind in sorted(events):
+        if kind == "entered":
+            if first is None:
+                first = at
+            pending = at
+        else:
+            last = at
+            if pending is not None and at > pending:
+                seconds += at - pending
+                visits += 1
+            pending = None
+    return {
+        "first_entry": first, "last_exit": last, "visits": visits,
+        "seconds": round(seconds, 3) if visits else None,
+        "unpaired": len(events) - 2 * visits,
+    }
+
+
 class AttendanceCalendar:
     """Disposable compact index, owned by the remote bridge, never the engine.
 
-    Keep only each manifest's fingerprint and passage ID → label map. Reuse the
+    Keep only each manifest's fingerprint and named crossings. Reuse the
     recording browser's semantics, but don't rebuild coverage, moments and
     per-person statistics for unchanged footage on every calendar request.
     """
@@ -54,38 +84,20 @@ class AttendanceCalendar:
                 self._month_cache.move_to_end(month)
                 return cached[1]
 
-        year, month_number = map(int, month.split("-"))
-        next_year = year + (month_number == 12)
-        next_month = month_number % 12 + 1
-        start, _unused = self.library.day_bounds(f"{year:04d}-{month_number:02d}-01")
-        end, _unused = self.library.day_bounds(f"{next_year:04d}-{next_month:02d}-01")
-        labels: dict[str, set[str]] = {}
-        journal_ids: set[str] = set()
-        errors: list[str] = []
-        corrections, revision = {}, "none"
-        if self.journal_path.exists():
+        first = date.fromisoformat(month + "-01")
+        last = first.replace(day=monthrange(first.year, first.month)[1])
+        days, errors = self._crossings(first, last, root)
+        if root.is_dir():
             try:
-                corrections, revision = self.library._manual_identity_state(self.journal_path)
-                for timestamp, passage_id, label in named_passages(self.journal_path, start, end, corrections):
-                    if passage_id:
-                        journal_ids.add(passage_id)
-                    labels.setdefault(self.library.site_day(timestamp), set()).add(label)
-            except (OSError, sqlite3.Error):
-                errors.append("Attendance journal could not be read")
-        if not root.is_dir():
-            errors.append("Recording archive is unavailable")
-        else:
-            try:
-                with self._lock:
-                    saved = self._recording_labels(root, month, corrections, revision, journal_ids)
-                for day, people in saved.items():
-                    labels.setdefault(day, set()).update(people)
+                for row in self.library.list_day_summaries():
+                    if row["date"].startswith(month):
+                        days.setdefault(row["date"], {})
             except (OSError, ValueError, TypeError, KeyError):
                 errors.append("Recording calendar could not be read")
         payload = {
             "available": not errors,
             "month": month,
-            "days": [{"date": day, "labels": sorted(people)} for day, people in sorted(labels.items())],
+            "days": [{"date": day, "labels": sorted(people)} for day, people in sorted(days.items())],
             **({"error": "; ".join(errors)} if errors else {}),
         }
         if payload["available"]:
@@ -96,10 +108,78 @@ class AttendanceCalendar:
                     self._month_cache.popitem(last=False)
         return payload
 
-    def _recording_labels(
+    def history(self, start: str, end: str, *, journal_only: bool = False) -> dict[str, Any]:
+        try:
+            first, last = date.fromisoformat(start), date.fromisoformat(end)
+            if first.isoformat() != start or last.isoformat() != end:
+                raise ValueError
+        except ValueError as exc:
+            raise ValueError("start and end must be YYYY-MM-DD") from exc
+        if not 0 <= (last - first).days < 366:
+            raise ValueError("Choose an ordered range of up to 366 days")
+        days, errors = self._crossings(first, last, None if journal_only else self.library.root())
+        if not self.journal_path.exists():
+            errors.append("Attendance journal is unavailable")
+        result = {
+            "available": not errors or bool(days),
+            "start": start, "end": end,
+            "rows": [
+                {"date": day, "label": label, **_stay(events)}
+                for day, people in sorted(days.items(), reverse=True)
+                for label, events in sorted(people.items())
+            ],
+        }
+        if errors:
+            result["warning" if days else "error"] = "; ".join(errors)
+        return result
+
+    def _crossings(self, first: date, last: date, root: Path | None) -> tuple[Days, list[str]]:
+        if last == date.max:
+            raise ValueError("Date is out of range")
+        start, _ = self.library.day_bounds(first.isoformat())
+        _, end = self.library.day_bounds(last.isoformat())
+        days: Days = {}
+        seen: set[str] = set()
+        errors: list[str] = []
+        corrections, revision = {}, "none"
+
+        def add(key: str, label: str, at: float, kind: str) -> None:
+            if key in seen or not start <= at < end or not label or label.casefold().startswith("unknown"):
+                return
+            if key:
+                seen.add(key)
+            day = self.library.site_day(at)
+            days.setdefault(day, {}).setdefault(label, []).append((at, kind))
+
+        if self.journal_path.exists():
+            try:
+                corrections, revision = self.library._manual_identity_state(self.journal_path)
+                for at, key, label, kind in named_passages(self.journal_path, start, end, corrections):
+                    add(key, label, at, kind)
+            except (OSError, sqlite3.Error):
+                errors.append("Attendance journal could not be read")
+        if root is None:
+            return days, errors
+        if not root.is_dir():
+            errors.append("Recording archive is unavailable")
+            return days, errors
+        cursor = first.replace(day=1)
+        while cursor <= last:
+            try:
+                with self._lock:
+                    saved = self._recording_crossings(root, cursor.isoformat()[:7], corrections, revision)
+                for key, (label, at, kind) in saved.items():
+                    add(key, label, at, kind)
+            except (OSError, ValueError, TypeError, KeyError):
+                errors.append(f"Could not read recordings for {cursor.isoformat()[:7]}")
+            if (cursor.year, cursor.month) == (last.year, last.month):
+                break
+            cursor = (cursor + timedelta(days=32)).replace(day=1)
+        return days, errors
+
+    def _recording_crossings(
         self, root: Path, month: str, corrections: dict[str, dict[str, Any]], correction_revision: str,
-        journal_ids: set[str],
-    ) -> dict[str, set[str]]:
+    ) -> dict[str, tuple[str, float, str]]:
         root_key = hashlib.sha256(str(root).encode()).hexdigest()[:16]
         cache_file = self.cache_dir / f"{root_key}-{month}.json"
         previous: dict[str, Any] = {}
@@ -115,10 +195,7 @@ class AttendanceCalendar:
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             pass
         current = {}
-        labels: dict[str, set[str]] = {
-            row["date"]: set() for row in self.library.list_day_summaries()
-            if row["date"].startswith(month)
-        }
+        crossings: dict[str, tuple[str, float, str]] = {}
         for path in self.library.attendance_manifest_paths(root, month):
             try:
                 stat = path.stat()
@@ -132,7 +209,11 @@ class AttendanceCalendar:
                 or not isinstance(cached.get("days"), dict)
                 or not all(
                     isinstance(day, str) and isinstance(values, dict)
-                    and all(isinstance(label, str) for label in values.values())
+                    and all(
+                        isinstance(row, list) and len(row) == 3 and isinstance(row[0], str)
+                        and isinstance(row[1], (float, int)) and math.isfinite(row[1])
+                        and row[2] in ("entered", "exited") for row in values.values()
+                    )
                     for day, values in cached["days"].items()
                 )
             ):
@@ -142,17 +223,14 @@ class AttendanceCalendar:
                     continue
                 cached = {
                     "signature": signature,
-                    "days": self.library.passage_labels_by_day(
+                    "days": self.library.named_crossings_by_day(
                         path.parent, manifest, manual_corrections=corrections,
                     ),
                 }
             current[path.parent.name] = cached
             for day, values in cached["days"].items():
                 if day.startswith(month):
-                    # As in the daily ledger, recover only crossings absent from the journal.
-                    labels.setdefault(day, set()).update(
-                        label for key, label in values.items() if key not in journal_ids
-                    )
+                    crossings.update(values)
         if current != previous:
             # Cache failure must not make otherwise readable attendance fail.
             temporary: Path | None = None
@@ -178,4 +256,4 @@ class AttendanceCalendar:
             finally:
                 if temporary is not None:
                     temporary.unlink(missing_ok=True)
-        return labels
+        return crossings

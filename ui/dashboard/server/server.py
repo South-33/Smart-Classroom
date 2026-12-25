@@ -408,6 +408,7 @@ class RemoteServer:
             Route("/api/v1/ping", self._ping, methods=["GET"]),
             Route("/api/v1/bootstrap", self._bootstrap, methods=["GET"]),
             Route("/api/v1/status", self._status, methods=["GET"]),
+            Route("/api/v1/attendance/history", self._attendance_history, methods=["GET"]),
             Route("/api/v1/attendance/calendar", self._attendance_calendar, methods=["GET"]),
             Route("/api/v1/attendance/unnamed", self._attendance_unnamed, methods=["GET"]),
             Route("/api/v1/attendance", self._attendance, methods=["GET"]),
@@ -735,6 +736,32 @@ class RemoteServer:
         )
         room["door"] = await run_in_threadpool(self.door_access.snapshot)
         return self._json(room)
+
+    async def _attendance_history(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        start = request.query_params.get("start", "")
+        end = request.query_params.get("end", "")
+
+        async def load() -> dict[str, Any]:
+            async with self._shared_history_slots:
+                result = await run_in_threadpool(
+                    self.attendance_calendar.history, start, end, journal_only=self.profile == "shared",
+                )
+            return {**result, "revision": _payload_revision(result)}
+
+        try:
+            if self.profile == "shared":
+                payload = await self._shared_cache.get(
+                    ("attendance-history", start, end), ttl_seconds=30, loader=load,
+                )
+            else:
+                payload = await load()
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        if request.query_params.get("revision") == payload["revision"]:
+            return self._json({"revision": payload["revision"], "unchanged": True})
+        return self._json(payload)
 
     async def _attendance_calendar(self, request: Request) -> Response:
         if error := self._auth_error(request):

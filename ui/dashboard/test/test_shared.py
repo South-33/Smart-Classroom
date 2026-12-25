@@ -758,6 +758,17 @@ def test_shared_totals_reconcile_archive_and_journal_without_releasing_private_e
 
         assert get("")["movement_summary"] == {"entries": 2, "exits": 2, "needs_review": 0}
         assert [row["event_id"] for row in get("/unnamed")["events"]] == ["anonymous"]
+        url = "/api/v1/attendance/history?start=2026-01-01&end=2026-12-31"
+        assert _request(server.httpd.server_port, "GET", url)[0] == 401
+        code, _, body = _request(server.httpd.server_port, "GET", url, token=token)
+        assert code == 200
+        result = json.loads(body)
+        assert result["rows"] == [
+            dict(date="2026-10-27", label="Student", first_entry=None, last_exit=1793077200,
+                 seconds=None, visits=0, unpaired=2)
+        ]
+        _, _, body = _request(server.httpd.server_port, "GET", url + "&revision=" + result["revision"], token=token)
+        assert json.loads(body)["unchanged"] is True
     finally:
         server.shutdown()
         thread.join(timeout=3)

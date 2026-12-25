@@ -616,3 +616,36 @@ def test_attendance_reader_marks_truncated_legacy_query_incomplete(tmp_path) -> 
         "limited:2",
         "limited:3",
     ]
+
+
+def test_history_counts_distinct_campus_days_and_only_completed_stays(tmp_path) -> None:
+    path = tmp_path / "journal.sqlite"
+    AttendanceStore(path)
+    start, _ = RecordingLibrary.day_bounds("2026-10-01")
+    events = [
+        (-60, "entered"), (30, "exited"), (90, "entered"), (120, "entered"),
+        (240, "exited"), (270, "seen_inside"), (360, "entered"), (420, "exited"),
+        (430, "entered"), (86400, "seen_inside"),
+    ]
+    with sqlite3.connect(path) as db:
+        db.executemany("""
+            INSERT INTO attendance_events (
+                event_id, occurred_at, monotonic_ms, kind, subject_id, identity_label,
+                camera_role, track_id, confidence, certainty, passage_event_id, detail
+            ) VALUES (?, ?, NULL, ?, 'known:Alice', 'Alice', 'inside', 1, 0.9, 'confirmed', NULL, '')
+        """, [(str(i), start + offset, kind) for i, (offset, kind) in enumerate(events)])
+    cal = AttendanceCalendar(RecordingLibrary(root=tmp_path / "missing"), path, tmp_path / "cache")
+    result = cal.history("2026-01-01", "2026-12-31", journal_only=True)
+    assert result["available"] and "warning" not in result
+    assert result["rows"] == [
+        dict(date="2026-10-01", label="Alice", first_entry=start + 90, last_exit=start + 420,
+             seconds=180, visits=2, unpaired=3),
+        dict(date="2026-09-30", label="Alice", first_entry=start - 60, last_exit=None,
+             seconds=None, visits=0, unpaired=1),
+    ]
+    partial = cal.history("2026-10-01", "2026-10-01")
+    assert partial["warning"] and partial["rows"] == result["rows"][:1]
+    assert not cal.history("2026-10-02", "2026-10-02")["available"]
+    for first, last in [("2026-10-02", "2026-10-01"), ("2026-01-01", "2027-01-02"), ("bad", "2026-01-01")]:
+        with pytest.raises(ValueError):
+            cal.history(first, last)
