@@ -214,7 +214,9 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   );
   const can = profile.capabilities;
   const link = allowed.includes("recordings") ? recordingDeepLink(location.search) : null;
-  const [page, setPage] = useState<Page>(link ? "recordings" : allowed[0]);
+  const params = new URLSearchParams(location.search);
+  const attendanceLink = allowed.includes("attendance") && params.get("page") === "attendance";
+  const [page, setPage] = useState<Page>(link ? "recordings" : attendanceLink ? "attendance" : allowed[0]);
   const [status, setStatus] = useState<Status>(profile.initial_status ?? null);
   const [loads, setLoads] = useState(() => loadWindow([], profile.initial_status ?? null));
   const [statusIssue, setStatusIssue] = useState<"Offline" | "Status delayed">();
@@ -247,7 +249,11 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     setReview(false);
   }, []);
   const today = siteDayValue();
-  const [selected, select] = useState(today);
+  const [selected, select] = useState(() => {
+    const date = attendanceLink && params.get("date");
+    return date && date <= today && /^\d{4}-\d{2}-\d{2}$/.test(date) && siteDayValue(new Date(date)) === date
+      ? date : today;
+  });
   const [unnamed, setUnnamed] = useState(false);
   const [reporting, setReporting] = useState(false);
   const phoneReport = phone && page === "attendance" && reporting && !review;

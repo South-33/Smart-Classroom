@@ -247,19 +247,6 @@ button.line:hover { color:var(--accent) }
 .attendance-tools input,.attendance-tools select { background:var(--surface); font-size:.95em }
 .attendance-tools input { width:min(20cqw,200px) }
 .attendance-tools .seg button:not([aria-pressed=true]),.profiles .seg button:not([aria-pressed=true]) { background:var(--surface) }
-.trail { flex:1; min-height:176px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap) }
-.lane { display:flex; min-height:0; flex-direction:column; background:var(--surface); --lane:clamp(48px,6.3dvh,78px) }
-.lane h3 { padding:1em; display:flex; justify-content:space-between; letter-spacing:-.01em; border-bottom:1px solid var(--hair) }
-.lane h3 small { font:inherit; color:var(--ink-3) }
-.lane-list { position:relative; overflow:auto; scrollbar-width:thin }
-.lane-list i { position:absolute; width:100%; height:var(--lane); background:var(--accent-3); transition:transform .22s var(--ease); border-left:3px solid var(--accent) }
-.lane-list button { position:relative; display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left;
-  padding:0 1em; height:var(--lane); font-weight:550; border-bottom:1px solid var(--hair) }
-.lane-list button:hover { background:var(--hair) }
-.lane-list button span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.lane-list small { display:block; font-weight:400; color:var(--ink-2); font-size:.85em }
-.lane-list p { padding:1.2em; font-size:.9em }
-
 .sheet.archive { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-rows:minmax(0,1.16fr) minmax(156px,1fr); gap:var(--gap) }
 .archive .recordings-view { display:contents }
 .archive .recordings-view>section:first-child { grid-area:1/1; display:flex; flex-direction:column; min-height:0 }
@@ -416,7 +403,6 @@ button.line:hover { color:var(--accent) }
   .enrollment-view .r-del { grid-area:del }
   .attendance .cal-day { padding-inline:6px }
   .attendance-tools .seg { flex-basis:100% }
-  .lane-list button { padding:0 .6em }
   .sheet .cal-h { gap:4px; flex-wrap:wrap; height:auto }
   .review-grid { grid-template-columns:1fr 1.32fr; gap:9px }
   .contacts { grid-template-columns:repeat(2,minmax(0,1fr)) }
@@ -499,7 +485,6 @@ button.line:hover { color:var(--accent) }
   .enrollment-view .roster-head { position:sticky; top:0; z-index:2 }
 }
 @media (max-width:380px) {
-  .movements { font-size:12px }
   .attendance-tools .seg button { font-size:11px }
   .device { font-size:12px; padding:8px; gap:5px }
   .channel header { gap:6px; font-size:12px }
@@ -563,29 +548,6 @@ button.line:hover { color:var(--accent) }
 .device[aria-busy=true] svg { animation:waiting .65s ease-in-out infinite alternate }
 @keyframes waiting { to { opacity:.45; transform:scale(.86) } }
 .shared-cams .device b { margin-left:auto }
-.trail { position:relative; gap:clamp(18px,4cqw,54px); min-height:140px }
-.trail>.lane { background:transparent }
-.lane h3 { background:transparent; padding:.65em .8em }
-.lane-list { background:var(--raised) }
-.lane-list button { padding-inline:.8em }
-.lane-list i { background:#e3eee3; border-left-width:2px }
-.lane-list button>meter { width:42%; height:10px; margin-left:auto; margin-right:.7em; appearance:none; border:none }
-.lane-list meter::-webkit-meter-bar { background:var(--sunk); border-radius:0; border:none }
-.lane-list meter::-webkit-meter-optimum-value { background:#66997c }
-.lane-list button>small { min-width:1.6em; text-align:right; font:1em var(--font-mono) }
-.lane-list svg { fill:var(--accent); color:var(--accent); transition:transform .26s var(--ease) }
-.lane-list button:hover svg { transform:translateX(3px) }
-.lane-list button[aria-expanded] svg { fill:none }
-.lane-list button[aria-expanded=true] svg { transform:rotate(180deg) }
-.lane-list button.evidence-time { padding-inline-start:1.8em; font-size:.92em }
-.connections { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; stroke:var(--accent); fill:none; stroke-width:1.4 }
-.no-activity { grid-column:2/-1; padding:1em 0 }
-@media (max-width:640px) {
-  .trail { gap:10px }
-  .connections { display:none }
-  .lane-list { scroll-margin-bottom:var(--foot) }
-}
-
 .health { height:100%; min-height:430px; justify-content:space-evenly; gap:clamp(18px,4.2vh,64px) }
 .capacity-heading,.capacity-key { display:flex; align-items:baseline; justify-content:space-between; gap:.6em }
 .capacity-heading { align-items:center; color:var(--ink-2); font-weight:500 }
@@ -669,38 +631,13 @@ button.line:hover { color:var(--accent) }
 .date-picker:hover,.date-picker[aria-expanded=true] { color:var(--accent) }
 .date-summary>.today-link { background:transparent; padding-inline:.55em; font-size:.93em; color:var(--accent) }
 .date-summary>.today-link:hover:enabled,.date-summary>.today-link:focus-visible { background:var(--surface); color:var(--ink) }
-.movements,.movements>span { display:flex; align-items:center }
-.movements { margin-left:auto; gap:1em; color:var(--ink-2); font-size:.94em }
-.movements>span { gap:.35em }
-.movements>span+span { border-left:1px solid var(--hair); padding-left:1em }
-.movements svg { color:var(--accent) }
-.movements .day-count { min-width:1ch; font-weight:600; color:var(--ink) }
 .week-arrows { display:flex; gap:1px }
 .week-arrows button { width:34px; height:36px; display:grid; place-items:center; color:var(--ink) }
 .week-arrows button:first-child svg { transform:rotate(90deg) }
 .week-arrows button:last-child svg { transform:rotate(-90deg) }
 .week-arrows button:hover:enabled { background:var(--surface) }
-.week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; animation:week-shift .24s var(--ease) backwards; --shift:18px }
-.week[data-back=true] { --shift:-18px }
-@keyframes week-shift { from { transform:translateX(var(--shift)); opacity:.28 } }
-.change,.week-mark>* { animation:reading-in .19s var(--ease) backwards }
-.change[aria-busy=true],.lane-list>p { animation:reading-in .16s .12s backwards }
+.change { animation:reading-in .19s var(--ease) backwards }
 @keyframes reading-in { from { transform:translateY(4px); opacity:0 } }
-.week button { display:grid; align-content:center; justify-items:center; line-height:1.15; background:var(--surface); gap:.2em; min-height:clamp(70px,9.4dvh,104px); transition:background .18s,color .18s }
-.week button:hover:enabled { background:var(--accent-3) }
-.week button[aria-current=date]:not([aria-pressed=true]) b { color:var(--accent); text-decoration:underline; text-underline-offset:.16em }
-.week button:disabled { color:var(--ink-3) }
-.week button[aria-pressed=true] { background:var(--accent); color:white }
-.week button[aria-pressed=true]:hover { background:#1a4832 }
-.week span { font-size:.82em; font-weight:500; opacity:.84 }
-.week b { font-weight:550; font-size:1.33em; letter-spacing:-.04em }
-.week-mark { height:.92em; display:grid; place-content:center }
-.week em { display:flex; align-items:center; gap:3px; font-size:.78em; font-weight:600; font-style:normal; color:var(--accent) }
-.week button[aria-pressed=true] em { color:inherit }
-.week button i { width:5px; height:5px }
-.week button[aria-pressed=true] i { background:currentColor }
-.trail .lane { --lane:clamp(42px,5.3dvh,58px) }
-.lane-list button .student-name { display:flex; width:100%; align-items:center; gap:.5em }
 .student-name small { margin-left:auto }
 .student-name:before { content:""; flex:none; width:7px; height:7px; border-radius:50%; transition:background .16s }
 .student-name[data-seen=true]:before { background:var(--accent) }
@@ -709,16 +646,9 @@ button.line:hover { color:var(--accent) }
   .attendance .cal-day em { font-size:10px }
   .attendance .cal-day em svg { width:10px; height:10px }
   .date-summary { flex-wrap:wrap; gap:.3em }
-  .week { gap:2px }
-  .week button { min-height:62px; gap:2px }
-  .week em svg { width:10px; height:10px }
-}
-@container (max-width:500px) {
-  .movements { width:100%; margin-left:0; margin-top:4px; gap:1.35em }
 }
 @media (max-width:640px) {
   .date-summary { font-size:12px }
-  .week span { font-size:11px }
 }
 
 @media (max-width:899px) {
@@ -782,7 +712,6 @@ button.line:hover { color:var(--accent) }
   .attendance .date-summary { font-size:13px; column-gap:2px }
   .attendance .date-picker { font-size:15px }
   .attendance .attendance-tools :is(input,select) { padding-left:8px }
-  .attendance .week span { font-size:10px }
   .health .capacity-key span b { display:block; margin-left:0 }
   .health .instruments { grid-template-columns:1fr 1fr; row-gap:14px }
 }

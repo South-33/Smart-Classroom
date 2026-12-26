@@ -14,7 +14,7 @@ button,input,select { border-radius:0 }
 @media (forced-colors:none) {
   :root { scrollbar-color:#7c9482 transparent }
   .workspace,.workspace * { scrollbar-width:thin }
-  :is(.desk,.lane-list,.list,.contacts,.evidence):hover { scrollbar-color:var(--accent) transparent }
+  :is(.desk,.list,.contacts,.evidence):hover { scrollbar-color:var(--accent) transparent }
 }
 button { transition:color .2s,background-color .2s,opacity .2s,transform .23s var(--ease) }
 button:active:not(:disabled) { transform:scale(.975) }

@@ -16,7 +16,6 @@ function AttendancePage({status,active,phone,onOpenRecording=vi.fn()}:{status:Sm
  const day=useDay(selected,active,status);
  return <Attendance {...{phone,day,selected,select,unnamed,setUnnamed,open:onOpenRecording,visible:active}}/>;
 }
-const lane=(n:number)=>[...host.querySelectorAll(".lane-list")[n].querySelectorAll("button")];
 async function calendarPanel(){
   await act(async()=>host.querySelector<HTMLButtonElement>(".date-picker")!.click());
   return host.querySelector('section[aria-label="Attendance calendar"]')!;
@@ -152,13 +151,11 @@ it("keeps a sighting-only student clickable and opens the saved outside evidence
   await act(async () => root.render(
     <AttendancePage status={status} active onOpenRecording={openRecording} />,
   ));
-  const student = lane(0)
-    .find((button) => button.textContent?.includes("Alice"))!;
+  const student = host.querySelector<HTMLButtonElement>('[data-student="Alice"]')!;
   expect(student.disabled).toBe(false);
   await act(async () => student.click());
   expect(host.textContent).toContain("Sighting");
-  await act(async()=>lane(1)[0].click());
-  await act(async()=>lane(2)[0].click());
+  await tap(".event-line button");
   expect(openRecording).toHaveBeenCalledWith(expect.objectContaining({person:"Alice",at:occurredAt}));
 });
 
@@ -227,11 +224,9 @@ it("does not treat a null recording offset as an exact link to the start of the 
     enrollment: { identity_states: [{ label: "Alice", roles: ["student"], enabled: true }] },
   } as never;
   await act(async () => root.render(<AttendancePage status={status} active onOpenRecording={openRecording} />));
-  const student = lane(0)
-    .find((button) => button.textContent?.includes("Alice"))!;
+  const student = host.querySelector<HTMLButtonElement>('[data-student="Alice"]')!;
   await act(async () => student.click());
-  await act(async()=>lane(1)[0].click());
-  await act(async()=>lane(2)[0].click());
+  await tap(".event-line button");
   expect(openRecording).toHaveBeenCalledWith(expect.objectContaining({person:"Alice",at:occurredAt}));
   expect(openRecording.mock.calls[0][0].seconds).toBeNull();
 });
@@ -253,8 +248,7 @@ it.each([false, true])("groups a cross-camera handoff without inventing a crossi
   const status = { enrollment: { identity_states: [{ label: "Alice", roles: ["student"], enabled: true }] } } as never;
   const open = vi.fn();
   await act(async () => root.render(<AttendancePage status={status} active phone={phone} onOpenRecording={open} />));
-  const previous = phone ? '[aria-label="Previous day"]' : '[data-day="2026-12-11"]';
-  await act(async () => host.querySelector<HTMLButtonElement>(previous)!.click());
+  await tap('[aria-label="Previous day"]');
   if (phone) {
     const person = host.querySelector<HTMLButtonElement>(".person-row")!;
     expect(person.textContent).toContain("Sighting");
@@ -278,22 +272,25 @@ it.each([false, true])("groups a cross-camera handoff without inventing a crossi
     expect(host.querySelector(".moment .evidence-time")).toBeNull();
     return;
   }
-  expect(lane(0)[0].textContent).toContain("Sighting");
-  expect(lane(1)).toHaveLength(1);
-  expect(lane(1)[0].textContent).toContain("Outside → inside");
-  expect(lane(1)[0].textContent).toContain("Unconfirmed");
-  expect(lane(2)).toHaveLength(2);
-  expect(lane(2)[1].textContent).toContain("3 times");
-  await act(async () => lane(2)[1].click());
+  expect(host.querySelector("[data-student=Alice]")?.textContent).toContain("Sighting");
+  expect(host.querySelectorAll(".event-line")).toHaveLength(1);
+  expect(host.querySelector(".event-line")?.textContent).toContain("Outside → inside");
+  expect(host.querySelector(".event-line")?.textContent).toContain("Unconfirmed");
+  expect(host.querySelector(".event-line button")).toBeNull();
+  expect(host.querySelector(".observations")).toBeNull();
+  await tap(".source-times .disclosure");
+  expect(host.querySelector(".observations summary")?.textContent).toContain("3 times");
+  await tap(".observations summary");
   expect(open).not.toHaveBeenCalled();
-  expect(lane(2)[1].getAttribute("aria-expanded")).toBe("true");
-  expect(lane(2).slice(2).map((e) => e.textContent?.slice(0, 8))).toEqual(["14:06:56", "14:06:59", "14:07:05"]);
-  await act(async () => lane(2)[2].click());
+  expect(host.querySelector(".observations details[open]")).toBeTruthy();
+  const clips = host.querySelectorAll<HTMLButtonElement>(".observations details button");
+  expect([...clips].map((e) => e.textContent?.slice(0, 8))).toEqual(["14:06:56", "14:06:59", "14:07:05"]);
+  await act(async () => clips[0].click());
   expect(open).toHaveBeenLastCalledWith({ at: at(56.326), person: "Alice" });
-  await act(async () => lane(2)[3].click());
+  await act(async () => clips[1].click());
   expect(open).toHaveBeenLastCalledWith({ at: at(59.199), person: "Alice", session: "clip", seconds: 0 });
-  await act(async () => lane(2)[1].click());
-  expect(lane(2)).toHaveLength(2);
+  await tap(".source-times .disclosure");
+  expect(host.querySelector(".observations")).toBeNull();
 });
 
 it("drills unnamed Passage crossings by hour, direction and bounded time window", async () => {
@@ -331,23 +328,17 @@ it("drills unnamed Passage crossings by hour, direction and bounded time window"
   });
 
   await act(async () => root.render(<AttendancePage status={null} active onOpenRecording={openRecording} />));
-  const unnamed=host.querySelectorAll<HTMLButtonElement>(".attendance-tools .seg button")[1];
- await act(async()=>unnamed.click());
- expect(lane(0)).toHaveLength(2);
- await act(async()=>lane(0).find(b=>b.textContent?.includes("12:00"))!.click());
- expect(lane(2)).toHaveLength(1);
- expect(lane(2)[0].textContent).toContain("12:59:50");
- await act(async()=>lane(0).find(b=>b.textContent?.includes("13:00"))!.click());
- expect(lane(1)).toHaveLength(3);
- expect(lane(1)[0].textContent).toContain("Entry");
- expect(lane(1)[1].textContent).toContain("Exit");
- await act(async()=>lane(1).find(b=>b.textContent?.includes("13:05"))!.click());
- expect(lane(2)).toHaveLength(1);
- await act(async()=>lane(2).find(b=>b.textContent?.includes("Exit"))!.click());
- expect(openRecording).toHaveBeenLastCalledWith({at:second,session:"session-b",seconds:9});
+  await tap(".room-crossings button");
+  expect([...host.querySelectorAll(".unnamed-log h3")].map((el) => el.textContent)).toEqual(["12:00", "13:00"]);
+  const clips = host.querySelectorAll<HTMLButtonElement>(".crossing-time");
+  expect([...clips].map((el) => el.querySelector("time")?.textContent)).toEqual(["12:59:50", "13:04:05", "13:05:30", "13:15:10"]);
+  expect(clips[1].textContent).toContain("Entry");
+  expect(clips[2].textContent).toContain("Exit");
+  await act(async () => clips[2].click());
+  expect(openRecording).toHaveBeenLastCalledWith({ at: second, session: "session-b", seconds: 9 });
 });
 
-it("animates week changes in the requested direction without remounting day controls", async () => {
+it("keeps the roster and date controls in place as the day and room totals change", async () => {
   vi.setSystemTime(new Date("2026-12-12T04:00:00Z"));
   vi.mocked(apiGet).mockImplementation(async (path) => {
     const date = new URL(path, "http://test").searchParams.get("date");
@@ -355,19 +346,18 @@ it("animates week changes in the requested direction without remounting day cont
       events: [], movement_summary: { entries: date === "2026-12-05" ? 7 : 2, exits: 1 } };
   });
   await act(async () => root.render(<AttendancePage status={null} active />));
-  const previous = host.querySelector<HTMLButtonElement>('[aria-label="Previous week"]')!;
-  const week = host.querySelector(".week");
+  const previous = host.querySelector<HTMLButtonElement>('[aria-label="Previous day"]')!;
+  const input = host.querySelector("input[type=search]");
+  await calendarPanel();
+  await tap('.cal-day[data-day="2026-12-05"]');
+  expect(host.querySelector('[title="All entries"]')?.textContent).toBe("7");
   await act(async () => previous.click());
-  expect(host.querySelector(".week")).not.toBe(week);
-  expect(host.querySelector(".week")?.getAttribute("data-back")).toBe("true");
-  expect(host.querySelector(".movements")?.textContent).toContain("7 Entries");
-  const day = host.querySelector<HTMLButtonElement>('.week [data-day="2026-12-04"]')!;
-  await act(async () => day.click());
-  expect(day.getAttribute("aria-pressed")).toBe("true");
-  expect(host.querySelector(".week-selection")).toBeNull();
-  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Next week"]')!.click());
-  expect(host.querySelector(".week")?.getAttribute("data-back")).toBe("false");
-  expect(host.querySelector('[aria-label="Previous week"]')).toBe(previous);
+  expect(host.querySelector(".date-picker")?.textContent).toContain("Dec 4, 2026");
+  expect(host.querySelector('[title="All entries"]')?.textContent).toBe("2");
+  await tap('[aria-label="Next day"]');
+  expect(host.querySelector(".date-picker")?.textContent).toContain("Dec 5, 2026");
+  expect(host.querySelector('[aria-label="Previous day"]')).toBe(previous);
+  expect(host.querySelector("input[type=search]")).toBe(input);
 });
 
 
@@ -408,9 +398,9 @@ it.each([false, true])("keeps the chosen student from annual totals through cale
   await act(async () => root.render(<AttendancePage status={roster} active phone={phone} />));
   await tap(".period-tabs button:nth-child(3)");
   expect(rangeReads).toEqual(["/api/v1/attendance/history?start=2026-01-01&end=2026-10-19"]);
-  expect(host.querySelectorAll(".history-roster button")).toHaveLength(2);
+  expect(host.querySelectorAll("[data-student]")).toHaveLength(2);
   await enterValue("input[type=search]", " dAL ");
-  expect(host.querySelectorAll(".history-roster button")).toHaveLength(1);
+  expect(host.querySelectorAll("[data-student]")).toHaveLength(1);
   if (phone) expect(host.querySelector(".student-record")).toBeNull();
   await tap("[data-student=Dalin]");
   if (phone) expect(host.querySelector(".history-roster")).toBeNull();
@@ -455,5 +445,6 @@ it("only loads an applied, valid custom range and never reports an unavailable h
   await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(reads.at(-1)).toBe("/api/v1/attendance/history?start=2026-09-21&end=2026-10-19");
   expect(host.textContent).toContain("Try again");
-  expect(host.querySelector(".history-roster")).toBeNull();
+  expect(host.querySelector(".stay-summary")).toBeNull();
+  expect(host.querySelector("[data-student] small")?.textContent).toBe("—");
 });
