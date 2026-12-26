@@ -638,18 +638,68 @@ def test_history_counts_distinct_campus_days_and_only_completed_stays(tmp_path) 
     result = cal.history("2026-01-01", "2026-12-31", journal_only=True)
     assert result["available"] and "warning" not in result
     assert result["rows"] == [
+        dict(date="2026-10-02", label="Alice", first_entry=start + 86400, last_exit=None,
+             seconds=None, visits=0, unpaired=1),
         dict(date="2026-10-01", label="Alice", first_entry=start + 90, last_exit=start + 420,
-             seconds=180, visits=2, unpaired=3),
+             seconds=180, visits=2, unpaired=4),
         dict(date="2026-09-30", label="Alice", first_entry=start - 60, last_exit=None,
              seconds=None, visits=0, unpaired=1),
     ]
     partial = cal.history("2026-10-01", "2026-10-01")
-    assert partial["warning"] and partial["rows"] == result["rows"][:1]
+    assert partial["warning"] and partial["rows"] == [result["rows"][1]]
     daily = read_attendance_journal_day("2026-10-01", path=path)["events"]
     annotate_visits(daily)
     assert sorted(event["visit_seconds"] for event in daily if "visit_seconds" in event) == [60, 120]
     assert all(event["kind"] == "exited" for event in daily if "visit_seconds" in event)
-    assert not cal.history("2026-10-02", "2026-10-02")["available"]
+    assert not cal.history("2026-10-03", "2026-10-03")["available"]
     for first, last in [("2026-10-02", "2026-10-01"), ("2026-01-01", "2027-01-02"), ("bad", "2026-01-01")]:
         with pytest.raises(ValueError):
             cal.history(first, last)
+
+
+def test_history_counts_seen_inside_presence_and_ignores_outside_only_days(tmp_path) -> None:
+    path = tmp_path / "journal.sqlite"
+    AttendanceStore(path)
+    d1, _ = RecordingLibrary.day_bounds("2026-10-06")
+    d2, _ = RecordingLibrary.day_bounds("2026-10-07")
+    d3, _ = RecordingLibrary.day_bounds("2026-10-08")
+    d4, _ = RecordingLibrary.day_bounds("2026-10-09")
+    rows = [
+        # Day 1: missed entry + missed exit, recognized inside then outside -> complete stay
+        ("1", d1 + 10, "seen_outside", "Phanith"),
+        ("2", d1 + 20, "seen_inside", "Phanith"),
+        ("3", d1 + 25, "seen_outside", "Phanith"),  # doorway overlap (<15s) must not close stay
+        ("4", d1 + 600, "seen_inside", "Phanith"),
+        ("5", d1 + 3620, "seen_outside", "Phanith"),
+        # Day 2: confirmed entry + missed exit (seen_outside closes stay)
+        ("6", d2 + 100, "entered", "Phanith"),
+        ("7", d2 + 1900, "seen_outside", "Phanith"),
+        # Day 3: missed entry (seen_inside) + confirmed exit
+        ("8", d3 + 200, "seen_inside", "Phanith"),
+        ("9", d3 + 2000, "exited", "Phanith"),
+        # Day 4: outside-only hallway passby -> must NOT count as attended
+        ("10", d4 + 300, "seen_outside", "Phanith"),
+        ("11", d4 + 900, "seen_outside", "Phanith"),
+    ]
+    with sqlite3.connect(path) as db:
+        db.executemany(
+            """
+            INSERT INTO attendance_events (
+                event_id, occurred_at, monotonic_ms, kind, subject_id, identity_label,
+                camera_role, track_id, confidence, certainty, passage_event_id, detail
+            ) VALUES (?, ?, NULL, ?, 'known:Phanith', ?, 'inside', 1, 0.7, 'observed', NULL, '')
+            """,
+            [(eid, ts, kind, label) for eid, ts, kind, label in rows],
+        )
+    cal = AttendanceCalendar(RecordingLibrary(root=tmp_path / "missing"), path, tmp_path / "cache")
+    result = cal.history("2026-10-01", "2026-10-31", journal_only=True)
+    assert result["rows"] == [
+        dict(date="2026-10-08", label="Phanith", first_entry=d3 + 200, last_exit=d3 + 2000,
+             visits=1, seconds=1800, unpaired=0),
+        dict(date="2026-10-07", label="Phanith", first_entry=d2 + 100, last_exit=d2 + 1900,
+             visits=1, seconds=1800, unpaired=0),
+        dict(date="2026-10-06", label="Phanith", first_entry=d1 + 20, last_exit=d1 + 3620,
+             visits=1, seconds=3600, unpaired=0),
+    ]
+    month = cal.month("2026-10")
+    assert [item["date"] for item in month["days"]] == ["2026-10-06", "2026-10-07", "2026-10-08"]

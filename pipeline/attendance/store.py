@@ -669,16 +669,23 @@ def named_passages(
     start: float,
     end: float,
     corrections: Mapping[str, Mapping[str, Any]],
+    *,
+    include_observations: bool = False,
 ) -> list[tuple[float, str, str, str]]:
     """Compact journal projection for the calendar and anonymous-crossing filter."""
     remaining = dict(corrections)
     result = []
+    kinds_sql = (
+        "('entered', 'exited', 'seen_inside', 'seen_outside')"
+        if include_observations
+        else "('entered', 'exited')"
+    )
     if path.exists():
         with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)) as db:
             rows = db.execute(
                 "SELECT occurred_at, passage_event_id, TRIM(identity_label), kind "
                 "FROM attendance_events WHERE occurred_at >= ? AND occurred_at < ? "
-                "AND kind IN ('entered', 'exited') AND TRIM(identity_label) != ''",
+                f"AND kind IN {kinds_sql} AND TRIM(identity_label) != ''",
                 (start, end),
             )
             for timestamp, passage_id, label, kind in rows:

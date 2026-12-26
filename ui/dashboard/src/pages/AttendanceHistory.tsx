@@ -138,7 +138,7 @@ function StudentRecord({ label, days, range, period, openMonth, openDay, calenda
           <button onClick={toggle}><Icon name={calendar ? "menu" : "calendar"} />{calendar ? "List" : "Calendar"}</button>
         )}
       </div>
-      {days.length === 0 ? <p>{warning ? "No data in the available records." : "No confirmed crossings in this period."}</p> : <>
+      {days.length === 0 ? <p>{warning ? "No data in the available records." : "No attendance recorded in this period."}</p> : <>
         <dl className="stay-summary">
           <div><dt>Days attended</dt><dd>{days.length}</dd></div>
           <div><dt>Time in room</dt><dd>{stay}</dd></div>
@@ -147,7 +147,7 @@ function StudentRecord({ label, days, range, period, openMonth, openDay, calenda
           {visits > 0 && <p>{visits} complete {visits === 1 ? "visit" : "visits"} · {duration(seconds / visits)} on average</p>}
           {partial > 0 && <details>
             <summary><i />{partial} {partial === 1 ? "incomplete day" : "incomplete days"}<Icon name="down" size={14} /></summary>
-            <p>A confirmed entry or exit counts as attendance. Time includes only entries paired with an exit on the same day.</p>
+            <p>An entry, exit, or inside recognition counts as attendance. Time includes stays with both an arrival and departure on the same day.</p>
           </details>}
         </div>
         {period === "Year" ? <Months {...{ days, range, openMonth }} />
