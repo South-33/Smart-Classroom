@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AttendanceHistory, duration, periodDates, type Period } from "./AttendanceHistory";
+import { CustomPeriod } from "./AttendanceRange";
 import { DayRecord, dayRoster } from "./AttendanceDay";
 import { AttendanceRoster, RegisterBack } from "./AttendanceRoster";
 import { SiteCalendar } from "../components/SiteCalendar";
@@ -15,7 +16,7 @@ import {
   eventsForDay,
 } from "../lib/attendance";
 import { siteDayValue } from "../lib/siteTime";
-import type { AttendanceCalendarPayload, AttendanceDayPayload, AttendanceEvent, AttendanceUnnamedPayload } from "../types";
+import type { AttendanceCalendarPayload, AttendanceDayPayload, AttendanceEvent, AttendanceUnnamedPayload, StudentDay } from "../types";
 import { clock, Icon, RollProgress, roster, shortDate, type Status, useSnapshot } from "../common";
 
 export type Moment = {
@@ -344,7 +345,8 @@ export function Attendance({
   const [student, pick] = useState("");
   const [period, setPeriod] = useState<"Day" | Period>("Day");
   const [range, setRange] = useState(() => periodDates("Month", selected, siteDayValue()));
-  const [returnTo, setReturnTo] = useState<{ period: Period; filter: string }>();
+  const [custom, setCustom] = useState<typeof range>();
+  const [returnTo, setReturnTo] = useState<{ period: Period; filter: string; report: StudentDay }>();
   const dayMode = period === "Day";
   const [detail, showDetail] = useState(false);
   const [grid, showGrid] = useState(false);
@@ -484,7 +486,7 @@ export function Attendance({
     expand(false);
     setFocus("");
     if (value !== "Day") {
-      const anchor = dayMode || (period === "Year" && selected.startsWith(range.start.slice(0, 4))) ? selected : range.start;
+      const anchor = dayMode || (selected >= range.start && selected <= range.end) ? selected : range.end;
       if (!phone && unnamed) showDetail(false);
       if (returnTo?.period !== value && (value !== "Custom" || dayMode))
         setRange(periodDates(value, anchor, today));
@@ -604,16 +606,30 @@ export function Attendance({
           </select>
         </> : (
           <div className="period-tabs" data-period={period} role="group" aria-label="Attendance period">
-            {(["Day", "Month", "Year", "Custom"] as const).map((value) => (
+            {(["Day", "Month", "Year"] as const).map((value) => (
               <button key={value} aria-pressed={period === value} onClick={() => changePeriod(value)}>{value}</button>
             ))}
+            {phone ? <button aria-pressed={period === "Custom"} onClick={() => changePeriod("Custom")}>Custom</button>
+              : <CustomPeriod active={period === "Custom"}
+                  range={period === "Custom" || returnTo?.period === "Custom" ? range :
+                    custom ?? (dayMode ? periodDates("Month", selected, today) : range)}
+                  apply={(dates) => {
+                    changePeriod("Custom");
+                    setFocus("");
+                    setCustom(dates);
+                    setRange(dates);
+                  }} />}
           </div>
         )}
       </div>
       {!dayMode ? (
         <AttendanceHistory {...{ period, range, student, query, visible, phone, detail, focus, filter, setFilter }}
           search={search} back={closeStudent}
-          setRange={(value) => { setFocus(""); setRange(value); }}
+          setRange={(value) => {
+            setFocus("");
+            if (period === "Custom") setCustom(value);
+            setRange(value);
+          }}
           pick={pickStudent}
           students={matches} calendar={grid} toggle={() => showGrid(!grid)}
           rosterNotice={rosterNotice || (!day.rosterReady ? "Student list unavailable. Retrying…" : undefined)}
@@ -622,13 +638,13 @@ export function Attendance({
             setRange(periodDates("Month", date, today));
             setPeriod("Month");
           }}
-          openDay={(label, date) => {
-            select(date);
-            pick(label);
+          openDay={(report) => {
+            select(report.date);
+            pick(report.label);
             setFocus("");
             showDetail(true);
             setFinding(!!query);
-            setReturnTo({ period, filter });
+            setReturnTo({ period, filter, report });
             setFilter("all");
             setPeriod("Day");
           }}
@@ -638,7 +654,7 @@ export function Attendance({
         {inRecord ? (
           !unnamed && !record ? <div className="record-unavailable"><RegisterBack back={closeStudent} />
             <p role="status">{rosterNotice || "Student unavailable."}</p></div> :
-          <DayRecord key={unnamed ? "unnamed" : "person:" + student} {...{ day, record, unnamed, open }}
+          <DayRecord key={unnamed ? "unnamed" : "person:" + student} {...{ day, record, unnamed, open }} report={returnTo?.report}
             students={matches} pick={pickStudent} back={<RegisterBack back={goBack} label={backLabel} />}
             previous={previous && <button className="last-day" data-day={previous} onClick={() => choose(previous)}>
               View {formatDayValue(previous)}

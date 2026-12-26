@@ -3,7 +3,7 @@ import { clock, Icon } from "../common";
 import {
   attendanceEvidenceGroups, attendanceEventTitle, attendanceTimelineMoments, unnamedActivity,
 } from "../lib/attendance";
-import type { AttendanceEvent } from "../types";
+import type { AttendanceEvent, StudentDay } from "../types";
 import type { Day, Moment } from "./Attendance";
 import { StudentTitle, type RosterEntry } from "./AttendanceRoster";
 import { duration } from "./AttendanceHistory";
@@ -39,7 +39,7 @@ function daySummary(person: Person) {
   }
   let status = "";
   if (person.insideNow) status = "Inside now";
-  else if (missingEntries && missingExits) status = "Incomplete";
+  else if (missingEntries && missingExits) status = "Unpaired";
   else if (missingExits) status = "No exit";
   else if (missingEntries) status = "No entry";
   else if (person.review) status = "Review";
@@ -278,13 +278,15 @@ function UnnamedLog({ events, open }: { events: Crossing[]; open: Open }) {
   );
 }
 
-export function DayRecord({ day, record, unnamed, open, previous, back, students, pick }: {
+export function DayRecord({ day, record, report, unnamed, open, previous, back, students, pick }: {
   students: Set<string>; pick: (label: string) => void;
-  day: Day; record?: ReturnType<typeof dayRoster>["summaries"][number]; unnamed: boolean; open: Open; previous?: React.ReactNode; back?: React.ReactNode;
+  day: Day; report?: StudentDay; record?: ReturnType<typeof dayRoster>["summaries"][number]; unnamed: boolean; open: Open; previous?: React.ReactNode; back?: React.ReactNode;
 }) {
   const { person, summary } = record ?? {};
   const loading = unnamed ? day.unnamedLoading : day.namedLoading;
   const visits = summary?.visits ?? 0;
+  const mismatch = report && !loading && !unnamed && !day.notice && report.label === person?.label
+    && report.date === day.date && (report.visits !== visits || Math.abs((report.seconds ?? 0) - person.stay) >= 1);
   const note = person?.insideNow ? summary?.status : summary?.missing || summary?.status;
   return (
     <section className="day-record">
@@ -292,6 +294,10 @@ export function DayRecord({ day, record, unnamed, open, previous, back, students
         {back}
         {unnamed ? <h2>Unnamed crossings</h2> : <StudentTitle label={person?.label ?? ""} {...{ students, pick }} />}
       </div>
+      {mismatch && <p role="status" className="report-difference">
+        History shows {report.visits ? duration(report.seconds) + (report.visits === 1 ? " in one visit" : " across " + report.visits + " visits") : "no complete visits"}.
+        {" "}{visits ? "Daily events show a different total." : "No matching entry and exit appear in the daily events."}
+      </p>}
       {day.notice && <p role="alert">{day.notice}</p>}
       {loading ? <p role="status">Checking attendance…</p>
         : unnamed ? <>

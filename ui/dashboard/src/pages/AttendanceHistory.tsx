@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AttendanceRoster, RegisterBack, StudentSearch, StudentTitle } from "./AttendanceRoster";
+import { rangeError, type DateRange as Range } from "./AttendanceRange";
 import { clock, Icon, useSnapshot } from "../common";
 import { monthCells } from "../components/SiteCalendar";
 import { formatDayValue } from "../components/MonthNavigator";
@@ -7,7 +8,7 @@ import { siteDayValue } from "../lib/siteTime";
 import type { AttendanceHistoryPayload, StudentDay } from "../types";
 
 export type Period = "Month" | "Year" | "Custom";
-type Range = { start: string; end: string };
+const rangeTitle = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 function shiftMonth(day: string, amount: number) {
   const date = new Date(day.slice(0, 7) + "-01");
@@ -35,9 +36,7 @@ function CustomDates({ range, apply }: { range: Range; apply: (range: Range) => 
   const [end, setEnd] = useState(range.end);
   const today = siteDayValue();
   const changed = range.start !== start || range.end !== end;
-  const error = !start || !end ? "Choose both dates." : end < start ? "End date must follow the start date."
-    : end > today ? "Choose today or an earlier date."
-    : Date.parse(end) - Date.parse(start) >= 366 * 86400000 ? "Choose up to 366 days." : "";
+  const error = rangeError({ start, end }, today);
   return (
     <form className="custom-dates" onSubmit={(e) => {
       e.preventDefault();
@@ -63,7 +62,7 @@ function totals(days: StudentDay[]) {
 }
 
 // The same column always means the same date, even across short months.
-function DayStrip({ days, start, openDay }: { days: StudentDay[]; start: string; openDay?: (date: string) => void }) {
+function DayStrip({ days, start, openDay }: { days: StudentDay[]; start: string; openDay?: (record: StudentDay) => void }) {
   const records = new Map(days.map((day) => [day.date, day]));
   return <span className="day-strip" data-interactive={!!openDay}>
     {monthCells(start.slice(0, 7)).map(({ day, date }) => {
@@ -72,7 +71,7 @@ function DayStrip({ days, start, openDay }: { days: StudentDay[]; start: string;
       const description = record && formatDayValue(day) + (record.seconds == null ? " · Unknown duration"
         : " · " + duration(record.seconds)) + (record.unpaired ? " · Incomplete" : "");
       if (openDay && record) return <button key={day} title={description} aria-label={description}
-        data-date={day} onClick={() => openDay(day)}>{date}</button>;
+        data-date={day} onClick={() => openDay(record)}>{date}</button>;
       return <span key={day} data-present={!!record} title={description}>{openDay && date}</span>;
     })}
   </span>;
@@ -90,7 +89,7 @@ function Months({ days, range, openMonth, phone }: {
         <span>Month</span>
         {!phone && <span className="strip-scale">{[1, 5, 10, 15, 20, 25, 31].map((d) =>
           <span key={d} style={{ gridColumn: d }}>{d}</span>)}</span>}
-        <span>Days</span><span>Recorded</span>
+        <span>Days</span><span>Total time</span>
       </div>
       {groups.reverse().map((group, i) => {
         const date = shiftMonth(range.end, -i);
@@ -109,20 +108,23 @@ function Months({ days, range, openMonth, phone }: {
   );
 }
 
-function StudentCalendar({ days, start, openDay }: {
-  days: StudentDay[]; start: string; openDay: (date: string) => void;
+function StudentCalendar({ days, start, openDay, phone }: {
+  phone?: boolean;
+  days: StudentDay[]; start: string; openDay: (record: StudentDay) => void;
 }) {
   const byDate = new Map(days.map((day) => [day.date, day]));
   return (
     <section className="student-calendar" aria-label="Days attended">
-      {["M", "T", "W", "T", "F", "S", "S"].map((name, i) => <small key={i}>{name}</small>)}
+      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => <small key={i}>{name}</small>)}
       {monthCells(start.slice(0, 7)).map(({ day, date }, i) => {
         if (!day) return <span key={i} />;
         const record = byDate.get(day);
         if (!record) return <span key={day}>{date}</span>;
-        return <button key={day} data-date={day} onClick={() => openDay(day)}
+        return <button key={day} data-date={day} onClick={() => openDay(record)}
           aria-label={formatDayValue(day) + ", " + duration(record.seconds) + (record.unpaired ? ", incomplete" : "")}>
-          {date}{record.unpaired > 0 && <i />}
+          {date}
+          {!phone && <small>{record.seconds == null ? "Unknown" : duration(record.seconds)}</small>}
+          {record.unpaired > 0 && <i />}
         </button>;
       })}
       {days.some((day) => day.unpaired) && <p><i /> Missing entry or exit</p>}
@@ -132,13 +134,13 @@ function StudentCalendar({ days, start, openDay }: {
 
 const time = (value: number | null) => value == null ? "—" : clock.format(value * 1000).slice(0, 5);
 
-function VisitLog({ days, range, openDay }: { days: StudentDay[]; range: Range; openDay: (date: string) => void }) {
+function VisitLog({ days, range, openDay }: { days: StudentDay[]; range: Range; openDay: (record: StudentDay) => void }) {
   const spansYears = range.start.slice(0, 4) !== range.end.slice(0, 4);
   return (
     <section className="visit-log" aria-label="Days attended">
-      <div className="log-heading"><span>Date</span><span>First in</span><span>Last out</span><span className="visit-status">Visits</span><span>Recorded</span></div>
+      <div className="log-heading"><span>Date</span><span>First in</span><span>Last out</span><span className="visit-status">Visits</span><span>Total time</span></div>
       {days.map((day) => (
-        <button key={day.date} onClick={() => openDay(day.date)} data-date={day.date}
+        <button key={day.date} onClick={() => openDay(day)} data-date={day.date}
           aria-label={formatDayValue(day.date) + ", first entry " + time(day.first_entry) + ", last exit " + time(day.last_exit)
             + ", " + duration(day.seconds) + (day.unpaired ? ", incomplete" : "") + ", open day"}>
           <time dateTime={day.date}>{spansYears ? formatDayValue(day.date) : logDate.format(new Date(day.date))}</time>
@@ -161,7 +163,7 @@ function VisitLog({ days, range, openDay }: { days: StudentDay[]; range: Range; 
 function StudentRecord({ label, days, range, period, openMonth, openDay, calendar, toggle, warning, students, pick, back, phone }: {
   students: Set<string>; pick: (label: string) => void; back: () => void; phone?: boolean;
   label: string; days: StudentDay[]; range: Range; period: Period; openMonth: (date: string) => void;
-  openDay: (date: string) => void; calendar: boolean; toggle: () => void; warning?: string;
+  openDay: (record: StudentDay) => void; calendar: boolean; toggle: () => void; warning?: string;
 }) {
   const { visits, seconds, stay } = totals(days);
   const partial = days.filter((day) => day.unpaired).length;
@@ -197,7 +199,7 @@ function StudentRecord({ label, days, range, period, openMonth, openDay, calenda
         <div className="record-pages" key={calendar ? "calendar" : "list"}>
           {!phone && period === "Month" && !calendar && <DayStrip {...{ days, openDay }} start={range.start} />}
           {period === "Year" ? <Months {...{ days, range, openMonth, phone }} />
-            : period === "Month" && calendar ? <StudentCalendar days={days} start={range.start} openDay={openDay} />
+            : period === "Month" && calendar ? <StudentCalendar phone={phone} days={days} start={range.start} openDay={openDay} />
             : <VisitLog {...{ days, range, openDay }} />}
           {!phone && partial > 0 && !(period === "Month" && calendar) && <p className="partial-note">
             {partial} {partial === 1 ? "day has" : "days have"} missing entries or exits. Only complete visits count toward time.
@@ -213,7 +215,7 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
   back: () => void;
   filter: string; setFilter: (filter: string) => void;
   period: Period; range: Range; setRange: (value: Range) => void; openMonth: (date: string) => void;
-  openDay: (label: string, date: string) => void; student: string; pick: (label: string) => void;
+  openDay: (record: StudentDay) => void; student: string; pick: (label: string) => void;
   query: string; search: (value: string) => void; detail: boolean;
   calendar: boolean; toggle: () => void; focus: string; students: Set<string>; visible: boolean; phone?: boolean; rosterNotice?: string;
 }) {
@@ -242,10 +244,10 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
     return {
       label, attended: days.length > 0, incomplete: incomplete > 0,
       cells: <>
-        <span>{unknown ? "—" : days.length}</span>
+        <span className="attended-days">{unknown ? "—" : days.length}</span>
         <span>{unknown ? "—" : visits}</span>
         <span>{visits ? duration(seconds / visits) : "—"}</span>
-        <small data-partial={!!incomplete} title={incomplete ? incomplete + " days with missing crossings" : undefined}>
+        <small data-partial={!!incomplete} title={incomplete ? incomplete + (incomplete === 1 ? " day" : " days") + " with missing entries or exits. Only complete visits count toward time." : undefined}>
           {loading ? "…" : error ? "—" : stay}
         </small>
       </>,
@@ -263,8 +265,8 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
     item?.scrollIntoView?.({ block: "nearest" });
   }, [focus, !!data, phone, detail]);
   const nav = period === "Custom" ? phone ? <CustomDates range={range} apply={setRange} />
-    : <RangePicker initialOpen={!focus} range={range} apply={setRange} /> : (
-      <div className="period-nav">
+    : <h2 className="range-title">{rangeTitle.formatRange(new Date(start), new Date(end))}</h2> : (
+      <div className="period-nav" data-period={period}>
         <h2>{period === "Year" ? start.slice(0, 4) : monthName.format(new Date(start))}</h2>
         <div className="week-arrows">
           <button aria-label={"Previous " + period.toLowerCase()} onClick={() => shift(-1)}><Icon name="down" /></button>
@@ -276,7 +278,7 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
     );
   const report = selected && <StudentRecord key={selected + start + end} label={selected} days={records.get(selected) ?? []}
     {...{ range, period, calendar, toggle, students, pick, back, phone }} warning={data?.warning}
-    openMonth={(date) => { pick(selected); openMonth(date); }} openDay={(date) => openDay(selected, date)} />;
+    openMonth={(date) => { pick(selected); openMonth(date); }} openDay={openDay} />;
   const status = rosterNotice || loading ? <p role="status">{rosterNotice || "Checking attendance…"}</p>
     : error || !data ? <div role="alert">{error || "Couldn’t load attendance."} <button onClick={retry}>Try again</button></div>
     : null;
@@ -287,7 +289,7 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
         <RegisterBack back={back} />{status || <p role="status">Student unavailable.</p>}
       </div> : report}
     </div> : <AttendanceRoster rows={roster} {...{ query, search, pick, filter, setFilter }} current={focus}
-        columns={<><span>Days</span><span>Visits</span><span>Avg. visit</span><span>Recorded</span></>}
+        columns={<><span>Days</span><span>Visits</span><span>Avg. visit</span><span>Total time</span></>}
         pending={loading} unavailable={!!error || !!data?.warning} notice={rosterNotice}
         message={!rosterNotice && (error ? status : data?.warning && <p role="alert">{data.warning}</p>)} />}
   </>;
@@ -311,34 +313,4 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
           </>}
         </div>)}
   </>;
-}
-
-function RangePicker({ initialOpen, range, apply }: { initialOpen: boolean; range: Range; apply: (dates: Range) => void }) {
-  const [expanded, expand] = useState(initialOpen);
-  const picker = useRef<HTMLDivElement>(null);
-  function close() {
-    expand(false);
-    picker.current?.querySelector("button")?.focus();
-  }
-  useLayoutEffect(() => {
-    if (!expanded) return;
-    function outside(event: Event) {
-      if (!picker.current?.contains(event.target as Node)) expand(false);
-    }
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    picker.current?.querySelector("input")?.focus();
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-    };
-  }, [expanded]);
-  return (
-    <div className="range-picker" ref={picker} onKeyDown={(event) => { if (expanded && event.key === "Escape") { event.stopPropagation(); close(); } }}>
-      <button className="date-picker" aria-expanded={expanded} onClick={() => expand(!expanded)}>
-        <span>{formatDayValue(range.start)} – {formatDayValue(range.end)}</span><Icon name="down" size={15} />
-      </button>
-      {expanded && <CustomDates range={range} apply={(dates) => { apply(dates); close(); }} />}
-    </div>
-  );
 }

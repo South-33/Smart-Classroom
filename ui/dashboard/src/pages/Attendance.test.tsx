@@ -421,16 +421,40 @@ it.each([false, true])("keeps the chosen student from annual totals through cale
   expect(host.querySelector(".visit-log")?.textContent).toContain("Unknown");
   await tap(".student-title button:last-child");
   expect(host.querySelectorAll(".student-calendar button")).toHaveLength(2);
+  if (!phone) expect(host.querySelector(".student-calendar button:last-of-type small")?.textContent).toBe("2h 30m");
   expect(dayReads).toEqual(["2026-10-19"]);
   await tap('[data-date="2026-09-10"]');
   expect(dayReads).toEqual(["2026-10-19", "2026-09-10"]);
   expect(host.textContent).toContain("2h 30m");
   expect(host.textContent).toContain("1h 30m");
+  expect(host.querySelector(".report-difference")).toBeNull();
   await tap(phone ? ".back-period" : ".register-back");
   expect(host.querySelector(".student-record h2")?.textContent).toContain("Dalin");
   expect(host.querySelector(".student-calendar")).not.toBeNull();
   await tap(phone ? ".back-period" : ".register-back");
   expect(host.querySelector<HTMLInputElement>("input[type=search]")?.value).toBe(" dAL ");
+});
+
+it("keeps a conflicting history total separate from the events on that day", async () => {
+  vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
+  const at = Date.parse("2026-10-12T10:00:00+07:00") / 1000;
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/history?")) return { available: true, rows: [
+      { label: "Dalin", date: "2026-10-12", visits: 1, seconds: 3600, first_entry: at, last_exit: at + 3600, unpaired: 0 },
+    ] };
+    const date = new URL(path, "http://test").searchParams.get("date");
+    return { available: true, date, days: [], journal_available: true, recording_available: true,
+      events: path.includes("/attendance?") ? [
+        { event_id: "exit", subject_id: "known:Dalin", kind: "exited", occurred_at: at + 3600 },
+      ] : [] };
+  });
+  await act(async () => root.render(<AttendancePage status={roster} active />));
+  await tap(".period-tabs button:nth-child(2)");
+  await tap("[data-student=Dalin]");
+  await tap('.visit-log [data-date="2026-10-12"]');
+  expect(host.querySelector(".report-difference")?.textContent).toContain("History shows 1h");
+  expect(host.querySelector(".day-total")?.textContent).toContain("1 missing entry");
+  expect(host.querySelector(".day-total strong")).toBeNull();
 });
 
 it("only loads an applied, valid custom range and never reports an unavailable history as zero", async () => {
@@ -445,13 +469,22 @@ it("only loads an applied, valid custom range and never reports an unavailable h
   });
   await act(async () => root.render(<AttendancePage status={roster} active />));
   await tap(".period-tabs button:nth-child(4)");
-  await enterValue(".custom-dates input", "2024-01-01");
-  expect(host.querySelector<HTMLButtonElement>(".custom-dates button")?.disabled).toBe(true);
+  await enterValue(".range-fields input", "2024-01-01");
+  expect(host.querySelector<HTMLButtonElement>('.range-actions button[type="submit"]')?.disabled).toBe(true);
   expect(host.textContent).toContain("366 days");
-  await enterValue(".custom-dates input", "2026-09-21");
+  await enterValue(".range-fields input", "2026-09-21");
+  expect(reads).toHaveLength(0);
+  expect(host.querySelector(".period-tabs")?.getAttribute("data-period")).toBe("Day");
+  await act(async () => host.querySelector(".range-editor")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(reads).toEqual(["/api/v1/attendance/history?start=2026-09-21&end=2026-10-19"]);
+  expect(host.querySelector(".range-editor")).toBeNull();
+  await tap(".custom-trigger");
+  await tap(".range-presets button");
+  expect(host.querySelector<HTMLInputElement>(".range-fields input")?.value).toBe("2026-10-13");
+  await tap(".range-actions button");
+  await tap(".custom-trigger");
+  expect(host.querySelector<HTMLInputElement>(".range-fields input")?.value).toBe("2026-09-21");
   expect(reads).toHaveLength(1);
-  await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-  expect(reads.at(-1)).toBe("/api/v1/attendance/history?start=2026-09-21&end=2026-10-19");
   expect(host.textContent).toContain("Try again");
   expect(host.querySelector(".stay-summary")).toBeNull();
   expect(host.querySelector("[data-student] small")?.textContent).toBe("—");

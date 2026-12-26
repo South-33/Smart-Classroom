@@ -64,7 +64,7 @@ export function AttendanceRoster({ rows, columns, query, search, current, pick, 
         <div className="register-count">
           {pending ? "Loading…" : unavailable || notice ? "Students" : filter !== "all" || query.trim()
             ? visible.length + (visible.length === 1 ? " student" : " students")
-            : <><b>{attended}</b> of {rows.length} attended</>}
+            : <><b>{attended} of {rows.length}</b> attended</>}
         </div>
         <select aria-label="Student attendance" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="all">All students</option>
@@ -95,6 +95,8 @@ export function AttendanceRoster({ rows, columns, query, search, current, pick, 
           {query || filter !== "all" ? <>No matching students. <button onClick={() => { search(""); setFilter("all"); }}>Clear filters</button></>
             : "No students on the roster."}
         </p>}
+        {!day && !pending && visible.some((row) => row.incomplete) &&
+          <p className="missing-key">Missing entry or exit. Time includes complete visits only.</p>}
       </div>
       {children}
     </section>

@@ -4,9 +4,9 @@
 }
 .attendance-scope { gap:10px; justify-content:space-between; flex-wrap:wrap }
 .period-tabs { gap:3px; padding:3px; background:var(--surface) }
-.period-tabs button { padding:0 1.1em; height:34px; font-weight:550; color:var(--ink-2) }
-.period-tabs button:hover { background:var(--accent-3) }
-.period-tabs button[aria-pressed=true] { color:white; background:var(--accent) }
+.period-tabs>button { padding:0 1.1em; height:34px; font-weight:550; color:var(--ink-2) }
+.period-tabs>button:hover { background:var(--accent-3) }
+.period-tabs>button[aria-pressed=true] { color:white; background:var(--accent) }
 .student-search { flex:1; min-width:150px; max-width:22em; padding-inline:12px 0; color:var(--ink-3); background:var(--raised); box-shadow:inset 0 0 0 1px var(--hair) }
 .student-search:focus-within { outline:2px solid var(--accent); outline-offset:1px }
 .student-search input[type=search] { background:none; color:var(--ink); flex:1; width:0; height:40px; outline:0 }
@@ -19,7 +19,6 @@
 .attendance .back-period:hover,.period-nav>button:hover,.attendance :is([role=alert],p) button:hover { text-decoration:underline }
 .period-nav { gap:.8em; flex-wrap:wrap }
 .period-nav h2 { font-size:1.7em; letter-spacing:-.04em }
-.period-nav>svg { color:var(--accent) }
 .period-nav>button { margin-left:auto }
 .custom-dates { gap:12px; flex-wrap:wrap; align-items:end }
 .custom-dates label { display:grid; gap:5px; font-size:.92em; color:var(--ink-2); min-width:0 }
@@ -79,7 +78,7 @@
 .student-calendar p i { margin-right:3px }
 .student-calendar p { grid-column:1/-1; text-align:left; margin-top:6px; font-size:.92em }
 @container (max-width:610px) {
-  .period-tabs button { padding-inline:10px }
+  .period-tabs>button { padding-inline:10px }
   .history-view { grid-template-columns:minmax(112px,27%) minmax(0,1fr); gap:14px }
   .custom-dates { gap:7px }
   .custom-dates label { flex:1 }
@@ -88,7 +87,7 @@
 @media (max-width:899px) {
   .sheet.attendance { padding-top:14px; gap:16px }
   .period-tabs,.student-search { width:100%; max-width:none }
-  .period-tabs button { height:42px; flex:1; padding-inline:6px; font-size:14px }
+  .period-tabs>button { height:42px; flex:1; padding-inline:6px; font-size:14px }
   .student-search input[type=search],.attendance-scope select { font-size:16px; height:46px }
   .attendance-scope .back-period { font-size:16px; min-height:44px }
   .attendance-scope select { width:8em; justify-content:space-between }
@@ -138,51 +137,96 @@
 @media (prefers-reduced-motion:reduce) { .student-record { animation:none } }
 /* One full-width register or one record. The date and scope stay in the same grid row. */
 .attendance[data-desktop=true] {
-  --control:40px; --inset:clamp(9px,1.55cqw,18px);
-  --ledger-row:clamp(47px,6.9dvh,74px);
-  --rail-width:clamp(224px,36cqw,355px);
+  --control:40px; --inset:clamp(10px,1.72cqw,19px);
+  --ledger-row:clamp(48px,6.45dvh,66px);
+  --rail-width:clamp(265px,39cqw,364px);
   display:grid; grid-template:var(--control) minmax(0,1fr) / minmax(0,1fr) auto;
-  row-gap:clamp(18px,3.6dvh,38px); column-gap:10px;
+  row-gap:clamp(20px,3.2dvh,35px); column-gap:10px;
   padding:clamp(16px,2.9dvh,32px) var(--space) clamp(12px,2.75dvh,32px);
-  font:clamp(14px,1.77cqw,17px)/1.4 var(--font-ui); letter-spacing:-.012em;
+  font:clamp(14px,1.84cqw,17px)/1.4 var(--font-ui); letter-spacing:-.012em;
   animation:none;
 }
 .attendance[data-desktop=true] button:active { transform:none }
 .attendance[data-desktop=true] button:focus-visible { outline-offset:-2px }
-.attendance[data-desktop=true] .attendance-scope { grid-area:1/2; flex-wrap:nowrap }
+.attendance[data-desktop=true] .attendance-scope { grid-area:1/2; flex-wrap:nowrap; position:relative; z-index:4 }
 .attendance[data-desktop=true] .period-tabs {
-  display:grid; grid-template-columns:repeat(4,1fr); position:relative; isolation:isolate;
+  display:grid; grid-template-columns:22% 24% 22% 32%; position:relative; isolation:isolate;
   padding:0; width:var(--rail-width); height:var(--control); gap:0; background:var(--surface);
 }
 .attendance[data-desktop=true] .period-tabs::before {
-  content:""; position:absolute; inset:0 auto 0 0; width:25%; z-index:-1; background:var(--accent);
+  content:""; position:absolute; inset:0 auto 0 var(--tab-left,0%); width:var(--tab-width,22%); z-index:-1; background:var(--accent);
 }
-.period-tabs[data-period=Month]::before { transform:translateX(100%) }
-.period-tabs[data-period=Year]::before { transform:translateX(200%) }
-.period-tabs[data-period=Custom]::before { transform:translateX(300%) }
-.attendance[data-desktop=true] .period-tabs button { height:100%; padding:0; font-size:.94em; font-weight:560 }
-.attendance[data-desktop=true] .period-tabs button[aria-pressed=true] { background:none }
-.attendance[data-desktop=true] :is(.date-summary,.period-nav,.range-picker) {
+.period-tabs[data-period=Month] { --tab-left:22%; --tab-width:24% }
+.period-tabs[data-period=Year] { --tab-left:46% }
+.period-tabs[data-period=Custom] { --tab-left:68%; --tab-width:32% }
+.attendance[data-desktop=true] .period-tabs>button { height:100%; padding:0; font-size:.93em; font-weight:550 }
+.attendance[data-desktop=true] .period-tabs>button[aria-pressed=true] { background:none }
+.attendance[data-desktop=true] .period-tabs>button[aria-pressed=true]:focus-visible { outline-color:white }
+.custom-trigger { display:flex; align-items:center; justify-content:center; gap:6px }
+.custom-trigger svg { transition:transform .2s var(--ease) }
+.custom-trigger[aria-expanded=true] svg { transform:rotate(180deg) }
+.custom-trigger[aria-expanded=true][aria-pressed=false] { background:var(--accent-3); color:var(--accent) }
+.attendance[data-desktop=true] :is(.date-summary,.period-nav,.range-title) {
   grid-area:1/1; position:relative; display:flex; align-items:center; flex-wrap:nowrap; gap:6px; min-width:0; z-index:3;
 }
 .attendance[data-desktop=true] :is(.date-picker,.period-nav h2) {
   min-width:0; width:8.2em; height:var(--control); display:flex; align-items:center;
-  font-size:1.52em; font-weight:630; letter-spacing:-.045em; line-height:1.15;
+  font-size:1.53em; font-weight:620; letter-spacing:-.04em; line-height:1.15;
 }
+.attendance[data-desktop=true] .period-nav[data-period=Year] h2 { width:3.1em }
 .attendance[data-desktop=true] .date-picker span { overflow:hidden; text-overflow:ellipsis }
-.attendance[data-desktop=true] .range-picker .date-picker { width:100%; font-size:1.18em }
-.range-picker .custom-dates,.attendance[data-desktop=true] .date-summary .card {
+.attendance[data-desktop=true] .range-title { font-size:clamp(16px,2.7cqw,26px); line-height:1.18; text-wrap:balance; letter-spacing:-.035em }
+.attendance[data-desktop=true] .date-summary .card {
   position:absolute; top:calc(100% + 8px); left:0; z-index:5; width:min(510px,100cqw - 2 * var(--space));
-  max-height:calc(100dvh - var(--foot) - var(--bar) - 98px); overflow:auto;
+  max-height:calc(100dvh - var(--foot) - var(--bar) - 98px); overflow:auto; scrollbar-width:none; overscroll-behavior:contain;
   padding:16px; background:var(--raised); box-shadow:0 0 0 1px var(--hair),0 12px 34px #0f291923;
 }
-.range-picker .custom-dates label { flex:1 }
-.range-picker .custom-dates p { flex-basis:100%; font-size:.9em }
-.attendance[data-desktop=true] .week-arrows button { width:32px; height:var(--control) }
+.attendance[data-desktop=true] .date-summary .cal-week span { font-size:.89em; text-transform:none; letter-spacing:normal }
+.attendance[data-desktop=true] .date-summary .month-navigator strong { min-width:9em; font-size:1.12em; color:var(--ink) }
+/* The draft belongs to its trigger. Six date rows keep the actions stationary. */
+.range-editor {
+  --range-day:clamp(29px,4.1dvh,39px);
+  position:absolute; top:calc(100% + 6px); right:0; z-index:2; width:clamp(346px,48cqw,404px);
+  max-height:calc(100dvh - var(--foot) - var(--bar) - var(--control) - 50px);
+  padding:clamp(12px,1.9dvh,20px); background:var(--raised); color:var(--ink); outline:none;
+  box-shadow:0 0 0 1px var(--hair),0 10px 32px #12251921; overflow:auto; scrollbar-width:none;
+  overscroll-behavior:contain; font-size:clamp(13px,1.68cqw,15px);
+}
+.range-presets,.range-actions,.range-fields { display:flex; align-items:center; gap:8px }
+.range-presets { gap:2px; margin-bottom:14px }
+.range-presets button { flex:1; height:32px; color:var(--ink-2); font-size:.94em; font-weight:530; background:var(--surface) }
+.range-presets button[aria-pressed=true],.range-presets button:hover { background:var(--accent-3); color:var(--accent) }
+.range-fields label { flex:1; min-width:0; display:grid; gap:5px; font-weight:510; font-size:.91em; color:var(--ink-2) }
+.range-fields input {
+  min-width:0; width:100%; padding:0 10px; height:36px; font:520 1.08em var(--font-ui);
+  color:var(--ink); border:1px solid var(--hair); background:none;
+}
+.range-fields input::-webkit-calendar-picker-indicator { display:none }
+.range-fields label[data-active=true] input { border-color:var(--accent); background:#f2f6f0 }
+.range-editor .month-navigator { justify-content:space-between; margin:12px 0 3px }
+.range-editor .month-navigator button { width:36px; font-size:1.5em; height:32px }
+.range-editor .month-navigator strong { font-size:1.06em; font-weight:600; letter-spacing:-.018em }
+.range-grid { display:grid; grid-template-columns:repeat(7,1fr); grid-template-rows:26px repeat(6,var(--range-day)); align-items:center }
+.range-grid>span { text-align:center; color:var(--ink-3); font-size:.86em }
+.range-grid button { height:calc(100% - 2px); font-variant-numeric:tabular-nums; color:var(--ink) }
+.range-grid button[aria-current=date] { text-decoration:underline; text-underline-offset:3px }
+.range-grid button[data-between=true] { background:var(--accent-3); color:var(--accent) }
+.range-grid button:hover:enabled { box-shadow:inset 0 0 0 1px var(--accent) }
+.range-grid button[data-edge=true] { background:var(--accent); color:white; font-weight:600 }
+.range-grid button[data-edge=true]:focus-visible { outline-color:white }
+.range-actions { padding-top:12px; border-top:1px solid var(--hair); margin-top:6px }
+.range-actions span { margin-right:auto; font-size:.94em; color:var(--ink-2) }
+.range-actions [role=alert] { font-size:.9em; color:var(--bad) }
+.range-actions button { height:36px; padding:0 14px; font-weight:560 }
+.range-actions button:hover { background:var(--surface) }
+.range-actions button[type=submit] { min-width:6em; background:var(--accent); color:white }
+.range-actions button[type=submit]:hover:enabled { background:var(--ink) }
+.attendance[data-desktop=true] .week-arrows button { width:35px; height:var(--control) }
 .attendance[data-desktop=true] :is(.period-nav>button,.date-summary>.today-link) {
-  color:var(--accent); background:transparent; font-size:.95em; margin:0; padding:0 5px; font-weight:560; white-space:nowrap;
+  color:var(--accent); background:transparent; font-size:.95em; margin:0; height:var(--control); padding:0 5px; font-weight:560; white-space:nowrap;
 }
 
+.attendance[data-desktop=true] :is(.period-nav>button,.date-summary>.today-link):disabled { visibility:hidden }
 .attendance[data-desktop=true] :is(.day-record,.register,.student-record,.history-view,.record-unavailable) {
   grid-area:2/1/3/3; min-width:0; min-height:0; display:flex; flex-direction:column; gap:0; overflow:visible; animation:none;
 }
@@ -195,18 +239,18 @@
 .register-tools,.room-crossings,.room-crossings button,.movements,.movements span,.record-summary,.record-unavailable {
   display:flex; align-items:center; gap:12px;
 }
-.register-tools { flex:none; height:var(--control); margin-bottom:clamp(14px,2.5dvh,26px) }
+.register-tools { flex:none; height:var(--control); margin-bottom:clamp(12px,1.85dvh,20px); gap:8px }
 .register-count { margin-right:auto; color:var(--ink-2); font-weight:470 }
-.register-count b { color:var(--accent); font-weight:630 }
+.register-count b { color:var(--ink); font-weight:600; font-size:1.15em; letter-spacing:-.025em; margin-right:.15em }
 .register-tools .student-search {
-  width:calc(var(--rail-width) - 9em); min-width:148px; flex:none; height:100%;
+  width:calc(var(--rail-width) - 9em - 8px); min-width:146px; flex:none; height:100%;
   padding-left:var(--inset); box-shadow:none; background:var(--surface);
 }
 .register-tools .student-search:focus-within { background:var(--raised) }
 .register-tools .student-search input { height:100%; font-size:.94em; padding:0 8px }
 .attendance .register-tools select {
-  height:100%; width:9.4em; white-space:nowrap; justify-content:space-between;
-  background-color:transparent; font-size:.94em; font-weight:530; padding-inline:10px;
+  height:100%; width:9.58em; white-space:nowrap; justify-content:space-between;
+  background-color:transparent; font-size:.94em; font-weight:530; padding-inline:12px;
 }
 @supports (appearance:base-select) {
   .register-tools select::picker(select) { min-inline-size:12em; padding:0 }
@@ -235,7 +279,10 @@
   font-size:1em; font-weight:570; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
 .register-row small,.register-columns>span:last-child { text-align:right }
-.register-row small { font-size:.95em }
+.register-row small { font-size:1em }
+.register[data-day-view=false] :is(.register-row,.register-columns)>span { text-align:right }
+.register[data-day-view=false] .register-columns>span:first-child { text-align:left }
+.register-row .attended-days { color:var(--ink); font-weight:570 }
 .register-row>svg,.room-crossings button svg { transform:rotate(-90deg); color:var(--ink-3) }
 .register-row:is(:hover,:focus-visible),.attendance[data-desktop=true] :is(.month-list,.visit-log)>button:hover {
   background:#e7efe6; color:var(--accent);
@@ -243,7 +290,9 @@
 .register-row:hover strong,.register-row:hover>svg { color:var(--accent) }
 .register-list>p { padding:var(--inset) }
 .register-list>p button { margin-left:8px }
-.register-row small[data-partial=true],.visit-status[data-partial=true] { color:#89551f }
+.register[data-day-view=true] small[data-partial=true],.visit-status[data-partial=true] { color:#89551f }
+.register-list .missing-key { font-size:.91em; color:var(--ink-2) }
+.register-list .missing-key::before,.register[data-day-view=false] small[data-partial=true]::before { content:""; display:inline-block; width:5px; height:5px; margin:0 7px 2px 0; background:#a0652e; border-radius:50% }
 .visit-plot { padding-inline:1.1em; display:flex; align-items:center; min-width:0 }
 .visit-axis { display:flex; justify-content:space-between; width:100%; font-size:.91em; color:var(--ink-3) }
 .visit-axis time:first-child { transform:translateX(-50%) }
@@ -304,11 +353,14 @@
 .attendance[data-desktop=true] .visit-log strong i { display:none }
 .attendance[data-desktop=true] .partial-note { padding:16px var(--inset); font-size:.92em }
 .attendance[data-desktop=true] .student-calendar :is(span,button) { height:clamp(40px,6dvh,68px) }
-.attendance[data-desktop=true] .student-calendar button { background:var(--accent); color:white }
+.attendance[data-desktop=true] .student-calendar button { background:var(--accent); color:white; align-content:center; line-height:1.24 }
+.attendance[data-desktop=true] .student-calendar button small { font-weight:450; font-size:.84em; padding:1px 0 0; color:#e2eee6 }
+.attendance[data-desktop=true] .student-calendar button:focus-visible { outline-color:white }
 .attendance[data-desktop=true] .student-calendar button:hover { background:var(--ink) }
 .attendance[data-desktop=true] .student-calendar i { background:#cf924a }
 .day-record>.last-day { align-self:flex-start; color:var(--accent); font-weight:560 }
 .day-record>[role=alert] { color:var(--bad) }
+.day-record>.report-difference { margin-bottom:0; padding-left:calc(var(--control) + 15px); color:#89551f; font-size:.94em }
 .day-log { margin:0; list-style:none; padding:0 }
 .day-log>li { border-bottom:1px solid var(--hair) }
 .event-head,.event-line,.source-times button,.unnamed-log :is(button,summary),.clip-times :is(button,summary) {
@@ -349,23 +401,25 @@
 .unnamed-log details button { padding-left:3em }
 
 @container (max-width:740px) {
-  .attendance[data-desktop=true] { padding-inline:clamp(14px,3cqw,22px); --rail-width:clamp(208px,37cqw,264px) }
+  .attendance[data-desktop=true] { padding-inline:clamp(14px,3cqw,22px); --rail-width:clamp(242px,37cqw,264px) }
+  .custom-trigger { gap:3px }
   .attendance[data-desktop=true] :is(.date-picker,.period-nav h2) { font-size:1.18em; width:8.3em }
   .attendance[data-desktop=true] :is(.date-summary,.period-nav) { gap:2px }
   .attendance[data-desktop=true] .week-arrows button { width:27px }
   .register[data-day-view=true] { --columns:1.25fr .7fr .7fr 1.65fr 5.9em 13px }
   .register-tools .student-search { width:12.2em }
+  .attendance[data-desktop=true] .period-tabs>button { font-size:.91em }
   .record-summary { gap:4px 1em }
   .attendance[data-desktop=true] .month-list { --columns:6.3em minmax(0,1fr) 3em 5em 13px }
 }
 @container (max-width:590px) {
-  .attendance[data-desktop=true] { font-size:13px; --rail-width:204px }
+  .attendance[data-desktop=true] { font-size:13px; --rail-width:219px }
+  .custom-trigger { gap:2px }
   .attendance[data-desktop=true] .period-nav>button { white-space:normal; line-height:1.12 }
   .register[data-day-view=true] { --columns:1.18fr .72fr .72fr 1.35fr 5.6em 12px }
   .register-tools,.event-head,.event-line { gap:6px }
   .source-times button { min-width:auto; padding:0 4px; gap:4px }
   .visit-plot { padding-inline:4px }
-  .register-tools .student-search { width:11em }
   .attendance[data-desktop=true] .visit-log { --columns:1.21fr .8fr .8fr 1fr 1fr 12px }
   .record-summary { font-size:.95em }
   .day-strip,.strip-scale { gap:1px }
@@ -375,13 +429,19 @@
 @media (max-height:700px) {
   .attendance[data-desktop=true] { --control:36px; --ledger-row:44px; row-gap:15px; padding-block:14px }
   .register-tools { margin-bottom:12px }
+  .range-editor { --range-day:28px; padding-block:10px; max-height:calc(100dvh - var(--foot) - var(--bar) - 65px) }
+  .range-fields input,.range-actions button { height:31px }
+  .range-presets { margin-bottom:7px }
+  .range-editor .month-navigator { margin-top:5px }
+  .range-actions { padding-top:8px; margin-top:4px }
   .day-total,.record-summary { margin-block:7px 14px }
 }
 @media (max-width:899px) { .visit-log .visit-status { display:none } }
 @media (prefers-reduced-motion:no-preference) {
-  .attendance[data-desktop=true] .period-tabs::before { transition:transform 290ms var(--ease) }
+  .attendance[data-desktop=true] .period-tabs::before { transition:left 240ms var(--ease),width 240ms var(--ease) }
+  .range-editor { animation:range-in 185ms var(--ease) backwards; transform-origin:top right }
   .attendance[data-desktop=true] :is(.student-title,.day-total,.record-summary,.month-list,.visit-log,.student-calendar,.unnamed-log),
-  .register-row,.observations,.range-picker .custom-dates,.day-log>li { animation:record-in 260ms var(--ease) backwards }
+  .register-row,.observations,.day-log>li { animation:record-in 260ms var(--ease) backwards }
   .day-log>li:nth-child(2),.register-row:nth-child(3) { animation-delay:30ms }
   .day-log>li:nth-child(n+3),.register-row:nth-child(n+4) { animation-delay:60ms }
   .visit-strip { animation:draw-visits .46s var(--ease) backwards }
@@ -391,6 +451,7 @@
   .register-row:hover>svg { transform:translateX(2px) rotate(-90deg) }
   .day-log button:not(.disclosure):hover svg { transform:translateX(2px) }
 }
+@keyframes range-in { from { opacity:0; transform:translateY(-4px) scale(.985) } }
 @keyframes record-in { from { opacity:.18; transform:translateY(5px) } }
 @keyframes draw-visits { from { clip-path:inset(0 100% 0 0) } to { clip-path:inset(0) } }
 @media (prefers-reduced-motion:reduce) {
