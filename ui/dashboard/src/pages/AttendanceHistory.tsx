@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AttendanceRoster, StudentSearch, filterRoster } from "./AttendanceRoster";
+import { AttendanceRoster, RegisterBack, StudentSearch, StudentTitle } from "./AttendanceRoster";
 import { clock, Icon, useSnapshot } from "../common";
 import { monthCells } from "../components/SiteCalendar";
 import { formatDayValue } from "../components/MonthNavigator";
@@ -24,7 +24,7 @@ export function periodDates(period: Period, day: string, today: string): Range {
 
 export function duration(seconds: number | null) {
   if (seconds == null) return "—";
-  if (seconds < 60) return "<1m";
+  if (seconds < 60) return seconds < 1 ? "<1s" : Math.round(seconds) + "s";
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return minutes + "m";
   return Math.floor(minutes / 60) + "h" + (minutes % 60 ? " " + minutes % 60 + "m" : "");
@@ -62,21 +62,45 @@ function totals(days: StudentDay[]) {
   return { visits, seconds, stay: duration(visits ? seconds : null) };
 }
 
-function Months({ days, range, openMonth }: { days: StudentDay[]; range: Range; openMonth: (date: string) => void }) {
+// The same column always means the same date, even across short months.
+function DayStrip({ days, start, openDay }: { days: StudentDay[]; start: string; openDay?: (date: string) => void }) {
+  const records = new Map(days.map((day) => [day.date, day]));
+  return <span className="day-strip" data-interactive={!!openDay}>
+    {monthCells(start.slice(0, 7)).map(({ day, date }) => {
+      if (!day) return null;
+      const record = records.get(day);
+      const description = record && formatDayValue(day) + (record.seconds == null ? " · Unknown duration"
+        : " · " + duration(record.seconds)) + (record.unpaired ? " · Incomplete" : "");
+      if (openDay && record) return <button key={day} title={description} aria-label={description}
+        data-date={day} onClick={() => openDay(day)}>{date}</button>;
+      return <span key={day} data-present={!!record} title={description}>{openDay && date}</span>;
+    })}
+  </span>;
+}
+
+function Months({ days, range, openMonth, phone }: {
+  days: StudentDay[]; range: Range; openMonth: (date: string) => void; phone?: boolean;
+}) {
   const groups: StudentDay[][] = Array.from({ length: Number(range.end.slice(5, 7)) }, () => []);
   for (const day of days) groups[Number(day.date.slice(5, 7)) - 1].push(day);
   const max = Math.max(...groups.map((group) => group.length), 1);
   return (
     <section className="month-list" aria-label="Days attended by month">
-      <div className="log-heading"><span>Month</span><span>Days</span><span>Time in room</span></div>
+      <div className="log-heading">
+        <span>Month</span>
+        {!phone && <span className="strip-scale">{[1, 5, 10, 15, 20, 25, 31].map((d) =>
+          <span key={d} style={{ gridColumn: d }}>{d}</span>)}</span>}
+        <span>Days</span><span>Recorded</span>
+      </div>
       {groups.reverse().map((group, i) => {
         const date = shiftMonth(range.end, -i);
+        const { stay, visits } = totals(group);
         return <button key={date} onClick={() => openMonth(date)} data-date={date}>
           <span>{shortMonth.format(new Date(date))}</span>
-          <span><i><b style={{ width: (group.length / max * 100) + "%" }} /></i>{group.length}</span>
-          <span>
-            {group.some((day) => day.unpaired) && <i title="Missing entry or exit" />}
-            {group.length && !group.some((day) => day.visits) ? "Unknown" : totals(group).stay}
+          {phone ? <span><i><b style={{ width: (group.length / max * 100) + "%" }} /></i>{group.length}</span>
+            : <><DayStrip days={group} start={date} /><span>{group.length}</span></>}
+          <span className="monthly-stay" data-partial={group.some((day) => day.unpaired)}>
+            {group.length && !visits ? "Unknown" : stay}
           </span>
           <Icon name="down" size={14} />
         </button>;
@@ -112,7 +136,7 @@ function VisitLog({ days, range, openDay }: { days: StudentDay[]; range: Range; 
   const spansYears = range.start.slice(0, 4) !== range.end.slice(0, 4);
   return (
     <section className="visit-log" aria-label="Days attended">
-      <div className="log-heading"><span>Date</span><span>First in</span><span>Last out</span><span>Time in room</span></div>
+      <div className="log-heading"><span>Date</span><span>First in</span><span>Last out</span><span className="visit-status">Visits</span><span>Recorded</span></div>
       {days.map((day) => (
         <button key={day.date} onClick={() => openDay(day.date)} data-date={day.date}
           aria-label={formatDayValue(day.date) + ", first entry " + time(day.first_entry) + ", last exit " + time(day.last_exit)
@@ -120,7 +144,13 @@ function VisitLog({ days, range, openDay }: { days: StudentDay[]; range: Range; 
           <time dateTime={day.date}>{spansYears ? formatDayValue(day.date) : logDate.format(new Date(day.date))}</time>
           <span><small>First in </small>{time(day.first_entry)}</span>
           <span><small>Last out </small>{time(day.last_exit)}</span>
-          <strong>{day.unpaired > 0 && <i title="Unmatched crossing" />}{day.seconds == null ? "Unknown" : duration(day.seconds)}</strong>
+          <span className="visit-status" data-partial={day.unpaired > 0}
+            title={day.unpaired ? day.unpaired + (day.unpaired === 1 ? " unmatched crossing" : " unmatched crossings") : undefined}>
+            {day.unpaired && !day.visits && day.first_entry == null ? "Exit only"
+              : day.unpaired && !day.visits && day.last_exit == null ? "Entry only"
+              : day.unpaired ? (day.visits ? day.visits + " complete" : "Incomplete") : day.visits}
+          </span>
+          <strong>{day.unpaired > 0 && <i title="Missing entry or exit" />}{day.seconds == null ? "Unknown" : duration(day.seconds)}</strong>
           <Icon name="down" size={14} />
         </button>
       ))}
@@ -128,7 +158,8 @@ function VisitLog({ days, range, openDay }: { days: StudentDay[]; range: Range; 
   );
 }
 
-function StudentRecord({ label, days, range, period, openMonth, openDay, calendar, toggle, warning }: {
+function StudentRecord({ label, days, range, period, openMonth, openDay, calendar, toggle, warning, students, pick, back, phone }: {
+  students: Set<string>; pick: (label: string) => void; back: () => void; phone?: boolean;
   label: string; days: StudentDay[]; range: Range; period: Period; openMonth: (date: string) => void;
   openDay: (date: string) => void; calendar: boolean; toggle: () => void; warning?: string;
 }) {
@@ -137,35 +168,49 @@ function StudentRecord({ label, days, range, period, openMonth, openDay, calenda
   return (
     <section className="student-record" aria-label={label + " attendance"}>
       <div className="student-title">
-        <h2 title={label}>{label}</h2>
+        {phone ? <h2 title={label}>{label}</h2> : <><RegisterBack back={back} /><StudentTitle {...{ label, students, pick }} /></>}
         {period === "Month" && days.length > 0 && (
           <button onClick={toggle}><Icon name={calendar ? "menu" : "calendar"} />{calendar ? "List" : "Calendar"}</button>
         )}
       </div>
       {warning && <div role="alert">Partial results. {warning}</div>}
       {days.length === 0 ? <p>{warning ? "No data in the available records." : "No confirmed crossings in this period."}</p> : <>
-        <dl className="stay-summary">
-          <div><dt>Days attended</dt><dd>{days.length}</dd></div>
-          <div><dt>Time in room</dt><dd>{stay}</dd></div>
-        </dl>
-        <div className="stay-note">
-          {visits > 1 && <p>{visits} visits · {duration(seconds / visits)} on average</p>}
-          {visits === 1 && partial > 0 && <p>1 complete visit</p>}
-          {partial > 0 && <details>
-            <summary><i />{partial} {partial === 1 ? "incomplete day" : "incomplete days"}<Icon name="down" size={14} /></summary>
-            <p>A confirmed entry or exit counts as attendance. Time includes only entries paired with an exit on the same day.</p>
-          </details>}
+        {!phone ? <div className="record-summary">
+          <span><b>{days.length}</b> {days.length === 1 ? "day" : "days"} attended</span>
+          <span><b>{visits}</b> complete {visits === 1 ? "visit" : "visits"}</span>
+          {visits > 0 && <span><b>{stay}</b> recorded</span>}
+          {visits > 1 && <span title="Average per complete visit"><b>{duration(seconds / visits)}</b> avg.</span>}
+        </div> : <>
+          <dl className="stay-summary">
+            <div><dt>Days attended</dt><dd>{days.length}</dd></div>
+            <div><dt>Time in room</dt><dd>{stay}</dd></div>
+          </dl>
+          <div className="stay-note">
+            {visits > 1 && <p>{visits} visits · {duration(seconds / visits)} on average</p>}
+            {visits === 1 && partial > 0 && <p>1 complete visit</p>}
+            {partial > 0 && <details>
+              <summary><i />{partial} {partial === 1 ? "incomplete day" : "incomplete days"}<Icon name="down" size={14} /></summary>
+              <p>A confirmed entry or exit counts as attendance. Time includes only entries paired with an exit on the same day.</p>
+            </details>}
+          </div>
+        </>}
+        <div className="record-pages" key={calendar ? "calendar" : "list"}>
+          {!phone && period === "Month" && !calendar && <DayStrip {...{ days, openDay }} start={range.start} />}
+          {period === "Year" ? <Months {...{ days, range, openMonth, phone }} />
+            : period === "Month" && calendar ? <StudentCalendar days={days} start={range.start} openDay={openDay} />
+            : <VisitLog {...{ days, range, openDay }} />}
+          {!phone && partial > 0 && !(period === "Month" && calendar) && <p className="partial-note">
+            {partial} {partial === 1 ? "day has" : "days have"} missing entries or exits. Only complete visits count toward time.
+          </p>}
         </div>
-        {period === "Year" ? <Months {...{ days, range, openMonth }} />
-          : period === "Month" && calendar ? <StudentCalendar days={days} start={range.start} openDay={openDay} />
-          : <VisitLog {...{ days, range, openDay }} />}
       </>}
     </section>
   );
 }
 
 export function AttendanceHistory({ period, range: requested, setRange, openMonth, openDay, student, pick, query, search, detail, calendar, toggle, focus,
-  students, visible, phone, rosterNotice, filter, setFilter }: {
+  students, visible, phone, rosterNotice, filter, setFilter, back }: {
+  back: () => void;
   filter: string; setFilter: (filter: string) => void;
   period: Period; range: Range; setRange: (value: Range) => void; openMonth: (date: string) => void;
   openDay: (label: string, date: string) => void; student: string; pick: (label: string) => void;
@@ -190,18 +235,30 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
   }, [data]);
   const people = Array.from(students, (label) => ({ label, days: records.get(label) ?? [] }));
   if (phone) people.sort((a, b) => b.days.length - a.days.length || a.label.localeCompare(b.label));
-  const roster = !data && filter !== "all" ? [] : filterRoster(people.map(({ label, days }) => ({
-    label, attended: days.length > 0, incomplete: days.some((d) => d.unpaired > 0),
-    value: error || data?.warning && !days.length ? "—" : days.length + (days.length === 1 ? " day" : " days"),
-  })), filter);
-  const selected = phone ? student : roster.find((row) => row.label === student)?.label ?? roster[0]?.label;
+  const roster = phone || detail ? [] : people.map(({ label, days }) => {
+    const { visits, stay, seconds } = totals(days);
+    const incomplete = days.filter((d) => d.unpaired > 0).length;
+    const unknown = !data || !!error || (data.warning && !days.length);
+    return {
+      label, attended: days.length > 0, incomplete: incomplete > 0,
+      cells: <>
+        <span>{unknown ? "—" : days.length}</span>
+        <span>{unknown ? "—" : visits}</span>
+        <span>{visits ? duration(seconds / visits) : "—"}</span>
+        <small data-partial={!!incomplete} title={incomplete ? incomplete + " days with missing crossings" : undefined}>
+          {loading ? "…" : error ? "—" : stay}
+        </small>
+      </>,
+    };
+  });
+  const selected = student;
   const current = periodDates(period, today, today);
   const shift = (n: number) => setRange(periodDates(period, shiftMonth(start, period === "Year" ? 12 * n : n), today));
   const view = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!focus || !data) return;
-    const item = Array.from(view.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])
-      .find((el) => phone && !detail ? el.dataset.student === focus : el.dataset.date === focus);
+    const item = Array.from(view.current?.querySelectorAll<HTMLButtonElement>("button[data-date],button[data-student]") ?? [])
+      .find((el) => !detail ? el.dataset.student === focus : !el.closest(".day-strip") && el.dataset.date === focus);
     item?.focus({ preventScroll: true });
     item?.scrollIntoView?.({ block: "nearest" });
   }, [focus, !!data, phone, detail]);
@@ -218,21 +275,21 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
       </div>
     );
   const report = selected && <StudentRecord key={selected + start + end} label={selected} days={records.get(selected) ?? []}
-    {...{ range, period, calendar, toggle }} warning={data?.warning}
+    {...{ range, period, calendar, toggle, students, pick, back, phone }} warning={data?.warning}
     openMonth={(date) => { pick(selected); openMonth(date); }} openDay={(date) => openDay(selected, date)} />;
   const status = rosterNotice || loading ? <p role="status">{rosterNotice || "Checking attendance…"}</p>
     : error || !data ? <div role="alert">{error || "Couldn’t load attendance."} <button onClick={retry}>Try again</button></div>
     : null;
   if (!phone) return <>
     {nav}
-    <div className="history-view" ref={view}>
-      <AttendanceRoster rows={roster} {...{ query, search, pick, filter, setFilter }} current={selected ?? ""}
-        pending={loading} unavailable={!!error || !!data?.warning} notice={rosterNotice} />
-      {rosterNotice ? null : status ? <section className="student-record">
-        <div className="student-title"><h2>{selected}</h2></div>
-        {status}
-      </section> : report || (data?.warning && <p role="alert">{data.warning}</p>)}
-    </div>
+    {detail ? <div className="history-view" ref={view}>
+      {status || !students.has(student) ? <div className="record-unavailable">
+        <RegisterBack back={back} />{status || <p role="status">Student unavailable.</p>}
+      </div> : report}
+    </div> : <AttendanceRoster rows={roster} {...{ query, search, pick, filter, setFilter }} current={focus}
+        columns={<><span>Days</span><span>Visits</span><span>Avg. visit</span><span>Recorded</span></>}
+        pending={loading} unavailable={!!error || !!data?.warning} notice={rosterNotice}
+        message={!rosterNotice && (error ? status : data?.warning && <p role="alert">{data.warning}</p>)} />}
   </>;
   return <>
     {nav}
@@ -277,7 +334,7 @@ function RangePicker({ initialOpen, range, apply }: { initialOpen: boolean; rang
     };
   }, [expanded]);
   return (
-    <div className="range-picker" ref={picker} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+    <div className="range-picker" ref={picker} onKeyDown={(event) => { if (expanded && event.key === "Escape") { event.stopPropagation(); close(); } }}>
       <button className="date-picker" aria-expanded={expanded} onClick={() => expand(!expanded)}>
         <span>{formatDayValue(range.start)} – {formatDayValue(range.end)}</span><Icon name="down" size={15} />
       </button>

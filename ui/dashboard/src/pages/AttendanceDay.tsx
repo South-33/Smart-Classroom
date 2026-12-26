@@ -5,7 +5,7 @@ import {
 } from "../lib/attendance";
 import type { AttendanceEvent } from "../types";
 import type { Day, Moment } from "./Attendance";
-import type { RosterEntry } from "./AttendanceRoster";
+import { StudentTitle, type RosterEntry } from "./AttendanceRoster";
 import { duration } from "./AttendanceHistory";
 
 type Person = Day["rows"][number];
@@ -56,14 +56,14 @@ function VisitStrip({ intervals, from, to }: { intervals: Interval[]; from: numb
   const percent = (span: number) => span / (to - from) * 100 + "%";
   const x = (at: number) => percent(at - from);
   return (
-    <svg className="visit-strip" width="100%" height="10" aria-hidden="true">
-      <line x2="100%" y1="5" y2="5" stroke="var(--hair)" />
+    <svg className="visit-strip" width="100%" height="16" aria-hidden="true">
+      <path d="M0 8H1000" stroke="var(--hair)" />
       {intervals.map(({ start, end, missing }, i) => missing ? (
-        <line key={i} x1={x(start)} x2={x(start)} y1="1" y2="9" stroke="#a0652e" strokeWidth="2">
+        <line key={i} x1={x(start)} x2={x(start)} y1="1" y2="15" stroke="#a0652e" strokeWidth="2">
           <title>{time(start)} · Missing {missing}</title>
         </line>
       ) : (
-        <rect key={i} x={x(start)} y="3.5" height="3" fill="currentColor"
+        <rect key={i} x={x(start)} y="4" height="8" fill="currentColor"
           style={{ width: "max(2px, " + percent(end - start) + ")" }}>
           <title>{time(start)} – {time(end)}</title>
         </rect>
@@ -93,11 +93,20 @@ export function dayRoster(day: Day) {
   );
   const entries: RosterEntry[] = summaries.map(({ person, summary }) => {
     const { status, visits, missing, intervals } = summary;
-    const value = visits ? duration(person.stay) : status === "No crossing" ? "—" : status;
+    const entered = intervals.find((v) => v.missing !== "entry")?.start;
+    const exited = intervals.slice().reverse().find((v) => v.missing !== "exit")?.end;
+    const stamp = (at?: number) => at == null ? "—" : time(at).slice(0, 5);
+    const value = person.insideNow ? "Inside now" : visits ? duration(person.stay)
+      : day.notice && !person.events.length ? "Unknown" : status === "No crossing" ? "—" : status;
     return {
       label: person.label, attended: person.seen, incomplete: !!missing,
-      value: person.insideNow ? "Inside now" : day.notice && !person.events.length ? "Unknown" : value,
-      strip: axis && <VisitStrip {...{ intervals, from, to }} />,
+      cells: <>
+        <time>{stamp(entered)}</time><time>{stamp(exited)}</time>
+        <span className="visit-plot">{axis && <VisitStrip {...{ intervals, from, to }} />}</span>
+        <small data-partial={!!missing && !person.insideNow} title={missing || undefined}>
+          {day.namedLoading ? "…" : value}
+        </small>
+      </>,
     };
   });
   return { entries, axis, summaries };
@@ -111,32 +120,42 @@ function playEvent(event: AttendanceEvent, person: string, open: Open) {
 }
 
 function Observations({ events, person, open, selected }: { events: AttendanceEvent[]; person: string; open: Open; selected?: number }) {
+  // Label each camera run once. Keep every original timestamp and source accessible.
+  const runs: AttendanceEvent[][][] = [];
+  for (const group of attendanceEvidenceGroups(events)) {
+    const current = runs.at(-1);
+    if (current && current[0][0].kind === group[0].kind) current.push(group);
+    else runs.push([group]);
+  }
   return (
     <div className="observations">
-      {attendanceEvidenceGroups(events).map((group, i) => {
-        const first = group[0];
-        const title = attendanceEventTitle(first.kind);
-        const key = first.event_id ?? i;
-        const rows = group.map((event, j) => {
-          const source = event.historical_source?.startsWith("recording") ? "Recording" : "Journal";
-          return (
-            <button key={event.event_id ?? i + ":" + j} aria-pressed={selected === event.occurred_at} onClick={() => playEvent(event, person, open)}
-              aria-label={"Play " + title + " at " + time(event.occurred_at!) + " · " + source}>
-              <time>{time(event.occurred_at!)}</time>
-              <span>{group.length > 1 ? source : title}</span>
-              <Icon name="play" size={14} />
-            </button>
-          );
-        });
-        if (group.length === 1) return rows[0];
-        return (
-          <details key={key}>
-            <summary>
-              <time>{time(first.occurred_at!)}</time><span>{title} · {group.length} times</span><Icon name="down" size={14} />
-            </summary>
-            {rows}
-          </details>
-        );
+      {runs.map((run, index) => {
+        const title = attendanceEventTitle(run[0][0].kind);
+        return <section key={index}>
+          <h3>{title}</h3>
+          <div className="clip-times">
+            {run.map((group, i) => {
+              const clips = group.map((event, j) => {
+                const source = event.historical_source?.startsWith("recording") ? "Recording" : "Journal";
+                const stamp = time(event.occurred_at!);
+                return (
+                  <button key={event.event_id ?? i + ":" + j} aria-pressed={selected === event.occurred_at}
+                    title={source + " · " + stamp} onClick={() => playEvent(event, person, open)}
+                    aria-label={"Play " + title + " at " + stamp + " · " + source}>
+                    <time>{stamp}</time><Icon name="play" size={12} />
+                  </button>
+                );
+              });
+              if (group.length === 1) return clips[0];
+              return <details key={group[0].event_id ?? i}>
+                <summary><time>{time(group[0].occurred_at!)}</time>
+                  <span aria-label={group.length + " times"}>×{group.length}</span><Icon name="down" size={12} />
+                </summary>
+                {clips}
+              </details>;
+            })}
+          </div>
+        </section>;
       })}
     </div>
   );
@@ -164,7 +183,10 @@ function ActivityItem({ moment, person, open, visits, selected }: {
   }
   return (
     <li data-crossing={confirmed} data-kind={event.kind} onKeyDown={(e) => {
-      if (expanded && e.key === "Escape") close(e.currentTarget);
+      if (expanded && e.key === "Escape") {
+        e.stopPropagation();
+        close(e.currentTarget);
+      }
     }}>
       <div className="event-head">
         <div className="event-line">
@@ -256,7 +278,8 @@ function UnnamedLog({ events, open }: { events: Crossing[]; open: Open }) {
   );
 }
 
-export function DayRecord({ day, record, unnamed, open, previous, back }: {
+export function DayRecord({ day, record, unnamed, open, previous, back, students, pick }: {
+  students: Set<string>; pick: (label: string) => void;
   day: Day; record?: ReturnType<typeof dayRoster>["summaries"][number]; unnamed: boolean; open: Open; previous?: React.ReactNode; back?: React.ReactNode;
 }) {
   const { person, summary } = record ?? {};
@@ -266,8 +289,8 @@ export function DayRecord({ day, record, unnamed, open, previous, back }: {
   return (
     <section className="day-record">
       <div className="student-title">
-        <h2 title={unnamed ? undefined : person?.label}>{unnamed ? "Unnamed crossings" : person?.label}</h2>
         {back}
+        {unnamed ? <h2>Unnamed crossings</h2> : <StudentTitle label={person?.label ?? ""} {...{ students, pick }} />}
       </div>
       {day.notice && <p role="alert">{day.notice}</p>}
       {loading ? <p role="status">Checking attendance…</p>
@@ -279,7 +302,7 @@ export function DayRecord({ day, record, unnamed, open, previous, back }: {
           {previous}
         </> : <>
           <div className="day-total">
-            {visits > 0 && <><strong>{duration(person.stay)}</strong> in room{visits > 1 && " across " + visits + " visits"}</>}
+            {visits > 0 && <><strong>{duration(person.stay)}</strong> recorded{visits > 1 && " across " + visits + " visits"}</>}
             {note && <span>{visits > 0 && " · "}{note}</span>}
           </div>
           <Activity key={day.date + person.id} {...{ person, open, visits }} />

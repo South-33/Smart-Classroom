@@ -273,13 +273,14 @@ it.each([false, true])("groups a cross-camera handoff without inventing a crossi
     return;
   }
   expect(host.querySelector("[data-student=Alice]")?.textContent).toContain("Sighting");
+  await tap("[data-student=Alice]");
   expect(host.querySelectorAll(".event-line")).toHaveLength(1);
   expect(host.querySelector(".event-line")?.textContent).toContain("Outside → inside");
   expect(host.querySelector(".event-line")?.textContent).toContain("Unconfirmed");
   expect(host.querySelector(".event-line button")).toBeNull();
   expect(host.querySelector(".observations")).toBeNull();
   await tap(".source-times .disclosure");
-  expect(host.querySelector(".observations summary")?.textContent).toContain("3 times");
+  expect(host.querySelector(".observations summary span")?.getAttribute("aria-label")).toBe("3 times");
   await tap(".observations summary");
   expect(open).not.toHaveBeenCalled();
   expect(host.querySelector(".observations details[open]")).toBeTruthy();
@@ -350,10 +351,10 @@ it("keeps the roster and date controls in place as the day and room totals chang
   const input = host.querySelector("input[type=search]");
   await calendarPanel();
   await tap('.cal-day[data-day="2026-12-05"]');
-  expect(host.querySelector('[title="All entries"]')?.textContent).toBe("7");
+  expect(host.querySelector('[title="All entries"]')?.textContent).toBe("7 entries");
   await act(async () => previous.click());
   expect(host.querySelector(".date-picker")?.textContent).toContain("Dec 4, 2026");
-  expect(host.querySelector('[title="All entries"]')?.textContent).toBe("2");
+  expect(host.querySelector('[title="All entries"]')?.textContent).toBe("2 entries");
   await tap('[aria-label="Next day"]');
   expect(host.querySelector(".date-picker")?.textContent).toContain("Dec 5, 2026");
   expect(host.querySelector('[aria-label="Previous day"]')).toBe(previous);
@@ -403,25 +404,32 @@ it.each([false, true])("keeps the chosen student from annual totals through cale
   expect(host.querySelectorAll("[data-student]")).toHaveLength(1);
   if (phone) expect(host.querySelector(".student-record")).toBeNull();
   await tap("[data-student=Dalin]");
-  if (phone) expect(host.querySelector(".history-roster")).toBeNull();
-  expect([...host.querySelectorAll(".stay-summary dd")].map((item) => item.textContent)).toEqual(["2", "2h 30m"]);
-  expect(host.querySelector(".stay-note")?.textContent).toContain("1h 15m on average");
-  expect(host.querySelector(".stay-note summary")?.textContent).toContain("1 incomplete day");
+  if (phone) {
+    expect(host.querySelector(".history-roster")).toBeNull();
+    expect([...host.querySelectorAll(".stay-summary dd")].map((item) => item.textContent)).toEqual(["2", "2h 30m"]);
+    expect(host.querySelector(".stay-note")?.textContent).toContain("1h 15m on average");
+    expect(host.querySelector(".stay-note summary")?.textContent).toContain("1 incomplete day");
+  } else {
+    expect(host.querySelector(".record-summary")?.textContent).toContain("2 days attended");
+    expect(host.querySelector(".record-summary")?.textContent).toContain("2h 30m recorded");
+    expect(host.querySelector(".record-summary")?.textContent).toContain("1h 15m avg.");
+    expect(host.querySelector(".partial-note")?.textContent).toContain("1 day has");
+  }
   await tap('[data-date="2026-09-01"]');
   expect(rangeReads[1]).toBe("/api/v1/attendance/history?start=2026-09-01&end=2026-09-30");
   expect(host.querySelector(".visit-log")?.textContent).toContain("08:15");
   expect(host.querySelector(".visit-log")?.textContent).toContain("Unknown");
-  await tap(".student-title button");
+  await tap(".student-title button:last-child");
   expect(host.querySelectorAll(".student-calendar button")).toHaveLength(2);
   expect(dayReads).toEqual(["2026-10-19"]);
   await tap('[data-date="2026-09-10"]');
   expect(dayReads).toEqual(["2026-10-19", "2026-09-10"]);
   expect(host.textContent).toContain("2h 30m");
   expect(host.textContent).toContain("1h 30m");
-  await tap(".back-period");
-  expect(host.querySelector(".student-record h2")?.textContent).toBe("Dalin");
+  await tap(phone ? ".back-period" : ".register-back");
+  expect(host.querySelector(".student-record h2")?.textContent).toContain("Dalin");
   expect(host.querySelector(".student-calendar")).not.toBeNull();
-  if (phone) await tap(".back-period");
+  await tap(phone ? ".back-period" : ".register-back");
   expect(host.querySelector<HTMLInputElement>("input[type=search]")?.value).toBe(" dAL ");
 });
 

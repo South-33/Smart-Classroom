@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AttendanceHistory, duration, periodDates, type Period } from "./AttendanceHistory";
 import { DayRecord, dayRoster } from "./AttendanceDay";
-import { AttendanceRoster, filterRoster } from "./AttendanceRoster";
+import { AttendanceRoster, RegisterBack } from "./AttendanceRoster";
 import { SiteCalendar } from "../components/SiteCalendar";
 import { formatDayValue } from "../components/MonthNavigator";
 import {
@@ -342,14 +342,6 @@ export function Attendance({
 }) {
   const [query, search] = useState("");
   const [student, pick] = useState("");
-  function searchStudents(value: string) {
-    search(value);
-    if (phone) return;
-    setUnnamed(false);
-    const name = value.trim().toLowerCase();
-    const results = [...day.students].filter((label) => label.toLowerCase().includes(name));
-    if (results.length === 1) pick(results[0]);
-  }
   const [period, setPeriod] = useState<"Day" | Period>("Day");
   const [range, setRange] = useState(() => periodDates("Month", selected, siteDayValue()));
   const [returnTo, setReturnTo] = useState<{ period: Period; filter: string }>();
@@ -366,14 +358,16 @@ export function Attendance({
   useLayoutEffect(() => {
     if (focus) return;
     if (!phone) {
-      if (returnTo) sheet.current?.querySelector<HTMLButtonElement>(".back-period")?.focus();
+      if ((detail || unnamed) && !sheet.current?.contains(document.activeElement)) {
+        sheet.current?.querySelector<HTMLButtonElement>(".register-back")?.focus({ preventScroll: true });
+      }
       return;
     }
     if (detail || !dayMode || phoneDay) {
       sheet.current?.closest(".workspace")?.scrollTo?.(0, 0);
       sheet.current?.querySelector<HTMLButtonElement>(".back-period")?.focus({ preventScroll: true });
     }
-  }, [phone, detail, dayMode, phoneDay, period, focus, returnTo]);
+  }, [phone, detail, dayMode, phoneDay, period, focus, returnTo, unnamed]);
   const [filter, setFilter] = useState("all");
   const [finding, setFinding] = useState(false);
   const [expanded, expand] = useState(false);
@@ -463,6 +457,14 @@ export function Attendance({
   }, [expanded, selected]);
   function cell(date: string) {
     if (!day.rosterReady) return { tone: "" as const, aria: "Student count unavailable", content: null };
+    if (!phone && detail && student && !unnamed) {
+      const attended = date === selected && !day.namedLoading
+        ? day.rows.some((person) => person.label === student && person.seen)
+        : rows.some((row) => row.date === date && row.labels.includes(student));
+      return { tone: attended ? "tone-1" as const : "" as const,
+        aria: student + (attended ? " attended" : " has no indexed crossing"),
+        content: attended ? <i className="archive-mark" /> : null };
+    }
     const indexed = counts.get(date);
     const n = date === selected ? confirmed ?? indexed : indexed;
     const activity = n === 0 && indexed != null && !term;
@@ -483,7 +485,7 @@ export function Attendance({
     setFocus("");
     if (value !== "Day") {
       const anchor = dayMode || (period === "Year" && selected.startsWith(range.start.slice(0, 4))) ? selected : range.start;
-      if (!phone && dayMode && current && !unnamed) pick(current);
+      if (!phone && unnamed) showDetail(false);
       if (returnTo?.period !== value && (value !== "Custom" || dayMode))
         setRange(periodDates(value, anchor, today));
       setUnnamed(false);
@@ -495,7 +497,7 @@ export function Attendance({
         setFilter("all");
         if (selected < range.start || selected > range.end) select(range.end);
       }
-      showDetail(false);
+      if (phone) showDetail(false);
     }
     setReturnTo(undefined);
     setPeriod(value);
@@ -510,18 +512,26 @@ export function Attendance({
   const reportBack = returnTo && <button className="back-period" onClick={backToReport}>
     <Icon name="down" />Back to {returnTo.period === "Custom" ? "range" : returnTo.period.toLowerCase()}
   </button>;
-  const showRoster = !phone && dayMode && (filter === "all" || !day.namedLoading);
-  const overview = showRoster ? dayRoster(day) : undefined;
-  const roster = overview ? filterRoster(overview.entries.filter((row) => matches.has(row.label)), filter) : [];
-  const current = roster.find((row) => row.label === student)?.label ?? roster[0]?.label ?? "";
-  const record = overview?.summaries.find(({ person }) => person.label === current);
-  const person = record?.person;
-  const previous = dayMode && !phone && !expanded && person && !person.events.length
-    ? rows.filter((row) => row.date < selected && row.labels.includes(current)).at(-1)?.date : undefined;
+  const overview = !phone && dayMode ? dayRoster(day) : undefined;
+  const roster = overview?.entries.filter((row) => matches.has(row.label)) ?? [];
+  const record = overview?.summaries.find(({ person }) => person.label === student);
+  const previous = !expanded && record && !record.person.events.length
+    ? rows.filter((row) => row.date < selected && row.labels.includes(student)).at(-1)?.date : undefined;
   function pickStudent(label: string) {
+    setFocus("");
     setUnnamed(false);
     pick(label);
+    showDetail(true);
   }
+  function closeStudent() {
+    setFocus(unnamed ? "" : student);
+    setUnnamed(false);
+    setReturnTo(undefined);
+    showDetail(false);
+  }
+  const inRecord = !phone && (detail || unnamed);
+  const goBack = returnTo ? backToReport : closeStudent;
+  const backLabel = returnTo ? "Back to " + (returnTo.period === "Custom" ? "range" : returnTo.period.toLowerCase()) : undefined;
   const dateControls = (
     <div className="date-summary">
       <div ref={calendarRef}>
@@ -550,8 +560,10 @@ export function Attendance({
             cell={cell}
           >
             <div className="calendar-key">
-              <span><Icon name="people" size={14} />{term ? "Matching students" : "Students"}</span>
-              {!term && <span><i className="archive-mark" />Other saved activity</span>}
+              {inRecord && !unnamed ? <span><i className="archive-mark" />{student} attended</span> : <>
+                <span><Icon name="people" size={14} />{term ? "Matching students" : "Students"}</span>
+                {!term && <span><i className="archive-mark" />Other saved activity</span>}
+              </>}
             </div>
             {calendar.error && <p role="alert">{calendar.error}</p>}
           </SiteCalendar>
@@ -575,7 +587,11 @@ export function Attendance({
     </div>
   );
   return (
-    <div className="sheet attendance" data-desktop={!phone} ref={sheet} onPointerOver={(e) => anticipate(e.target)}
+    <div className="sheet attendance" data-desktop={!phone} ref={sheet}
+      onKeyDown={(e) => {
+        if (inRecord && e.key === "Escape" && !expanded && !e.defaultPrevented &&
+          !(e.target as Element).closest("select, input, .custom-dates")) goBack();
+      }} onPointerOver={(e) => anticipate(e.target)}
       onFocus={(e) => anticipate(e.target)} onPointerLeave={cancelWarm} onBlur={cancelWarm}>
       <div className="attendance-scope">
         {phoneDay ? reportBack : phone && detail && !dayMode ? <>
@@ -596,13 +612,9 @@ export function Attendance({
       </div>
       {!dayMode ? (
         <AttendanceHistory {...{ period, range, student, query, visible, phone, detail, focus, filter, setFilter }}
-          search={searchStudents}
+          search={search} back={closeStudent}
           setRange={(value) => { setFocus(""); setRange(value); }}
-          pick={(label) => {
-            setFocus("");
-            pick(label);
-            showDetail(true);
-          }}
+          pick={pickStudent}
           students={matches} calendar={grid} toggle={() => showGrid(!grid)}
           rosterNotice={rosterNotice || (!day.rosterReady ? "Student list unavailable. Retrying…" : undefined)}
           openMonth={(date) => {
@@ -623,26 +635,32 @@ export function Attendance({
         />
       ) : !phone ? <>
         {dateControls}
-        <div className="history-view">
-          <AttendanceRoster rows={roster} axis={overview?.axis} {...{ query, filter, setFilter }} current={unnamed ? "" : current}
-            search={searchStudents} pick={pickStudent}
-            pending={day.namedLoading} unavailable={day.count == null} notice={rosterNotice}>
-            <div className="room-crossings">
-              <button aria-pressed={unnamed} onClick={() => setUnnamed(!unnamed)}>
-                Unnamed <span>{day.crossings?.length ?? (day.unnamedLoading ? "…" : "—")}</span>
-              </button>
-            </div>
-            <div className="movements">
-              <span>Room total</span>
-              <span title="All entries" aria-label="Entries"><Icon name="entry" size={15} />{day.movement?.entries ?? "—"}</span>
-              <span title="All exits" aria-label="Exits"><Icon name="exit" size={15} />{day.movement?.exits ?? "—"}</span>
-            </div>
-          </AttendanceRoster>
-          <DayRecord key={unnamed ? "unnamed" : "person:" + current} {...{ day, record, unnamed, open }} back={reportBack}
+        {inRecord ? (
+          !unnamed && !record ? <div className="record-unavailable"><RegisterBack back={closeStudent} />
+            <p role="status">{rosterNotice || "Student unavailable."}</p></div> :
+          <DayRecord key={unnamed ? "unnamed" : "person:" + student} {...{ day, record, unnamed, open }}
+            students={matches} pick={pickStudent} back={<RegisterBack back={goBack} label={backLabel} />}
             previous={previous && <button className="last-day" data-day={previous} onClick={() => choose(previous)}>
               View {formatDayValue(previous)}
             </button>} />
-        </div>
+        ) : (
+          <AttendanceRoster rows={roster} {...{ query, search, filter, setFilter }} current={focus} day
+            columns={<><span>First in</span><span>Last out</span>
+              <span className="visit-plot">{overview?.axis}</span><span>Stay</span></>}
+            pick={pickStudent} pending={day.namedLoading} unavailable={day.count == null} notice={rosterNotice}
+            message={day.notice && <p role="alert">{day.notice}</p>}>
+            <div className="room-crossings">
+              <div className="movements">
+                <span title="All entries"><Icon name="entry" />{day.movement?.entries ?? "—"} {day.movement?.entries === 1 ? "entry" : "entries"}</span>
+                <span title="All exits"><Icon name="exit" />{day.movement?.exits ?? "—"} {day.movement?.exits === 1 ? "exit" : "exits"}</span>
+              </div>
+              <button onClick={() => setUnnamed(true)}>
+                {day.crossings?.length ?? (day.unnamedLoading ? "…" : "—")} unnamed {day.crossings?.length === 1 ? "crossing" : "crossings"}
+                <Icon name="down" size={15} />
+              </button>
+            </div>
+          </AttendanceRoster>
+        )}
       </> : <>
         {phoneDay ? <h2>{formatDayValue(selected)}</h2> : dateControls}
         {day.notice && <div role="alert">{day.notice}</div>}
