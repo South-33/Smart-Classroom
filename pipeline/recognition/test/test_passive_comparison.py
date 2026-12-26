@@ -37,7 +37,11 @@ def _capture(tmp_path, visits: list[tuple[int, float, list[float]]]):
                 track_epoch_frame_index=track, frame_index=track * 100 + index,
                 timestamp_ms=timestamp + index * 1000,
                 embedding=_vector(angle), embedding_norm=20,
-                aligned_face=np.random.default_rng(track * 30 + index).integers(60, 180, (112, 112, 3), dtype=np.uint8),
+                aligned_face=np.repeat(
+                    np.random.default_rng(track * 30 + index).integers(60, 180, (112, 112, 1), dtype=np.uint8),
+                    3,
+                    axis=2,
+                ),
                 pad_status="live", pad_live_score=.99, decision_status="accepted", best_score=.95,
                 face_bbox=(0, 0, 112, 112), track_bbox=(0, 0, 300, 500),
                 quality_metrics={"capture_view": "center", "inter_eye_distance_px": 45},

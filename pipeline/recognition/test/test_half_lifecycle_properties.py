@@ -39,7 +39,7 @@ def _row(
         "aligned_max_half_luma": 160.0,
         "aligned_black_clip_ratio": 0.0,
         "aligned_white_clip_ratio": 0.0,
-        "aligned_chroma_noise_ratio": 1.0,
+        "aligned_chroma_noise_ratio": 0.1,
         "edge_touch_ratio": 0.0,
         "capture_view": view,
     }

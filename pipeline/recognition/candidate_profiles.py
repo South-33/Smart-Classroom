@@ -22,6 +22,7 @@ CAPTURE_CONTRACT = "native-alignment-footprint-v2"
 MIN_CAPTURE_FACE_SIDE_PX = 80
 MIN_CAPTURE_EYE_SPAN_PX = 32
 MIN_CAPTURE_LANDMARK_CONFIDENCE = 0.8
+MAX_CAPTURE_CHROMA_NOISE_RATIO = 0.8
 
 
 def source_box(value: str | Sequence[float] | None) -> Sequence[float] | None:
@@ -112,7 +113,7 @@ def sample_quality(
         defects.append("Too bright")
     if blur < 40:
         defects.append("Low sharpness")
-    if value("aligned_chroma_noise_ratio") > 4:
+    if value("aligned_chroma_noise_ratio") > MAX_CAPTURE_CHROMA_NOISE_RATIO:
         defects.append("Color noise")
     if size < MIN_CAPTURE_FACE_SIDE_PX or eye_span < MIN_CAPTURE_EYE_SPAN_PX:
         defects.append("Small native face")

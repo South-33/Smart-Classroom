@@ -597,7 +597,7 @@ def test_live_queued_crop_keeps_its_pad_and_wins_over_ambiguous_crop(tmp_path, f
     from pipeline.recognition.candidate_gallery import CandidateFaceStore
 
     pipeline = _anti_spoof_pipeline()
-    frame = np.random.default_rng(771).integers(45, 211, (720, 1280, 3), dtype=np.uint8)
+    frame = np.repeat(np.random.default_rng(771).integers(45, 211, (720, 1280, 1), dtype=np.uint8), 3, axis=2)
     live = AntiSpoofResult(live_score=.99, spoof_score=.005, predicted_class=1)
     ambiguous = AntiSpoofResult(live_score=.6, spoof_score=.2, predicted_class=1)
     results = [live, ambiguous] if first_is_live else [ambiguous, live]
@@ -634,7 +634,7 @@ def test_burst_timing_still_respects_pad_in_approved_queue(tmp_path, last_live_s
     )
     source = {"run_id": "run", "slot_id": "B"}
     pipeline.needed_views = lambda track, epoch: gallery.needed_capture_views(track, epoch, **source)
-    frame = np.random.default_rng(771).integers(45, 211, (720, 1280, 3), dtype=np.uint8)
+    frame = np.repeat(np.random.default_rng(771).integers(45, 211, (720, 1280, 1), dtype=np.uint8), 3, axis=2)
     for i, (ts, live_score) in enumerate([(1000, .99), (1067, .99), (1100, last_live_score)], 1):
         pipeline.prepare(frame, [_track()], frame_index=i, timestamp_ms=ts)
         pad = pipeline.pop_pending_anti_spoof_candidate()

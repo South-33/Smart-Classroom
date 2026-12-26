@@ -290,3 +290,25 @@ def test_build_candidate_profiles_matches_with_prepared_cache() -> None:
         for row in rows
     }
     assert build_candidate_profiles(rows, topology, prepared=prepared) == build_candidate_profiles(rows, topology)
+
+
+def test_sample_quality_rejects_high_iso_color_noise() -> None:
+    base = {
+        "min_face_side_px": 120.0,
+        "inter_eye_distance_px": 45.0,
+        "aligned_laplacian_var": 80.0,
+        "aligned_mean_luma": 130.0,
+        "aligned_min_half_luma": 100.0,
+        "aligned_max_half_luma": 150.0,
+        "aligned_black_clip_ratio": 0.0,
+        "aligned_white_clip_ratio": 0.0,
+        "aligned_chroma_noise_ratio": 0.1,
+        "edge_touch_ratio": 0.0,
+        "capture_view": "center",
+    }
+    assert sample_quality(base, (0, 0, 120, 120), 0.95)["eligible"] is True
+
+    noisy = dict(base, aligned_chroma_noise_ratio=1.2)
+    noisy_q = sample_quality(noisy, (0, 0, 120, 120), 0.95)
+    assert noisy_q["eligible"] is False
+    assert "Color noise" in noisy_q["defects"]
