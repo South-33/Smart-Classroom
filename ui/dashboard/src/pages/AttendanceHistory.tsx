@@ -275,17 +275,19 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
         pending={loading} unavailable={!!error || !!data?.warning} notice={rosterNotice}
         message={!rosterNotice && (error ? status : data?.warning && <p role="alert">{data.warning}</p>)} />}
   </>;
+  const pendingRows = loading && !detail && !rosterNotice && people.length > 0;
   return <>
     {nav}
     {!detail && <StudentSearch query={query} search={search} />}
-    {status || (detail && !students.has(student) ? <p role="status">This student is no longer on the roster.</p>
+    {(!pendingRows && status) || (detail && !students.has(student) ? <p role="status">This student is no longer on the roster.</p>
       : !people.length ? <p role="status">{query ? <>No matching students. <button onClick={() => search("")}>Clear search</button></> : "No students on the roster."}</p>
-      : <div className="history-view" ref={view}>
+      : <div className="history-view" ref={view} data-returning={!detail && !!focus}>
           {detail ? report : <>
             {data?.warning && <div role="alert">Partial results. {data.warning}</div>}
-            <section className="history-roster" aria-label="Students by days attended">
+            <section className="history-roster" aria-label="Students by days attended" aria-busy={pendingRows}>
               <h3><span>Student</span><span>Days</span><span>Time in room</span></h3>
-              {people.map(({ label, days }) => (
+              {pendingRows ? people.slice(0, 10).map(({ label }) => <div key={label} className="pending-stay" />)
+                : people.map(({ label, days }) => (
                 <button key={label} data-student={label} onClick={() => pick(label)}>
                   <span>{label}</span><b>{data?.warning && !days.length ? "—" : days.length}</b>
                   <span>{totals(days).stay}</span><Icon name="down" size={15} />

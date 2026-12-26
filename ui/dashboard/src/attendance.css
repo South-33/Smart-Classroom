@@ -89,7 +89,7 @@
   .history-roster button { min-height:58px }
   .history-roster h3,.log-heading { font-size:13px }
   .history-roster button span:nth-child(3) { font-weight:400; color:var(--ink-2) }
-  .history-view button { scroll-margin-block:50px }
+  .history-view button { scroll-margin-block:8px }
   .student-record { gap:16px }
   .student-title { min-height:44px }
   .student-title h2 { font-size:24px }
@@ -444,15 +444,38 @@
 
 @media (max-width:899px) {
   .attendance-scope { position:relative; z-index:4 }
-  .attendance .period-tabs { gap:0; padding:0 }
-  .attendance .period-tabs>button { height:44px }
+  /* Keep the same target under the thumb as reports replace the live pair. */
+  .workspace[data-page=attendance] .desk { container-type:normal }
+  .workspace[data-page=attendance] .monitor + .desk .attendance-scope {
+    position:absolute; inset:14px var(--edge-r) auto var(--edge-l);
+  }
+  .attendance .period-tabs { gap:0; padding:0; isolation:isolate; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .attendance .period-tabs::before {
+    content:""; position:absolute; inset:0 auto 0 0; width:25%; z-index:-1;
+    background:var(--accent-3); box-shadow:inset 0 -3px var(--accent); transform:translateX(var(--period-x,0%));
+    transition:transform 220ms var(--ease);
+  }
+  .period-tabs[data-period=Month] { --period-x:100% }
+  .period-tabs[data-period=Year] { --period-x:200% }
+  .period-tabs[data-period=Custom] { --period-x:300% }
+  .attendance .period-tabs>button { height:44px; transform:none; background:transparent; transition:color 140ms }
+  .attendance .period-tabs>button:is([aria-pressed=true],[aria-expanded=true]) { color:var(--accent); font-weight:650 }
+  .attendance .period-tabs>button:active { background:#25563f12 }
   .attendance .range-title { font-size:19px; letter-spacing:-.03em }
-  .attendance .range-editor { width:min(100%,392px); max-height:none; padding:14px }
+  .attendance .range-editor { width:min(100%,392px); max-height:calc(100dvh - var(--foot) - 78px - env(safe-area-inset-top)); padding:14px }
   .attendance .range-editor :is(.range-grid,.month-navigator) { display:none }
   .attendance .range-fields input { font-size:16px; padding:0 4px; height:44px }
   .attendance .range-actions { margin-top:14px; padding-top:10px }
   .attendance .range-actions button,.attendance .range-presets button { height:42px; padding:0 8px }
   .attendance .range-presets button { padding:0 2px; font-size:12px }
+  .attendance :is(.history-roster,.visit-log,.phone-trail,.month-list) button:active {
+    transform:none; background:var(--accent-3); transition-duration:65ms;
+  }
+  .history-roster[aria-busy=true] .pending-stay {
+    height:58px; border-bottom:1px solid var(--hair);
+    background:linear-gradient(var(--surface) 0 0) left center / 26% 12px no-repeat,
+      linear-gradient(var(--surface) 0 0) right 20px center / 15% 12px no-repeat;
+  }
   .attendance .student-title { justify-content:flex-start }
   .attendance .student-title .back-period { justify-content:center; width:44px; padding:0; margin-left:-10px; flex:none }
   .attendance .student-title h2 { margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -463,4 +486,21 @@
   .attendance .range-fields label { grid-template-columns:3em minmax(0,1fr); align-items:center }
   .attendance .range-actions { gap:3px }
   .attendance .range-actions button[type=submit] { min-width:5em }
+}
+
+@media (max-width:899px) and (prefers-reduced-motion:no-preference) {
+  .attendance .student-record { animation:detail-in 205ms var(--ease) }
+  .attendance .history-view[data-returning=true] .history-roster { animation:list-back 180ms var(--ease) }
+  .attendance .phone-trail .moment,.attendance .attendance-tools :is(input,select) { animation:phone-arrive 165ms var(--ease) }
+  .attendance .history-view :is(.student-calendar,.visit-log,.month-list) { animation:phone-arrive 165ms var(--ease) }
+}
+
+@media (min-width:568px) and (max-width:899px) and (max-height:480px) and (orientation:landscape) {
+  .sheet.attendance { gap:8px; padding-top:6px }
+  .attendance .attendance-tools:has(.roll-summary) { grid-template-columns:auto minmax(0,1fr); gap:10px }
+  .attendance-tools .roll-summary { grid-column:1; padding:0; font-size:13px }
+  .attendance-tools .roll-summary :is(b,div>span) { font-size:16px }
+  .attendance-tools .roll-summary .roll-progress { margin-top:4px; height:4px }
+  .attendance .attendance-tools:has(.roll-summary) .seg { grid-column:2 }
+  .attendance .attendance-tools input[type=search] { min-width:116px }
 }
