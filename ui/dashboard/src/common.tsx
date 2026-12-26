@@ -97,7 +97,7 @@ const paths = {
   down: "M5 9l7 7 7-7",
   camera: "M3 6h13v12H3zM16 10l6-3v10l-6-3",
   entry: "M3 12h13m-5-5 5 5-5 5M15 3h6v18h-6",
-  exit: "M10 12h12m-5-5 5 5-5 5M9 3H3v18h6",
+  exit: "M16 12H3m5-5-5 5 5 5M15 3h6v18h-6",
   previous: "M5 4v16 M19 5 9 12l10 7z",
   next: "M19 4v16 M5 5l10 7-10 7z",
   play: "M6 4v16l13-8z",
@@ -125,17 +125,6 @@ export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: num
 
 export function revealDetails({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
   if (currentTarget.open) currentTarget.scrollIntoView({ block: "nearest" });
-}
-
-// Use one mark per enrolled student when the marks can be distinguished.
-export function RollProgress({ count, total }: { count?: number; total: number }) {
-  if (count == null || total < 1) return null;
-  return (
-    <span className="roll-progress" data-segmented={total <= 32} aria-hidden="true"
-      style={{ maskSize: 100 / total + "% 100%" }}>
-      <i style={{ width: Math.min(100, count / total * 100) + "%" }} />
-    </span>
-  );
 }
 
 export function cameraState(status: Status, slot: "A" | "B") {

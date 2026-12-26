@@ -264,7 +264,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     return () => window.clearTimeout(timer);
   }, [intent]);
   const room = useRoom(admin && visible && (page === "home" || page === "room" || intent === "room"));
-  const showMonitor = !phone || review || (!phoneReport && page !== "profiles" && page !== "enrollment" && page !== "recordings");
+  const showMonitor = !phone || review || (page !== "profiles" && page !== "enrollment" && page !== "recordings");
   const [playerDate, setPlayerDate] = useState(today);
   const syncPlayerDay = useCallback(
     (value: string) => {
@@ -466,7 +466,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     </button>
   );
   return (
-    <div className="workspace" data-page={page} ref={workspace} data-review={review} data-profile={profile.profile} data-paused={!visible}>
+    <div className="workspace" ref={workspace} data-review={review} data-profile={profile.profile} data-paused={!visible}>
       {!visible && <div role="status" className="resume-status">{statusIssue === "Offline" ? "Offline. Retrying…" : "Reconnecting…"}</div>}
       <header className="topbar">
         <nav ref={nav} aria-label="Dashboard">

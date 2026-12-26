@@ -32,7 +32,7 @@
 .history-roster button:hover,.visit-log button:hover,.month-list button:hover { background:var(--surface) }
 .history-roster button[aria-pressed=true] { color:var(--accent); background:var(--accent-3); box-shadow:inset 3px 0 var(--accent); border-color:transparent }
 .history-view button:focus-visible { outline-offset:-2px }
-.student-record { display:flex; flex-direction:column; gap:14px; animation:reading-in .2s var(--ease) }
+.student-record { display:flex; flex-direction:column; gap:14px }
 .student-title,.student-title button,.stay-note,.stay-note summary { display:flex; gap:8px; align-items:center }
 .student-title { justify-content:space-between; min-height:36px }
 .student-title h2 { font-size:clamp(20px,3cqw,32px); line-height:1.2; overflow-wrap:anywhere }
@@ -121,7 +121,6 @@
   .history-roster :is(h3,button) { grid-template-columns:minmax(0,1fr) 35px 88px 14px }
   .stay-summary dd { font-size:26px }
 }
-@media (prefers-reduced-motion:reduce) { .student-record { animation:none } }
 /* One full-width register or one record. The date and scope stay in the same grid row. */
 .attendance[data-desktop=true] {
   --control:40px; --inset:clamp(10px,1.72cqw,19px);
@@ -424,31 +423,18 @@
 @media (prefers-reduced-motion:no-preference) {
   .attendance[data-desktop=true] .period-tabs::before { transition:left 240ms var(--ease),width 240ms var(--ease) }
   .range-editor { animation:range-in 185ms var(--ease) backwards; transform-origin:top right }
-  .attendance[data-desktop=true] :is(.student-title,.day-total,.record-summary,.month-list,.visit-log,.student-calendar,.unnamed-log),
-  .register-row,.observations,.day-log>li { animation:record-in 260ms var(--ease) backwards }
-  .day-log>li:nth-child(2),.register-row:nth-child(3) { animation-delay:30ms }
-  .day-log>li:nth-child(n+3),.register-row:nth-child(n+4) { animation-delay:60ms }
-  .visit-strip { animation:draw-visits .46s var(--ease) backwards }
-  .day-strip { animation:draw-visits .42s var(--ease) backwards }
   .attendance :is(.disclosure,summary) svg { transition:rotate .22s var(--ease) }
   .register-row>svg,.day-log button:not(.disclosure) svg { transition:transform .18s var(--ease) }
   .register-row:hover>svg { transform:translateX(2px) rotate(-90deg) }
   .day-log button:not(.disclosure):hover svg { transform:translateX(2px) }
 }
 @keyframes range-in { from { opacity:0; transform:translateY(-4px) scale(.985) } }
-@keyframes record-in { from { opacity:.18; transform:translateY(5px) } }
-@keyframes draw-visits { from { clip-path:inset(0 100% 0 0) } to { clip-path:inset(0) } }
 @media (prefers-reduced-motion:reduce) {
   .attendance,.attendance *,.attendance *::before,.attendance *::after { animation:none!important; transition:none!important }
 }
 
 @media (max-width:899px) {
   .attendance-scope { position:relative; z-index:4 }
-  /* Keep the same target under the thumb as reports replace the live pair. */
-  .workspace[data-page=attendance] .desk { container-type:normal }
-  .workspace[data-page=attendance] .monitor + .desk .attendance-scope {
-    position:absolute; inset:14px var(--edge-r) auto var(--edge-l);
-  }
   .attendance .period-tabs { gap:0; padding:0; isolation:isolate; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
   .attendance .period-tabs::before {
     content:""; position:absolute; inset:0 auto 0 0; width:25%; z-index:-1;
@@ -481,26 +467,27 @@
   .attendance .student-title h2 { margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .attendance .student-title button { flex:none }
 }
-@media (max-width:374px) {
-  .attendance .range-fields { display:grid; gap:7px }
-  .attendance .range-fields label { grid-template-columns:3em minmax(0,1fr); align-items:center }
-  .attendance .range-actions { gap:3px }
-  .attendance .range-actions button[type=submit] { min-width:5em }
+@container (max-width:385px) {
+  .attendance[data-desktop=false] .range-fields { display:grid; gap:7px }
+  .attendance[data-desktop=false] .range-fields label { grid-template-columns:3em minmax(0,1fr); align-items:center }
+  .attendance[data-desktop=false] .range-actions { gap:3px }
+  .attendance[data-desktop=false] .range-actions button[type=submit] { min-width:5em }
 }
 
 @media (max-width:899px) and (prefers-reduced-motion:no-preference) {
-  .attendance .student-record { animation:detail-in 205ms var(--ease) }
+  .attendance .history-view[data-returning=false]:has(.student-record) { animation:detail-in 180ms var(--ease) }
   .attendance .history-view[data-returning=true] .history-roster { animation:list-back 180ms var(--ease) }
-  .attendance .phone-trail .moment,.attendance .attendance-tools :is(input,select) { animation:phone-arrive 165ms var(--ease) }
-  .attendance .history-view :is(.student-calendar,.visit-log,.month-list) { animation:phone-arrive 165ms var(--ease) }
 }
 
 @media (min-width:568px) and (max-width:899px) and (max-height:480px) and (orientation:landscape) {
-  .sheet.attendance { gap:8px; padding-top:6px }
-  .attendance .attendance-tools:has(.roll-summary) { grid-template-columns:auto minmax(0,1fr); gap:10px }
-  .attendance-tools .roll-summary { grid-column:1; padding:0; font-size:13px }
-  .attendance-tools .roll-summary :is(b,div>span) { font-size:16px }
-  .attendance-tools .roll-summary .roll-progress { margin-top:4px; height:4px }
-  .attendance .attendance-tools:has(.roll-summary) .seg { grid-column:2 }
-  .attendance .attendance-tools input[type=search] { min-width:116px }
+  .sheet.attendance { gap:8px; padding-top:10px }
+}
+
+@media (max-width:899px) and (max-height:415px) {
+  .attendance .range-editor { padding:10px }
+  .attendance .range-presets { margin-bottom:8px }
+  .attendance .range-actions { margin-top:8px; padding-top:6px }
+}
+@media (max-width:899px) and (max-height:355px) {
+  .attendance .range-presets { display:none }
 }

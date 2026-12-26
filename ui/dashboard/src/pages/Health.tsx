@@ -39,14 +39,7 @@ const FrameFlow = memo(function FrameFlow({ input, output }: { input: number; ou
         const from = ((i + 0.5) * 120) / count;
         const to = 60 + ((Math.floor((i * ends) / count) + 0.5) / ends - 0.5) * Math.min(110, ends * 29);
         const path = "M0 " + from + "H28 C153 " + from + " 172 " + to + " 318 " + to + "H360";
-        return (
-          <g key={i}>
-            <path d={path} stroke="url(#flow)" pathLength="1" style={{ animationDelay: i * 13 + "ms" }} />
-            {i % 3 === 0 && (
-              <path className="frame" d={path} pathLength="1" style={{ animationDelay: -i * 0.19 + "s" }} />
-            )}
-          </g>
-        );
+        return <path key={i} d={path} stroke="url(#flow)" />;
       })}
     </svg>
   );

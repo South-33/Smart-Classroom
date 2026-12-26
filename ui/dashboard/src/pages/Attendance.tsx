@@ -17,7 +17,7 @@ import {
 } from "../lib/attendance";
 import { siteDayValue } from "../lib/siteTime";
 import type { AttendanceCalendarPayload, AttendanceDayPayload, AttendanceEvent, AttendanceUnnamedPayload, StudentDay } from "../types";
-import { clock, Icon, RollProgress, roster, shortDate, type Status, useSnapshot } from "../common";
+import { clock, Icon, roster, shortDate, type Status, useSnapshot } from "../common";
 
 export type Moment = {
   at: number;
@@ -263,11 +263,11 @@ function PhoneTrail({
         const canOpen = row.hasActivity;
         const detail = unnamed
           ? row.count + (row.count === 1 ? " crossing" : " crossings")
-          : row.detail || (row.seen ? "Confirmed" : day.namedLoading ? "Checking." : day.notice ? "Unknown" : "No crossing");
+          : row.detail || (row.seen ? "Confirmed" : day.namedLoading ? "…" : day.notice ? "Unknown" : null);
         const label = (
           <>
             <span className="student-name" data-seen={row.seen}>{row.label}</span>
-            <small>{detail}</small>
+            <small>{detail ?? <span aria-label="No crossing" title="No crossing">—</span>}</small>
             {canOpen && !focused && <Icon name="down" size={16} />}
           </>
         );
@@ -313,7 +313,7 @@ function PhoneTrail({
 
 function DayCount({ value, loading }: { value?: number; loading: boolean }) {
   const text = value ?? (loading ? "…" : "—");
-  return <span key={text} className="day-count change" aria-busy={loading}>{text}</span>;
+  return <span className="day-count" aria-busy={loading}>{text}</span>;
 }
 
 const calendarStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
@@ -671,34 +671,30 @@ export function Attendance({
         {day.notice && <div role="alert">{day.notice}</div>}
         {phoneDay && <ReportDifference day={day} report={returnTo.report} person={day.rows.find((row) => row.label === student)} />}
         {!phoneDay && <div className="attendance-tools">
-          {!unnamed && !rosterNotice && (
-            <div className="roll-summary">
-              <div>
-                <b><DayCount value={confirmed} loading={day.namedLoading} /></b>
-                {day.rosterReady && <span> / {matches.size}</span>} confirmed
-              </div>
-              <RollProgress count={confirmed} total={matches.size} />
-            </div>
-          )}
           <div className="seg">
             <button aria-pressed={!unnamed} onClick={() => setUnnamed(false)}>
-              Students
+              Students{!rosterNotice && day.rosterReady && <>
+                {" "}<DayCount value={confirmed} loading={day.namedLoading} /> / {matches.size}
+              </>}
             </button>
-            <button aria-pressed={unnamed} onClick={() => setUnnamed(true)}>
+            <button aria-pressed={unnamed} onClick={() => setUnnamed(true)} title="Unnamed crossings">
               Unnamed <DayCount value={day.crossings?.length} loading={day.unnamedLoading} />
             </button>
-            {!unnamed && !rosterNotice && (
-              <button className="find-toggle" aria-expanded={finding} aria-label={finding ? "Clear and close filters" : "Find or filter students"}
+            {!rosterNotice && (
+              <button className="find-toggle" aria-expanded={!unnamed && finding}
+                aria-label={!unnamed && finding ? "Clear and close filters" : "Find or filter students"}
                 onClick={() => {
-                  setFinding(!finding);
-                  search("");
-                  setFilter("all");
+                  setUnnamed(false);
+                  setFinding(unnamed || !finding);
+                  if (!unnamed && finding) {
+                    search("");
+                    setFilter("all");
+                  }
                 }}>
-                <Icon name={finding ? "close" : "search"} size={20} />
+                <Icon name={!unnamed && finding ? "close" : "search"} size={20} />
               </button>
             )}
           </div>
-          {unnamed && <small>Crossings, not unique people</small>}
           {!unnamed && !rosterNotice && finding && (
             <>
               <input

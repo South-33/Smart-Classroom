@@ -288,11 +288,11 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
               <h3><span>Student</span><span>Days</span><span>Time in room</span></h3>
               {pendingRows ? people.slice(0, 10).map(({ label }) => <div key={label} className="pending-stay" />)
                 : people.map(({ label, days }) => (
-                <button key={label} data-student={label} onClick={() => pick(label)}>
-                  <span>{label}</span><b>{data?.warning && !days.length ? "—" : days.length}</b>
-                  <span>{totals(days).stay}</span><Icon name="down" size={15} />
-                </button>
-              ))}
+                  <button key={label} data-student={label} onClick={() => pick(label)}>
+                    <span>{label}</span><b>{data?.warning && !days.length ? "—" : days.length}</b>
+                    <span>{totals(days).stay}</span><Icon name="down" size={15} />
+                  </button>
+                ))}
             </section>
           </>}
         </div>)}

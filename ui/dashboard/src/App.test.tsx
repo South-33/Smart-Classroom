@@ -182,7 +182,7 @@ it("does not present missing operator telemetry as a zero-sized class on phones"
   expect(host.querySelector(".roll")?.textContent).not.toContain("/ 0");
   await click(".roll");
   expect(host.textContent).toContain("Student list unavailable");
-  expect(host.querySelector(".roll-summary")).toBeNull();
+  expect(host.querySelector(".attendance-tools .seg button")?.textContent).toBe("Students");
 });
 
 it("keeps unauthenticated viewers at the PIN screen without starting data polls", async () => {
@@ -338,12 +338,14 @@ it("warms driver limits once and keeps adaptive readings ready across camera vis
 
 it("resumes a phone attendance report from the tab and opens today from the Home shortcut", async () => {
   await renderDashboard("shared", true, true, async () => sharedStatus);
+  const feed = host.querySelector(".monitor video");
+  expect(feed).toBeTruthy();
   await click(".roll");
   await click(".period-tabs button:nth-child(2)");
   await click("nav button:first-child");
   await click("nav button:nth-child(2)");
   expect(host.querySelector(".period-tabs")?.getAttribute("data-period")).toBe("Month");
-  expect(host.querySelector(".monitor")).toBeNull();
+  expect(host.querySelector(".monitor video")).toBe(feed);
   await click("nav button:first-child");
   await click(".roll");
   expect(host.querySelector(".period-tabs")?.getAttribute("data-period")).toBe("Day");

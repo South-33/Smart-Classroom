@@ -110,7 +110,6 @@ i.warn,.metric i.warn { background:var(--warn) }
 .sheet { padding-block:clamp(18px,3.1dvh,44px) }
 .sheet>h1 { margin-bottom:.28em }
 @keyframes enter { from { opacity:0; transform:translateY(9px) } }
-@keyframes unfold { from { opacity:0; transform:translateX(-10px) } }
 .system-dialog { background:var(--bg); color:inherit; padding:0; border:0; width:min(390px,90vw) }
 dialog[open] { animation:enter .3s var(--ease) }
 dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:blur(5px) }
@@ -158,9 +157,7 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
     flex-direction:column; gap:4px; font-size:12px; font-weight:500; position:relative }
   .topbar nav>button[aria-current] { color:var(--accent); font-weight:650 }
   .topbar nav>button[aria-current] svg { stroke-width:2.2px }
-  .topbar nav>button:active { transform:none }
-  .topbar nav>button svg { transition:transform 180ms var(--ease),stroke-width 160ms }
-  .topbar nav>button:active svg { transform:scale(.88); transition-duration:70ms }
+  .topbar nav>button:active { transform:none; color:var(--accent) }
   .topbar nav button:focus-visible { outline-offset:-2px }
   .topbar .more-list { right:0; bottom:calc(100% + 1px); top:auto; min-width:min(100%,310px); grid-template-columns:1fr 1fr;
     max-height:calc(100dvh - var(--foot) - env(safe-area-inset-top)); overflow:auto }
@@ -171,12 +168,6 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .desk { flex:1 0 auto; overflow:visible; padding-bottom:var(--foot) }
   .sheet,.home { min-height:0; padding:var(--space) var(--edge-r) var(--space) var(--edge-l) }
 
-  /* The pair stays mounted when changing tabs. Give the working pages a smaller strip. */
-  .workspace[data-page=attendance][data-review=false] { --scope-space:72px }
-  .workspace[data-review=false] .monitor[data-zoom=""] {
-    translate:0 var(--scope-space,0px); transition:translate 215ms var(--ease);
-  }
-  .workspace[data-review=false] .monitor + .desk { padding-top:var(--scope-space,0px) }
   .monitor { flex:none; padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background:#101712 }
   .monitor .cams { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px }
   .monitor .cam-frame { background:#101712 }
@@ -219,29 +210,25 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .workspace:has(.monitor:not([data-zoom=""])) :is(.topbar,.desk) { visibility:hidden }
   .monitor[data-zoom=A] [data-cam=B],.monitor[data-zoom=B] [data-cam=A] { visibility:hidden }
 }
-/* In landscape the camera strip can use most of the height. Keep both feeds
-   beside the roster and readings while those lists scroll. */
+/* All live tabs share the same camera geometry, including short landscape screens. */
 @media (min-width:568px) and (max-width:899px) and (max-height:480px) and (orientation:landscape) {
-  .workspace:has(.monitor[data-pair=work]) { flex-direction:row; align-items:flex-start; padding-top:var(--scope-space,0px) }
-  .workspace[data-review=false] .monitor[data-pair=work][data-zoom=""] { translate:none; transition:none }
-  .workspace[data-review=false] .monitor[data-pair=work] + .desk { padding-top:0 }
-  .monitor[data-pair=work] {
+  .workspace[data-review=false]:has(.monitor) { flex-direction:row; align-items:flex-start }
+  .workspace[data-review=false] .monitor {
     position:sticky; top:0; height:calc(100% - var(--foot)); padding-right:0; justify-content:center;
-    width:min(39%,calc((100dvh - var(--foot) - var(--scope-space,0px) - env(safe-area-inset-top) - 2px) * 8 / 9 + env(safe-area-inset-left))) }
-  .monitor[data-pair=work] .cams { grid-template-columns:1fr; flex:none }
-  .monitor[data-pair=work] + .desk { --edge-l:var(--space); flex:1 }
+    width:min(39%,calc((100dvh - var(--foot) - env(safe-area-inset-top) - 2px) * 8 / 9 + env(safe-area-inset-left))) }
+  .workspace[data-review=false] .monitor .cams { grid-template-columns:1fr; flex:none }
+  .workspace[data-review=false] .monitor + .desk { --edge-l:var(--space); flex:1 }
 }
 @media (max-width:559px) and (min-aspect-ratio: 2/3) {
   .monitor .zoom { padding:8px }
 }
 @media (max-width:559px) and (max-aspect-ratio:2/3) {
-  .workspace[data-review=true] .monitor[data-pair=large] .cams {
+  .workspace[data-review=true] .monitor .cams {
     grid-template-columns:1fr; align-self:center;
     width:min(100%,calc((100dvh - var(--bar) - var(--foot) - 64px - env(safe-area-inset-top)) * 8 / 9));
   }
-  .monitor[data-pair=large] .zoom { padding:12px var(--space) }
-  .monitor[data-pair=large] .feed-label { font-size:15px }
-  .monitor[data-pair=large] .feed-notice { left:var(--space); bottom:10px; font-size:12px }
+  .monitor .zoom { padding:10px 12px }
+  .monitor .feed-label { font-size:14px }
 }
 @media (max-width:899px) and (aspect-ratio > 2/3), (min-width:560px) and (max-width:899px) {
   .workspace[data-review=true] .monitor .cams { align-self:center;
@@ -318,17 +305,9 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 }
 
 @media (max-width:899px) and (prefers-reduced-motion:no-preference) {
-  /* Animate the incoming content only. Keep playback and the navigation bar independent. */
-  .desk>.home,.desk>.sheet:not(.attendance,[hidden]),.attendance>.attendance-tools,
-  .attendance>.date-summary,.attendance>.period-nav,.attendance>.range-title {
-    animation:phone-arrive 180ms var(--ease);
-  }
-  .topbar .more-list { animation:menu-up 185ms var(--ease); transform-origin:bottom right }
-  .workspace[data-review=true] .review-header { animation:phone-arrive 180ms var(--ease) }
-  .profiles .review-grid[data-detail=true] .review-pane { animation:detail-in 205ms var(--ease) }
-  .health .frame-flow path:not(.frame) { animation:none }
+  .topbar .more-list { animation:menu-up 165ms var(--ease) }
+  .profiles .review-grid[data-detail=true] .review-pane { animation:detail-in 180ms var(--ease) }
 }
-@keyframes phone-arrive { from { opacity:.62; translate:0 5px } }
-@keyframes menu-up { from { opacity:0; translate:0 8px; scale:.985 } }
-@keyframes detail-in { from { opacity:.48; translate:14px 0 } }
-@keyframes list-back { from { opacity:.55; translate:-10px 0 } }
+@keyframes menu-up { from { opacity:0; translate:0 6px } }
+@keyframes detail-in { from { opacity:.65; translate:10px 0 } }
+@keyframes list-back { from { opacity:.65; translate:-8px 0 } }

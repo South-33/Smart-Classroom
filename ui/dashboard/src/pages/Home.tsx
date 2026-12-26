@@ -4,7 +4,7 @@ import { storage } from "./Health";
 import { liveRoomPresence } from "../lib/presence";
 import { siteDayValue } from "../lib/siteTime";
 import { Lamp, DoorButton, useRoomCommand, type RoomQuery } from "./Room";
-import { cameraState, clock, dateline, Icon, message, reading, RollProgress, shortDate, type Page, type Status } from "../common";
+import { cameraState, clock, dateline, Icon, message, reading, shortDate, type Page, type Status } from "../common";
 import type { Moment, useDay } from "./Attendance";
 
 const LightField = memo(function LightField({
@@ -57,18 +57,16 @@ const LightField = memo(function LightField({
             transform={`translate(${x} ${y}) matrix(.54 .25 0 1 0 0)`}
           >
             <g className="pane-angle" style={{ transform: `rotate(${turn}deg)` }}>
-              <g className="pane-drift" style={{ animationDelay: -t * 7 + "s" }}>
-                <rect
-                  x={-size / 2}
-                  y={-size / 2}
-                  width={size}
-                  height={size}
-                  rx="1.5"
-                  fill={lit ? "url(#sunlit)" : "url(#crystal)"}
-                  stroke={lit ? "#ffecad" : "url(#glass-rim)"}
-                  strokeWidth="1.35"
-                />
-              </g>
+              <rect
+                x={-size / 2}
+                y={-size / 2}
+                width={size}
+                height={size}
+                rx="1.5"
+                fill={lit ? "url(#sunlit)" : "url(#crystal)"}
+                stroke={lit ? "#ffecad" : "url(#glass-rim)"}
+                strokeWidth="1.35"
+              />
             </g>
           </g>
         );
@@ -154,7 +152,7 @@ function Light({
       onClick={change}
     >
       <Lamp />
-      <span>{label}{action && <small>{action}</small>}</span>
+      <span>{label}</span>
     </button>
   );
 }
@@ -229,7 +227,7 @@ export function Home({
     <h1 aria-live={admin ? undefined : "polite"} aria-atomic={admin ? undefined : true}>
       {showCount ? (
         <>
-          <strong key={live.total}>{live.total}</strong>
+          <strong>{live.total}</strong>
           <span> inside</span>
         </>
       ) : unavailable()}
@@ -261,19 +259,20 @@ export function Home({
         {!rosterNotice && <span> / {day.students.size}</span>}
       </b>
       <Icon name="down" size={16} />
-      {phone && !rosterNotice && <RollProgress count={day.count} total={day.students.size} />}
     </button>
   );
+  const acLabel = ac?.power == null
+    ? room.loading ? "Checking air conditioner" : "Air conditioner unavailable"
+    : "Air conditioner · Last sent " + (ac.power ? reading(ac.temperature, "°C") : "Off");
   const devices = admin && (
     <div className="devices" role="group" aria-label="Lights and AC">
       {(["front", "back"] as const).map((zone) => (
         <Light key={zone} zone={zone} state={lights?.[zone]} loading={room.loading} retry={room.retry} notify={notify} />
       ))}
       <button className="device" disabled={ac?.power == null} onClick={() => go("room")}
-        title={ac?.power == null ? "Air conditioner unavailable" : "Air conditioner · Last command sent"}>
+        title={acLabel} aria-label={acLabel}>
         <Icon name="ac" size={26} />
-        <span>AC{ac?.power == null ? <small>{room.loading ? "Checking…" : "Unavailable"}</small>
-          : <small>Last sent · {ac.power ? reading(ac.temperature, "°C") : "Off"}</small>}</span>
+        <span>AC</span>
       </button>
     </div>
   );
@@ -286,9 +285,9 @@ export function Home({
             {admin ? door : presence}
             {roll}
           </section>
-          {(admin || detail || problem) && (
+          {((admin && !inside.dark) || detail || problem) && (
             <div className="phone-summary">
-              {admin && presence}
+              {admin && !inside.dark && presence}
               {detail && <div className="room-detail">{detail}</div>}
               {fault}
             </div>
@@ -296,15 +295,17 @@ export function Home({
           {devices}
           <section className="recent">
             <header>
-              <h2>Today <time>{shortDate.format(now)}</time></h2>
+              <h2 title={dateline.format(now)}>Today</h2>
+              {entries != null && exits != null && (
+                <span className="movement-counts">{entries} in · {exits} out</span>
+              )}
               {open && (
                 <button aria-label="Browse recordings" onClick={() => go("recordings")}>
-                  <Icon name="history" size={17} />Recordings<Icon name="down" size={14} />
+                  <Icon name="history" size={17} />Recordings
                 </button>
               )}
             </header>
-            <div className="today-strip">{totals}</div>
-            {open && day.activity?.slice(-3).reverse().map((event, index) => {
+            {open && day.activity?.slice(-5).reverse().map((event, index) => {
               const exit = event.direction === "exit";
               const time = clock.format(event.at * 1000);
               return (
