@@ -127,9 +127,9 @@ function VisitLog({ days, range, openDay }: { days: StudentDay[]; range: Range; 
           <span><small>First in </small>{time(day.first_entry)}</span>
           <span><small>Last out </small>{time(day.last_exit)}</span>
           <span className="visit-status" data-partial={day.unpaired > 0}
-            title={day.unpaired ? day.unpaired + (day.unpaired === 1 ? " unmatched crossing" : " unmatched crossings") : undefined}>
-            {day.unpaired && !day.visits && day.first_entry == null ? "Exit only"
-              : day.unpaired && !day.visits && day.last_exit == null ? "Entry only"
+            title={day.unpaired ? day.unpaired + (day.unpaired === 1 ? " incomplete visit" : " incomplete visits") : undefined}>
+            {day.unpaired && !day.visits && day.first_entry == null ? "No entry"
+              : day.unpaired && !day.visits && day.last_exit == null ? "No exit"
               : day.unpaired ? (day.visits ? day.visits + " complete" : "Incomplete") : day.visits}
           </span>
           <strong>{day.unpaired > 0 && <i title="Missing entry or exit" />}{day.seconds == null ? "Unknown" : duration(day.seconds)}</strong>
@@ -175,7 +175,7 @@ function StudentRecord({ label, days, range, period, openMonth, openDay, calenda
             {visits === 1 && partial > 0 && <p>1 complete visit</p>}
             {partial > 0 && <details>
               <summary><i />{partial} {partial === 1 ? "incomplete day" : "incomplete days"}<Icon name="down" size={14} /></summary>
-              <p>Attendance can include an inside sighting. Only completed visits count toward time.</p>
+              <p>An entry, exit or inside sighting counts as attendance. Time includes only visits with an arrival and departure on the same day.</p>
             </details>}
           </div>
         </>}

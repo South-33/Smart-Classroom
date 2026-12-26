@@ -24,6 +24,10 @@ from pipeline.recording.writer import load_manifest
 # Campus date, then identity, then confirmed crossings.
 Days = dict[str, dict[str, list[tuple[float, str]]]]
 
+_KIND_ORDER = {"entered": 0, "seen_inside": 1, "exited": 2, "seen_outside": 3}
+_ENTRY_SETTLE_GRACE_S = 30.0
+_OUTSIDE_EXIT_MIN_STAY_S = 15.0
+
 
 def _completed_visits(events: list[tuple[float, str]]) -> dict[float, float]:
     """Only an adjacent entry and exit on one campus day establish elapsed time."""
@@ -35,13 +39,57 @@ def _completed_visits(events: list[tuple[float, str]]) -> dict[float, float]:
 
 
 def _stay(events: list[tuple[float, str]]) -> dict[str, Any]:
-    visits = _completed_visits(events)
+    ordered = sorted(events, key=lambda item: (item[0], _KIND_ORDER.get(item[1], 9)))
+    open_start: float | None = None
+    open_confirmed = False
+    entries: list[float] = []
+    exits: list[float] = []
+    visits: list[float] = []
+    unpaired = 0
+
+    for at, kind in ordered:
+        if kind == "entered":
+            if open_start is not None:
+                if not open_confirmed and at - open_start <= _ENTRY_SETTLE_GRACE_S:
+                    open_confirmed = True
+                else:
+                    unpaired += 1
+                    entries.append(at)
+                    open_start = at
+                    open_confirmed = True
+            else:
+                entries.append(at)
+                open_start = at
+                open_confirmed = True
+        elif kind == "seen_inside":
+            if open_start is None:
+                entries.append(at)
+                open_start = at
+                open_confirmed = False
+        elif kind == "exited":
+            exits.append(at)
+            if open_start is not None and at > open_start:
+                visits.append(at - open_start)
+                open_start = None
+                open_confirmed = False
+            else:
+                unpaired += 1
+        elif kind == "seen_outside":
+            if open_start is not None and at - open_start >= _OUTSIDE_EXIT_MIN_STAY_S:
+                exits.append(at)
+                visits.append(at - open_start)
+                open_start = None
+                open_confirmed = False
+
+    if open_start is not None:
+        unpaired += 1
+
     return {
-        "first_entry": min((at for at, kind in events if kind == "entered"), default=None),
-        "last_exit": max((at for at, kind in events if kind == "exited"), default=None),
+        "first_entry": min(entries, default=None),
+        "last_exit": max(exits, default=None),
         "visits": len(visits),
-        "seconds": round(sum(visits.values()), 3) if visits else None,
-        "unpaired": len(events) - 2 * len(visits),
+        "seconds": round(sum(visits), 3) if visits else None,
+        "unpaired": unpaired,
     }
 
 
@@ -168,28 +216,40 @@ class AttendanceCalendar:
         if self.journal_path.exists():
             try:
                 corrections, revision = self.library._manual_identity_state(self.journal_path)
-                for at, key, label, kind in named_passages(self.journal_path, start, end, corrections):
+                for at, key, label, kind in named_passages(
+                    self.journal_path, start, end, corrections, include_observations=True
+                ):
                     add(key, label, at, kind)
             except (OSError, sqlite3.Error):
                 errors.append("Attendance journal could not be read")
-        if root is None:
-            return days, errors
-        if not root.is_dir():
+        if root is not None and not root.is_dir():
             errors.append("Recording archive is unavailable")
-            return days, errors
-        cursor = first.replace(day=1)
-        while cursor <= last:
-            try:
-                with self._lock:
-                    saved = self._recording_crossings(root, cursor.isoformat()[:7], corrections, revision)
-                for key, (label, at, kind) in saved.items():
-                    add(key, label, at, kind)
-            except (OSError, ValueError, TypeError, KeyError):
-                errors.append(f"Could not read recordings for {cursor.isoformat()[:7]}")
-            if (cursor.year, cursor.month) == (last.year, last.month):
-                break
-            cursor = (cursor + timedelta(days=32)).replace(day=1)
-        return days, errors
+        elif root is not None:
+            cursor = first.replace(day=1)
+            while cursor <= last:
+                try:
+                    with self._lock:
+                        saved = self._recording_crossings(root, cursor.isoformat()[:7], corrections, revision)
+                    for key, (label, at, kind) in saved.items():
+                        add(key, label, at, kind)
+                except (OSError, ValueError, TypeError, KeyError):
+                    errors.append(f"Could not read recordings for {cursor.isoformat()[:7]}")
+                if (cursor.year, cursor.month) == (last.year, last.month):
+                    break
+                cursor = (cursor + timedelta(days=32)).replace(day=1)
+
+        # Only keep people who were actually inside or crossed the doorway that day
+        # (ignore outside-only hallway sightings).
+        attended: Days = {}
+        for day, people in days.items():
+            present = {
+                label: events
+                for label, events in people.items()
+                if any(kind in ("entered", "exited", "seen_inside") for _, kind in events)
+            }
+            if present:
+                attended[day] = present
+        return attended, errors
 
     def _recording_crossings(
         self, root: Path, month: str, corrections: dict[str, dict[str, Any]], correction_revision: str,
