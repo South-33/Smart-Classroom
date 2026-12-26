@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AttendanceHistory, duration, periodDates, type Period } from "./AttendanceHistory";
 import { CustomPeriod } from "./AttendanceRange";
-import { DayRecord, dayRoster } from "./AttendanceDay";
+import { DayRecord, dayRoster, ReportDifference } from "./AttendanceDay";
 import { AttendanceRoster, RegisterBack } from "./AttendanceRoster";
 import { SiteCalendar } from "../components/SiteCalendar";
 import { formatDayValue } from "../components/MonthNavigator";
@@ -355,7 +355,6 @@ export function Attendance({
   const sheet = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     onReport?.(!!phone && !dayMode);
-    return () => onReport?.(false);
   }, [dayMode, phone, onReport]);
   useLayoutEffect(() => {
     if (focus) return;
@@ -488,7 +487,7 @@ export function Attendance({
     if (value !== "Day") {
       const anchor = dayMode || (selected >= range.start && selected <= range.end) ? selected : range.end;
       if (!phone && unnamed) showDetail(false);
-      if (returnTo?.period !== value && (value !== "Custom" || dayMode))
+      if (returnTo?.period !== value && value !== "Custom")
         setRange(periodDates(value, anchor, today));
       setUnnamed(false);
       setFilter(returnTo?.period === value ? returnTo.filter : "all");
@@ -544,7 +543,7 @@ export function Attendance({
           <span>
             {phone && selected === today ? "Today · " + shortDate.format(new Date()) : formatDayValue(selected)}
           </span>
-          <Icon name="down" size={15} />
+          <Icon name="calendar" size={17} />
         </button>
         {expanded && (
           <SiteCalendar
@@ -592,33 +591,24 @@ export function Attendance({
     <div className="sheet attendance" data-desktop={!phone} ref={sheet}
       onKeyDown={(e) => {
         if (inRecord && e.key === "Escape" && !expanded && !e.defaultPrevented &&
-          !(e.target as Element).closest("select, input, .custom-dates")) goBack();
+          !(e.target as Element).closest("select, input, .range-editor")) goBack();
       }} onPointerOver={(e) => anticipate(e.target)}
       onFocus={(e) => anticipate(e.target)} onPointerLeave={cancelWarm} onBlur={cancelWarm}>
       <div className="attendance-scope">
-        {phoneDay ? reportBack : phone && detail && !dayMode ? <>
-          <button className="back-period" onClick={() => {
-            setFocus(student);
-            showDetail(false);
-          }}><Icon name="down" />Students</button>
-          <select aria-label="Report period" value={period} onChange={(e) => changePeriod(e.target.value as Period)}>
-            <option>Month</option><option>Year</option><option>Custom</option>
-          </select>
-        </> : (
+        {phoneDay ? reportBack : (
           <div className="period-tabs" data-period={period} role="group" aria-label="Attendance period">
             {(["Day", "Month", "Year"] as const).map((value) => (
               <button key={value} aria-pressed={period === value} onClick={() => changePeriod(value)}>{value}</button>
             ))}
-            {phone ? <button aria-pressed={period === "Custom"} onClick={() => changePeriod("Custom")}>Custom</button>
-              : <CustomPeriod active={period === "Custom"}
-                  range={period === "Custom" || returnTo?.period === "Custom" ? range :
-                    custom ?? (dayMode ? periodDates("Month", selected, today) : range)}
-                  apply={(dates) => {
-                    changePeriod("Custom");
-                    setFocus("");
-                    setCustom(dates);
-                    setRange(dates);
-                  }} />}
+            <CustomPeriod active={period === "Custom"}
+              range={period === "Custom" || returnTo?.period === "Custom" ? range :
+                custom ?? (dayMode ? periodDates("Month", selected, today) : range)}
+              apply={(dates) => {
+                changePeriod("Custom");
+                setFocus("");
+                setCustom(dates);
+                setRange(dates);
+              }} />
           </div>
         )}
       </div>
@@ -627,7 +617,6 @@ export function Attendance({
           search={search} back={closeStudent}
           setRange={(value) => {
             setFocus("");
-            if (period === "Custom") setCustom(value);
             setRange(value);
           }}
           pick={pickStudent}
@@ -680,6 +669,7 @@ export function Attendance({
       </> : <>
         {phoneDay ? <h2>{formatDayValue(selected)}</h2> : dateControls}
         {day.notice && <div role="alert">{day.notice}</div>}
+        {phoneDay && <ReportDifference day={day} report={returnTo.report} person={day.rows.find((row) => row.label === student)} />}
         {!phoneDay && <div className="attendance-tools">
           {!unnamed && !rosterNotice && (
             <div className="roll-summary">

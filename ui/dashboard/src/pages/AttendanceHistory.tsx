@@ -1,6 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { AttendanceRoster, RegisterBack, StudentSearch, StudentTitle } from "./AttendanceRoster";
-import { rangeError, type DateRange as Range } from "./AttendanceRange";
+import type { DateRange as Range } from "./AttendanceRange";
 import { clock, Icon, useSnapshot } from "../common";
 import { monthCells } from "../components/SiteCalendar";
 import { formatDayValue } from "../components/MonthNavigator";
@@ -29,26 +29,6 @@ export function duration(seconds: number | null) {
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return minutes + "m";
   return Math.floor(minutes / 60) + "h" + (minutes % 60 ? " " + minutes % 60 + "m" : "");
-}
-
-function CustomDates({ range, apply }: { range: Range; apply: (range: Range) => void }) {
-  const [start, setStart] = useState(range.start);
-  const [end, setEnd] = useState(range.end);
-  const today = siteDayValue();
-  const changed = range.start !== start || range.end !== end;
-  const error = rangeError({ start, end }, today);
-  return (
-    <form className="custom-dates" onSubmit={(e) => {
-      e.preventDefault();
-      if (!error) apply({ start, end });
-    }}>
-      <label>From<input type="date" required max={today} value={start} onChange={(e) => setStart(e.target.value)} /></label>
-      <label>To<input type="date" required max={today} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
-      <button disabled={!!error || !changed}>Apply</button>
-      {changed && <p>Showing {formatDayValue(range.start)} – {formatDayValue(range.end)}</p>}
-      {error && <span role="alert">{error}</span>}
-    </form>
-  );
 }
 
 const monthName = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -170,13 +150,16 @@ function StudentRecord({ label, days, range, period, openMonth, openDay, calenda
   return (
     <section className="student-record" aria-label={label + " attendance"}>
       <div className="student-title">
-        {phone ? <h2 title={label}>{label}</h2> : <><RegisterBack back={back} /><StudentTitle {...{ label, students, pick }} /></>}
+        {phone ? <>
+          <button className="back-period" aria-label="Back to students" onClick={back}><Icon name="down" /></button>
+          <h2 title={label}>{label}</h2>
+        </> : <><RegisterBack back={back} /><StudentTitle {...{ label, students, pick }} /></>}
         {period === "Month" && days.length > 0 && (
           <button onClick={toggle}><Icon name={calendar ? "menu" : "calendar"} />{calendar ? "List" : "Calendar"}</button>
         )}
       </div>
       {warning && <div role="alert">Partial results. {warning}</div>}
-      {days.length === 0 ? <p>{warning ? "No data in the available records." : "No confirmed crossings in this period."}</p> : <>
+      {days.length === 0 ? <p>{warning ? "No data in the available records." : "No attendance recorded in this period."}</p> : <>
         {!phone ? <div className="record-summary">
           <span><b>{days.length}</b> {days.length === 1 ? "day" : "days"} attended</span>
           <span><b>{visits}</b> complete {visits === 1 ? "visit" : "visits"}</span>
@@ -192,7 +175,7 @@ function StudentRecord({ label, days, range, period, openMonth, openDay, calenda
             {visits === 1 && partial > 0 && <p>1 complete visit</p>}
             {partial > 0 && <details>
               <summary><i />{partial} {partial === 1 ? "incomplete day" : "incomplete days"}<Icon name="down" size={14} /></summary>
-              <p>A confirmed entry or exit counts as attendance. Time includes only entries paired with an exit on the same day.</p>
+              <p>Attendance can include an inside sighting. Only completed visits count toward time.</p>
             </details>}
           </div>
         </>}
@@ -264,8 +247,7 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
     item?.focus({ preventScroll: true });
     item?.scrollIntoView?.({ block: "nearest" });
   }, [focus, !!data, phone, detail]);
-  const nav = period === "Custom" ? phone ? <CustomDates range={range} apply={setRange} />
-    : <h2 className="range-title">{rangeTitle.formatRange(new Date(start), new Date(end))}</h2> : (
+  const nav = period === "Custom" ? <h2 className="range-title">{rangeTitle.formatRange(new Date(start), new Date(end))}</h2> : (
       <div className="period-nav" data-period={period}>
         <h2>{period === "Year" ? start.slice(0, 4) : monthName.format(new Date(start))}</h2>
         <div className="week-arrows">

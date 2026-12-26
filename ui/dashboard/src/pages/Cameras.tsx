@@ -5,6 +5,8 @@ import type { CameraControl } from "../types";
 import { cameraState, message, reading, type Status } from "../common";
 
 interface Props {
+  active?: boolean;
+  visible?: boolean;
   status: Status;
   notify: (s: string) => void;
 }
@@ -148,14 +150,14 @@ function SceneLuma({ value, target, held }: { value: unknown; target: unknown; h
 type Edit = { name: Setting; value: number } | { name: "adaptive"; enabled: boolean };
 type LocalValues = Partial<Record<Setting, number>>;
 
-function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
+function Channel({ status, slot, notify, active = true, visible = true }: Props & { slot: "A" | "B" }) {
   const { live, label } = cameraState(status, slot);
   const exp = status?.streams?.[slot]?.exposure;
   const firmware = exp?.adaptive_exposure_firmware_low_light_active === true;
   const auto = exp?.adaptive_exposure_enabled;
   const [pending, request] = useState<boolean>();
   const [busy, save] = useState(false);
-  const [controls, load] = useState<CameraControl[]>([]);
+  const [controls, load] = useState<CameraControl[]>();
   const [failure, fail] = useState("");
   const [revision, retry] = useState(0);
   // Serialize per camera; coalesce edits per control.
@@ -170,8 +172,16 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
       (await sendControl<{ controls: CameraControl[] }>("camera.controls.get", { slot_id: slot })).controls,
     [slot],
   );
+  // Keep limits across navigation. Adaptive readings arrive in status.
+  // Manual values need a new readback when the operator returns.
+  const manualOpen = auto === false && active;
   useEffect(() => {
-    if (!live || sending.current) return;
+    if (!visible || !live) {
+      load(undefined);
+      fail("");
+      return;
+    }
+    if (sending.current) return;
     const current = ++generation.current;
     read()
       .then((next) => {
@@ -186,7 +196,7 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
     return () => {
       generation.current++;
     };
-  }, [auto, firmware, live, read, revision]);
+  }, [auto, firmware, live, manualOpen, read, revision, visible]);
   useEffect(() => {
     if (pending == null || busy) return;
     if (auto === pending) {
@@ -252,7 +262,7 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
           ...next,
         });
         if (!Number.isFinite(readback)) throw new Error(title + " camera did not confirm the setting.");
-        load((old) => old.map((c) => (c.name === next.name ? { ...c, value: readback } : c)));
+        load((old) => old?.map((c) => (c.name === next.name ? { ...c, value: readback } : c)));
         if (!edits.has(next.name) && !edits.has("adaptive")) {
           display((old) => ({ ...old, [next.name]: readback }));
           if (readback !== next.value) notify(title + " adjusted to the nearest supported value.");
@@ -271,11 +281,13 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
     }
   }
 
+  if (!active) return null;
+  const readingControls = live && !failure && !controls;
   return (
-    <section className="channel" aria-label={title} aria-busy={busy || pending != null}>
+    <section className="channel" aria-label={title} aria-busy={busy || pending != null || readingControls}>
       <header>
         <b>{title}</b>
-        <span>{label}</span>
+        <span>{status ? label : "Connecting…"}</span>
         {failure && (
           <button className="retry-camera" title={failure} onClick={() => retry((n) => n + 1)}>
             Retry controls
@@ -292,7 +304,7 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
       {(["exposure_time_absolute", "gain"] as const).map((name) => {
         const shutter = name === "exposure_time_absolute";
         const label = shutter ? "Exposure" : "Gain";
-        const control = controls.find((c) => c.name === name);
+        const control = controls?.find((c) => c.name === name);
         const measured = shutter
           ? firmware
             ? exp?.adaptive_exposure_firmware_shutter_exposure
@@ -307,9 +319,10 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
           return (
             <div key={name} className="adjustment">
               <span>{label}</span>
-              <div className="meter" />
-              <output>
-                {live && typeof value === "number" ? (shutter ? (value / 10).toFixed(1) + " ms" : value) : "—"}
+              <div className="scale"><div className="meter" /></div>
+              <output className="precise">
+                {live && typeof value === "number" ? (shutter ? (value / 10).toFixed(1) + " ms" : value)
+                  : readingControls ? "…" : "—"}
               </output>
             </div>
           );
@@ -343,7 +356,7 @@ function Channel({ status, slot, notify }: Props & { slot: "A" | "B" }) {
 }
 export function Cameras(props: Props) {
   return (
-    <div className="sheet cameras">
+    <div className="sheet cameras" hidden={props.active === false}>
       <Channel {...props} slot="A" />
       <Channel {...props} slot="B" />
     </div>

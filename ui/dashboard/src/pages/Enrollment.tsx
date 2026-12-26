@@ -179,6 +179,7 @@ export function Enrollment({ status, notify }: { status: Status; notify: (messag
   const [session, set] = useState("");
   const [expanded, expand] = useState(false);
   const rows = roster(status, true);
+  const ready = Array.isArray(status?.enrollment?.identity_states);
   const active = rows.filter((r) => r.enabled).length;
   const visible = rows.filter(
     (r) =>
@@ -209,7 +210,7 @@ export function Enrollment({ status, notify }: { status: Status; notify: (messag
         <div className="seg enrollment-filter" role="group" aria-label="Enrollment filter">
           {["All", "Active", "Inactive"].map((label, i) => (
             <button key={label} aria-pressed={filter === label} onClick={() => select(label)}>
-              {label} {[rows.length, active, rows.length - active][i]}
+              {label} {ready ? [rows.length, active, rows.length - active][i] : "—"}
             </button>
           ))}
         </div>
@@ -233,7 +234,7 @@ export function Enrollment({ status, notify }: { status: Status; notify: (messag
         {visible.map((row) => (
           <PersonRow key={row.label} row={row} busy={busy} command={command} />
         ))}
-        {!visible.length && <p className="empty">{status ? "No matches" : "Loading…"}</p>}
+        {!visible.length && <p className="empty">{!ready ? "Checking enrollment…" : query.trim() ? "No matching names." : "No people in this group."}</p>}
       </section>
       <section className="enrollment-recovery">
         <button className="disclosure" aria-expanded={expanded} onClick={() => expand(!expanded)}>

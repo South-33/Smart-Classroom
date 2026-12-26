@@ -76,6 +76,11 @@ function average(samples: Sample[], metric: "cpu" | "gpu", current: unknown) {
 function Capacity({ status, phone }: { status: Status; phone?: boolean }) {
   const { total, free, reserve, available, pressure } = storage(status);
   const used = total != null && total > 0 && free != null && total >= free ? total - free : undefined;
+  if (free == null && reserve == null) return (
+    <section className="capacity" aria-label="Storage">
+      <div className="capacity-heading"><b>Storage</b><span>Reading unavailable</span></div>
+    </section>
+  );
   const warning = free === 0 ? "Disk full" : available === 0
     ? free === reserve ? "Reserve reached" : "Below reserve"
     : pressure ? "Storage pressure" : null;
@@ -156,6 +161,8 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
       ? recorder.effective_fps
       : undefined;
   const rate = cameraRate(status);
+  const signal = !input ? "Check signal" : a.dark && b.dark ? "Low light · both"
+    : a.dark ? "Low light · inside" : b.dark && !phone ? "Low light · outside" : "Online";
   const instruments = (
     <div className="instruments">
       {resources.map((item) => (
@@ -180,7 +187,7 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
         <div className="pipeline-rate">
           <div>
             Cameras<b data-split={rate.startsWith("Inside")}>{rate}</b>
-            <small>{!input ? "Check signal" : (a.dark || (!phone && b.dark)) ? "Low light" : "Online"}</small>
+            <small>{signal}</small>
           </div>
           <FrameFlow input={Math.round(input)} output={Math.round(output ?? 0)} />
           <div>

@@ -26,6 +26,6 @@ export function CaptureImage({ id, onAvailability, className = "candidate-face" 
         setResult({ id, src: "" });
       }} />
   ) : (
-    <span className={className + " unavailable"}>{src === undefined ? "Loading…" : "Unavailable"}</span>
+    <span className={className + " unavailable"} aria-busy={src === undefined}>{src === "" && "Unavailable"}</span>
   );
 }

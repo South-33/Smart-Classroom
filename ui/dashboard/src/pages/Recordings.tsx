@@ -206,7 +206,7 @@ export function RecordingsPage({
   const [mode, setMode] = useState<RecordingMode>("all");
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("crossings");
   const [payload, setPayload] = useState<RecordingsPayload | null>(null);
-  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [selectedEventId, setSelectedEventId] = useState("");
   const [frames, setFrames] = useState<RecordingFramePairPacket>();
   const [positionMs, setPositionMs] = useState(0);
@@ -1210,9 +1210,9 @@ export function RecordingsPage({
           onDayChange={changeDate}
           loading={recordingCalendar.loading}
           ariaLabel="Recording calendar"
-          meta={shared && recordingCalendar.error ? <span role="status">Calendar unavailable</span> : null}
+          meta={recordingCalendar.error ? <span role="status">Calendar unavailable</span> : null}
           cell={(dayValue) => {
-            if (shared && (recordingCalendar.loading || recordingCalendar.error))
+            if (recordingCalendar.loading || recordingCalendar.error)
               return { aria: "Coverage unknown", content: null };
             const total = dayCoverage.get(dayValue);
             const seconds = total ?? (dayValue === date ? coverageSeconds : 0);
@@ -1256,7 +1256,7 @@ export function RecordingsPage({
           <div className="recordings-review-grid">
             <div className="list">
               {shared && catalogError && !!recordings.length && <p role="status">Showing saved results. Retrying…</p>}
-              {catalogLoading ? <div className="empty">Loading footage…</div> : catalogError && (!payload || (shared && !recordings.length)) ? <div className="empty">Recordings unavailable</div> : mode === "all" ? (
+              {catalogLoading && !payload ? <div className="empty" role="status">Loading footage…</div> : catalogError && (!payload || (shared && !recordings.length)) ? <div className="empty">Recordings unavailable</div> : mode === "all" ? (
                 coveragePeriods.length ? coveragePeriods.map((period, index) => (
                   <div key={period.startMs}>
                     {index > 0 ? <div className="row row--note"><span className="muted">{formatCoverageGap(period.startMs - coveragePeriods[index - 1].endMs)}</span></div> : null}

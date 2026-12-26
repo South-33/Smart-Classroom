@@ -162,25 +162,34 @@ export function Video({
             const title = id === "A" ? "Inside" : "Outside";
             // The outside camera can compensate for darkness without losing footage.
             const skipped = dark && id === "A";
-            const warn = phone ? status && (!live || skipped) : !live || dark;
+            const asleep = visible && skipped && zoom !== id;
+            const warn = status && (!live || skipped || (!phone && dark));
             return (
               <div className="cam-wrap" key={id} data-cam={id}>
                 <div className="cam-frame">
-                  <CameraPreview
-                    slot={id}
-                    active={visible}
-                    role={title}
-                    showCaption={false}
-                    retryLabel={phone ? "Preview unavailable. Retrying…" : undefined}
-                  />
-                  {enlarge(id)}
-                  {warn && (
-                    <span className="feed-notice">
-                      {skipped
-                        ? phone ? "Too dark to record" : "Low light · Inside footage skipped"
-                        : label}
-                    </span>
-                  )}
+                  {asleep ? (
+                    <button className="sleeping-feed" aria-label="View inside live. Too dark to record" onClick={() => setZoom(id)}>
+                      <span className="sleeping-title">Inside</span>
+                      <span className="feed-notice">Too dark to record</span>
+                      <span className="watch-live"><Icon name="play" size={14} />View live</span>
+                    </button>
+                  ) : <>
+                    <CameraPreview
+                      slot={id}
+                      active={visible}
+                      role={title}
+                      showCaption={false}
+                      retryLabel={phone ? "Preview unavailable. Retrying…" : undefined}
+                    />
+                    {enlarge(id)}
+                    {warn && (
+                      <span className="feed-notice">
+                        {skipped
+                          ? phone ? "Too dark to record" : "Low light · Inside footage skipped"
+                          : label}
+                      </span>
+                    )}
+                  </>}
                 </div>
               </div>
             );

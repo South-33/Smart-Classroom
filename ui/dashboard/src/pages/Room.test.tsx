@@ -133,7 +133,7 @@ it("keeps AC controls available when only the independent light status fails", a
 
   await act(async () => root.render(<RoomPage active />));
 
-  expect(host.textContent).toContain("Front lightsUnavailable");
+  expect(host.querySelector('[data-zone="front"].device')?.getAttribute("aria-label")).toContain("Unavailable");
   expect(host.textContent).not.toContain("Control unavailable");
   expect(host.querySelector<HTMLInputElement>('input[aria-label="AC power"]')!.disabled).toBe(false);
   const front = [...host.querySelectorAll<HTMLButtonElement>(".device")]

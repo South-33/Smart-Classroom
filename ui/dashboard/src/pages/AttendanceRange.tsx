@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Icon } from "../common";
 import { MonthNavigator, formatDayValue } from "../components/MonthNavigator";
 import { monthCells } from "../components/SiteCalendar";
 import { siteDayValue } from "../lib/siteTime";
@@ -9,7 +8,7 @@ const dayMs = 86400000;
 const offset = (day: string, amount: number) => new Date(Date.parse(day) + dayMs * amount).toISOString().slice(0, 10);
 const rangeDays = ({ start, end }: DateRange) => (Date.parse(end) - Date.parse(start)) / dayMs + 1;
 
-export function rangeError(range: DateRange, today: string) {
+function rangeError(range: DateRange, today: string) {
   if (!range.start || !range.end) return "Choose both dates.";
   if (range.start.length !== 10 || range.end.length !== 10) return "Enter a four-digit year.";
   if (range.end < range.start) return "End date precedes start date.";
@@ -30,7 +29,7 @@ export function CustomPeriod({ range, active, apply }: {
   return <>
     <button className="custom-trigger" ref={trigger} aria-pressed={active} aria-expanded={expanded}
       aria-haspopup="dialog" onClick={() => expand(!expanded)}>
-      Custom <Icon name="down" size={14} />
+      Custom
     </button>
     {expanded && <RangeEditor initial={range} trigger={trigger.current!} cancel={close}
       dismiss={() => expand(false)} apply={(dates) => { apply(dates); close(); }} />}

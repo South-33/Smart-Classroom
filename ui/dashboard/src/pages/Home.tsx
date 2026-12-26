@@ -3,8 +3,8 @@ import { roomControl } from "../api";
 import { storage } from "./Health";
 import { liveRoomPresence } from "../lib/presence";
 import { siteDayValue } from "../lib/siteTime";
-import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
-import { cameraState, clock, dateline, Icon, message, reading, revealDetails, RollProgress, shortDate, type Page, type Status } from "../common";
+import { Lamp, DoorButton, useRoomCommand, type RoomQuery } from "./Room";
+import { cameraState, clock, dateline, Icon, message, reading, RollProgress, shortDate, type Page, type Status } from "../common";
 import type { Moment, useDay } from "./Attendance";
 
 const LightField = memo(function LightField({
@@ -67,7 +67,6 @@ const LightField = memo(function LightField({
                   fill={lit ? "url(#sunlit)" : "url(#crystal)"}
                   stroke={lit ? "#ffecad" : "url(#glass-rim)"}
                   strokeWidth="1.35"
-                  style={{ animationDelay: i * 12 + "ms" }}
                 />
               </g>
             </g>
@@ -101,11 +100,13 @@ type Zone = "front" | "back";
 function Light({
   zone,
   state,
+  loading,
   retry,
   notify,
 }: {
   zone: Zone;
   state?: boolean;
+  loading?: boolean;
   retry: () => void;
   notify: (s: string) => void;
 }) {
@@ -139,20 +140,21 @@ function Light({
     }
   }
   const on = target ?? state;
+  const label = zone === "front" ? "Front" : "Back";
+  const action = target != null ? "Updating…" : state == null ? (loading ? "Checking…" : "Unavailable") : "";
   return (
     <button
       className="device"
       data-zone={zone}
-      aria-pressed={on === true}
+      aria-label={label + " lights" + (action ? ", " + action : "")}
+      title={label + " lights · " + (action || (on ? "On" : "Off"))}
+      aria-pressed={on}
       aria-busy={target != null}
       disabled={state == null || target != null}
       onClick={change}
     >
-      <Icon name="bulb" size={23} />
-      <span>
-        {zone === "front" ? "Front" : "Back"} lights
-        <small>{target != null ? "Updating…" : state == null ? "Unavailable" : state ? "On" : "Off"}</small>
-      </span>
+      <Lamp />
+      <span>{label}{action && <small>{action}</small>}</span>
     </button>
   );
 }
@@ -263,22 +265,15 @@ export function Home({
     </button>
   );
   const devices = admin && (
-    <div className="devices">
+    <div className="devices" role="group" aria-label="Lights and AC">
       {(["front", "back"] as const).map((zone) => (
-        <Light key={zone} zone={zone} state={lights?.[zone]} retry={room.retry} notify={notify} />
+        <Light key={zone} zone={zone} state={lights?.[zone]} loading={room.loading} retry={room.retry} notify={notify} />
       ))}
-      <button className="device" disabled={ac?.power == null} onClick={() => go("room")}>
-        <Icon name="ac" size={23} />
-        <span>
-          {phone ? "AC" : "Air conditioner"}
-          <small>
-            {ac?.power == null
-              ? room.loading
-                ? "Checking…"
-                : "Unavailable"
-              : "Last sent · " + (ac.power ? reading(ac.temperature, "°C") : "Off")}
-          </small>
-        </span>
+      <button className="device" disabled={ac?.power == null} onClick={() => go("room")}
+        title={ac?.power == null ? "Air conditioner unavailable" : "Air conditioner · Last command sent"}>
+        <Icon name="ac" size={26} />
+        <span>AC{ac?.power == null ? <small>{room.loading ? "Checking…" : "Unavailable"}</small>
+          : <small>Last sent · {ac.power ? reading(ac.temperature, "°C") : "Off"}</small>}</span>
       </button>
     </div>
   );
@@ -298,6 +293,7 @@ export function Home({
               {fault}
             </div>
           )}
+          {devices}
           <section className="recent">
             <header>
               <h2>Today <time>{shortDate.format(now)}</time></h2>
@@ -325,12 +321,7 @@ export function Home({
               day.activity?.length === 0 && entries === 0 && exits === 0 && <p>No crossings recorded today.</p>
             )}
           </section>
-          {admin && (
-            <details className="room-tools" onToggle={revealDetails}>
-              <summary>Lights &amp; AC<Icon name="down" /></summary>
-              {devices}
-            </details>
-          )}
+
         </>
       ) : (
         <section className="room-overview">

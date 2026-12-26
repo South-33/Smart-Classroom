@@ -278,6 +278,16 @@ function UnnamedLog({ events, open }: { events: Crossing[]; open: Open }) {
   );
 }
 
+export function ReportDifference({ day, report, person }: { day: Day; report: StudentDay; person?: Person }) {
+  if (!person || day.namedLoading || day.notice || report.label !== person.label || report.date !== day.date) return null;
+  const visits = person.events.filter((event) => event.visit_seconds != null).length;
+  if (report.visits === visits && Math.abs((report.seconds ?? 0) - person.stay) < 1) return null;
+  return <p role="status" className="report-difference">
+    History shows {report.visits ? duration(report.seconds) + (report.visits === 1 ? " in one visit" : " across " + report.visits + " visits") : "no complete visits"}.
+    {" "}{visits ? "Daily events show a different total." : "No matching entry and exit appear in the daily events."}
+  </p>;
+}
+
 export function DayRecord({ day, record, report, unnamed, open, previous, back, students, pick }: {
   students: Set<string>; pick: (label: string) => void;
   day: Day; report?: StudentDay; record?: ReturnType<typeof dayRoster>["summaries"][number]; unnamed: boolean; open: Open; previous?: React.ReactNode; back?: React.ReactNode;
@@ -285,8 +295,6 @@ export function DayRecord({ day, record, report, unnamed, open, previous, back, 
   const { person, summary } = record ?? {};
   const loading = unnamed ? day.unnamedLoading : day.namedLoading;
   const visits = summary?.visits ?? 0;
-  const mismatch = report && !loading && !unnamed && !day.notice && report.label === person?.label
-    && report.date === day.date && (report.visits !== visits || Math.abs((report.seconds ?? 0) - person.stay) >= 1);
   const note = person?.insideNow ? summary?.status : summary?.missing || summary?.status;
   return (
     <section className="day-record">
@@ -294,10 +302,7 @@ export function DayRecord({ day, record, report, unnamed, open, previous, back, 
         {back}
         {unnamed ? <h2>Unnamed crossings</h2> : <StudentTitle label={person?.label ?? ""} {...{ students, pick }} />}
       </div>
-      {mismatch && <p role="status" className="report-difference">
-        History shows {report.visits ? duration(report.seconds) + (report.visits === 1 ? " in one visit" : " across " + report.visits + " visits") : "no complete visits"}.
-        {" "}{visits ? "Daily events show a different total." : "No matching entry and exit appear in the daily events."}
-      </p>}
+      {report && !unnamed && <ReportDifference {...{ day, report, person }} />}
       {day.notice && <p role="alert">{day.notice}</p>}
       {loading ? <p role="status">Checking attendance…</p>
         : unnamed ? <>

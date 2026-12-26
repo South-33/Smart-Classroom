@@ -47,12 +47,11 @@ p { color:var(--ink-3); line-height:1.55 }
 .brand svg { color:var(--accent); width:1.55em; height:1.55em }
 .topbar nav { position:relative; display:flex; height:100%; gap:clamp(24px,4.2cqw,52px); align-items:center }
 .topbar nav:after { content:""; pointer-events:none; position:absolute; bottom:-1px; left:0; height:3px; background:var(--accent);
-  width:var(--tab-w); transform:translateX(var(--tab-x)); transition:transform .42s var(--ease),width .36s var(--ease) }
+  width:var(--tab-w); transform:translateX(var(--tab-x)); transition:transform .18s var(--ease),width .18s var(--ease) }
 .topbar nav button { white-space:nowrap; font-weight:550; color:var(--ink-3); height:42px; font-size:1em }
 .topbar nav button:focus-visible { outline-offset:4px }
 .more { width:7.25em;display:flex; align-items:center; gap:.45em }
-.more svg { transition:transform .28s var(--ease) }
-.more[aria-expanded=true] svg { transform:rotate(180deg) }
+.more[aria-expanded=true] { color:var(--accent) }
 .more-list { position:absolute; right:-12px; top:100%; min-width:13em; display:grid; padding:6px; background:var(--raised);
   box-shadow:0 7px 28px #112f191c,0 0 0 1px var(--hair); animation:enter .25s var(--ease) }
 .more-list button { text-align:left; padding:0 16px }
@@ -105,8 +104,8 @@ i.warn,.metric i.warn { background:var(--warn) }
   position:absolute; inset:0 0 var(--foot); margin:auto; width:var(--video-w); height:var(--video-h);
   max-height:none; background:#101712; z-index:8 }
 .player,.player .recording-rail-preview { display:contents }
-.desk { grid-area:2/2; min-width:0; min-height:0; overflow:auto; container-type:inline-size }
-.sheet,.home { padding:var(--space); display:flex; flex-direction:column; gap:var(--gap); min-height:100%; animation:fade-in .22s var(--ease) both }
+.desk { scrollbar-width:none; overflow-anchor:none; grid-area:2/2; min-width:0; min-height:0; overflow:auto; container-type:inline-size }
+.sheet,.home { padding:var(--space); display:flex; flex-direction:column; gap:var(--gap); min-height:100% }
 @keyframes fade-in { from { opacity:0 } }
 .sheet { padding-block:clamp(18px,3.1dvh,44px) }
 .sheet>h1 { margin-bottom:.28em }
@@ -223,7 +222,7 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .monitor .zoom { padding:8px }
 }
 @media (max-width:559px) and (max-aspect-ratio:2/3) {
-  .monitor[data-pair=large] .cams {
+  .workspace[data-review=true] .monitor[data-pair=large] .cams {
     grid-template-columns:1fr; align-self:center;
     width:min(100%,calc((100dvh - var(--bar) - var(--foot) - 64px - env(safe-area-inset-top)) * 8 / 9));
   }
@@ -290,16 +289,17 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 .lcd-modal .lcd-mode-button,.lcd-modal .lcd-close-button { color:#dbe1db; min-height:36px; font-weight:500 }
 .lcd-modal .lcd-mode-button { font-size:13px }
 .lcd-modal .lcd-mode-button[aria-pressed=true],.lcd-modal .lcd-mode-button:enabled:hover,.lcd-modal .lcd-close-button:hover { color:#fff; background:#365841 }
-@supports (view-transition-name:panel) {
-  @media (prefers-reduced-motion:no-preference) {
-    :root { view-transition-name:none }
-    .desk { view-transition-name:panel }
-    .desk>.sheet,.desk>.home { animation:none }
-    ::view-transition { pointer-events:none }
-    ::view-transition-group(panel) { animation-duration:.18s }
-    ::view-transition-old(panel) { animation:panel-out .16s ease-out both }
-    ::view-transition-new(panel) { animation:panel-in .16s ease-out both }
-  }
+/* Keep the frame geometry when the inside camera is too dark for recording. */
+.sleeping-feed {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:6px; width:100%; height:100%; background:#15231e; color:#f1f5ef; font-weight:560;
 }
-@keyframes panel-out { to {opacity:0} }
-@keyframes panel-in { from {opacity:0} }
+.sleeping-feed .feed-notice { position:static; color:#b9c9be; font-size:.95em; background:none; padding:0; font-weight:420 }
+.sleeping-feed .watch-live { display:flex; align-items:center; gap:7px; padding:9px 14px; margin-top:10px; background:#30473d }
+.sleeping-feed:hover .watch-live { background:#3e594b }
+.sleeping-feed:focus-visible { outline-color:white; outline-offset:-4px }
+@media (max-width:899px) {
+  .sleeping-feed { font-size:13px; gap:3px }
+  .sleeping-feed .watch-live { background:none; margin-top:2px; padding:3px 8px }
+  .sleeping-feed .feed-notice { font-size:12px }
+}
