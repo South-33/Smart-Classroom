@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AttendanceHistory, duration, periodDates, type Period } from "./AttendanceHistory";
-import { DayRecord, daySummary } from "./AttendanceDay";
+import { DayRecord, dayRoster } from "./AttendanceDay";
 import { AttendanceRoster, filterRoster } from "./AttendanceRoster";
 import { SiteCalendar } from "../components/SiteCalendar";
 import { formatDayValue } from "../components/MonthNavigator";
@@ -511,16 +511,11 @@ export function Attendance({
     <Icon name="down" />Back to {returnTo.period === "Custom" ? "range" : returnTo.period.toLowerCase()}
   </button>;
   const showRoster = !phone && dayMode && (filter === "all" || !day.namedLoading);
-  const roster = showRoster ? filterRoster(day.rows.filter((row) => matches.has(row.label)).map((row) => {
-    const { status, missing, visits } = daySummary(row);
-    const value = visits ? duration(row.stay) : status === "No crossing" ? "—" : status;
-    return {
-      label: row.label, attended: row.seen, incomplete: !!missing,
-      value: row.insideNow ? "Inside now" : day.notice && !row.events.length ? "Unknown" : value,
-    };
-  }), filter) : [];
+  const overview = showRoster ? dayRoster(day) : undefined;
+  const roster = overview ? filterRoster(overview.entries.filter((row) => matches.has(row.label)), filter) : [];
   const current = roster.find((row) => row.label === student)?.label ?? roster[0]?.label ?? "";
-  const person = day.rows.find((row) => row.label === current);
+  const record = overview?.summaries.find(({ person }) => person.label === current);
+  const person = record?.person;
   const previous = dayMode && !phone && !expanded && person && !person.events.length
     ? rows.filter((row) => row.date < selected && row.labels.includes(current)).at(-1)?.date : undefined;
   function pickStudent(label: string) {
@@ -592,7 +587,7 @@ export function Attendance({
             <option>Month</option><option>Year</option><option>Custom</option>
           </select>
         </> : (
-          <div className="period-tabs" role="group" aria-label="Attendance period">
+          <div className="period-tabs" data-period={period} role="group" aria-label="Attendance period">
             {(["Day", "Month", "Year", "Custom"] as const).map((value) => (
               <button key={value} aria-pressed={period === value} onClick={() => changePeriod(value)}>{value}</button>
             ))}
@@ -629,7 +624,7 @@ export function Attendance({
       ) : !phone ? <>
         {dateControls}
         <div className="history-view">
-          <AttendanceRoster rows={roster} {...{ query, filter, setFilter }} current={unnamed ? "" : current}
+          <AttendanceRoster rows={roster} axis={overview?.axis} {...{ query, filter, setFilter }} current={unnamed ? "" : current}
             search={searchStudents} pick={pickStudent}
             pending={day.namedLoading} unavailable={day.count == null} notice={rosterNotice}>
             <div className="room-crossings">
@@ -643,7 +638,7 @@ export function Attendance({
               <span title="All exits" aria-label="Exits"><Icon name="exit" size={15} />{day.movement?.exits ?? "—"}</span>
             </div>
           </AttendanceRoster>
-          <DayRecord {...{ day, person, unnamed, open }} back={reportBack}
+          <DayRecord key={unnamed ? "unnamed" : "person:" + current} {...{ day, record, unnamed, open }} back={reportBack}
             previous={previous && <button className="last-day" data-day={previous} onClick={() => choose(previous)}>
               View {formatDayValue(previous)}
             </button>} />

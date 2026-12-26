@@ -3,11 +3,11 @@
   display:flex; align-items:center;
 }
 .attendance-scope { gap:10px; justify-content:space-between; flex-wrap:wrap }
-.period-tabs { gap:3px; padding:3px; background:var(--surface); border-radius:8px }
-.period-tabs button { padding:0 1.1em; height:34px; border-radius:5px; font-weight:550; color:var(--ink-2) }
+.period-tabs { gap:3px; padding:3px; background:var(--surface) }
+.period-tabs button { padding:0 1.1em; height:34px; font-weight:550; color:var(--ink-2) }
 .period-tabs button:hover { background:var(--accent-3) }
 .period-tabs button[aria-pressed=true] { color:white; background:var(--accent) }
-.student-search { flex:1; min-width:150px; max-width:22em; border-radius:7px; padding-inline:12px 0; color:var(--ink-3); background:var(--raised); box-shadow:inset 0 0 0 1px var(--hair) }
+.student-search { flex:1; min-width:150px; max-width:22em; padding-inline:12px 0; color:var(--ink-3); background:var(--raised); box-shadow:inset 0 0 0 1px var(--hair) }
 .student-search:focus-within { outline:2px solid var(--accent); outline-offset:1px }
 .student-search input[type=search] { background:none; color:var(--ink); flex:1; width:0; height:40px; outline:0 }
 .student-search input::placeholder { color:var(--ink-3); opacity:1 }
@@ -43,7 +43,7 @@
 .student-title,.student-title button,.stay-note,.stay-note summary { display:flex; gap:8px; align-items:center }
 .student-title { justify-content:space-between; min-height:36px }
 .student-title h2 { font-size:clamp(20px,3cqw,32px); line-height:1.2; overflow-wrap:anywhere }
-.student-title button { color:var(--accent); font-weight:550; padding:8px; border-radius:5px }
+.student-title button { color:var(--accent); font-weight:550; padding:8px }
 .student-title button:hover { background:var(--accent-3) }
 .stay-summary { display:flex; margin:0; gap:clamp(18px,6cqw,56px); flex-wrap:wrap; color:var(--ink-2) }
 .stay-summary div { display:flex; flex-direction:column-reverse; gap:5px }
@@ -61,7 +61,7 @@
 .month-list>* { grid-template-columns:minmax(88px,1fr) minmax(32px,1.4fr) minmax(96px,1fr) 14px }
 .month-list>*>:nth-child(2),.month-list>*>:nth-child(3),.visit-log>*>:nth-child(4) { text-align:right }
 .month-list button>span:nth-child(2) { display:grid; grid-template-columns:1fr 2.5ch; align-items:center; gap:8px }
-.month-list span:nth-child(2) i,.month-list b { display:block; height:7px; border-radius:2px; background:var(--rail) }
+.month-list span:nth-child(2) i,.month-list b { display:block; height:7px; background:var(--rail) }
 .month-list b { background:var(--accent) }
 .month-list button:hover b { background:#357b5b }
 .month-list button>span:first-child,.visit-log time { font-weight:550 }
@@ -71,7 +71,7 @@
 .visit-log i,.month-list span:nth-child(3) i { margin-right:6px }
 .student-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; align-content:start; padding-top:5px; text-align:center }
 .student-calendar small { color:var(--ink-3); padding-bottom:6px }
-.student-calendar :is(button,span) { position:relative; display:grid; place-items:center; height:clamp(34px,5.2dvh,54px); border-radius:5px }
+.student-calendar :is(button,span) { position:relative; display:grid; place-items:center; height:clamp(34px,5.2dvh,54px) }
 .student-calendar span { color:var(--ink-3) }
 .student-calendar button { background:var(--accent-3); color:var(--accent); font-weight:600 }
 .student-calendar button:hover { background:var(--accent); color:white }
@@ -113,7 +113,7 @@
   .period-nav .week-arrows { margin-left:auto }
   .period-nav>button { margin-left:0 }
   .custom-dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
-  .custom-dates input,.custom-dates button { height:44px; padding:0 6px; border-radius:6px }
+  .custom-dates input,.custom-dates button { height:44px; padding:0 6px }
   .custom-dates input { font-size:15px }
   .custom-dates :is(button,p,[role=alert]) { grid-column:1/-1 }
   .month-list button { min-height:54px }
@@ -136,28 +136,33 @@
   .stay-summary dd { font-size:26px }
 }
 @media (prefers-reduced-motion:reduce) { .student-record { animation:none } }
-@font-face {
-  font-family:"Public Sans"; font-weight:100 900; font-display:optional;
-  src:url("/assets/public-sans/public-sans.woff2") format("woff2");
-}
-
 /* The toolbar and the roster have the same geometry for every period. */
 .attendance[data-desktop=true] {
   --edge:clamp(16px,3.5cqw,40px);
   --control:40px;
-  --font-ui:"Public Sans","Segoe UI",sans-serif;
-  --row-height:clamp(44px,5.45dvh,58px);
+  --inset:clamp(10px,1.52cqw,16px);
+  --row-height:clamp(48px,6dvh,64px);
   display:grid; grid-template:var(--control) minmax(0,1fr) / minmax(0,1fr) auto;
   align-content:start; row-gap:clamp(18px,3dvh,34px); column-gap:10px;
   padding:clamp(16px,2.7dvh,30px) var(--space) clamp(16px,3dvh,32px);
-  font:clamp(14px,1.7cqw,17px)/1.4 var(--font-ui); letter-spacing:normal;
+  font:clamp(14px,1.7cqw,17px)/1.4 var(--font-ui); letter-spacing:-.012em;
   min-height:342px; animation:none;
 }
 .attendance[data-desktop=true] :is(button,summary,select,input) { transition:background-color .12s,color .12s }
 .attendance[data-desktop=true] button:active { transform:none }
 .attendance[data-desktop=true] .attendance-scope { grid-area:1/2; flex-wrap:nowrap }
-.attendance[data-desktop=true] .period-tabs { height:var(--control); gap:0; border-radius:7px; background:var(--rail) }
-.attendance[data-desktop=true] .period-tabs button { height:100%; padding-inline:1em; font-size:.94em; font-weight:560 }
+.attendance[data-desktop=true] .period-tabs {
+  display:grid; grid-template-columns:repeat(4,1fr); position:relative; isolation:isolate;
+  padding:0; height:var(--control); gap:0; background:var(--surface);
+}
+.attendance[data-desktop=true] .period-tabs::before {
+  content:""; position:absolute; inset:0 auto 0 0; width:25%; z-index:-1; background:var(--accent);
+}
+.period-tabs[data-period=Month]::before { transform:translateX(100%) }
+.period-tabs[data-period=Year]::before { transform:translateX(200%) }
+.period-tabs[data-period=Custom]::before { transform:translateX(300%) }
+.attendance[data-desktop=true] .period-tabs button { height:100%; padding-inline:.75em; font-size:.94em; font-weight:560 }
+.attendance[data-desktop=true] .period-tabs button[aria-pressed=true] { background:none }
 .attendance[data-desktop=true] :is(.date-summary,.period-nav,.range-picker) {
   grid-area:1/1; position:relative; display:flex; align-items:center; flex-wrap:nowrap; gap:8px; min-width:0; z-index:3;
 }
@@ -170,12 +175,11 @@
 .range-picker .custom-dates,.attendance[data-desktop=true] .date-summary .card {
   position:absolute; top:calc(100% + 8px); left:0; z-index:5; width:min(510px,100cqw - 2 * var(--space));
   max-height:calc(100dvh - var(--foot) - var(--bar) - 98px); overflow:auto;
-  padding:16px; background:var(--raised); border-radius:10px; box-shadow:0 0 0 1px var(--hair),0 12px 34px #0f291923;
+  padding:16px; background:var(--raised); box-shadow:0 0 0 1px var(--hair),0 12px 34px #0f291923;
 }
 .range-picker .custom-dates label { flex:1 }
 .range-picker .custom-dates p { flex-basis:100%; font-size:.9em }
-.range-picker .custom-dates :is(button,input) { border-radius:5px }
-.attendance[data-desktop=true] .week-arrows button { width:32px; height:var(--control); border-radius:5px }
+.attendance[data-desktop=true] .week-arrows button { width:32px; height:var(--control) }
 .attendance[data-desktop=true] :is(.period-nav>button,.date-summary>.today-link) {
   color:var(--accent); background:transparent; font-size:.92em; margin:0; padding:0 3px; font-weight:580; white-space:nowrap;
 }
@@ -185,33 +189,64 @@
 }
 .attendance-roster { display:flex; flex-direction:column; min-width:0; min-height:0 }
 .attendance-roster .student-search {
-  flex:none; min-width:0; height:var(--control); background:transparent; border-radius:6px;
-  box-shadow:inset 0 0 0 1px #233d2a35;
+  flex:none; min-width:0; max-width:none; height:var(--control); padding-left:var(--inset);
+  box-shadow:none; background:var(--surface); color:var(--ink-2);
 }
 .attendance-roster .student-search:focus-within { background:var(--raised) }
-.attendance-roster .student-search input { font-size:.94em; padding-inline:8px; height:100% }
-.roster-filter,.roster-scroll>button,.room-crossings button,.movements,.movements span {
+.attendance-roster .student-search input { font-size:.95em; padding-inline:8px; height:100% }
+.roster-filter,.roster-scroll>button,.room-crossings button,.movements,.movements span,.visit-axis {
   display:flex; align-items:center; justify-content:space-between; gap:6px;
 }
-.roster-filter { min-height:44px; margin:6px 2px 4px 0; color:var(--ink-3); font-size:.91em }
+.roster-filter {
+  flex:none; height:42px; margin:8px 0 0; padding-right:var(--inset); color:var(--ink-3);
+  font-size:.93em; border-bottom:1px solid var(--hair);
+}
 .attendance-roster .roster-filter select {
-  width:8.7em; max-width:75%; padding:0 21px 0 0; font-weight:540; gap:6px; background-color:transparent;
-  background-position:right 1px center; height:36px; color:var(--ink-2);
+  width:calc(8.4em + 2 * var(--inset)); white-space:nowrap; min-width:0; justify-content:space-between; height:100%;
+  padding-inline:var(--inset); font-weight:550; gap:6px; background-color:transparent;
+  background-position:right var(--inset) center; color:var(--ink-2);
 }
-.roster-filter select:hover { color:var(--accent) }
-.roster-filter span { white-space:nowrap }
+.attendance-roster .roster-filter select:is(:hover,:open) { color:var(--accent); background-color:var(--accent-3) }
+@supports (appearance:base-select) {
+  .attendance-roster .roster-filter select { gap:4px }
+  .attendance-roster .roster-filter select::picker(select) { min-inline-size:12em; padding:0 }
+  .attendance-roster .roster-filter option { padding:10px var(--inset) }
+  .attendance-roster .roster-filter select::picker-icon {
+    content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0;
+    transform:rotate(45deg); margin:0 2px 3px; flex:none;
+  }
+}
+.roster-filter span { white-space:nowrap; font-variant-numeric:tabular-nums }
 .roster-scroll,.day-log,.unnamed-log { overflow:auto; min-height:0; overscroll-behavior:contain; scrollbar-width:thin }
-.roster-scroll>button,.room-crossings button {
-  width:100%; height:var(--row-height); padding-inline:10px; font-weight:560; border-radius:6px; text-align:left;
+.roster-scroll { position:relative; isolation:isolate; overflow-x:hidden }
+.roster-scroll>p { padding:12px var(--inset) }
+.roster-scroll>p button { display:block }
+.roster-selection {
+  position:absolute; z-index:-1; inset:0 0 auto; height:var(--row-height); pointer-events:none;
+  background:var(--accent-3); border-left:3px solid var(--accent);
 }
+.roster-scroll>button,.room-crossings button {
+  position:relative; width:100%; height:var(--row-height); padding-inline:var(--inset); font-weight:550; text-align:left;
+}
+.roster-scroll[data-timed=false]>button { border-bottom:1px solid var(--hair) }
+.roster-scroll[data-timed=true]>button { padding-bottom:12px }
 .roster-scroll>button>span { min-width:0; text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
-.roster-scroll small,.room-crossings button span { color:var(--ink-2); font-size:.91em; font-weight:460; white-space:nowrap }
+.roster-scroll small,.room-crossings button span { color:var(--ink-2); font-size:.93em; font-weight:420; white-space:nowrap }
 .roster-scroll small[data-muted=true] { color:var(--ink-3) }
-.roster-scroll button:hover,.room-crossings button:hover,.day-log button:hover,.day-log summary:hover,.unnamed-log :is(button,summary):hover { background:var(--surface) }
-.roster-scroll button[aria-pressed=true],.room-crossings button[aria-pressed=true] { background:var(--accent-3); color:#173e2b }
-.roster-scroll button[aria-pressed=true] small { color:var(--accent) }
-.room-crossings { margin-top:12px; border-top:1px solid var(--hair); padding-top:9px }
-.movements { margin-top:auto; padding:15px 10px 0; gap:12px; font-size:.88em; color:var(--ink-3) }
+.roster-scroll button[aria-pressed=false]:hover,.room-crossings button:hover,.day-log button:hover,
+.day-log summary:hover,.unnamed-log :is(button,summary):hover { background:var(--surface) }
+.roster-scroll button[aria-pressed=true] { color:#173e2b }
+.roster-scroll button[aria-pressed=true] small { color:var(--accent); font-weight:560 }
+.visit-strip {
+  position:absolute; bottom:calc(50% - 17px); left:var(--inset);
+  width:calc(100% - 2 * var(--inset)); overflow:visible; color:#688773;
+}
+[aria-pressed=true] .visit-strip { color:var(--accent) }
+.visit-axis { padding:6px var(--inset) 0; font-size:.81em; color:var(--ink-3) }
+.room-crossings { margin-top:auto; padding-top:14px }
+.room-crossings button { border-top:1px solid var(--hair); height:var(--control); color:var(--ink-2) }
+.room-crossings button[aria-pressed=true] { background:var(--accent-3); color:var(--accent); box-shadow:inset 3px 0 var(--accent) }
+.movements { padding:6px var(--inset) 0; gap:12px; font-size:.88em; color:var(--ink-3) }
 .movements span { gap:4px }
 .movements span:first-child { margin-right:auto }
 .day-record,.attendance[data-desktop=true] .student-record {
@@ -231,29 +266,48 @@
 .day-record>.last-day:hover { text-decoration:underline }
 .day-record>[role=alert] { color:var(--bad) }
 .day-log,.unnamed-log { padding:0; margin:clamp(16px,2.7dvh,32px) 0 0; list-style:none; scrollbar-gutter:stable }
-.day-log { --time:5.7em; --indent:calc(var(--time) + 22px) }
-.day-log>li { position:relative; padding-bottom:12px; isolation:isolate }
+.day-log { --time:5.3em; --indent:calc(var(--time) + 24px) }
+.day-log>li { position:relative; padding-bottom:14px; isolation:isolate }
+.event-head { position:relative; z-index:1; background:var(--bg) }
+.event-head:has([aria-expanded=true]) { position:sticky; top:0; box-shadow:inset 0 -1px var(--hair) }
+.event-head::before {
+  content:""; position:absolute; z-index:-1; left:var(--time); top:20px; bottom:0; width:1px; background:#25563f47;
+}
+.day-log li:last-child .event-head::before { display:none }
 /* One timeline, laid out and clipped with the events themselves. */
-.day-log>li::before,.day-log>li::after { content:""; position:absolute; left:var(--time); z-index:-1 }
-.day-log>li:not(:last-child)::before { top:20px; width:1px; bottom:-20px; background:#25563f4a }
-.day-log>li::after { top:16px; width:9px; height:9px; margin-left:-4px; background:var(--bg); border:1.5px solid var(--ink-3); border-radius:50%; box-sizing:border-box }
-.day-log>li[data-crossing=true]::after { border-color:var(--accent); background:var(--accent) }
+.day-log>li:not(:last-child)::before {
+  content:""; position:absolute; left:var(--time); top:20px; width:1px; bottom:-20px; background:#25563f47; z-index:-1;
+}
+.passage-mark {
+  flex:none; position:absolute; top:11px; left:calc(var(--time) - 8.5px); fill:none; stroke:var(--accent);
+  stroke-width:1.65; background:var(--bg);
+}
+.day-log li[data-kind=exited] .passage-mark { transform:scaleX(-1) }
+.day-log li[data-crossing=false] .passage-mark { stroke:var(--ink-3); stroke-width:1.2 }
 .event-line,.observations :is(summary,button),.unnamed-log :is(summary,button) {
   display:flex; align-items:center; min-height:40px; width:100%; text-align:left; font-weight:520; line-height:1.3;
 }
-.event-line time { flex:0 0 var(--indent); color:var(--ink-2); font-weight:450 }
+.event-line time { flex:0 0 var(--indent); color:var(--ink-2); font-weight:430 }
 .event-line>span,.unnamed-log span,.observations span { flex:1; min-width:0 }
 .event-line small { font-size:.92em; color:var(--ink-2); margin-inline:5px }
-.event-line button { flex:none; width:36px; height:36px; color:var(--accent); display:grid; place-items:center; border-radius:6px }
-.event-line button[aria-pressed=true] { background:var(--accent-3) }
+.event-line button { flex:none; width:36px; height:36px; color:var(--accent); display:grid; place-items:center }
+.event-line button::after { content:""; position:absolute; inset:0 0 auto; height:40px }
+.event-line:has(button:hover) { color:var(--accent) }
+.event-line:has(button:hover) time { color:inherit }
+.day-log button[aria-pressed=true] { background:var(--accent-3) }
 :is(.day-log,.unnamed-log) button:not(.disclosure) svg { fill:currentColor }
 :is(.day-log,.unnamed-log) summary { list-style:none; cursor:pointer }
 :is(.day-log,.unnamed-log) details[open]>summary>svg { rotate:180deg }
-.source-times { margin-left:var(--indent); font-size:.93em; color:var(--ink-2) }
-.source-times>.disclosure { width:fit-content; display:flex; align-items:center; gap:4px; min-height:30px; border-radius:4px; padding-right:6px }
+.source-times,.observations { margin-left:var(--indent); font-size:.93em; color:var(--ink-2) }
+.source-times>.disclosure {
+  width:fit-content; display:flex; align-items:center; gap:5px; min-height:30px; padding:0 8px;
+  margin-left:-8px; color:var(--ink-3);
+}
+.source-times>.disclosure:is(:hover,[aria-expanded=true]) { color:var(--accent) }
 .disclosure[aria-expanded=true] svg { rotate:180deg }
 .observations { margin-top:6px }
-.observations :is(summary,button),.unnamed-log :is(summary,button) { padding:6px 10px 6px 0; gap:10px; border-radius:4px }
+.observations :is(button,summary) { scroll-margin-top:76px }
+.observations :is(summary,button),.unnamed-log :is(summary,button) { padding:6px 10px 6px 0; gap:10px }
 .observations button,.observations summary { font-weight:440 }
 .observations details button { padding-left:14px }
 .observations button svg,.unnamed-log button svg { color:var(--accent) }
@@ -266,28 +320,60 @@
 .attendance[data-desktop=true] .stay-note { margin-bottom:15px; min-height:1.4em; flex:none }
 @media (max-width:899px) { .stay-note:empty { display:none } }
 @media (max-height:700px) {
-  .attendance[data-desktop=true] { --row-height:39px }
-  .room-crossings { margin-top:6px; padding-top:6px }
-  .movements { padding-top:9px }
+  .attendance[data-desktop=true] { --row-height:41px; --control:36px }
+  .visit-strip { bottom:calc(50% - 15px) }
+  .roster-filter { height:36px; margin-top:4px }
+  .room-crossings { padding-top:6px }
+  .movements { padding-top:3px }
 }
 .attendance[data-desktop=true] :is(.month-list,.visit-log,.student-calendar) { scrollbar-gutter:stable }
 @container (max-width:740px) {
   .attendance[data-desktop=true] { padding-inline:var(--edge); --edge:clamp(14px,2.75cqw,20px) }
-  .attendance[data-desktop=true] .period-tabs button { padding-inline:.7em }
+  .attendance[data-desktop=true] .period-tabs button { padding-inline:.49em }
   .attendance[data-desktop=true] :is(.date-picker,.period-nav h2) { font-size:1.17em; width:8.3em }
   .attendance[data-desktop=true] :is(.date-summary,.period-nav) { gap:2px }
   .attendance[data-desktop=true] .week-arrows button { width:27px }
-  .roster-scroll>button,.room-crossings button { padding-inline:6px }
-  .movements { gap:3px 6px; padding-inline:5px }
+  .attendance[data-desktop=true] { --inset:9px }
+  .movements { gap:3px 6px }
 }
 @container (max-width:590px) {
-  .attendance[data-desktop=true] { font-size:13px }
-  .attendance[data-desktop=true] .period-tabs button { padding-inline:.54em }
+  .attendance[data-desktop=true] { font-size:13px; --inset:7px }
+  .attendance[data-desktop=true] .period-tabs button { padding-inline:.28em }
+  .roster-filter { gap:3px }
   .attendance[data-desktop=true] .period-nav>button { white-space:normal; line-height:1.12 }
   .attendance[data-desktop=true] .history-view { grid-template-columns:148px minmax(0,1fr) }
-  .day-log { --time:5em; --indent:calc(var(--time) + 15px) }
-  .source-times { margin-left:var(--indent) }
+  .day-log { --time:5.1em; --indent:calc(var(--time) + 18px) }
   .event-line button { width:28px }
   .event-line small { font-size:.88em }
-  .observations { margin-left:calc(-1 * var(--time)) }
+  .observations { margin-left:18px }
+}
+
+/* Animate selection and newly revealed records. The rail and the scroll geometry stay put. */
+@media (prefers-reduced-motion:no-preference) {
+  .attendance[data-desktop=true] .period-tabs::before,
+  .roster-selection { transition:transform 290ms var(--ease) }
+  .attendance[data-desktop=true] .period-tabs button { transition:color .16s,background-color .16s }
+  .attendance[data-desktop=true] :is(.student-title h2,.day-total,.stay-summary,.stay-note) {
+    animation:record-in 260ms var(--ease) backwards;
+  }
+  .day-total,.stay-summary,.stay-note { animation-delay:35ms }
+  .attendance[data-desktop=true] :is(.month-list,.visit-log,.student-calendar,.unnamed-log),
+  .observations,.range-picker .custom-dates { animation:record-in 280ms var(--ease) backwards }
+  .day-log>li { animation:record-in 290ms var(--ease) backwards }
+  .day-log>li:nth-child(2) { animation-delay:38ms }
+  .day-log>li:nth-child(3) { animation-delay:76ms }
+  .day-log>li:nth-child(n+4) { animation-delay:110ms }
+  .passage-mark path { animation:draw-direction 380ms var(--ease) backwards }
+  .visit-strip { animation:draw-visits .46s var(--ease) backwards }
+  .attendance[data-desktop=true] .month-list b { transform-origin:left; animation:compare-months .42s var(--ease) backwards }
+  .attendance :is(.disclosure,summary) svg { transition:rotate .22s var(--ease) }
+  .day-log button:not(.disclosure) svg,.unnamed-log button svg { transition:transform .18s var(--ease) }
+  .day-log button:not(.disclosure):hover svg,.unnamed-log button:hover svg { transform:translateX(2px) }
+}
+@keyframes record-in { from { opacity:.18; transform:translateY(6px) } }
+@keyframes draw-direction { from { stroke-dasharray:26; stroke-dashoffset:26 } to { stroke-dasharray:26; stroke-dashoffset:0 } }
+@keyframes draw-visits { from { clip-path:inset(0 100% 0 0) } to { clip-path:inset(0 -2px) } }
+@keyframes compare-months { from { transform:scaleX(0) } }
+@media (prefers-reduced-motion:reduce) {
+  .attendance,.attendance *,.attendance *::before,.attendance *::after { animation:none!important; transition:none!important }
 }
