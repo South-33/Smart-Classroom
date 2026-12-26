@@ -1160,6 +1160,52 @@ def test_firmware_low_light_owns_dark_scene_then_restores_manual_controls() -> N
     ]
 
 
+def test_firmware_low_light_exits_when_daylight_clips_despite_shaded_p25() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=100,
+        min_exposure=100,
+        max_exposure=16_000,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=5,
+        target_shutter_exposure=80,
+        max_shutter_exposure=180,
+        metering_mode="scene",
+        scene_meter_percentile=25.0,
+        firmware_low_light_available=True,
+        firmware_low_light_min_dwell_seconds=0.0,
+    )
+    profile.role = "outside_cam"
+    profile.uvc_controls.update(
+        {
+            "gain": 16_000,
+            "exposure_time_absolute": 180,
+            "auto_exposure": 0,
+            "backlight_compensation": 1,
+        }
+    )
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+        getter=lambda *_args: 16_000,
+    )
+    frame = np.full((180, 320, 3), 140, dtype=np.uint8)
+    frame[:70, :] = 255
+
+    controller.observe(frame, [], now=1.0)
+    _wait_for_write(writes, 4)
+    controller.close()
+
+    assert writes == [
+        (0, "auto_exposure", 1),
+        (0, "exposure_time_absolute", 80),
+        (0, "gain", 100),
+        (0, "backlight_compensation", 0),
+    ]
+
+
 def test_firmware_shutter_readback_is_separate_from_manual_ceiling() -> None:
     profile = _profile(
         control_name="gain",

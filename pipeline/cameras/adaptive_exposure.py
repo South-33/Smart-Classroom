@@ -1095,9 +1095,16 @@ class AdaptiveExposureController:
                 source in {"face", "person"}
                 and measured_luma < target_luma - self.config.deadband_luma
             )
+            daylight_clipped = (
+                scene_clipped_fraction >= 0.15
+                and scene_luma > self.config.firmware_low_light_enable_scene_luma
+            )
             recovered_without_subject = (
                 source == "scene"
-                and scene_luma >= self.config.firmware_low_light_disable_scene_luma
+                and (
+                    scene_luma >= self.config.firmware_low_light_disable_scene_luma
+                    or daylight_clipped
+                )
             )
             recovered_with_subject = firmware_has_headroom and not subject_underexposed
             if dwell_elapsed and (recovered_with_subject or recovered_without_subject):
