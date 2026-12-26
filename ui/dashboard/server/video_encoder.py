@@ -110,6 +110,23 @@ def _read_mp4_boxes(stream):
         raise RuntimeError("streaming MP4 ended with a partial box")
 
 
+def _quiet_shadows(i420: np.ndarray, height: int) -> None:
+    """Suppress sensor grain only in the encoder's private I420 scratch frame."""
+    y = i420[:height]
+    # Cheap spatial samples, independent of camera firmware and exposure mode.
+    # Limited-range video black is 16. Skip daylight and clean dark scenes.
+    sample = y[::8]
+    if cv2.mean(sample)[0] >= 68 or cv2.mean(cv2.absdiff(sample, y[1::8]))[0] < 5:
+        return
+    # Protect sharp edges and overlay strokes. Never mix neighboring frames.
+    filtered = cv2.medianBlur(y, 3)
+    grain = cv2.inRange(cv2.absdiff(y, filtered), 0, 26)
+    cv2.copyTo(filtered, grain, y)
+    # I420 packs two independent half-resolution chroma planes after Y.
+    for plane in i420[height:].reshape(2, height // 2, y.shape[1] // 2):
+        cv2.blur(plane, (3, 3), dst=plane)
+
+
 class CameraVideoEncoder:
     """Demand-driven one-process H.264/fMP4 owner for one camera slot."""
 
@@ -358,6 +375,7 @@ class CameraVideoEncoder:
                 if process.stdin is None:
                     raise RuntimeError("H.264 encoder stdin is unavailable")
                 encoded_input = cv2.cvtColor(frame.frame, cv2.COLOR_BGR2YUV_I420, dst=yuv_buffer)
+                _quiet_shadows(encoded_input, height)
                 process.stdin.write(memoryview(encoded_input).cast("B"))
                 if work_cpu_started is not None:
                     self.metrics.add(
