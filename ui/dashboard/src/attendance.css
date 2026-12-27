@@ -161,11 +161,22 @@
 .attendance[data-desktop=true] .date-picker span { overflow:hidden; text-overflow:ellipsis }
 .attendance[data-desktop=true] .range-title { font-size:clamp(16px,2.7cqw,26px); line-height:1.18; text-wrap:balance; letter-spacing:-.035em }
 .attendance[data-desktop=true] .date-summary .card {
-  position:absolute; top:calc(100% + 8px); left:0; z-index:5; width:min(510px,100cqw - 2 * var(--space));
+  --pad:clamp(14px,2.6cqw,22px); --day-inset:.65em; --cell:clamp(32px,5.6dvh,70px);
+  position:absolute; top:calc(100% + 8px); left:0; z-index:5; width:min(46em,100cqw - 2 * var(--space));
   max-height:calc(100dvh - var(--foot) - var(--bar) - 98px); overflow:auto; scrollbar-width:none; overscroll-behavior:contain;
-  padding:16px; background:var(--raised); box-shadow:0 0 0 1px var(--hair),0 12px 34px #0f291923;
+  padding:8px 0 0; background:var(--raised); box-shadow:0 0 0 1px var(--hair),0 12px 34px #0f291923;
 }
-.attendance[data-desktop=true] .date-summary .cal-week span { font-size:.89em; text-transform:none; letter-spacing:normal }
+.attendance[data-desktop=true] .date-summary .cal-week span {
+  padding-left:var(--day-inset); font-size:.89em; text-transform:none; letter-spacing:normal;
+}
+.attendance[data-desktop=true] .date-summary .cal-day {
+  padding-inline:var(--day-inset); flex-direction:row; justify-content:flex-start; gap:.65em;
+}
+.attendance[data-desktop=true] .date-summary .cal-day>span { min-width:2ch }
+.attendance[data-desktop=true] .date-summary .cal-day em svg { width:1em; height:1em }
+.attendance[data-desktop=true] .date-summary .cal-day .archive-mark { margin-left:.25em }
+.attendance[data-desktop=true] .date-summary .cal-day:enabled:hover:not([aria-pressed=true]) { background:var(--sunk) }
+.attendance[data-desktop=true] .calendar-key { padding-left:var(--day-inset) }
 .attendance[data-desktop=true] .date-summary .month-navigator strong { min-width:9em; font-size:1.12em; color:var(--ink) }
 /* The draft belongs to its trigger. Six date rows keep the actions stationary. */
 .range-editor {
@@ -386,7 +397,7 @@
 .unnamed-log details button { padding-left:3em }
 
 @container (max-width:740px) {
-  .attendance[data-desktop=true] { padding-inline:clamp(14px,3cqw,22px); --rail-width:clamp(242px,37cqw,264px) }
+  .attendance[data-desktop=true] { --space:clamp(14px,3cqw,22px); --rail-width:clamp(242px,37cqw,264px) }
   .attendance[data-desktop=true] :is(.date-picker,.period-nav h2) { font-size:1.18em; width:8.3em }
   .attendance[data-desktop=true] :is(.date-summary,.period-nav) { gap:2px }
   .attendance[data-desktop=true] .week-arrows button { width:27px }
@@ -395,6 +406,9 @@
   .attendance[data-desktop=true] .period-tabs>button { font-size:.91em }
   .record-summary { gap:4px 1em }
   .attendance[data-desktop=true] .month-list { --columns:6.3em minmax(0,1fr) 3em 5em 13px }
+}
+@container (max-width:680px) {
+  .attendance[data-desktop=true] .date-summary .card { --day-inset:5px }
 }
 @container (max-width:590px) {
   .attendance[data-desktop=true] { font-size:13px; --rail-width:219px }
