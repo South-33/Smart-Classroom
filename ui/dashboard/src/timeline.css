@@ -13,8 +13,7 @@
   display:block; background:none; overflow:hidden; z-index:4; padding:0;
 }
 .ruler { display:flex; justify-content:space-between; position:relative; height:24px; padding-top:2px;
-  margin-top:var(--timeline-pad); color:var(--ink-2); font:500 clamp(11px,.8vw,14px) var(--font-mono);
-  animation:scale-in .3s var(--ease) }
+  margin-top:var(--timeline-pad); color:var(--ink-2); font:500 clamp(11px,.8vw,14px) var(--font-mono) }
 .ruler span:not(:first-child,:last-child) { position:absolute; transform:translateX(-50%) }
 .ruler span:after { content:""; position:absolute; top:17px; left:50%; height:8px; border-left:1px solid #819483 }
 .ruler span:is(:first-child,:last-child):after { display:none }
@@ -36,7 +35,7 @@
 .monitor .tl:has(.crossings button) .tl-tick { display:none }
 .crossings { position:absolute; top:calc(var(--timeline-pad) + 24px); width:100%; height:var(--lane-height); pointer-events:none; z-index:3 }
 .crossings button { position:absolute; min-height:25px; bottom:0; width:24px; margin-left:-12px; pointer-events:auto; display:flex; justify-content:center; align-items:flex-end; touch-action:manipulation }
-.crossings button i { width:6px; height:100%; background:#23563d; transform-origin:bottom; animation:grow .42s var(--ease); transition:transform .2s var(--ease) }
+.crossings button i { width:6px; height:100%; background:#23563d; transform-origin:bottom; transition:transform .2s var(--ease) }
 .crossings i[data-direction=exit] { background:#99613b }
 .crossings button:is(:hover,:focus-visible) i { transform:scaleX(1.6) }
 .crossings button span { display:none; position:absolute; left:50%; bottom:100%; width:170px; font:550 12px/22px var(--font-ui); color:white; background:var(--ink); pointer-events:none }
@@ -63,7 +62,6 @@
 .monitor .tl-btn:first-child:hover:before { rotate:-24deg }
 .monitor .tl-btn--play+.tl-btn:hover:enabled:before { rotate:24deg }
 .monitor .tl-bar .tl-btn--play,.monitor .tl-bar .tl-btn--play:hover:enabled { background:var(--accent); color:white }
-.monitor .tl-btn--play:active:enabled { transform:scale(.92) }
 .monitor .tl-btn--play:before { content:""; width:11px; height:14px; display:block; background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%) }
 .monitor .tl-btn--play[aria-label=Pause]:before { clip-path:none; background:linear-gradient(90deg,currentColor 37%,transparent 37% 63%,currentColor 63%) }
 .monitor .tl-speed { color:var(--ink-2); background:transparent; margin-right:0; font-family:var(--font-ui) }
@@ -81,7 +79,7 @@
 .span-picker button[aria-pressed=true] { color:var(--accent); background:var(--accent-3) }
 .play-clock { display:flex; align-items:center; left:50%; transform:translateX(-50%); font:600 1em var(--font-mono); width:calc(var(--transport)*8 + 30px); pointer-events:none; justify-content:space-between }
 .play-clock button { display:grid; place-items:center; height:100%; width:var(--transport); pointer-events:auto }
-@media (min-width:900px) {
+@media (min-width:960px) {
   .play-clock time { display:none }
   .monitor .tl-day { gap:.15em }
   .monitor .tl-speed { position:absolute; left:calc(50% + var(--transport)*3.2 + 14px); font-variant-numeric:tabular-nums }
@@ -89,7 +87,7 @@
   .monitor .tl:not(:has(.play-clock button)) .tl-speed { left:calc(50% + var(--transport)*1.875 + 10px) }
   .monitor .tl-day button:not(.archive-open) { font-size:1.38em; width:2em }
 }
-@media (min-width:900px) and (max-width:1130px) {
+@media (min-width:960px) and (max-width:1130px) {
   .monitor .tl-day button:not(.archive-open) { width:26px }
   .monitor .tl-day time { padding-left:6px }
   .monitor .tl-day { font-size:12px }
@@ -101,8 +99,7 @@
   .span-picker { right:6.8em }
   .span-picker button { min-width:3.35em; padding:0 .35em }
 }
-@keyframes scale-in { from { opacity:.25; transform:translateY(3px) } }
-@media (min-width:900px) and (max-height:780px) {
+@media (min-width:960px) and (max-height:780px) {
   .home { min-height:480px; padding-block:18px; gap:18px }
   .sheet { padding-block:16px }
   .settings-grid { --pad:15px }
@@ -111,7 +108,7 @@
 .monitor .tl:has(.probe) .ruler { opacity:.45 }
 
 /* A persistent scrubber and transport. Secondary settings open above, never over the track. */
-@media (max-width:899px) {
+@media (max-width:959px) {
   :root {
     --transport:44px; --timeline-pad:5px; --lane-height:36px;
     --foot:calc(24px + var(--lane-height) + var(--transport) + 3 * var(--timeline-pad) + env(safe-area-inset-bottom));
@@ -162,6 +159,6 @@
   .timeline-drawer .span-picker button { flex:1 }
   .timeline-drawer .tl-day { flex:auto; justify-content:space-between }
 }
-@media (max-width:899px) and (max-height:480px) {
+@media (max-width:959px) and (max-height:480px) {
   :root { --bar:44px; --timeline-pad:3px; --lane-height:27px }
 }

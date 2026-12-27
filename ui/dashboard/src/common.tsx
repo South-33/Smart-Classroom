@@ -1,4 +1,4 @@
-import { useCallback, type SyntheticEvent } from "react";
+import { useCallback } from "react";
 import { apiGet, prefetchGet } from "./api";
 import { record, text } from "./lib/data";
 import { SITE_TIME_ZONE, siteDayKey } from "./lib/siteTime";
@@ -81,7 +81,6 @@ const paths = {
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
   calendar: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4",
   screen: "M3 4h18v13H3z M8 21h8m-4 0v-4",
-  bulb: "M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM10 21h4",
   ac: "M12 2v20m-3-17 3 3 3-3m-6 14 3-3 3 3M3 7l18 10M4 11l4-1-1-4m10 12-1-4 4-1M3 17 21 7M4 13l4 1-1 4M17 6l-1 4 4 1",
   lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
   people:
@@ -98,7 +97,7 @@ const paths = {
   down: "M5 9l7 7 7-7",
   camera: "M3 6h13v12H3zM16 10l6-3v10l-6-3",
   entry: "M3 12h13m-5-5 5 5-5 5M15 3h6v18h-6",
-  exit: "M10 12h12m-5-5 5 5-5 5M9 3H3v18h6",
+  exit: "M16 12H3m5-5-5 5 5 5M15 3h6v18h-6",
   previous: "M5 4v16 M19 5 9 12l10 7z",
   next: "M19 4v16 M5 5l10 7-10 7z",
   play: "M6 4v16l13-8z",
@@ -121,21 +120,6 @@ export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: num
     >
       <path d={paths[name]} />
     </svg>
-  );
-}
-
-export function revealDetails({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
-  if (currentTarget.open) currentTarget.scrollIntoView({ block: "nearest" });
-}
-
-// Use one mark per enrolled student when the marks can be distinguished.
-export function RollProgress({ count, total }: { count?: number; total: number }) {
-  if (count == null || total < 1) return null;
-  return (
-    <span className="roll-progress" data-segmented={total <= 32} aria-hidden="true"
-      style={{ maskSize: 100 / total + "% 100%" }}>
-      <i style={{ width: Math.min(100, count / total * 100) + "%" }} />
-    </span>
   );
 }
 

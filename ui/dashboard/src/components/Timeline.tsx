@@ -253,7 +253,7 @@ export function Timeline({
             >
               <Icon name="calendar" size={18} />
             </button>
-            {!live && <time>{time}</time>}
+            <time>{time}</time>
             {phoneTools && (
               <button className="timeline-options" ref={options} aria-label="Timeline options"
                 aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>

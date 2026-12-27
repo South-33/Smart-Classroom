@@ -1,10 +1,8 @@
-import { memo, useEffect, useState } from "react";
-import { roomControl } from "../api";
+import { memo } from "react";
 import { storage } from "./Health";
 import { liveRoomPresence } from "../lib/presence";
-import { siteDayValue } from "../lib/siteTime";
 import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
-import { cameraState, clock, dateline, Icon, message, reading, revealDetails, RollProgress, shortDate, type Page, type Status } from "../common";
+import { cameraState, clock, dateline, Icon, reading, type Page, type Status } from "../common";
 import type { Moment, useDay } from "./Attendance";
 
 const LightField = memo(function LightField({
@@ -57,19 +55,16 @@ const LightField = memo(function LightField({
             transform={`translate(${x} ${y}) matrix(.54 .25 0 1 0 0)`}
           >
             <g className="pane-angle" style={{ transform: `rotate(${turn}deg)` }}>
-              <g className="pane-drift" style={{ animationDelay: -t * 7 + "s" }}>
-                <rect
-                  x={-size / 2}
-                  y={-size / 2}
-                  width={size}
-                  height={size}
-                  rx="1.5"
-                  fill={lit ? "url(#sunlit)" : "url(#crystal)"}
-                  stroke={lit ? "#ffecad" : "url(#glass-rim)"}
-                  strokeWidth="1.35"
-                  style={{ animationDelay: i * 12 + "ms" }}
-                />
-              </g>
+              <rect
+                x={-size / 2}
+                y={-size / 2}
+                width={size}
+                height={size}
+                rx="1.5"
+                fill={lit ? "url(#sunlit)" : "url(#crystal)"}
+                stroke={lit ? "#ffecad" : "url(#glass-rim)"}
+                strokeWidth="1.35"
+              />
             </g>
           </g>
         );
@@ -78,84 +73,6 @@ const LightField = memo(function LightField({
   );
 });
 
-function lastDetection(status: Status) {
-  const last = status?.streams?.A?.last_person_detected_at_ns;
-  const now = status?.published_at_monotonic_ns;
-  if (typeof last !== "number" || last <= 0 || typeof now !== "number" || last > now) return;
-  const mins = Math.floor((now - last) / 6e10);
-  const h = Math.floor(mins / 60),
-    m = mins % 60;
-  if (!mins) return "just now";
-  return [h && h + "h", m && m + "m"].filter(Boolean).join(" ") + " ago";
-}
-
-function sharedDetection(status: Status, now: Date) {
-  const at = status?.presence?.last_detected_at;
-  if (typeof at !== "number" || !Number.isSafeInteger(at) || at <= 0 || at * 1000 > now.getTime()) return "";
-  const when = new Date(at * 1000);
-  const date = siteDayValue(when) === siteDayValue(now) ? "at " : shortDate.format(when) + ", ";
-  return "Last detected " + date + clock.format(when).slice(0, 5);
-}
-
-type Zone = "front" | "back";
-function Light({
-  zone,
-  state,
-  retry,
-  notify,
-}: {
-  zone: Zone;
-  state?: boolean;
-  retry: () => void;
-  notify: (s: string) => void;
-}) {
-  const [target, set] = useState<boolean>();
-  const [sending, send] = useState(false);
-  useEffect(() => {
-    if (target == null || sending) return;
-    if (target === state) {
-      set(undefined);
-      return;
-    }
-    const timeout = setTimeout(() => {
-      set(undefined);
-      retry();
-      notify("Light change could not be verified.");
-    }, 12000);
-    return () => clearTimeout(timeout);
-  }, [state, target, sending, retry, notify]);
-  async function change() {
-    if (state == null) return;
-    set(!state);
-    send(true);
-    try {
-      await roomControl({ target: "light", load: zone, state: !state });
-      retry();
-    } catch (error) {
-      set(undefined);
-      notify(message(error));
-    } finally {
-      send(false);
-    }
-  }
-  const on = target ?? state;
-  return (
-    <button
-      className="device"
-      data-zone={zone}
-      aria-pressed={on === true}
-      aria-busy={target != null}
-      disabled={state == null || target != null}
-      onClick={change}
-    >
-      <Icon name="bulb" size={23} />
-      <span>
-        {zone === "front" ? "Front" : "Back"} lights
-        <small>{target != null ? "Updating…" : state == null ? "Unavailable" : state ? "On" : "Off"}</small>
-      </span>
-    </button>
-  );
-}
 export function Home({
   status,
   admin,
@@ -175,7 +92,7 @@ export function Home({
   admin: boolean;
   room: RoomQuery;
   go: (p: Page) => void;
-  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students"> & { activity?: Moment[]; notice?: string | null };
+  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students"> & { activity?: Moment[]; lastInside?: Moment; notice?: string | null };
   attendance: () => void;
   notify: (s: string) => void;
   statusIssue?: string;
@@ -209,17 +126,20 @@ export function Home({
     return !phone && inside.dark ? "Low light" : "Count unavailable";
   }
   function roomDetail() {
-    if (!admin) {
-      if (statusIssue) return "Reconnecting…";
-      return showCount && live.total > 0 ? "" : sharedDetection(status, now);
-    }
-    if (!live.available) return !phone && inside.dark ? "Live count unavailable" : "";
-    if (live.total > 0)
-      return [live.labels.join(", "), live.anonymous ? live.anonymous + " unidentified" : ""]
-        .filter(Boolean)
-        .join(" · ");
-    const last = lastDetection(status);
-    return inside.live && last ? "Last detected " + last : "";
+    if (!admin && statusIssue) return "Reconnecting…";
+    if (admin && !live.available) return !phone && inside.dark ? "Live count unavailable" : "";
+    if (showCount && live.total > 0)
+      return admin ? [live.labels.join(", "), live.anonymous ? live.anonymous + " unidentified" : ""]
+        .filter(Boolean).join(" · ") : "";
+    const sighting = day.lastInside;
+    if (!sighting || !open || !showCount) return "";
+    const time = clock.format(sighting.at * 1000);
+    return (
+      <button className="sighting" title="Latest identification saved by the inside camera today"
+        aria-label={"Review inside camera at " + time} onClick={() => open(sighting)}>
+        <Icon name="play" size={14} />Last identified inside · {time.slice(0, 5)}
+      </button>
+    );
   }
   const detail = roomDetail();
   const door = admin && <DoorButton room={room} {...command} settings={() => go("room")} />;
@@ -227,7 +147,7 @@ export function Home({
     <h1 aria-live={admin ? undefined : "polite"} aria-atomic={admin ? undefined : true}>
       {showCount ? (
         <>
-          <strong key={live.total}>{live.total}</strong>
+          <strong>{live.total}</strong>
           <span> inside</span>
         </>
       ) : unavailable()}
@@ -259,26 +179,18 @@ export function Home({
         {!rosterNotice && <span> / {day.students.size}</span>}
       </b>
       <Icon name="down" size={16} />
-      {phone && !rosterNotice && <RollProgress count={day.count} total={day.students.size} />}
     </button>
   );
+  const acLabel = ac?.power == null
+    ? room.loading ? "Checking air conditioner" : "Air conditioner unavailable"
+    : "Air conditioner · Last sent " + (ac.power ? reading(ac.temperature, "°C") : "Off");
   const devices = admin && (
-    <div className="devices">
-      {(["front", "back"] as const).map((zone) => (
-        <Light key={zone} zone={zone} state={lights?.[zone]} retry={room.retry} notify={notify} />
-      ))}
-      <button className="device" disabled={ac?.power == null} onClick={() => go("room")}>
-        <Icon name="ac" size={23} />
-        <span>
-          {phone ? "AC" : "Air conditioner"}
-          <small>
-            {ac?.power == null
-              ? room.loading
-                ? "Checking…"
-                : "Unavailable"
-              : "Last sent · " + (ac.power ? reading(ac.temperature, "°C") : "Off")}
-          </small>
-        </span>
+    <div className="devices" role="group" aria-label="Lights and AC">
+      {room.lights}
+      <button className="device" disabled={ac?.power == null} onClick={() => go("room")}
+        title={acLabel} aria-label={acLabel}>
+        <Icon name="ac" size={26} />
+        <span>AC</span>
       </button>
     </div>
   );
@@ -291,24 +203,29 @@ export function Home({
             {admin ? door : presence}
             {roll}
           </section>
-          {(admin || detail || problem) && (
+          {((admin && !inside.dark) || detail || problem) && (
             <div className="phone-summary">
-              {admin && presence}
+              {admin && !inside.dark && presence}
               {detail && <div className="room-detail">{detail}</div>}
               {fault}
             </div>
           )}
+          {devices}
           <section className="recent">
             <header>
-              <h2>Today <time>{shortDate.format(now)}</time></h2>
+              <h2 title={dateline.format(now)}>Today</h2>
+              {entries != null && exits != null && (
+                <span className="movement-counts">
+                  {entries || exits ? <>{entries} in · {exits} out</> : !day.notice && "No crossings yet"}
+                </span>
+              )}
               {open && (
                 <button aria-label="Browse recordings" onClick={() => go("recordings")}>
-                  <Icon name="history" size={17} />Recordings<Icon name="down" size={14} />
+                  <Icon name="history" size={17} />Recordings
                 </button>
               )}
             </header>
-            <div className="today-strip">{totals}</div>
-            {open && day.activity?.slice(-3).reverse().map((event, index) => {
+            {open && day.activity?.slice(-5).reverse().map((event, index) => {
               const exit = event.direction === "exit";
               const time = clock.format(event.at * 1000);
               return (
@@ -321,16 +238,9 @@ export function Home({
                 </button>
               );
             })}
-            {day.notice ? <p role="status">{day.notice}</p> : (
-              day.activity?.length === 0 && entries === 0 && exits === 0 && <p>No crossings recorded today.</p>
-            )}
+            {day.notice && <p role="status">{day.notice}</p>}
           </section>
-          {admin && (
-            <details className="room-tools" onToggle={revealDetails}>
-              <summary>Lights &amp; AC<Icon name="down" /></summary>
-              {devices}
-            </details>
-          )}
+
         </>
       ) : (
         <section className="room-overview">
@@ -342,7 +252,7 @@ export function Home({
           </header>
           <div className="overview">
             {headline}
-            {detail && <div className="room-detail" title={detail}>{detail}</div>}
+            {detail && <div className="room-detail" title={typeof detail === "string" ? detail : undefined}>{detail}</div>}
             {fault}
           </div>
           <LightField front={lights?.front} back={lights?.back} brightness={brightness} />

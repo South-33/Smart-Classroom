@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { record } from "../lib/data";
-import { cameraState, Icon, reading, revealDetails, type Status } from "../common";
+import { cameraState, reading, type Status } from "../common";
 
 const gib = 2 ** 30;
 const bytes = (value: unknown) => (typeof value === "number" ? (value / gib).toFixed(1) + " GiB" : "—");
@@ -26,7 +26,7 @@ export function cameraRate(status: Status) {
 const FrameFlow = memo(function FrameFlow({ input, output }: { input: number; output: number }) {
   const count = Math.min(60, Math.round(input));
   const ends = Math.min(count, Math.round(output));
-  if (count < 1 || ends < 1) return <div />;
+  if (count < 1 || ends < 1) return <div className="frame-flow" />;
   return (
     <svg className="frame-flow" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -39,14 +39,7 @@ const FrameFlow = memo(function FrameFlow({ input, output }: { input: number; ou
         const from = ((i + 0.5) * 120) / count;
         const to = 60 + ((Math.floor((i * ends) / count) + 0.5) / ends - 0.5) * Math.min(110, ends * 29);
         const path = "M0 " + from + "H28 C153 " + from + " 172 " + to + " 318 " + to + "H360";
-        return (
-          <g key={i}>
-            <path d={path} stroke="url(#flow)" pathLength="1" style={{ animationDelay: i * 13 + "ms" }} />
-            {i % 3 === 0 && (
-              <path className="frame" d={path} pathLength="1" style={{ animationDelay: -i * 0.19 + "s" }} />
-            )}
-          </g>
-        );
+        return <path key={i} d={path} stroke="url(#flow)" />;
       })}
     </svg>
   );
@@ -76,6 +69,11 @@ function average(samples: Sample[], metric: "cpu" | "gpu", current: unknown) {
 function Capacity({ status, phone }: { status: Status; phone?: boolean }) {
   const { total, free, reserve, available, pressure } = storage(status);
   const used = total != null && total > 0 && free != null && total >= free ? total - free : undefined;
+  if (free == null && reserve == null) return (
+    <section className="capacity" aria-label="Storage">
+      <div className="capacity-heading"><b>Storage</b><span>Reading unavailable</span></div>
+    </section>
+  );
   const warning = free === 0 ? "Disk full" : available === 0
     ? free === reserve ? "Reserve reached" : "Below reserve"
     : pressure ? "Storage pressure" : null;
@@ -156,6 +154,8 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
       ? recorder.effective_fps
       : undefined;
   const rate = cameraRate(status);
+  const signal = !input ? "Check signal" : a.dark && b.dark ? "Low light · both"
+    : a.dark ? "Low light · inside" : b.dark && !phone ? "Low light · outside" : "Online";
   const instruments = (
     <div className="instruments">
       {resources.map((item) => (
@@ -170,7 +170,6 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
       <div className="load">
         <span>Power</span>
         <b>{typeof board?.board_power_w === "number" ? board.board_power_w.toFixed(1) + " W" : "—"}</b>
-        <small>Board draw</small>
       </div>
     </div>
   );
@@ -180,7 +179,7 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
         <div className="pipeline-rate">
           <div>
             Cameras<b data-split={rate.startsWith("Inside")}>{rate}</b>
-            <small>{!input ? "Check signal" : (a.dark || (!phone && b.dark)) ? "Low light" : "Online"}</small>
+            <small>{signal}</small>
           </div>
           <FrameFlow input={Math.round(input)} output={Math.round(output ?? 0)} />
           <div>
@@ -198,25 +197,16 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
         </footer>
       </section>
       <Capacity status={status} phone={phone} />
-      <section className="resources">
-        {!phone && instruments}
+      <section className="resources" aria-label="Device readings">
+        {instruments}
+        {services.length > 0 && down + unknown === 0 && (
+          <p className="services-online">{services.length} {services.length === 1 ? "service" : "services"} online</p>
+        )}
         {unknown > 0 && <p role="status">{unknown} {unknown === 1 ? "service" : "services"} with unknown status</p>}
         {down > 0 && (
           <p role="alert">
             {down} {down === 1 ? "service" : "services"} offline
           </p>
-        )}
-        {phone && (
-          <details onToggle={revealDetails}>
-            <summary>
-              Device readings
-              {services.length > 0 && down + unknown === 0 && (
-                <small>{services.length} {services.length === 1 ? "service" : "services"} online</small>
-              )}
-              <Icon name="down" />
-            </summary>
-            {instruments}
-          </details>
         )}
       </section>
     </div>

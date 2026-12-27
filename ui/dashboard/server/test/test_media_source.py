@@ -12,7 +12,32 @@ from pipeline.runtime.runtime_metrics import MetricSet, RollingRate
 from ui.dashboard.server.media import RemotePreviewEncoder
 from ui.dashboard.server.media_source import SharedPreviewSource
 from ui.dashboard.server.media_ipc import media_demand_active, media_consumer_active
-from ui.dashboard.server.video_encoder import CameraVideoEncoder
+from ui.dashboard.server.video_encoder import CameraVideoEncoder, _quiet_shadows
+
+
+class PreviewNoiseTests(unittest.TestCase):
+    def test_dark_noise_is_reduced_without_bleeding_across_planes_or_bright_marks(self):
+        rng = np.random.default_rng(0)
+        frame = rng.integers(21, 56, (96, 96), dtype=np.uint8)
+        frame[:64, 40] = 235
+        frame[64:80] += 60
+        frame[80:] += 125
+        before = frame.copy()
+        _quiet_shadows(frame, 64)
+        self.assertTrue(np.all(frame[:64, 40] == 235))
+        for y, x in ((slice(64), slice(30)), (slice(64, 80), slice(None)), (slice(80, 96), slice(None))):
+            self.assertLess(frame[y, x].std(), before[y, x].std())
+            self.assertAlmostEqual(frame[y, x].mean(), before[y, x].mean(), delta=1)
+
+    def test_daylight_and_quiet_dark_frames_pass_through(self):
+        rng = np.random.default_rng(1)
+        for black in (False, True):
+            frame = rng.integers(90, 200, (96, 96), dtype=np.uint8)
+            if black:
+                frame[:64] = 24
+            before = frame.copy()
+            _quiet_shadows(frame, 64)
+            np.testing.assert_array_equal(frame, before)
 
 
 class SharedVideoReadTests(unittest.TestCase):

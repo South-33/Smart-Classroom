@@ -14,10 +14,9 @@ button,input,select { border-radius:0 }
 @media (forced-colors:none) {
   :root { scrollbar-color:#7c9482 transparent }
   .workspace,.workspace * { scrollbar-width:thin }
-  :is(.desk,.lane-list,.list,.contacts,.evidence):hover { scrollbar-color:var(--accent) transparent }
+  :is(.desk,.list,.contacts,.evidence):hover { scrollbar-color:var(--accent) transparent }
 }
-button { transition:color .2s,background-color .2s,opacity .2s,transform .23s var(--ease) }
-button:active:not(:disabled) { transform:scale(.975) }
+button { transition:color .2s,background-color .2s,opacity .2s }
 button:disabled { cursor:default }
 :where(button,select,input):disabled:not([aria-busy=true]) { opacity:.48; filter:grayscale(1) }
 button:focus:not(:focus-visible) { outline:none }
@@ -47,12 +46,11 @@ p { color:var(--ink-3); line-height:1.55 }
 .brand svg { color:var(--accent); width:1.55em; height:1.55em }
 .topbar nav { position:relative; display:flex; height:100%; gap:clamp(24px,4.2cqw,52px); align-items:center }
 .topbar nav:after { content:""; pointer-events:none; position:absolute; bottom:-1px; left:0; height:3px; background:var(--accent);
-  width:var(--tab-w); transform:translateX(var(--tab-x)); transition:transform .42s var(--ease),width .36s var(--ease) }
+  width:var(--tab-w); transform:translateX(var(--tab-x)); transition:transform .18s var(--ease),width .18s var(--ease) }
 .topbar nav button { white-space:nowrap; font-weight:550; color:var(--ink-3); height:42px; font-size:1em }
 .topbar nav button:focus-visible { outline-offset:4px }
 .more { width:7.25em;display:flex; align-items:center; gap:.45em }
-.more svg { transition:transform .28s var(--ease) }
-.more[aria-expanded=true] svg { transform:rotate(180deg) }
+.more[aria-expanded=true] { color:var(--accent) }
 .more-list { position:absolute; right:-12px; top:100%; min-width:13em; display:grid; padding:6px; background:var(--raised);
   box-shadow:0 7px 28px #112f191c,0 0 0 1px var(--hair); animation:enter .25s var(--ease) }
 .more-list button { text-align:left; padding:0 16px }
@@ -105,13 +103,12 @@ i.warn,.metric i.warn { background:var(--warn) }
   position:absolute; inset:0 0 var(--foot); margin:auto; width:var(--video-w); height:var(--video-h);
   max-height:none; background:#101712; z-index:8 }
 .player,.player .recording-rail-preview { display:contents }
-.desk { grid-area:2/2; min-width:0; min-height:0; overflow:auto; container-type:inline-size }
-.sheet,.home { padding:var(--space); display:flex; flex-direction:column; gap:var(--gap); min-height:100%; animation:fade-in .22s var(--ease) both }
+.desk { scrollbar-width:none; overflow-anchor:none; grid-area:2/2; min-width:0; min-height:0; overflow:auto; container-type:inline-size }
+.sheet,.home { padding:var(--space); display:flex; flex-direction:column; gap:var(--gap); min-height:100% }
 @keyframes fade-in { from { opacity:0 } }
 .sheet { padding-block:clamp(18px,3.1dvh,44px) }
 .sheet>h1 { margin-bottom:.28em }
 @keyframes enter { from { opacity:0; transform:translateY(9px) } }
-@keyframes unfold { from { opacity:0; transform:translateX(-10px) } }
 .system-dialog { background:var(--bg); color:inherit; padding:0; border:0; width:min(390px,90vw) }
 dialog[open] { animation:enter .3s var(--ease) }
 dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:blur(5px) }
@@ -124,38 +121,42 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 .access { height:100%; display:grid; place-content:center; justify-items:center; gap:22px }
 .access .viewer-gate { min-height:0; background:none; padding:0 }
 .access .brand { font-size:24px }
-@media (min-width:900px) and (max-width:1140px) {
+@media (min-width:960px) and (max-width:1140px) {
   :root { --space:18px; --pad:14px; --gap:12px }
   .utilities { gap:10px }
   .topbar nav { gap:4cqw }
   .topbar .brand { font-size:1.12em }
   .workspace { grid-template-columns:min(41%,var(--feed) + 2*var(--gutter)) minmax(0,1fr) }
 }
-@media (min-width:900px) and (max-height:600px) {
+@media (min-width:960px) and (max-height:600px) {
   .workspace { grid-template-columns:32% 1fr }
   .feed-tools b { display:none }
 }
-@media (max-width:899px) {
+@media (max-width:959px) {
   :root {
     --space:clamp(12px,3.8vw,20px); --pad:var(--space); --gap:12px; --bar:0px; --ctl:44px;
     --edge-l:max(var(--space),env(safe-area-inset-left)); --edge-r:max(var(--space),env(safe-area-inset-right));
   }
   :root:has(.workspace) { padding-bottom:0 } /* Navigation or playback owns the bottom safe area. */
   body { font-size:14px }
-  .workspace { display:flex; flex-direction:column; overflow:auto; scroll-padding-bottom:var(--foot); scrollbar-width:none }
-  .workspace[data-review=false] { --foot:calc(62px + env(safe-area-inset-bottom)) }
-  .workspace[data-review=false]::after,.workspace[data-review=false] .monitor .tl { display:none }
+  .workspace { display:flex; flex-direction:column; overflow:hidden; --nav:calc(62px + env(safe-area-inset-bottom)) }
+  .workspace[data-review=false] { padding-bottom:var(--nav) }
+  .workspace[data-review=false]:has(.monitor[data-zoom=""]) { --foot:var(--nav) }
+  .workspace[data-review=false]::after,.workspace[data-review=false] .monitor[data-zoom=""] .tl,
   .workspace[data-paused=true]::before { display:none }
-  .workspace::-webkit-scrollbar { display:none }
   .topbar { position:fixed; inset:auto 0 0; height:var(--foot); border-top:1px solid var(--hair); border-bottom:none;
     padding:0 var(--edge-r) env(safe-area-inset-bottom) var(--edge-l); background:var(--raised) }
   .topbar nav { width:100%; max-width:560px; margin:auto; gap:0; justify-content:space-around }
-  .topbar nav::after { display:none }
+  .topbar nav::after {
+    top:-1px; bottom:auto; width:calc(var(--tab-w) / 2);
+    transform:translateX(calc(var(--tab-x) + 50%)); transition:transform 225ms var(--ease);
+  }
+  .topbar nav:not(:has(>button[aria-current]))::after { display:none }
   .topbar nav>button { height:100%; flex:1; display:flex; align-items:center; justify-content:center;
     flex-direction:column; gap:4px; font-size:12px; font-weight:500; position:relative }
-  .topbar nav>button[aria-current] { color:var(--accent); font-weight:650 }
+  .topbar nav>button[aria-current] { color:var(--accent) }
   .topbar nav>button[aria-current] svg { stroke-width:2.2px }
-  .topbar nav>button[aria-current]::before { content:""; position:absolute; inset:-1px 25% auto; height:3px; background:var(--accent) }
+  .topbar nav>button:active { transform:none; color:var(--accent) }
   .topbar nav button:focus-visible { outline-offset:-2px }
   .topbar .more-list { right:0; bottom:calc(100% + 1px); top:auto; min-width:min(100%,310px); grid-template-columns:1fr 1fr;
     max-height:calc(100dvh - var(--foot) - env(safe-area-inset-top)); overflow:auto }
@@ -163,12 +164,17 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .topbar .engine-state { display:flex; align-items:center; gap:10px; border-top:1px solid var(--hair);
     grid-column:1/-1; margin-top:4px; color:var(--ink-2) }
   .engine-state svg { margin-left:auto }
-  .desk { flex:1 0 auto; overflow:visible; padding-bottom:var(--foot) }
+  .desk { flex:1 1 0; overscroll-behavior:contain; scroll-padding-block:8px }
   .sheet,.home { min-height:0; padding:var(--space) var(--edge-r) var(--space) var(--edge-l) }
 
-  /* The pair stays mounted when changing tabs. Give the working pages a smaller strip. */
   .monitor { flex:none; padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background:#101712 }
   .monitor .cams { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px }
+  /* Keep one scroll surface below both cameras, even on short phones. */
+  .workspace[data-review=false] .monitor .cams {
+    --available:calc(100svh - var(--nav) - env(safe-area-inset-top) - 2px);
+    grid-template-columns:minmax(0,1fr); flex:none; align-self:center;
+    width:min(100%,max(120px,calc((var(--available) - clamp(268px,35svh,350px))*8/9)));
+  }
   .monitor .cam-frame { background:#101712 }
   .monitor .cam-wrap { min-width:0 }
   .cam-frame .camera-image-wrap { grid-template:minmax(0,1fr) / minmax(0,1fr) }
@@ -191,7 +197,7 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .review-back { display:flex; align-items:center; min-height:48px; gap:4px; margin-left:-5px; font-weight:600; color:white; font-size:14px }
   .review-back svg { transform:rotate(90deg) }
   .workspace .monitor:not([data-zoom=""]) .review-header { visibility:hidden }
-  .workspace:has(.monitor:not([data-zoom=""]))[data-review=false] { --foot:0px }
+  .workspace[data-review=false]:has(.monitor:not([data-zoom=""])):not(:has(.tl)) { --foot:0px }
   .cam-frame :is(.feed-notice,.camera-notice,.camera-error) { max-width:calc(100% - 12px); left:6px; bottom:6px;
     background:#0a150fce; font-size:11px; padding:3px 6px; line-height:1.25; z-index:1; pointer-events:none }
   .cam-frame .camera-empty { font-size:12px; text-align:center; padding-inline:12px }
@@ -202,36 +208,35 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
   .recording-rail-empty strong { color:white }
   .monitor:not([data-zoom=""])::before { position:fixed }
   .monitor[data-zoom=A] [data-cam=A] .cam-frame,.monitor[data-zoom=B] [data-cam=B] .cam-frame {
-    position:fixed; inset:env(safe-area-inset-top) env(safe-area-inset-right) var(--foot) env(safe-area-inset-left);
+    position:fixed; inset:env(safe-area-inset-top) calc(env(safe-area-inset-right) + var(--tools-w,0px))
+      calc(var(--foot) + var(--tools-h,0px)) env(safe-area-inset-left);
     width:auto; height:auto; aspect-ratio:auto }
   .monitor:not([data-zoom=""]) .zoom { padding:var(--space) }
   .workspace:has(.monitor:not([data-zoom=""])) { overflow:hidden }
   .workspace:has(.monitor:not([data-zoom=""])) :is(.topbar,.desk) { visibility:hidden }
   .monitor[data-zoom=A] [data-cam=B],.monitor[data-zoom=B] [data-cam=A] { visibility:hidden }
 }
-/* In landscape the camera strip can use most of the height. Keep both feeds
-   beside the roster and readings while those lists scroll. */
-@media (min-width:568px) and (max-width:899px) and (max-height:480px) and (orientation:landscape) {
-  .workspace:has(.monitor[data-pair=work]) { flex-direction:row; align-items:flex-start }
-  .monitor[data-pair=work] {
-    position:sticky; top:0; height:calc(100% - var(--foot)); padding-right:0; justify-content:center;
-    width:min(39%,calc((100dvh - var(--foot) - env(safe-area-inset-top) - 2px) * 8 / 9 + env(safe-area-inset-left))) }
-  .monitor[data-pair=work] .cams { grid-template-columns:1fr; flex:none }
-  .monitor[data-pair=work] + .desk { --edge-l:var(--space); flex:1 }
+/* All live tabs share the same camera geometry, including short landscape screens. */
+@media (min-width:520px) and (max-width:959px) and (min-aspect-ratio:1/1) {
+  .workspace[data-review=false]:has(.monitor) { flex-direction:row }
+  .workspace[data-review=false] .monitor {
+    height:100%; padding-right:0; justify-content:center;
+    width:min(41%,calc((100dvh - var(--nav) - env(safe-area-inset-top) - 2px)*8/9 + env(safe-area-inset-left))) }
+  .workspace[data-review=false] .monitor .cams { width:100% }
+  .workspace[data-review=false] .monitor + .desk { --edge-l:var(--space); flex:1 }
 }
 @media (max-width:559px) and (min-aspect-ratio: 2/3) {
   .monitor .zoom { padding:8px }
 }
 @media (max-width:559px) and (max-aspect-ratio:2/3) {
-  .monitor[data-pair=large] .cams {
+  .workspace[data-review=true] .monitor .cams {
     grid-template-columns:1fr; align-self:center;
     width:min(100%,calc((100dvh - var(--bar) - var(--foot) - 64px - env(safe-area-inset-top)) * 8 / 9));
   }
-  .monitor[data-pair=large] .zoom { padding:12px var(--space) }
-  .monitor[data-pair=large] .feed-label { font-size:15px }
-  .monitor[data-pair=large] .feed-notice { left:var(--space); bottom:10px; font-size:12px }
+  .monitor .zoom { padding:10px 12px }
+  .monitor .feed-label { font-size:14px }
 }
-@media (max-width:899px) and (aspect-ratio > 2/3), (min-width:560px) and (max-width:899px) {
+@media (max-width:959px) and (aspect-ratio > 2/3), (min-width:560px) and (max-width:959px) {
   .workspace[data-review=true] .monitor .cams { align-self:center;
     width:min(100%,calc((100dvh - var(--foot) - 50px - env(safe-area-inset-top)) * 32 / 9)) }
 }
@@ -244,14 +249,13 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 }
 .screen-link { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:50px; background:var(--surface); font-weight:600 }
 .screen-link:hover { background:var(--accent-3) }
-@media (min-width:900px) {
+@media (min-width:960px) {
   .feed-tools { position:absolute; top:calc(var(--gutter) + 10px); left:calc(var(--gutter) + 10px); z-index:3; gap:6px }
   .feed-tools b { padding:5px 10px; background:#151815d9; color:white }
-  .layers { padding:3px; background:#172018b8; opacity:0; transform:translateY(-5px);
-    transition:opacity .22s,transform .35s var(--ease) }
+  .layers { padding:3px; background:#172018b8; opacity:0; transition:opacity .14s }
   .layers>button:not([aria-pressed=true]) { color:white }
-  .monitor:hover .layers,.layers:focus-within { opacity:1; transform:none }
-  @media (hover:none) { .layers { opacity:1; transform:none } }
+  .monitor:hover .layers,.layers:focus-within { opacity:1 }
+  @media (hover:none) { .layers { opacity:1 } }
   @container (max-width:760px) {
     .utilities { font-size:12px }
   }
@@ -263,9 +267,29 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 .layers button { justify-content:center; padding:0; width:clamp(34px,3dvh + 10px,46px); height:clamp(34px,3dvh + 10px,46px) }
 .layers button[aria-pressed=true] { background:var(--accent-3); color:#173c2c }
 .monitor[data-zoom=A] [data-cam=B] .zoom,.monitor[data-zoom=B] [data-cam=A] .zoom { visibility:hidden }
-.monitor:not([data-zoom=""]) .feed-tools { z-index:9;
-  left:calc((100% - var(--video-w))/2 + 10px); top:calc((100% - var(--foot) - var(--video-h))/2 + 10px) }
-@media (min-width:900px) {
+@media (max-width:959px) {
+  .workspace[data-review=false] .monitor:not([data-zoom=""])::before {
+    bottom:0; background:linear-gradient(to top,#eeefe8 0 var(--foot),#101712 var(--foot)) }
+  .monitor:has(.feed-tools) { --tools-h:86px }
+  .feed-tools { position:fixed; z-index:9; inset:auto 0 var(--foot); height:var(--tools-h);
+    background:#17241e; color:#fff; padding:6px var(--edge-r) 8px var(--edge-l) }
+  .feed-tools .layers { width:100%; flex-wrap:wrap; row-gap:6px }
+  .feed-tools .layers span { width:100%; font-size:12px; font-weight:550 }
+  .feed-tools .layers small { color:#c1cdc5; font-size:12px; font-weight:400; margin-left:8px }
+  .feed-tools .layers button { flex:1; min-width:0; height:50px; flex-direction:column; gap:4px; font-size:12px }
+  .feed-tools .layers button:not([aria-pressed=true]) { background:#ffffff10; color:#fff }
+  @media (orientation:landscape) {
+    .monitor:has(.feed-tools) { --tools-h:0px; --tools-w:102px }
+    .feed-tools { inset:env(safe-area-inset-top) env(safe-area-inset-right) var(--foot) auto;
+      width:var(--tools-w); height:auto; padding:6px }
+    .feed-tools .layers { height:100%; flex-flow:column; gap:4px; text-align:center }
+    .feed-tools .layers small { display:block; margin:0 }
+    .feed-tools .layers button { width:100%; min-height:0; gap:2px }
+  }
+}
+@media (min-width:960px) {
+  .monitor:not([data-zoom=""]) .feed-tools { z-index:9;
+    left:calc((100% - var(--video-w))/2 + 10px); top:calc((100% - var(--foot) - var(--video-h))/2 + 10px) }
   .monitor { padding-bottom:var(--gutter) }
   .monitor .cams { gap:var(--gutter) }
   .layers>button:not([aria-pressed=true]):hover { background:#ffffff35 }
@@ -290,16 +314,25 @@ dialog::backdrop,.lcd-modal::backdrop { background:#0e190f73; backdrop-filter:bl
 .lcd-modal .lcd-mode-button,.lcd-modal .lcd-close-button { color:#dbe1db; min-height:36px; font-weight:500 }
 .lcd-modal .lcd-mode-button { font-size:13px }
 .lcd-modal .lcd-mode-button[aria-pressed=true],.lcd-modal .lcd-mode-button:enabled:hover,.lcd-modal .lcd-close-button:hover { color:#fff; background:#365841 }
-@supports (view-transition-name:panel) {
-  @media (prefers-reduced-motion:no-preference) {
-    :root { view-transition-name:none }
-    .desk { view-transition-name:panel }
-    .desk>.sheet,.desk>.home { animation:none }
-    ::view-transition { pointer-events:none }
-    ::view-transition-group(panel) { animation-duration:.18s }
-    ::view-transition-old(panel) { animation:panel-out .16s ease-out both }
-    ::view-transition-new(panel) { animation:panel-in .16s ease-out both }
-  }
+/* Keep the frame geometry when the inside camera is too dark for recording. */
+.sleeping-feed {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:6px; width:100%; height:100%; background:#15231e; color:#f1f5ef; font-weight:560;
 }
-@keyframes panel-out { to {opacity:0} }
-@keyframes panel-in { from {opacity:0} }
+.sleeping-feed .feed-notice { position:static; color:#b9c9be; font-size:.95em; background:none; padding:0; font-weight:420 }
+.sleeping-feed .watch-live { display:flex; align-items:center; gap:7px; padding:9px 14px; margin-top:10px; background:#30473d }
+.sleeping-feed:hover .watch-live { background:#3e594b }
+.sleeping-feed:focus-visible { outline-color:white; outline-offset:-4px }
+@media (max-width:959px) {
+  .sleeping-feed { font-size:13px; gap:3px }
+  .sleeping-feed .watch-live { margin-top:3px; padding:4px 10px }
+  .sleeping-feed .feed-notice { font-size:12px }
+}
+
+@media (max-width:959px) and (prefers-reduced-motion:no-preference) {
+  .topbar .more-list { animation:menu-up 165ms var(--ease) }
+  .profiles .review-grid[data-detail=true] .review-pane { animation:detail-in 180ms var(--ease) }
+}
+@keyframes menu-up { from { opacity:0; translate:0 6px } }
+@keyframes detail-in { from { opacity:.65; translate:10px 0 } }
+@keyframes list-back { from { opacity:.65; translate:-8px 0 } }

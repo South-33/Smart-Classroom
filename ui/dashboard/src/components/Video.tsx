@@ -10,6 +10,8 @@ type Saved = { boxes: boolean; labels: boolean; pose: boolean };
 type Layer = keyof Saved | "diagnostics";
 
 export function Video({
+  zoom: selectedCamera,
+  setZoom,
   status,
   visible,
   phone,
@@ -26,6 +28,8 @@ export function Video({
   page,
   requestId,
 }: {
+  zoom: string;
+  setZoom: (id: string) => void;
   page: Page;
   requestId?: number;
   status: Status;
@@ -71,11 +75,11 @@ export function Video({
     );
   }
   const [pending, setPending] = useState<{ name: Layer; value: boolean; sent?: boolean }>();
-  const [zoom, setZoom] = useState("");
-  useEffect(() => setZoom(""), [page, phone, review, requestId]);
+  // Preserve the selected phone camera while seeking. Gaps need the full player for recovery.
+  const zoom = review && !frames.length ? "" : selectedCamera;
   useLayoutEffect(() => {
-    if (review && !frames.length) setZoom("");
-  }, [review, frames]);
+    if (!phone) setZoom("");
+  }, [phone, review, requestId, setZoom]);
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -84,7 +88,7 @@ export function Video({
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [zoom, phone, review, returnLive]);
+  }, [zoom, phone, review, returnLive, setZoom]);
   const live = record(status?.health?.preview_overlays);
   const enabled = (name: Layer) => (review ? name !== "diagnostics" && saved[name] : live[name] === true);
   const confirmed = pending && live[pending.name] === pending.value;
@@ -129,7 +133,7 @@ export function Video({
       </button>
     );
   }
-  const layers = overlays && (
+  const layers = overlays && (!phone || review || zoom) && (
     <div className="choice layers" title={review ? "Local playback overlays" : "Changes the live stream for all viewers"}>
       {phone && <span>{review ? "Playback" : "Live overlays"}<small>{review ? "Only you" : "All viewers"}</small></span>}
       {option("boxes", "Boxes")}
@@ -138,9 +142,8 @@ export function Video({
       {!review && option("diagnostics", "Diagnostics")}
     </div>
   );
-  const workView = phone && (page === "health" || page === "attendance");
   return (
-    <aside className="monitor" data-pair={review || page === "home" ? "large" : workView ? "work" : "compact"}
+    <aside className="monitor"
       data-zoom={zoom} aria-label="Camera viewer">
       {phone && review && (
         <header className="review-header">
@@ -154,7 +157,9 @@ export function Video({
         const id = frame.parentElement?.dataset.cam ?? "A";
         return createPortal(enlarge(id), frame, id);
       })}
-      {phone && phoneTools ? createPortal(layers, phoneTools) : <div className="feed-tools">{layers}</div>}
+      {phone && !zoom ? (phoneTools && createPortal(layers, phoneTools)) : (
+        layers && <div className="feed-tools">{layers}</div>
+      )}
       {!review && (
         <div className="cams">
           {(["A", "B"] as const).map((id) => {
@@ -162,25 +167,34 @@ export function Video({
             const title = id === "A" ? "Inside" : "Outside";
             // The outside camera can compensate for darkness without losing footage.
             const skipped = dark && id === "A";
-            const warn = phone ? status && (!live || skipped) : !live || dark;
+            const asleep = visible && skipped && zoom !== id;
+            const warn = status && (!live || skipped || (!phone && dark));
             return (
               <div className="cam-wrap" key={id} data-cam={id}>
                 <div className="cam-frame">
-                  <CameraPreview
-                    slot={id}
-                    active={visible}
-                    role={title}
-                    showCaption={false}
-                    retryLabel={phone ? "Preview unavailable. Retrying…" : undefined}
-                  />
-                  {enlarge(id)}
-                  {warn && (
-                    <span className="feed-notice">
-                      {skipped
-                        ? phone ? "Too dark to record" : "Low light · Inside footage skipped"
-                        : label}
-                    </span>
-                  )}
+                  {asleep ? (
+                    <button className="sleeping-feed" aria-label="View inside live. Too dark to record" onClick={() => setZoom(id)}>
+                      <span className="sleeping-title">Inside</span>
+                      <span className="feed-notice">Too dark to record</span>
+                      <span className="watch-live"><Icon name="play" size={14} />View live</span>
+                    </button>
+                  ) : <>
+                    <CameraPreview
+                      slot={id}
+                      active={visible}
+                      role={title}
+                      showCaption={false}
+                      retryLabel={phone ? "Preview unavailable. Retrying…" : undefined}
+                    />
+                    {enlarge(id)}
+                    {warn && (
+                      <span className="feed-notice">
+                        {skipped
+                          ? phone ? "Too dark to record" : "Low light · Inside footage skipped"
+                          : label}
+                      </span>
+                    )}
+                  </>}
                 </div>
               </div>
             );

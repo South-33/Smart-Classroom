@@ -13,7 +13,7 @@ import { Room, useRoom } from "./Room";
 import {Home} from "./Home";
 const notify=vi.fn();
 function RoomPage({active}:{active:boolean}){
-  const room=useRoom(active);
+  const room=useRoom(active, notify);
   return <>
     <Room room={room} notify={notify}/>
     <Home room={room} status={null} admin notify={notify} go={vi.fn()} attendance={vi.fn()}
@@ -89,7 +89,7 @@ it("keeps AC edits pending until Save and preserves accepted light state through
   const front = [...host.querySelectorAll<HTMLButtonElement>(".device")]
     .find((button) => button.textContent?.includes("Front"))!;
   await act(async () => front.click());
-  expect(front.getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelectorAll('button[data-zone="front"][aria-pressed=true]:disabled')).toHaveLength(2);
   await act(async () => vi.advanceTimersByTimeAsync(6000));
   expect(front.getAttribute("aria-pressed")).toBe("true");
 });
@@ -133,7 +133,7 @@ it("keeps AC controls available when only the independent light status fails", a
 
   await act(async () => root.render(<RoomPage active />));
 
-  expect(host.textContent).toContain("Front lightsUnavailable");
+  expect(host.querySelector('[data-zone="front"].device')?.getAttribute("aria-label")).toContain("Unavailable");
   expect(host.textContent).not.toContain("Control unavailable");
   expect(host.querySelector<HTMLInputElement>('input[aria-label="AC power"]')!.disabled).toBe(false);
   const front = [...host.querySelectorAll<HTMLButtonElement>(".device")]

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { sendControl } from "../api";
 import { CaptureImage } from "../components/CaptureImage";
 import { IDENTITY_ROLES, identityRoleLabels } from "../lib/identityRoles";
@@ -175,30 +175,35 @@ interface ProfileProps {
   notify: (s:string)=>void;
 }
 
-export function Profiles(props:ProfileProps) {
+export function Profiles({ active = true, ...props }: ProfileProps & { active?: boolean }) {
   const [manage, setManage] = useState(false);
+  const gallery = useSnapshot<FaceGalleryReviewPayload>("/api/v1/face-gallery/review", props.visible && !manage);
+  if (!active) return null;
   if(manage) return <div className="sheet">
     <button className="btn btn--ghost" style={{alignSelf:"flex-start"}} onClick={()=>setManage(false)}>← Back to profiles</button>
     <Suspense fallback={<p>Loading review groups…</p>}><ReviewGroups initialSource="review" active={props.visible} status={props.status} /></Suspense>
   </div>;
-  return <CaptureGroups {...props} manage={()=>setManage(true)}/>;
+  return <CaptureGroups gallery={gallery} {...props} manage={()=>setManage(true)}/>;
 }
 
-function CaptureGroups({status,visible,notify,manage}: ProfileProps & {manage:()=>void}) {
-  const { data, loading, error, retry } = useSnapshot<FaceGalleryReviewPayload>(
-    "/api/v1/face-gallery/review",
-    visible,
-    15000,
-  );
+function CaptureGroups({status, notify, manage, gallery}: ProfileProps & {
+  manage: () => void;
+  gallery: ReturnType<typeof useSnapshot<FaceGalleryReviewPayload>>;
+}) {
+  const { data, loading, error, retry } = gallery;
   const [filter, choose] = useState("All");
   const [snapshot, review] = useState<Review>();
+  const origin = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
   const [page, turn] = useState(0);
   const [busy, working] = useState(false);
   const [notice, report] = useState("");
   const byId = useMemo(() => new Map(data?.encounters?.map((e) => [e.encounter_id, e])), [data]);
-  const profiles = (data?.lifecycle_profiles ?? []).filter(
-    (p) => filter === "All" || (filter === "Locked") === (p.lifecycle_state === "locked"),
-  );
+  const profiles = useMemo(() => {
+    const groups = data?.lifecycle_profiles ?? [];
+    if (filter !== "All") return groups.filter((p) => (filter === "Locked") === (p.lifecycle_state === "locked"));
+    return [...groups].sort((a, b) => Number(b.lifecycle_state === "locked") - Number(a.lifecycle_state === "locked"));
+  }, [data, filter]);
   const size = 12;
   const last = Math.max(0, Math.ceil(profiles.length / size) - 1);
   const current = Math.min(last, page);
@@ -208,7 +213,7 @@ function CaptureGroups({status,visible,notify,manage}: ProfileProps & {manage:()
     <div className="sheet profiles">
       <header>
         <h2>
-          {profiles.length} {profiles.length === 1 ? "capture group" : "capture groups"}
+          {loading || error ? "Capture groups" : profiles.length + (profiles.length === 1 ? " capture group" : " capture groups")}
         </h2>
         <div className="seg">
           {["All", "Locked", "Provisional"].map((f) => (
@@ -230,13 +235,15 @@ function CaptureGroups({status,visible,notify,manage}: ProfileProps & {manage:()
       </header>
       {notice && <div role="status">{notice}</div>}
       {error ? (
-        <div role="alert">{error}</div>
+        <div role="alert">{error} <button onClick={retry}>Retry</button></div>
       ) : loading ? (
-        <p>Loading captures…</p>
+        <div className="review-grid" aria-label="Loading captures" aria-busy="true">
+          <div className="contacts">{Array.from({ length: size }, (_, i) => <i key={i} />)}</div>
+        </div>
       ) : !persisted ? (
         <p>Automatic profiles are being prepared. Review is unavailable until they are saved.</p>
       ) : (
-        <div className="review-grid">
+        <div className="review-grid" data-detail={!!snapshot}>
           <section>
             <div className="contacts">
               {items.map((p) => (
@@ -244,7 +251,9 @@ function CaptureGroups({status,visible,notify,manage}: ProfileProps & {manage:()
                   key={p.profile_id}
                   disabled={busy}
                   aria-pressed={snapshot?.profile === p || snapshot?.profile.profile_id === p.profile_id}
-                  onClick={() => {
+                  onClick={(event) => {
+                    origin.current = event.currentTarget;
+                    requestAnimationFrame(() => back.current?.focus());
                     report("");
                     review({
                       profile: p,
@@ -275,7 +284,11 @@ function CaptureGroups({status,visible,notify,manage}: ProfileProps & {manage:()
               <p>No matching profiles.</p>
             )}
           </section>
-          {snapshot ? (
+          {snapshot ? <>
+            <button className="capture-back" ref={back} disabled={busy} onClick={() => {
+              review(undefined);
+              requestAnimationFrame(() => origin.current?.focus());
+            }}>← All captures</button>
             <Naming
               key={snapshot.profile.profile_id}
               {...{ snapshot, status, busy, working }}
@@ -286,13 +299,10 @@ function CaptureGroups({status,visible,notify,manage}: ProfileProps & {manage:()
                 retry();
               }}
             />
-          ) : (
+          </> : (
             <article className="review-pane guide">
-              <h2>Review a profile</h2>
-              <p>
-                Select a face to check the saved captures. Add a name and role, or confirm the sightings for
-                someone already enrolled.
-              </p>
+              <h2>Select a capture</h2>
+              <p>Review the images before enrolling someone or linking them to an existing profile.</p>
             </article>
           )}
         </div>
