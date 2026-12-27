@@ -1,9 +1,8 @@
-import { memo, useMemo } from "react";
+import { memo } from "react";
 import { storage } from "./Health";
 import { liveRoomPresence } from "../lib/presence";
-import { siteDayValue } from "../lib/siteTime";
 import { DoorButton, useRoomCommand, type RoomQuery } from "./Room";
-import { cameraState, clock, dateline, Icon, reading, shortDate, type Page, type Status } from "../common";
+import { cameraState, clock, dateline, Icon, reading, type Page, type Status } from "../common";
 import type { Moment, useDay } from "./Attendance";
 
 const LightField = memo(function LightField({
@@ -74,18 +73,6 @@ const LightField = memo(function LightField({
   );
 });
 
-function lastDetection(status: Status, now: Date) {
-  // Shared status exposes only the minute. Operator timestamps use the engine's monotonic clock.
-  const shared = status?.presence?.last_detected_at;
-  if (typeof shared === "number" && Number.isSafeInteger(shared) && shared > 0 && shared * 1000 <= now.getTime())
-    return shared;
-  const last = status?.streams?.A?.last_person_detected_at_ns;
-  const published = status?.published_at_monotonic_ns;
-  if (typeof last !== "number" || last <= 0 || typeof published !== "number" || last > published) return;
-  const age = typeof status?.age_seconds === "number" ? status.age_seconds : 0;
-  return now.getTime() / 1000 - age - (published - last) / 1e9;
-}
-
 export function Home({
   status,
   admin,
@@ -105,7 +92,7 @@ export function Home({
   admin: boolean;
   room: RoomQuery;
   go: (p: Page) => void;
-  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students"> & { activity?: Moment[]; notice?: string | null };
+  day: Pick<ReturnType<typeof useDay>, "movement" | "count" | "students"> & { activity?: Moment[]; lastInside?: Moment; notice?: string | null };
   attendance: () => void;
   notify: (s: string) => void;
   statusIssue?: string;
@@ -138,24 +125,21 @@ export function Home({
     }
     return !phone && inside.dark ? "Low light" : "Count unavailable";
   }
-  const detected = useMemo(() => lastDetection(status, new Date()), [status]);
   function roomDetail() {
     if (!admin && statusIssue) return "Reconnecting…";
     if (admin && !live.available) return !phone && inside.dark ? "Live count unavailable" : "";
     if (showCount && live.total > 0)
       return admin ? [live.labels.join(", "), live.anonymous ? live.anonymous + " unidentified" : ""]
         .filter(Boolean).join(" · ") : "";
-    if (!detected || (admin && !inside.live)) return "";
-    const when = new Date(detected * 1000);
-    const date = siteDayValue(when) === siteDayValue(now) ? "" : shortDate.format(when) + ", ";
-    const time = date + clock.format(when).slice(0, 5);
-    const label = "Last seen inside · " + time;
-    return open ? (
-      <button className="sighting" title="Last person seen inside. Door crossings are counted separately."
-        aria-label={"Review inside camera at " + time} onClick={() => open({ at: detected })}>
-        <Icon name="play" size={14} />{label}
+    const sighting = day.lastInside;
+    if (!sighting || !open || !showCount) return "";
+    const time = clock.format(sighting.at * 1000);
+    return (
+      <button className="sighting" title="Latest identification saved by the inside camera today"
+        aria-label={"Review inside camera at " + time} onClick={() => open(sighting)}>
+        <Icon name="play" size={14} />Last identified inside · {time.slice(0, 5)}
       </button>
-    ) : label;
+    );
   }
   const detail = roomDetail();
   const door = admin && <DoorButton room={room} {...command} settings={() => go("room")} />;

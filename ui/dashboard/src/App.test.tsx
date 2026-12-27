@@ -3,9 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
-import { apiGet, sendControl } from "./api";
+import { apiGet, recordingFramePair, sendControl } from "./api";
+import type { AttendanceEvent } from "./types";
 
-vi.mock("./api", () => ({ apiGet: vi.fn(), prefetchGet: vi.fn(), sendControl: vi.fn(async () => ({ controls: [] })) }));
+vi.mock("./api", () => ({ apiGet: vi.fn(), recordingFramePair: vi.fn(), prefetchGet: vi.fn(), sendControl: vi.fn(async () => ({ controls: [] })) }));
 vi.mock("./components/CameraPreview", () => ({
   CameraPreview: ({ slot, active }: { slot: string; active: boolean }) =>
     active ? <video aria-label={slot} /> : null,
@@ -33,6 +34,7 @@ afterEach(async () => {
   host.remove();
   HTMLElement.prototype.scrollTo = scroll;
   get.mockReset();
+  vi.mocked(recordingFramePair).mockReset();
   vi.mocked(sendControl).mockClear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -41,7 +43,7 @@ afterEach(async () => {
 async function renderDashboard(
   profile: "shared" | "operator", mobile = false, authenticated = true,
   readStatus = async (): Promise<Record<string, unknown>> => ({ state: "running", recorder: { effective_fps: 2 } }),
-  crossingAt?: number,
+  crossingAt?: number, sightings: AttendanceEvent[] = [],
 ) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: mobile && query.includes("max-width"),
@@ -68,7 +70,7 @@ async function renderDashboard(
     return {
       available: true, date, days: [], recordings: [], recording_available: true, journal_available: true,
       events: crossingAt && path.startsWith("/api/v1/attendance?")
-        ? [{ event_id: "arrival", occurred_at: crossingAt, kind: "entered", subject_id: "known:Arun" }] : [],
+        ? [{ event_id: "arrival", occurred_at: crossingAt, kind: "entered", subject_id: "known:Arun" }] : path.startsWith("/api/v1/attendance?") ? sightings : [],
       movement_summary: { entries: crossingAt ? 1 : 0, exits: 0 },
     };
   });
@@ -230,20 +232,44 @@ it("warns on the affected phone feed only if darkness actually prevents recordin
   expect(host.querySelector('[data-cam="B"] video')).toBe(outside);
 });
 
-it("opens an inside sighting independently from confirmed crossings", async () => {
-  vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
+it("does not link an unsaved detector hit to background footage", async () => {
   await renderDashboard("operator", true, true, async () => ({
     ...sharedStatus, presence: { available: true, total: 0 },
     streams: { A: { processed: { current_2s: 30 }, last_person_detected_at_ns: 1e9 } },
     published_at_monotonic_ns: 1621e9,
   }));
+  expect(host.querySelector(".sighting")).toBeNull();
+});
+
+it("opens the latest indexed indoor sighting at its saved offset, independently of crossings", async () => {
+  vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
+  const at = Date.parse("2026-12-12T08:48:03+07:00") / 1000;
+  const saved = {
+    occurred_at: at, kind: "seen_inside", historical_source: "recording_presence",
+    recording_timing_quality: "source_indexed", recording_session_id: "indoor", recording_at_seconds: 0,
+  };
+  vi.mocked(recordingFramePair).mockResolvedValue({
+    cameraA: null, cameraB: null, atSeconds: 0, durationSeconds: 60, sampleIndex: 0,
+  });
+  await renderDashboard("operator", true, true, async () => ({
+    ...sharedStatus, presence: { available: true, total: 0 },
+  }), undefined, [
+    saved,
+    { ...saved, occurred_at: at - 120, recording_at_seconds: 20 },
+    { ...saved, occurred_at: at + 120, kind: "seen_outside" },
+    { ...saved, occurred_at: at + 180, recording_at_seconds: null },
+    { ...saved, occurred_at: at + 240, recording_timing_quality: "estimated" },
+    { kind: "seen_inside", occurred_at: at + 300 },
+  ]);
   expect(host.querySelector(".sighting")?.textContent).toContain("08:48");
   expect(host.querySelector(".movement-counts")?.textContent).toBe("No crossings yet");
   await click(".sighting");
+  expect(vi.mocked(recordingFramePair).mock.calls[0].slice(0, 2)).toEqual(["indoor", 0]);
+  expect(get.mock.calls.some(([path]) => path.includes("/recordings/locate"))).toBe(false);
   expect(host.querySelector(".review-back")?.textContent).toContain("Home");
 });
 
-it("shows the shared count independently of daily zeros and only dates room-wide detections in campus time", async () => {
+it("keeps the shared count independent of daily zeros and unverified detector times", async () => {
   vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
   const presence = {
     available: true, total: 0, stale: false,
@@ -252,16 +278,16 @@ it("shows the shared count independently of daily zeros and only dates room-wide
   let snapshot: Record<string, unknown> = { ...sharedStatus, presence };
   await renderDashboard("shared", false, true, async () => snapshot);
   expect(headline()).toBe("0 inside");
-  expect(host.querySelector(".room-detail")?.textContent).toBe("Last seen inside · 08:40");
+  expect(host.querySelector(".room-detail")).toBeNull();
   expect(host.querySelector(".roll")?.textContent).toContain("0 / 5");
   snapshot = { ...sharedStatus, presence: { ...presence, total: 3, named: ["Private name"] } };
   await nextPoll();
   expect(headline()).toBe("3 inside");
   expect(host.textContent).not.toContain("Private name");
-  expect(host.textContent).not.toContain("Last seen inside ·");
+  expect(host.querySelector(".sighting")).toBeNull();
   snapshot = { ...sharedStatus, presence: { ...presence, last_detected_at: presence.last_detected_at - 86400 } };
   await nextPoll();
-  expect(host.textContent).toContain("11 Dec, 08:40");
+  expect(host.querySelector(".room-detail")).toBeNull();
   snapshot = { ...sharedStatus, presence: { ...presence, stale: true } };
   await nextPoll();
   expect(headline()).toBe("Count delayed");

@@ -53,6 +53,19 @@ export function useDay(date: string, active: boolean, status: Status, interval =
     unknown.data?.date === date && unknown.data.available !== false && !unknown.error && data?.recording_available !== false
       ? unknown.data.events
       : undefined;
+  // A live detection can fall between saved frames. Only link to an indexed observation.
+  const lastInside = useMemo(() => {
+    if (!data?.recording_available) return;
+    let latest: Moment | undefined;
+    for (const event of events) {
+      const { occurred_at: at, recording_session_id: session, recording_at_seconds: seconds } = event;
+      if (event.kind !== "seen_inside" || event.historical_source !== "recording_presence" ||
+        event.recording_timing_quality !== "source_indexed" || !session || !at || !Number.isFinite(at) ||
+        seconds == null || !Number.isFinite(seconds) || seconds < 0) continue;
+      if (!latest || at > latest.at) latest = { at, session, seconds };
+    }
+    return latest;
+  }, [events, data?.recording_available]);
   const activity = useMemo(() => {
     if (!data?.recording_available || !crossings) return;
     const result: Moment[] = crossings.map((e) => ({
@@ -83,6 +96,7 @@ export function useDay(date: string, active: boolean, status: Status, interval =
     date,
     count,
     crossings,
+    lastInside,
     activity,
     movement: data?.recording_available ? data.movement_summary : undefined,
     namedLoading: named.loading,
