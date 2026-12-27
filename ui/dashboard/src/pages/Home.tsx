@@ -297,7 +297,9 @@ export function Home({
             <header>
               <h2 title={dateline.format(now)}>Today</h2>
               {entries != null && exits != null && (
-                <span className="movement-counts">{entries} in · {exits} out</span>
+                <span className="movement-counts">
+                  {entries || exits ? <>{entries} in · {exits} out</> : !day.notice && "No crossings yet"}
+                </span>
               )}
               {open && (
                 <button aria-label="Browse recordings" onClick={() => go("recordings")}>
@@ -318,9 +320,7 @@ export function Home({
                 </button>
               );
             })}
-            {day.notice ? <p role="status">{day.notice}</p> : (
-              day.activity?.length === 0 && entries === 0 && exits === 0 && <p>No crossings recorded today.</p>
-            )}
+            {day.notice && <p role="status">{day.notice}</p>}
           </section>
 
         </>

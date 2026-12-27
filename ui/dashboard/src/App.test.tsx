@@ -106,6 +106,7 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
   const pair = [...host.querySelectorAll("video")];
   expect(pair.map((v) => v.getAttribute("aria-label"))).toEqual(["A", "B"]);
   expect(host.querySelector(".light-field")).toBeNull();
+  expect(host.querySelector(".recent .movement-counts")?.textContent).toBe("No crossings yet");
   expect(!!host.querySelector(".door-link")).toBe(profile === "operator");
   await click(".roll");
   expect(currentPage()).toBe("Attendance");
