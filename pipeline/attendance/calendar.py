@@ -68,8 +68,11 @@ def _stay(events: list[tuple[float, str]]) -> dict[str, Any]:
                 open_confirmed = False
         elif kind == "exited":
             exits.append(at)
-            if open_start is not None and at > open_start:
-                visits.append(at - open_start)
+            if open_start is not None:
+                if at > open_start:
+                    visits.append(at - open_start)
+                else:
+                    unpaired += 1
                 open_start = None
                 open_confirmed = False
             else:

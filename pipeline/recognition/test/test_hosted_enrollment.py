@@ -1150,3 +1150,10 @@ def test_subprocess_convex_client_streams_updates_and_unsubscribes_cleanly() -> 
     with pytest.raises(HostedEnrollmentTransportError, match="boom"):
         asyncio.run(err_sub.__anext__())
     err_sub.unsubscribe()
+
+    bad_json_script = "import sys; sys.stdin.read(); print('not-json', flush=True)"
+    bad_client = _SubprocessConvexClient("https://example.convex.cloud", script=bad_json_script)
+    bad_sub = bad_client.subscribe("identitySync:snapshotForWorker", {})
+    with pytest.raises(HostedEnrollmentTransportError, match="Malformed"):
+        asyncio.run(bad_sub.__anext__())
+    assert bad_sub._proc.poll() is not None

@@ -28,7 +28,7 @@ Video Tracking & Vision"]
 - **Attendance:** Recognizes enrolled people from the live cameras, with a liveness check so a photo on a phone cannot fake a face.
 - **Lights & AC control:** Turns front/back lights and the air conditioner on or off from the web dashboard or automatically based on room access rules.
 - **Browser face enrollment:** People register their face through a guided web page instead of manual setup on the room computer.
-- **Doorway entry & exit:** A custom model in training that detects when people enter or leave using body movement alone, without needing face recognition.
+- **Doorway entry & exit:** A custom multi-camera model (`TriPassage v8`) running live on Jetson that detects entries and exits from body movement alone, without needing face recognition.
 - **Web dashboard & room screen:** Live view, attendance records, and room controls in the browser (with separate operator and viewer permissions), plus a local status screen in the room.
 
 ## What Went Into Building It
@@ -40,7 +40,7 @@ Video Tracking & Vision"]
 
 ## Current Status
 
-Tested on real cameras in a live room. Tracking, face recognition, browser enrollment, web dashboard, and lights/AC control work on the Jetson; doorway entry/exit accuracy and automatic profile grouping are still in progress.
+Running live on real cameras in a classroom. Tracking, doorway entry/exit (`TriPassage v8`), face recognition, browser enrollment, web dashboard, and lights/AC control work on the Jetson; automatic half-enrollment profile grouping and edge-case doorway accuracy continue to be refined.
 
 ## Built With
 

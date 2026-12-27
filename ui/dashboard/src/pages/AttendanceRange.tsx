@@ -5,8 +5,14 @@ import { siteDayValue } from "../lib/siteTime";
 
 export type DateRange = { start: string; end: string };
 const dayMs = 86400000;
-const offset = (day: string, amount: number) => new Date(Date.parse(day) + dayMs * amount).toISOString().slice(0, 10);
-const rangeDays = ({ start, end }: DateRange) => (Date.parse(end) - Date.parse(start)) / dayMs + 1;
+const offset = (day: string, amount: number) => {
+  const ms = Date.parse(day);
+  return Number.isFinite(ms) ? new Date(ms + dayMs * amount).toISOString().slice(0, 10) : "";
+};
+const rangeDays = ({ start, end }: DateRange) => {
+  const a = Date.parse(start), b = Date.parse(end);
+  return Number.isFinite(a) && Number.isFinite(b) ? (b - a) / dayMs + 1 : 0;
+};
 
 function rangeError(range: DateRange, today: string) {
   if (!range.start || !range.end) return "Choose both dates.";
@@ -50,6 +56,8 @@ function RangeEditor({ initial, trigger, apply, dismiss, cancel }: {
   const panel = useRef<HTMLFormElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const moveFocus = useRef(false);
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
   const today = siteDayValue();
   const error = rangeError(draft, today);
   const days = rangeDays(draft);
@@ -63,7 +71,7 @@ function RangeEditor({ initial, trigger, apply, dismiss, cancel }: {
   useLayoutEffect(() => {
     function outside(event: Event) {
       const node = event.target as Node;
-      if (!trigger.contains(node) && !panel.current?.contains(node)) dismiss();
+      if (!trigger.contains(node) && !panel.current?.contains(node)) dismissRef.current();
     }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
@@ -71,7 +79,7 @@ function RangeEditor({ initial, trigger, apply, dismiss, cancel }: {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
     };
-  }, [trigger, dismiss]);
+  }, [trigger]);
   useLayoutEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;

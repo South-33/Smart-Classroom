@@ -369,6 +369,7 @@ export function Attendance({
   const sheet = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     onReport?.(!!phone && !dayMode);
+    return () => onReport?.(false);
   }, [dayMode, phone, onReport]);
   useLayoutEffect(() => {
     if (focus) return;
@@ -508,7 +509,10 @@ export function Attendance({
     } else {
       if (!phone) {
         setFilter("all");
-        if (selected < range.start || selected > range.end) select(range.end);
+        if (selected < range.start || selected > range.end) {
+          change(range.end.slice(0, 7));
+          select(range.end);
+        }
       }
       if (phone) showDetail(false);
     }

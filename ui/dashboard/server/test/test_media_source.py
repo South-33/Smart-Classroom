@@ -39,6 +39,11 @@ class PreviewNoiseTests(unittest.TestCase):
             _quiet_shadows(frame, 64)
             np.testing.assert_array_equal(frame, before)
 
+    def test_non_multiple_of_eight_height_does_not_crash(self):
+        rng = np.random.default_rng(2)
+        frame = rng.integers(21, 56, (65, 64), dtype=np.uint8)
+        _quiet_shadows(frame, 65)
+
 
 class SharedVideoReadTests(unittest.TestCase):
     def setUp(self):

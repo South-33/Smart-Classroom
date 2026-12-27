@@ -167,14 +167,33 @@ class _SubprocessQuerySubscription:
             if self._closed:
                 raise StopAsyncIteration
             code = self._proc.poll()
+            if code is None:
+                try:
+                    code = await asyncio.to_thread(self._proc.wait, 0.5)
+                except subprocess.TimeoutExpired:
+                    code = self._proc.poll()
+            self.unsubscribe()
             if code not in (None, 0):
                 raise HostedEnrollmentTransportError(
                     f"Convex subscription subprocess exited with code {code}"
                 )
             raise StopAsyncIteration
-        payload = json.loads(line)
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError as exc:
+            self.unsubscribe()
+            raise HostedEnrollmentTransportError(
+                f"Malformed Convex subscription payload: {line[:120]!r}"
+            ) from exc
+        if not isinstance(payload, dict):
+            self.unsubscribe()
+            raise HostedEnrollmentTransportError("Unexpected Convex subscription payload type")
         if "error" in payload:
+            self.unsubscribe()
             raise HostedEnrollmentTransportError(str(payload["error"]))
+        if "value" not in payload:
+            self.unsubscribe()
+            raise HostedEnrollmentTransportError("Convex subscription payload missing 'value'")
         return payload["value"]
 
     def _readline(self) -> str:
@@ -215,6 +234,9 @@ class _SubprocessConvexClient:
         self._script = script
 
     def subscribe(self, path: str, args: dict[str, Any]) -> _SubprocessQuerySubscription:
+        popen_kwargs: dict[str, Any] = {}
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         proc = subprocess.Popen(
             [sys.executable, "-u", "-c", self._script],
             stdin=subprocess.PIPE,
@@ -223,11 +245,25 @@ class _SubprocessConvexClient:
             text=True,
             encoding="utf-8",
             bufsize=1,
+            **popen_kwargs,
         )
-        assert proc.stdin is not None
-        proc.stdin.write(json.dumps({"url": self._url, "path": path, "args": args}))
-        proc.stdin.close()
-        return _SubprocessQuerySubscription(proc)
+        sub = _SubprocessQuerySubscription(proc)
+        if proc.stdin is None:
+            sub.unsubscribe()
+            raise HostedEnrollmentTransportError("Convex subscription subprocess stdin unavailable")
+        try:
+            proc.stdin.write(json.dumps({"url": self._url, "path": path, "args": args}))
+            proc.stdin.close()
+        except OSError as exc:
+            try:
+                proc.stdin.close()
+            except Exception:
+                pass
+            sub.unsubscribe()
+            raise HostedEnrollmentTransportError(
+                f"Failed to start Convex subscription subprocess: {exc}"
+            ) from exc
+        return sub
 
 
 def _create_reactive_convex_client(url: str):

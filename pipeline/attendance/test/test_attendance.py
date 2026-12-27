@@ -703,3 +703,12 @@ def test_history_counts_seen_inside_presence_and_ignores_outside_only_days(tmp_p
     ]
     month = cal.month("2026-10")
     assert [item["date"] for item in month["days"]] == ["2026-10-06", "2026-10-07", "2026-10-08"]
+
+
+def test_stay_does_not_double_count_same_timestamp_exit() -> None:
+    from pipeline.attendance.calendar import _stay
+
+    result = _stay([(100.0, "entered"), (100.0, "exited")])
+    assert result["visits"] == 0
+    assert result["seconds"] is None
+    assert result["unpaired"] == 1

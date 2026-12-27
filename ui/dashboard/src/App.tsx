@@ -252,8 +252,9 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const today = siteDayValue();
   const [selected, select] = useState(() => {
     const date = attendanceLink && params.get("date");
-    return date && date <= today && /^\d{4}-\d{2}-\d{2}$/.test(date) && siteDayValue(new Date(date)) === date
-      ? date : today;
+    if (!date || date > today || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return today;
+    const parsed = new Date(date);
+    return !Number.isNaN(parsed.getTime()) && siteDayValue(parsed) === date ? date : today;
   });
   const [unnamed, setUnnamed] = useState(false);
   const [attendanceKey, resetAttendance] = useState(0);

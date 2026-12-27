@@ -112,10 +112,12 @@ def _read_mp4_boxes(stream):
 
 def _quiet_shadows(i420: np.ndarray, height: int) -> None:
     """Suppress sensor grain only in the encoder's private I420 scratch frame."""
+    if height < 2 or i420.shape[0] < height or i420.shape[1] < 2:
+        return
     y = i420[:height]
     # Cheap spatial samples, independent of camera firmware and exposure mode.
     # Limited-range video black is 16. Skip daylight and clean dark scenes.
-    sample = y[::8]
+    sample = y[:-1:8]
     if cv2.mean(sample)[0] >= 68 or cv2.mean(cv2.absdiff(sample, y[1::8]))[0] < 5:
         return
     # Protect sharp edges and overlay strokes. Never mix neighboring frames.
@@ -123,8 +125,9 @@ def _quiet_shadows(i420: np.ndarray, height: int) -> None:
     grain = cv2.inRange(cv2.absdiff(y, filtered), 0, 26)
     cv2.copyTo(filtered, grain, y)
     # I420 packs two independent half-resolution chroma planes after Y.
-    for plane in i420[height:].reshape(2, height // 2, y.shape[1] // 2):
-        cv2.blur(plane, (3, 3), dst=plane)
+    if height % 2 == 0 and y.shape[1] % 2 == 0 and i420.flags.c_contiguous and i420.shape[0] >= height + height // 2:
+        for plane in i420[height : height + height // 2].reshape(2, height // 2, y.shape[1] // 2):
+            cv2.blur(plane, (3, 3), dst=plane)
 
 
 class CameraVideoEncoder:

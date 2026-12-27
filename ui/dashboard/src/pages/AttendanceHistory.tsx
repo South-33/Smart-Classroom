@@ -61,7 +61,10 @@ function Months({ days, range, openMonth, phone }: {
   days: StudentDay[]; range: Range; openMonth: (date: string) => void; phone?: boolean;
 }) {
   const groups: StudentDay[][] = Array.from({ length: Number(range.end.slice(5, 7)) }, () => []);
-  for (const day of days) groups[Number(day.date.slice(5, 7)) - 1].push(day);
+  for (const day of days) {
+    const idx = Number(day.date.slice(5, 7)) - 1;
+    if (idx >= 0 && idx < groups.length) groups[idx].push(day);
+  }
   const max = Math.max(...groups.map((group) => group.length), 1);
   return (
     <section className="month-list" aria-label="Days attended by month">
@@ -71,7 +74,7 @@ function Months({ days, range, openMonth, phone }: {
           <span key={d} style={{ gridColumn: d }}>{d}</span>)}</span>}
         <span>Days</span><span>Total time</span>
       </div>
-      {groups.reverse().map((group, i) => {
+      {[...groups].reverse().map((group, i) => {
         const date = shiftMonth(range.end, -i);
         const { stay, visits } = totals(group);
         return <button key={date} onClick={() => openMonth(date)} data-date={date}>

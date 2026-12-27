@@ -57,7 +57,7 @@ function VisitStrip({ intervals, from, to }: { intervals: Interval[]; from: numb
   const x = (at: number) => percent(at - from);
   return (
     <svg className="visit-strip" width="100%" height="16" aria-hidden="true">
-      <path d="M0 8H1000" stroke="var(--hair)" />
+      <line x1="0" y1="8" x2="100%" y2="8" stroke="var(--hair)" />
       {intervals.map(({ start, end, missing }, i) => missing ? (
         <line key={i} x1={x(start)} x2={x(start)} y1="1" y2="15" stroke="#a0652e" strokeWidth="2">
           <title>{time(start)} · Missing {missing}</title>
@@ -175,9 +175,11 @@ function ActivityItem({ moment, person, open, visits, selected }: {
   const supporting = transitionAt ? events : events.filter((e) => e !== event);
   function close(item: HTMLLIElement) {
     // When closing a long list from its pinned header, keep that event at the same height.
-    const log = item.parentElement!;
-    const delta = item.getBoundingClientRect().top - log.getBoundingClientRect().top;
-    if (delta < 0) log.scrollTop += delta;
+    const log = item.parentElement;
+    if (log) {
+      const delta = item.getBoundingClientRect().top - log.getBoundingClientRect().top;
+      if (delta < 0) log.scrollTop += delta;
+    }
     item.querySelector<HTMLButtonElement>(".disclosure")?.focus({ preventScroll: true });
     expand(false);
   }
