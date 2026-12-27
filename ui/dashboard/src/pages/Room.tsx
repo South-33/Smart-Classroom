@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiGet, roomControl, setDoorAccess, setRoomAutomation } from "../api";
 import { Switch } from "../components/Controls";
 import { IDENTITY_ROLES, identityRoleGroupLabels } from "../lib/identityRoles";
@@ -47,12 +47,71 @@ interface RoomReading {
   };
 }
 const readRoom = () => apiGet<RoomReading>("/api/v1/room");
-export function useRoom(active: boolean) {
-  return useRemoteQuery("room", readRoom, { active, intervalMs: 5000 });
+type RoomSnapshot = ReturnType<typeof useRemoteQuery<RoomReading>>;
+export function useRoom(active: boolean, notify: (s: string) => void) {
+  const room = useRemoteQuery("room", readRoom, { active, intervalMs: 5000 });
+  // Own commands here so a pending light change follows the operator between Home and Room.
+  const front = useLight("front", room, notify);
+  const back = useLight("back", room, notify);
+  return { ...room, lights: [front, back] };
 }
-export type RoomQuery = Pick<ReturnType<typeof useRoom>, "data" | "loading" | "error" | "retry">;
+export type RoomQuery = Pick<ReturnType<typeof useRoom>, "data" | "loading" | "error" | "retry" | "lights">;
 
-export function Lamp() {
+type Zone = "front" | "back";
+function useLight(zone: Zone, room: RoomSnapshot, notify: (s: string) => void) {
+  const { loading, retry } = room;
+  const state = room.error || room.data?.lights_error ? undefined : room.data?.lights?.[zone];
+  const [target, set] = useState<boolean>();
+  const [sending, send] = useState(false);
+  useEffect(() => {
+    if (target == null || sending) return;
+    if (target === state) {
+      set(undefined);
+      return;
+    }
+    const timeout = setTimeout(() => {
+      set(undefined);
+      retry();
+      notify("Light change could not be verified.");
+    }, 12000);
+    return () => clearTimeout(timeout);
+  }, [state, target, sending, retry, notify]);
+  async function change() {
+    if (state == null) return;
+    set(!state);
+    send(true);
+    try {
+      await roomControl({ target: "light", load: zone, state: !state });
+      retry();
+    } catch (error) {
+      set(undefined);
+      notify(message(error));
+    } finally {
+      send(false);
+    }
+  }
+  const on = target ?? state;
+  const label = zone === "front" ? "Front" : "Back";
+  const action = target != null ? "Updating…" : state == null ? (loading ? "Checking…" : "Unavailable") : "";
+  return (
+    <button
+      key={zone}
+      className="device"
+      data-zone={zone}
+      aria-label={label + " lights" + (action ? ", " + action : "")}
+      title={label + " lights · " + (action || (on ? "On" : "Off"))}
+      aria-pressed={on}
+      aria-busy={target != null}
+      disabled={state == null || target != null}
+      onClick={change}
+    >
+      <Lamp />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function Lamp() {
   return (
     <svg className="lamp" width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor"
       strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -235,6 +294,7 @@ export function Room({ room, notify }: { room: RoomQuery; notify: (s: string) =>
   return (
     <div className="sheet room-settings">
       {error && <p role="alert">{error}</p>}
+      <div className="devices room-lights" role="group" aria-label="Lights">{room.lights}</div>
       <div className="settings-grid" aria-busy={room.loading}>
         <div className="room-column">
           <fieldset disabled={busy || !!error || !policy}>

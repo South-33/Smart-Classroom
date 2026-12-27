@@ -20,6 +20,9 @@
 .overview h1:has(strong) { display:flex; align-items:baseline; gap:.24em }
 .overview strong { font-size:1.98em; line-height:1; letter-spacing:-.08em; font-weight:480 }
 .room-detail { margin-top:.95em; color:#c8dfd3; font-size:clamp(12px,1.84cqw,20px); line-height:1.46; text-wrap:balance; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.sighting { display:inline-flex; align-items:center; gap:7px; min-height:36px; text-align:left }
+.sighting:hover { color:white; text-decoration:underline; text-underline-offset:4px }
+.phone-summary .sighting { color:var(--accent); min-height:44px }
 .overview .fault { margin-top:.75em; color:#ffe79b }
 .light-field { width:113%; height:94%; align-self:center; justify-self:center; overflow:visible; pointer-events:none; filter:drop-shadow(0 18px 14px #00181375) }
 .pane { transition:opacity .44s }
@@ -28,21 +31,21 @@
 .home:has([data-zone=front]:enabled:is(:hover,:focus-visible)) .pane[data-zone=back],
 .home:has([data-zone=back]:enabled:is(:hover,:focus-visible)) .pane[data-zone=front] { opacity:.46 }
 .home:has([data-zone=front]:enabled:is(:hover,:focus-visible)) .pane[data-zone=front] rect,
-.home:has([data-zone=back]:enabled:is(:hover,:focus-visible)) .pane[data-zone=back] rect { stroke-width:1.85; transform:scale(1.05) }
+.home:has([data-zone=back]:enabled:is(:hover,:focus-visible)) .pane[data-zone=back] rect { stroke-width:1.85 }
 .devices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap) }
 .device { justify-content:center; background:var(--surface); padding:0 var(--pad); text-align:left; gap:1em; font-weight:600 }
 .device small { display:block; color:var(--ink-3); margin-top:.22em; font-size:.9em; font-weight:400 }
 .device:disabled:not([aria-busy=true]) { background:#f0f0eb; color:#7b807b; opacity:1; filter:grayscale(1) }
 .device:disabled:not([aria-busy=true]) :is(svg,small) { color:inherit }
 .device>svg:first-child { color:var(--accent) }
-.home button.device {
+button.device {
   flex-direction:column; text-align:center; gap:6px; padding:0 4px; line-height:1.28;
   transition:background-color .14s,color .14s;
 }
-.home button.device>svg:first-child { display:block; width:27px; height:27px }
-.home button.device>span { position:relative; width:100% }
-.home button.device[aria-pressed=true] { background:#f3e4ad; color:#503d0b }
-.home button.device[aria-pressed=true] .lamp { color:#795707 }
+button.device>svg:first-child { display:block; width:27px; height:27px }
+button.device>span { position:relative; width:100% }
+button.device[aria-pressed=true] { background:#f3e4ad; color:#503d0b }
+button.device[aria-pressed=true] .lamp { color:#795707 }
 .lamp .rays { transform-origin:16px 15px; transform:scale(.76); opacity:0; transition:transform .16s var(--ease),opacity .12s }
 [aria-pressed=true]>.lamp .rays { transform:none; opacity:1 }
 [aria-pressed=true]>.lamp .glass { fill:#ffce42 }
@@ -63,7 +66,6 @@ button.device[aria-pressed=true]:enabled:hover { background:#f2de92 }
 .roll b { font-size:1.15em }
 .roll b span { color:#c2dbcc; font-weight:450; letter-spacing:0 }
 .roll svg { transform:rotate(-90deg); transition:transform .38s var(--ease) }
-.roll:hover svg { transform:translateX(3px) rotate(-90deg) }
 @container (max-width:555px) {
   .room-overview { font-size:12px }
   .room-detail { font-size:11px }
@@ -102,7 +104,7 @@ button.line:hover { color:var(--accent) }
   .line { font-size:12px }
 
 }
-@media (max-width:899px) {
+@media (max-width:959px) {
   .home { height:auto; min-height:0; display:flex; gap:16px; padding-top:0; padding-bottom:20px }
   .quick-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.22fr); color:#f5fff6; background:#15362c;
     margin-inline:calc(-1 * var(--edge-l)) calc(-1 * var(--edge-r)); padding-inline:env(safe-area-inset-left) env(safe-area-inset-right) }
@@ -127,7 +129,7 @@ button.line:hover { color:var(--accent) }
   .phone-summary .fault { font-weight:550; color:#873516; min-height:44px; text-decoration:underline }
   .phone-summary .overview svg { color:var(--accent) }
   .home button.device { min-height:78px; font-size:14px }
-  .recent header,.recent header button,.resources summary { display:flex; align-items:center; justify-content:space-between }
+  .recent header,.recent header button { display:flex; align-items:center; justify-content:space-between }
   .recent header { justify-content:flex-start; gap:12px; border-bottom:1px solid var(--hair); padding-block:0 6px }
   .recent h2 { font-size:19px; letter-spacing:-.03em; font-weight:600 }
   .movement-counts { font-size:14px; color:var(--ink-2); text-wrap:balance; line-height:1.4 }
@@ -150,9 +152,6 @@ button.line:hover { color:var(--accent) }
   .recent .crossing { padding:10px 12px 10px 4px; min-height:52px }
   .recent .crossing time { font:inherit; font-weight:450; letter-spacing:.005em }
   .recent .crossing[data-direction=exit] svg:first-child { color:#8a552e }
-  .resources summary { cursor:pointer; font-size:16px; font-weight:550; min-height:50px; list-style:none }
-  .resources summary::-webkit-details-marker { display:none }
-  .resources details[open] summary svg { transform:rotate(180deg) }
 }
 @media (max-width:360px) {
   .quick-row :is(.overview,.roll,.door-link) { padding-inline:4px; gap:4px }
@@ -282,11 +281,11 @@ button.line:hover { color:var(--accent) }
 .axis { margin-top:.4em }
 .archive .recordings-review-grid .row--note { min-height:0; font-size:.82em; padding-block:3px; text-align:center; background:var(--bg) }
 .archive .recordings-review-grid:not(:has(.recording-review-detail)) .list { grid-column:1/-1 }
-@media (max-height:800px) and (min-width:900px) {
+@media (max-height:800px) and (min-width:960px) {
   .archive .cal-day em { display:none }
   .archive .cal-day:has(em:not(.is-zero))::after { content:""; width:4px; height:4px; position:absolute; bottom:3px; right:4px; background:currentColor }
 }
-@media (max-width:899px) {
+@media (max-width:959px) {
   .sheet.archive { grid-template-rows:310px minmax(220px,auto) }
 }
 @media (max-width:640px) {
@@ -333,13 +332,18 @@ button.line:hover { color:var(--accent) }
 .enrollment-view .pick--roles { width:100%; justify-content:space-between; background:var(--surface); font:inherit; padding:0 10px }
 .enrollment-view .opt[aria-pressed=true] { color:var(--accent); font-weight:600 }
 .enrollment-recovery { flex:none; background:var(--surface) }
-.enrollment-recovery .disclosure { width:100%; justify-content:space-between; padding-inline:var(--pad); min-height:46px; font-weight:550 }
-.enrollment-recovery svg { transition:transform .28s var(--ease) }
-.enrollment-recovery [aria-expanded=true] svg { transform:rotate(180deg) }
-.retry-panel { display:grid; grid-template-rows:0fr; transition:grid-template-rows .32s var(--ease),opacity .25s; opacity:0 }
-.retry-panel>div { overflow:hidden; min-height:0; padding-inline:var(--pad) }
-.enrollment-recovery [aria-expanded=true]+.retry-panel { grid-template-rows:1fr; opacity:1 }
-.enrollment-view .retry-panel form { padding:10px 0 var(--pad) }
+.enrollment-recovery .disclosure { display:flex; align-items:center; justify-content:center; gap:9px;
+  width:100%; padding-inline:var(--pad); min-height:46px; font-weight:550 }
+.enrollment-recovery .disclosure:hover,.enrollment-recovery:has(:popover-open) .disclosure { background:var(--accent-3) }
+.enrollment-recovery .disclosure svg { color:var(--ink-2) }
+.enrollment-recovery:has(:popover-open) .disclosure svg { rotate:180deg }
+.retry-panel { color:var(--ink); background:var(--raised); padding:var(--pad); border:0;
+  box-shadow:0 8px 24px #112f1926,0 0 0 1px var(--hair); width:min(92vw,420px) }
+@supports (position-area:top) {
+  .retry-panel { position-area:top; position-try-fallbacks:flip-block; inset:auto;
+    width:min(anchor-size(width),420px); margin:6px 0; position-visibility:anchors-visible }
+}
+.enrollment-view .retry-panel form { padding-top:10px }
 .enrollment-view .retry-panel .field { flex:1; background:var(--raised) }
 .enrollment-view .retry-panel .btn { height:var(--control) }
 .profiles header,.profiles footer { justify-content:space-between }
@@ -418,7 +422,7 @@ button.line:hover { color:var(--accent) }
   .recordings-review-grid:has(.recording-review-detail) .item { grid-template-columns:1fr auto; row-gap:0; padding:6px 10px }
   .recordings-review-grid:has(.recording-review-detail) .item>b { order:2; grid-column:1/-1 }
 }
-@media (max-width:899px) {
+@media (max-width:959px) {
   .attendance,.archive,.profiles,.cameras { height:auto; min-height:0; --cell:38px; --head:48px }
   .profiles header h2 { font-size:17px }
   .profiles header .btn { height:44px; padding-inline:10px }
@@ -465,24 +469,24 @@ button.line:hover { color:var(--accent) }
 @supports (appearance:base-select) {
   .sheet select,.sheet select::picker(select) { appearance:base-select }
   .sheet select { align-items:center; background-image:none; padding:0 12px }
-  .sheet select::picker-icon { color:var(--ink-2); font-size:.85em; transition:rotate .2s }
+  .sheet select::picker-icon { color:var(--ink-2); font-size:.85em }
   .sheet select:open::picker-icon { rotate:180deg }
   .sheet select::picker(select) { box-sizing:border-box; inline-size:anchor-size(width); min-inline-size:0;
     background:var(--raised); color:var(--ink); border:1px solid var(--hair); border-radius:0; padding:3px;
     box-shadow:0 12px 34px #112f191a; max-height:min(38dvh,310px); scrollbar-width:thin; margin:4px 0; animation:fade-in .12s ease-out }
-  @media (prefers-reduced-motion:reduce) { .sheet select::picker(select) { animation:none } .sheet select::picker-icon { transition:none } }
+  @media (prefers-reduced-motion:reduce) { .sheet select::picker(select) { animation:none } }
   .sheet option { font:500 1em var(--font-ui); padding:9px 8px; cursor:pointer; display:flex; align-items:center; gap:5px; overflow-wrap:anywhere }
   .attendance-tools select { width:10em; justify-content:space-between }
   .sheet option::checkmark { order:2; margin-left:auto; color:var(--accent) }
   .sheet option:checked { color:var(--accent); background:var(--accent-3) }
   .sheet option:hover,.sheet option:focus-visible { background:var(--surface) }
 }
-@media (min-width:900px) and (max-height:780px) {
+@media (min-width:960px) and (max-height:780px) {
   .attendance,.archive { --cell:clamp(26px,4.4dvh,36px); gap:10px }
   .sheet.cameras { min-height:378px; gap:6px; padding-block:8px }
   .channel { gap:clamp(4px,5dvh - 24px,14px); padding-block:.4em }
 }
-@media (min-width:900px) {
+@media (min-width:960px) {
   .enrollment-view { height:100%; min-height:0 }
   .enrollment-view>section.card { overflow:auto; scrollbar-width:thin; min-height:0 }
   .enrollment-view .roster-head { position:sticky; top:0; z-index:2 }
@@ -495,6 +499,9 @@ button.line:hover { color:var(--accent) }
 
 .settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap); align-items:start }
 .room-settings { justify-content:flex-start }
+.room-lights { grid-template-columns:1fr 1fr }
+.room-lights button.device { min-height:clamp(58px,8dvh,86px); flex-direction:row; gap:10px; font-size:1em }
+.room-lights button.device>span { width:auto }
 .settings-grid fieldset { min-width:0; background:var(--surface); padding:var(--pad); margin:0; border:0; border-top:2px solid var(--ink) }
 .settings-grid h2 { font-size:1.2em; margin-bottom:1em; display:flex; align-items:center; gap:.6em }
 .settings-grid h2 .switch { margin-left:auto; font-size:.85em; font-weight:500 }
@@ -606,7 +613,7 @@ button.line:hover { color:var(--accent) }
   .instruments { gap:6px }
   .load b { font-size:clamp(15px,4.6cqw,21px) }
 }
-@media (min-width:900px) and (max-height:670px) {
+@media (min-width:960px) and (max-height:670px) {
   .desk>.home { min-height:360px; grid-template-rows:minmax(220px,1fr) 84px; gap:12px; padding-block:12px }
   .sheet.health { min-height:360px; gap:10px; padding-block:12px }
   .health footer { padding-block:.6em; margin-top:8px }
@@ -648,41 +655,68 @@ button.line:hover { color:var(--accent) }
   .date-summary { font-size:12px }
 }
 
-@media (max-width:899px) {
-  .sheet.health { height:auto; min-height:0; gap:clamp(20px,4dvh,36px); font-size:14px; padding-top:0 }
+@media (max-width:959px) {
+  .sheet.health { height:auto; min-height:0; gap:clamp(14px,2dvh,22px); font-size:14px; padding-top:0 }
   .finder form button { width:44px }
   .sheet.health .rates { margin-inline:calc(-1 * var(--edge-l)) calc(-1 * var(--edge-r)); padding-inline:var(--edge-l) var(--edge-r) }
-  .health .resources details[open] summary { margin-bottom:12px }
-  .health .resources summary small { color:var(--ink-3); font-weight:400; margin-left:auto; padding-inline:10px; font-size:13px }
   .health .capacity-heading .recording-space i { width:9px; height:9px; align-self:center; order:-2 }
   .health .capacity-key span b { display:inline; margin-left:.45em }
   .health .capacity-key span:only-child { margin-left:auto }
   .health .pipeline-rate { font-size:13px }
-  .health .frame-flow { height:clamp(62px,10.5dvh,100px) }
+  .health .frame-flow { height:clamp(52px,7.5dvh,88px) }
   .health .capacity-key { font-size:13px }
   .health .capacity-heading { gap:10px; flex-wrap:wrap }
-  .health .resources { padding-top:4px }
+  .health .resources { padding-top:12px }
+  .health .rates { padding-top:12px }
+  .health .capacity-bar { margin-block:10px }
+  .health .services-online { font-size:13px }
   .health .load small,.health .rates footer { font-size:12px }
   .health .capacity-key { flex-wrap:wrap; row-gap:10px }
   .health .capacity-key b { margin-top:3px }
   .health .load b { font-size:clamp(16px,4.9cqw,24px) }
-  .health .rates footer { gap:12px; margin-top:12px }
+  .health .rates footer { gap:12px; margin-top:10px; padding-block:10px }
   .health .rates footer span:last-child:not(:first-child) { text-align:right }
 
   .attendance .date-summary { font-size:14px; gap:2px; flex-wrap:nowrap }
-  .attendance .date-summary .card { max-height:calc(100dvh - var(--bar) - var(--foot) - 12px); overflow:auto }
+  .attendance .date-summary:has(.card) { z-index:5 }
+  .attendance .date-summary .card {
+    position:fixed; z-index:1; inset:auto 0 var(--foot) auto; width:100cqw; overflow:auto; overscroll-behavior:contain;
+    max-height:calc(100dvh - var(--foot) - env(safe-area-inset-top)); animation:none;
+    padding-inline:var(--edge-l) var(--edge-r); box-shadow:0 -6px 22px #10251b26;
+  }
+  .attendance .date-summary .cal-h { padding:0; flex-wrap:nowrap; min-height:48px }
+  .attendance .date-summary .cal-h button { width:40px; height:44px; display:grid; place-items:center }
+  .attendance .date-summary .cal-body { padding:0 }
+  .attendance .date-summary .card-m { gap:4px }
+  .attendance .date-summary .cal-h .today-link { width:auto; padding:0 8px }
+  @container (max-width:370px) {
+    .attendance .date-summary .cal-h button { width:34px }
+    .attendance .date-summary .month-navigator strong { font-size:14px }
+  }
+  .attendance .date-summary .month-navigator { gap:2px }
+  .attendance .date-summary .cal-grid { grid-template-rows:repeat(6,var(--cell)) }
+  .attendance .date-summary .calendar-key { padding:0; height:30px; gap:12px; font-size:12px }
+  @media (max-height:420px) {
+    .attendance .date-summary .card { --cell:clamp(26px,calc((100dvh - var(--foot) - 104px) / 6),38px) }
+    .attendance .date-summary .cal-grid { gap:2px }
+    .attendance .date-summary .cal-h { height:44px; min-height:44px }
+    .attendance .date-summary .calendar-key { height:24px }
+    .attendance .date-summary .cal-day { flex-direction:row; gap:3px }
+    .attendance .date-summary .cal-day em svg { display:none }
+    .attendance .date-summary .cal-day em { align-self:flex-end }
+  }
   .attendance :is(.date-picker,.week-arrows button,.today-link) { height:44px }
   .attendance .date-picker { min-width:0; padding-right:5px }
   .attendance .week-arrows { margin-left:auto }
   .attendance .week-arrows button { width:44px }
-  .attendance .attendance-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px }
+  .attendance .attendance-tools { display:grid; grid-template-columns:minmax(0,1fr) max(132px,38%); gap:8px }
+  .attendance-tools .student-search { min-width:0; padding-left:8px; background:var(--surface); box-shadow:none }
+  .attendance .attendance-tools .student-search input { padding-inline:5px }
   .attendance-tools .seg { width:100%; grid-column:1/-1 }
-  .sheet .attendance-tools .seg .find-toggle { flex:0 0 44px }
-  .sheet .attendance-tools .seg .find-toggle[aria-expanded=true] { color:var(--ink); background:var(--accent-3) }
   .sheet .attendance-tools .seg button { flex:1; font-size:13px; padding:0 6px; min-height:44px }
   .attendance .attendance-tools :is(input,select) { width:100%; font-size:16px; height:44px; min-width:0 }
   .attendance .attendance-tools input { background:var(--surface) }
-  .phone-trail>div,.phone-trail .moment,.health .resources details { scroll-margin-block:8px }
+  .phone-trail>div,.phone-trail .moment { scroll-margin-block:8px }
   .phone-trail .person-row { font-weight:550; min-height:52px; padding-inline:8px }
   .phone-trail .person-row[aria-expanded=true] { background:var(--accent-3) }
   .phone-trail .student-name { display:flex; gap:10px; align-items:center; min-width:0; overflow-wrap:anywhere }
@@ -699,10 +733,15 @@ button.line:hover { color:var(--accent) }
   .phone-trail .moment button[aria-expanded] time { white-space:nowrap; font-size:12px }
   .phone-trail .moment button.evidence-time { padding-left:30px; background:var(--raised) }
 }
+@container (max-width:370px) {
+  .attendance[data-desktop=false] .attendance-tools .student-search svg { display:none }
+  .attendance[data-desktop=false] .attendance-tools .student-search { padding-inline:4px }
+  .attendance[data-desktop=false] .attendance-tools select { padding-left:8px; white-space:nowrap }
+}
 @media (max-width:355px) {
   .attendance .date-summary { font-size:13px; column-gap:2px }
   .attendance .date-picker { font-size:15px }
-  .attendance .attendance-tools :is(input,select) { padding-left:8px }
+
   .health .capacity-key span b { display:block; margin-left:0 }
   .health .instruments { grid-template-columns:1fr 1fr; row-gap:14px }
 }
@@ -713,7 +752,7 @@ button.line:hover { color:var(--accent) }
 .sheet .attendance-tools .seg button[aria-pressed=true],.profiles .seg button[aria-pressed=true] { background:var(--accent) }
 :is(.capacity,.rates,.instruments,.adjustment,.day-totals,.room-settings) { font-variant-numeric:tabular-nums }
 .pipeline-rate small { display:block; min-height:1.35em; line-height:1.25; text-wrap:balance }
-@media (max-width:899px) {
+@media (max-width:959px) {
   .sheet input:is([type=search],[type=text],[type=number]),.sheet .setting select { font-size:16px }
   .enrollment-view { --control:44px }
   .enrollment-view .r-del button,.review-grid footer button,.settings-grid .btn { min-height:44px }
@@ -739,7 +778,7 @@ button.line:hover { color:var(--accent) }
   .sheet.archive .finder { min-height:174px }
   .archive .cal-grid { grid-template-rows:repeat(6,minmax(0,1fr)) }
 }
-@media (max-width:899px) and (orientation:landscape) {
+@media (max-width:959px) and (orientation:landscape) {
   @container (min-width:640px) {
     .sheet.cameras { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px }
     .channel+.channel { border-top:none }

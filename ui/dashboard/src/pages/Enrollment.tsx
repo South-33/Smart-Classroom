@@ -177,7 +177,7 @@ export function Enrollment({ status, notify }: { status: Status; notify: (messag
   const [filter, select] = useState("All");
   const [query, search] = useState("");
   const [session, set] = useState("");
-  const [expanded, expand] = useState(false);
+  const recovery = useId();
   const rows = roster(status, true);
   const ready = Array.isArray(status?.enrollment?.identity_states);
   const active = rows.filter((r) => r.enabled).length;
@@ -237,31 +237,29 @@ export function Enrollment({ status, notify }: { status: Status; notify: (messag
         {!visible.length && <p className="empty">{!ready ? "Checking enrollment…" : query.trim() ? "No matching names." : "No people in this group."}</p>}
       </section>
       <section className="enrollment-recovery">
-        <button className="disclosure" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+        <button className="disclosure" popoverTarget={recovery}>
           Enrollment recovery
           <Icon name="down" />
         </button>
-        <div className="retry-panel" inert={!expanded}>
-          <div>
-            <p>Retry a completed web capture if processing stopped on the Jetson.</p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (session.trim()) command("enrollment.retry", { session_id: session.trim() });
-              }}
-            >
-              <input
-                className="field"
-                value={session}
-                placeholder="Enrollment session ID"
-                aria-label="Enrollment session ID"
-                onChange={(e) => set(e.target.value)}
-              />
-              <button className="btn" disabled={busy || !session.trim()}>
-                Retry
-              </button>
-            </form>
-          </div>
+        <div className="retry-panel" id={recovery} popover="auto">
+          <p>Retry a web enrollment that stopped after capture.</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (session.trim()) command("enrollment.retry", { session_id: session.trim() });
+            }}
+          >
+            <input
+              className="field"
+              value={session}
+              placeholder="Session ID"
+              aria-label="Enrollment session ID"
+              onChange={(e) => set(e.target.value)}
+            />
+            <button className="btn" disabled={busy || !session.trim()}>
+              Retry
+            </button>
+          </form>
         </div>
       </section>
     </div>

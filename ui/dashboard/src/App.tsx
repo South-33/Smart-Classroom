@@ -26,7 +26,7 @@ const phoneIcons = { home: "home", attendance: "attendance", health: "diagnostic
 const operatorPriority: Page[] = ["home", "health", "attendance", "cameras", "room", "enrollment", "profiles", "recordings"];
 
 function usePhoneLayout() {
-  const [media] = useState(() => matchMedia("(max-width:899px)"));
+  const [media] = useState(() => matchMedia("(max-width:959px)"));
   const [phone, setPhone] = useState(media.matches);
   useEffect(() => {
     const update = () => setPhone(media.matches);
@@ -233,6 +233,8 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const overflow = phone && !admin ? [] : allowed.filter((p) => !primary.includes(p));
   const nav = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
+  const desk = useRef<HTMLElement>(null);
+  const [zoom, setZoom] = useState("");
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [phoneTools, setPhoneTools] = useState<HTMLDivElement | null>(null);
   const [saved, setSaved] = useState({ boxes: true, labels: true, pose: false });
@@ -263,8 +265,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     const timer = window.setTimeout(() => aim(undefined), 2000);
     return () => window.clearTimeout(timer);
   }, [intent]);
-  const room = useRoom(admin && visible && (page === "home" || page === "room" || intent === "room"));
-  const showMonitor = !phone || review || (page !== "profiles" && page !== "enrollment" && page !== "recordings");
+  const room = useRoom(admin && visible && (page === "home" || page === "room" || intent === "room"), notify);
   const [playerDate, setPlayerDate] = useState(today);
   const syncPlayerDay = useCallback(
     (value: string) => {
@@ -276,8 +277,8 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   );
   const date = page === "attendance" ? selected : page === "home" ? today : playerDate;
   const showRoster = page === "attendance" || page === "home";
-  const showPlayer = allowed.includes("recordings") && (!phone || review || page === "recordings");
-  const day = useDay(date, visible && !phoneReport && (showRoster || showPlayer), showRoster ? status : null);
+  const showPlayer = allowed.includes("recordings") && (!phone || !!zoom || review || page === "recordings");
+  const day = useDay(date, visible && (showPlayer || (showRoster && !phoneReport)), showRoster ? status : null);
   const otherDay = useDay(playerDate, visible && showPlayer && date !== playerDate, null);
   const rosterNotice = (!admin || phone) && !Array.isArray(status?.enrollment?.identity_states)
     ? !status && !statusIssue ? "Checking the student list…" : "Student list unavailable. Retrying…"
@@ -409,8 +410,8 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     showMore(false);
     aim(undefined);
     setPage(target);
-    workspace.current?.querySelector(".desk")?.scrollTo(0, 0);
-    workspace.current?.scrollTo(0, 0);
+    setZoom("");
+    desk.current?.scrollTo(0, 0);
   }
   function tab(p: Page) {
     return {
@@ -435,25 +436,25 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   }
   function startReview() {
     if (phone && !review) previousView.current = {
-      top: workspace.current?.scrollTop ?? 0, focus: document.activeElement,
+      top: desk.current?.scrollTop ?? 0, focus: document.activeElement,
     };
     setReview(true);
-    if (!phone) workspace.current?.scrollTo(0, 0);
   }
   useLayoutEffect(() => {
     if (phone && review) {
+      if (zoom) return;
       workspace.current?.querySelector<HTMLButtonElement>(".review-back")?.focus({ preventScroll: true });
       return;
     }
     const previous = previousView.current;
     previousView.current = null;
     if (phone && previous) {
-      workspace.current?.scrollTo(0, previous.top);
+      desk.current?.scrollTo(0, previous.top);
       if (previous.focus instanceof HTMLElement && previous.focus.isConnected) {
         previous.focus.focus({ preventScroll: true });
       }
     }
-  }, [phone, review]);
+  }, [phone, review, zoom]);
   const running = status?.state === "running";
   const engine = admin && (
     <button className="engine-state" title="System status and controls" onClick={() => {
@@ -508,10 +509,12 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         </nav>
         {!phone && <div className="utilities">{engine}</div>}
       </header>
-      {showMonitor && <Video
+      <Video
+        zoom={zoom}
+        setZoom={setZoom}
         status={status}
         phone={phone}
-        returnLive={closeReview}
+        returnLive={() => { setZoom(""); closeReview(); }}
         playerDate={playerDate}
         phoneTools={phoneTools}
         visible={visible && can.live}
@@ -520,12 +523,12 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         setHost={setHost}
         page={page}
         requestId={request?.id}
-        overlays={review ? can.recording_overlays : !phone && admin && can.live_overlays}
+        overlays={review ? can.recording_overlays : admin && can.live_overlays}
         saved={saved}
         setSaved={setSaved}
         notify={notify}
-      />}
-      <main className="desk" aria-label={pages[page]}>
+      />
+      <main ref={desk} className="desk" aria-label={pages[page]}>
         {page === "health" && ((!admin || phone) && !status ? (
           <section className="sheet" role="status">
             <h1>{statusIssue ?? "Checking status…"}</h1>
@@ -568,7 +571,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               shared={!admin}
               active={visible}
               pageActive={visible && (review || page === "recordings")}
-              showArchive={page === "recordings"}
+              showArchive={page === "recordings" && !(phone && zoom && !review)}
               previewHost={host}
               timeline={{
                 browse: () => {

@@ -1,4 +1,4 @@
-import { useCallback, type SyntheticEvent } from "react";
+import { useCallback } from "react";
 import { apiGet, prefetchGet } from "./api";
 import { record, text } from "./lib/data";
 import { SITE_TIME_ZONE, siteDayKey } from "./lib/siteTime";
@@ -121,10 +121,6 @@ export function Icon({ name, size = 17 }: { name: keyof typeof paths; size?: num
       <path d={paths[name]} />
     </svg>
   );
-}
-
-export function revealDetails({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
-  if (currentTarget.open) currentTarget.scrollIntoView({ block: "nearest" });
 }
 
 export function cameraState(status: Status, slot: "A" | "B") {

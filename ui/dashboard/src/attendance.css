@@ -76,8 +76,8 @@
   .history-view { grid-template-columns:minmax(112px,27%) minmax(0,1fr); gap:14px }
   .visit-log>* { column-gap:4px; font-size:12px }
 }
-@media (max-width:899px) {
-  .sheet.attendance { padding-top:14px; gap:16px }
+@media (max-width:959px) {
+  .sheet.attendance { padding-top:10px; gap:10px }
   .period-tabs,.student-search { width:100%; max-width:none }
   .period-tabs>button { height:42px; flex:1; padding-inline:6px; font-size:14px }
   .student-search input[type=search] { font-size:16px; height:46px }
@@ -304,12 +304,12 @@
 .student-picker select::picker(select) { scrollbar-width:none; min-width:11em; font:500 14px var(--font-ui) }
 .attendance[data-desktop=true] .student-title button:not(.register-back) { margin-left:auto; flex:none }
 .record-summary,.day-total,.day-record>p,.student-record>p:not(.partial-note) {
-  flex:none; color:var(--ink-2); line-height:1.55; margin:12px 0 20px;
+  flex:none; color:var(--ink-2); line-height:1.55; margin:5px 0 20px;
 }
 .record-summary { flex-wrap:wrap; gap:5px 1.6em; padding-left:calc(var(--control) + 15px) }
 .record-summary b,.day-total strong { color:var(--ink); font-weight:620 }
 .day-total { padding-left:calc(var(--control) + 15px) }
-@media (max-width:899px) { .record-pages { display:contents } }
+@media (max-width:959px) { .record-pages { display:contents } }
 .attendance[data-desktop=true] .student-record { flex:1 }
 .attendance[data-desktop=true] .record-pages { flex:1 }
 .attendance[data-desktop=true] :is(.month-list,.visit-log,.student-calendar) { flex:none; overflow:visible; min-height:0 }
@@ -366,7 +366,7 @@
 .day-log button[aria-pressed=true],.day-log button:hover,.day-log summary:hover,.unnamed-log :is(button,summary):hover { background:var(--accent-3) }
 :is(.day-log,.unnamed-log) button:not(.disclosure) svg { fill:currentColor; color:var(--accent) }
 :is(.day-log,.unnamed-log) summary { list-style:none; cursor:pointer }
-:is(.day-log,.unnamed-log) details[open]>summary>svg,.disclosure[aria-expanded=true] svg { rotate:180deg }
+:is(.day-log,.unnamed-log) details[open]>summary>svg,.attendance .disclosure[aria-expanded=true] svg { rotate:180deg }
 .source-times button { min-width:12em; min-height:36px; padding:0 8px; justify-content:space-between; color:var(--ink-2); font-size:.93em }
 .observations { padding:4px var(--inset) 14px }
 .observations section { padding-top:14px }
@@ -419,21 +419,17 @@
   .range-actions { padding-top:8px; margin-top:4px }
   .day-total,.record-summary { margin-block:7px 14px }
 }
-@media (max-width:899px) { .visit-log .visit-status { display:none } }
+@media (max-width:959px) { .visit-log .visit-status { display:none } }
 @media (prefers-reduced-motion:no-preference) {
   .attendance[data-desktop=true] .period-tabs::before { transition:left 240ms var(--ease),width 240ms var(--ease) }
   .range-editor { animation:range-in 185ms var(--ease) backwards; transform-origin:top right }
-  .attendance :is(.disclosure,summary) svg { transition:rotate .22s var(--ease) }
-  .register-row>svg,.day-log button:not(.disclosure) svg { transition:transform .18s var(--ease) }
-  .register-row:hover>svg { transform:translateX(2px) rotate(-90deg) }
-  .day-log button:not(.disclosure):hover svg { transform:translateX(2px) }
 }
-@keyframes range-in { from { opacity:0; transform:translateY(-4px) scale(.985) } }
+@keyframes range-in { from { opacity:0; transform:translateY(-3px) } }
 @media (prefers-reduced-motion:reduce) {
   .attendance,.attendance *,.attendance *::before,.attendance *::after { animation:none!important; transition:none!important }
 }
 
-@media (max-width:899px) {
+@media (max-width:959px) {
   .attendance-scope { position:relative; z-index:4 }
   .attendance .period-tabs { gap:0; padding:0; isolation:isolate; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
   .attendance .period-tabs::before {
@@ -474,20 +470,20 @@
   .attendance[data-desktop=false] .range-actions button[type=submit] { min-width:5em }
 }
 
-@media (max-width:899px) and (prefers-reduced-motion:no-preference) {
+@media (max-width:959px) and (prefers-reduced-motion:no-preference) {
   .attendance .history-view[data-returning=false]:has(.student-record) { animation:detail-in 180ms var(--ease) }
   .attendance .history-view[data-returning=true] .history-roster { animation:list-back 180ms var(--ease) }
 }
 
-@media (min-width:568px) and (max-width:899px) and (max-height:480px) and (orientation:landscape) {
+@media (min-width:568px) and (max-width:959px) and (max-height:480px) and (orientation:landscape) {
   .sheet.attendance { gap:8px; padding-top:10px }
 }
 
-@media (max-width:899px) and (max-height:415px) {
+@media (max-width:959px) and (max-height:720px) {
   .attendance .range-editor { padding:10px }
   .attendance .range-presets { margin-bottom:8px }
   .attendance .range-actions { margin-top:8px; padding-top:6px }
 }
-@media (max-width:899px) and (max-height:355px) {
+@media (max-width:959px) and (max-height:355px), (max-width:385px) and (max-height:720px) {
   .attendance .range-presets { display:none }
 }

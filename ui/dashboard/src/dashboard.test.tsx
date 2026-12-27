@@ -265,6 +265,7 @@ function homeProps() {
       movement: { entries: 3, exits: 4 },
     },
     room: {
+      lights: [],
       error: undefined,
       loading: false,
       refreshing: false,

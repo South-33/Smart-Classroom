@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { record } from "../lib/data";
-import { cameraState, Icon, reading, revealDetails, type Status } from "../common";
+import { cameraState, reading, type Status } from "../common";
 
 const gib = 2 ** 30;
 const bytes = (value: unknown) => (typeof value === "number" ? (value / gib).toFixed(1) + " GiB" : "—");
@@ -26,7 +26,7 @@ export function cameraRate(status: Status) {
 const FrameFlow = memo(function FrameFlow({ input, output }: { input: number; output: number }) {
   const count = Math.min(60, Math.round(input));
   const ends = Math.min(count, Math.round(output));
-  if (count < 1 || ends < 1) return <div />;
+  if (count < 1 || ends < 1) return <div className="frame-flow" />;
   return (
     <svg className="frame-flow" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -170,7 +170,6 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
       <div className="load">
         <span>Power</span>
         <b>{typeof board?.board_power_w === "number" ? board.board_power_w.toFixed(1) + " W" : "—"}</b>
-        <small>Board draw</small>
       </div>
     </div>
   );
@@ -198,25 +197,16 @@ export function Health({ status, samples, phone }: { status: Status; samples: Sa
         </footer>
       </section>
       <Capacity status={status} phone={phone} />
-      <section className="resources">
-        {!phone && instruments}
+      <section className="resources" aria-label="Device readings">
+        {instruments}
+        {services.length > 0 && down + unknown === 0 && (
+          <p className="services-online">{services.length} {services.length === 1 ? "service" : "services"} online</p>
+        )}
         {unknown > 0 && <p role="status">{unknown} {unknown === 1 ? "service" : "services"} with unknown status</p>}
         {down > 0 && (
           <p role="alert">
             {down} {down === 1 ? "service" : "services"} offline
           </p>
-        )}
-        {phone && (
-          <details onToggle={revealDetails}>
-            <summary>
-              Device readings
-              {services.length > 0 && down + unknown === 0 && (
-                <small>{services.length} {services.length === 1 ? "service" : "services"} online</small>
-              )}
-              <Icon name="down" />
-            </summary>
-            {instruments}
-          </details>
         )}
       </section>
     </div>

@@ -199,9 +199,11 @@ function CaptureGroups({status, notify, manage, gallery}: ProfileProps & {
   const [busy, working] = useState(false);
   const [notice, report] = useState("");
   const byId = useMemo(() => new Map(data?.encounters?.map((e) => [e.encounter_id, e])), [data]);
-  const profiles = (data?.lifecycle_profiles ?? []).filter(
-    (p) => filter === "All" || (filter === "Locked") === (p.lifecycle_state === "locked"),
-  );
+  const profiles = useMemo(() => {
+    const groups = data?.lifecycle_profiles ?? [];
+    if (filter !== "All") return groups.filter((p) => (filter === "Locked") === (p.lifecycle_state === "locked"));
+    return [...groups].sort((a, b) => Number(b.lifecycle_state === "locked") - Number(a.lifecycle_state === "locked"));
+  }, [data, filter]);
   const size = 12;
   const last = Math.max(0, Math.ceil(profiles.length / size) - 1);
   const current = Math.min(last, page);

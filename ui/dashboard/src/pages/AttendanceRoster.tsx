@@ -5,7 +5,7 @@ export function StudentSearch({ query, search }: { query: string; search: (value
   return (
     <label className="student-search">
       <Icon name="search" />
-      <input type="search" aria-label="Find student" placeholder="Search students" value={query}
+      <input type="search" aria-label="Find student" placeholder="Find student" value={query}
         onChange={(e) => search(e.target.value)} />
     </label>
   );

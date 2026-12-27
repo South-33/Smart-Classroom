@@ -110,7 +110,14 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
   expect(!!host.querySelector(".door-link")).toBe(profile === "operator");
   await click(".roll");
   expect(currentPage()).toBe("Attendance");
+  expect(get.mock.calls.some(([path]) => path.includes("/recordings"))).toBe(false);
   await click('button[aria-label="Enlarge Outside"]');
+  expect(host.querySelector(".tl")).toBeTruthy();
+  expect(!!host.querySelector(".layers")).toBe(profile === "operator");
+  if (profile === "operator") {
+    await click('button[aria-label="Pose"]');
+    expect(sendControl).toHaveBeenCalledWith("preview.overlay.set", { name: "pose", enabled: true });
+  }
   expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("B");
   await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
   expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("");
@@ -123,7 +130,6 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
     expect(next[1]).toBe(pair[1]);
   }
   expect(host.querySelector(".tl, .layers, .timeline-drawer")).toBeNull();
-  expect(get.mock.calls.some(([path]) => path.includes("/recordings"))).toBe(false);
   if (profile === "operator") {
     await click('button[aria-label="More pages"]');
     expect(host.querySelector(".engine-state")).toBeTruthy();
@@ -145,7 +151,8 @@ it.each(["shared", "operator"] as const)("leaves %s phone playback at the same e
   const event = host.querySelector<HTMLButtonElement>(".moment button")!;
   event.focus();
   const workspace = host.querySelector<HTMLElement>(".workspace")!;
-  workspace.scrollTop = 240;
+  const desk = host.querySelector<HTMLElement>(".desk")!;
+  desk.scrollTop = 240;
   await act(async () => event.click());
   expect(workspace.dataset.review).toBe("true");
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Back to Attendance");
@@ -155,7 +162,7 @@ it.each(["shared", "operator"] as const)("leaves %s phone playback at the same e
   expect(host.querySelector('button[aria-label="Diagnostics"]')).toBeNull();
   await click(".review-back");
   expect(document.activeElement).toBe(event);
-  expect(workspace.scrollTo).toHaveBeenLastCalledWith(0, 240);
+  expect(desk.scrollTo).toHaveBeenLastCalledWith(0, 240);
   expect(host.querySelector(".person-row")?.getAttribute("aria-expanded")).toBe("true");
   expect(host.querySelector(".tl")).toBeNull();
   expect(host.querySelectorAll("video")).toHaveLength(2);
@@ -223,6 +230,19 @@ it("warns on the affected phone feed only if darkness actually prevents recordin
   expect(host.querySelector('[data-cam="B"] video')).toBe(outside);
 });
 
+it("opens an inside sighting independently from confirmed crossings", async () => {
+  vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
+  await renderDashboard("operator", true, true, async () => ({
+    ...sharedStatus, presence: { available: true, total: 0 },
+    streams: { A: { processed: { current_2s: 30 }, last_person_detected_at_ns: 1e9 } },
+    published_at_monotonic_ns: 1621e9,
+  }));
+  expect(host.querySelector(".sighting")?.textContent).toContain("08:48");
+  expect(host.querySelector(".movement-counts")?.textContent).toBe("No crossings yet");
+  await click(".sighting");
+  expect(host.querySelector(".review-back")?.textContent).toContain("Home");
+});
+
 it("shows the shared count independently of daily zeros and only dates room-wide detections in campus time", async () => {
   vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
   const presence = {
@@ -232,13 +252,13 @@ it("shows the shared count independently of daily zeros and only dates room-wide
   let snapshot: Record<string, unknown> = { ...sharedStatus, presence };
   await renderDashboard("shared", false, true, async () => snapshot);
   expect(headline()).toBe("0 inside");
-  expect(host.querySelector(".room-detail")?.textContent).toBe("Last detected at 08:40");
+  expect(host.querySelector(".room-detail")?.textContent).toBe("Last seen inside · 08:40");
   expect(host.querySelector(".roll")?.textContent).toContain("0 / 5");
   snapshot = { ...sharedStatus, presence: { ...presence, total: 3, named: ["Private name"] } };
   await nextPoll();
   expect(headline()).toBe("3 inside");
   expect(host.textContent).not.toContain("Private name");
-  expect(host.textContent).not.toContain("Last detected");
+  expect(host.textContent).not.toContain("Last seen inside ·");
   snapshot = { ...sharedStatus, presence: { ...presence, last_detected_at: presence.last_detected_at - 86400 } };
   await nextPoll();
   expect(host.textContent).toContain("11 Dec, 08:40");

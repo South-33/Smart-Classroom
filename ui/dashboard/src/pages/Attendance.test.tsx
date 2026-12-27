@@ -178,13 +178,13 @@ it("expands named and unnamed phone rows in place and keeps the exact clip offse
   const tap = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click());
   expect(host.querySelector(".moment")).toBeNull();
   expect(vi.mocked(apiGet).mock.calls.some(([path]) => path.includes("/calendar?"))).toBe(false);
-  expect(host.querySelector("input[type=search]")).toBeNull();
-  await tap(".find-toggle");
+  expect(host.querySelector("input[type=search]")).toBeTruthy();
   const filter = host.querySelector<HTMLSelectElement>('select[aria-label="Student attendance"]')!;
   filter.value = "missing";
   await act(async () => filter.dispatchEvent(new Event("change", { bubbles: true })));
   expect(host.querySelector(".person-row")).toBeNull();
-  await tap(".find-toggle");
+  filter.value = "all";
+  await act(async () => filter.dispatchEvent(new Event("change", { bubbles: true })));
   const reveal = vi.fn();
   host.querySelector<HTMLElement>(".person-row")!.parentElement!.scrollIntoView = reveal;
   await tap(".person-row");

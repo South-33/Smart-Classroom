@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AttendanceHistory, duration, periodDates, type Period } from "./AttendanceHistory";
 import { CustomPeriod } from "./AttendanceRange";
 import { DayRecord, dayRoster, ReportDifference } from "./AttendanceDay";
-import { AttendanceRoster, RegisterBack } from "./AttendanceRoster";
+import { AttendanceRoster, RegisterBack, StudentSearch } from "./AttendanceRoster";
 import { SiteCalendar } from "../components/SiteCalendar";
 import { formatDayValue } from "../components/MonthNavigator";
 import {
@@ -365,12 +365,11 @@ export function Attendance({
       return;
     }
     if (detail || !dayMode || phoneDay) {
-      sheet.current?.closest(".workspace")?.scrollTo?.(0, 0);
+      sheet.current?.closest(".desk")?.scrollTo?.(0, 0);
       sheet.current?.querySelector<HTMLButtonElement>(".back-period")?.focus({ preventScroll: true });
     }
   }, [phone, detail, dayMode, phoneDay, period, focus, returnTo, unnamed]);
   const [filter, setFilter] = useState("all");
-  const [finding, setFinding] = useState(false);
   const [expanded, expand] = useState(false);
   const [month, change] = useState(selected.slice(0, 7));
   const calendar = useSnapshot<AttendanceCalendarPayload>(
@@ -393,9 +392,9 @@ export function Attendance({
   const focusDay = useRef("");
   useLayoutEffect(() => {
     if (!expanded || !focusDay.current) return;
-    calendarRef.current?.querySelector<HTMLButtonElement>(`.cal-day[data-day="${focusDay.current}"]`)?.focus();
+    calendarRef.current?.querySelector<HTMLButtonElement>(`.cal-day[data-day="${focusDay.current}"]`)?.focus({ preventScroll: phone });
     focusDay.current = "";
-  }, [expanded, month]);
+  }, [expanded, month, phone]);
   const intent = useRef(0);
   const cancelWarm = () => window.clearTimeout(intent.current);
   useEffect(() => cancelWarm, []);
@@ -493,7 +492,6 @@ export function Attendance({
       setFilter(returnTo?.period === value ? returnTo.filter : "all");
       if (phone && dayMode) showDetail(false);
     } else {
-      if (phone && query) setFinding(true);
       if (!phone) {
         setFilter("all");
         if (selected < range.start || selected > range.end) select(range.end);
@@ -533,6 +531,7 @@ export function Attendance({
   const inRecord = !phone && (detail || unnamed);
   const goBack = returnTo ? backToReport : closeStudent;
   const backLabel = returnTo ? "Back to " + (returnTo.period === "Custom" ? "range" : returnTo.period.toLowerCase()) : undefined;
+  const todayButton = <button className="today-link" data-day={today} onClick={() => choose(today)}>Today</button>;
   const dateControls = (
     <div className="date-summary">
       <div ref={calendarRef}>
@@ -553,11 +552,13 @@ export function Attendance({
             onDayChange={choose}
             ariaLabel="Attendance calendar"
             loading={calendar.loading}
-            meta={
-              <button className="today-link" data-day={today} onClick={() => choose(today)}>
-                Today
-              </button>
-            }
+            meta={<>
+              {todayButton}
+              {phone && <button aria-label="Close calendar" onClick={() => {
+                expand(false);
+                calendarRef.current?.querySelector<HTMLButtonElement>(".date-picker")?.focus({ preventScroll: true });
+              }}><Icon name="close" /></button>}
+            </>}
             cell={cell}
           >
             <div className="calendar-key">
@@ -632,7 +633,6 @@ export function Attendance({
             pick(report.label);
             setFocus("");
             showDetail(true);
-            setFinding(!!query);
             setReturnTo({ period, filter, report });
             setFilter("all");
             setPeriod("Day");
@@ -680,31 +680,10 @@ export function Attendance({
             <button aria-pressed={unnamed} onClick={() => setUnnamed(true)} title="Unnamed crossings">
               Unnamed <DayCount value={day.crossings?.length} loading={day.unnamedLoading} />
             </button>
-            {!rosterNotice && (
-              <button className="find-toggle" aria-expanded={!unnamed && finding}
-                aria-label={!unnamed && finding ? "Clear and close filters" : "Find or filter students"}
-                onClick={() => {
-                  setUnnamed(false);
-                  setFinding(unnamed || !finding);
-                  if (!unnamed && finding) {
-                    search("");
-                    setFilter("all");
-                  }
-                }}>
-                <Icon name={!unnamed && finding ? "close" : "search"} size={20} />
-              </button>
-            )}
           </div>
-          {!unnamed && !rosterNotice && finding && (
+          {!unnamed && !rosterNotice && (
             <>
-              <input
-                autoFocus
-                type="search"
-                aria-label="Find student"
-                placeholder="Find student"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
+              <StudentSearch query={query} search={search} />
               <select aria-label="Student attendance" value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="all">All students</option>
                 <option value="confirmed">Confirmed</option>

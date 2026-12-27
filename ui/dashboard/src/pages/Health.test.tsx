@@ -45,7 +45,7 @@ it("shows used disk separately from recording space above the reserve",async()=>
   expect(host.textContent).toContain("For recording6.0 GiB");
 });
 
-it("puts phone recording space and exceptions above device diagnostics", async () => {
+it("keeps readings and service exceptions visible together on phones", async () => {
   const streams = { ...status.streams, B: {
     processed: { current_2s: 30 }, exposure: { adaptive_exposure_firmware_low_light_active: true },
   } };
@@ -54,7 +54,9 @@ it("puts phone recording space and exceptions above device diagnostics", async (
   expect(host.querySelector(".capacity-heading")?.textContent).toContain("6.0 GiB for recording");
   expect(host.textContent).toContain("70.0 GiB free");
   expect(host.textContent).not.toContain("Low light");
-  expect(host.querySelector(".resources details")?.hasAttribute("open")).toBe(false);
+  expect(host.querySelectorAll(".resources > .instruments .load")).toHaveLength(4);
+  expect(host.querySelector(".resources")?.textContent).toContain("9.4 W");
+  expect(host.textContent).not.toContain("services online");
   expect(host.querySelector(".resources > [role=alert]")?.textContent).toContain("1 service offline");
 });
 
