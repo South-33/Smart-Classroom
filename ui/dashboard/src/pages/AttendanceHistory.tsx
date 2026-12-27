@@ -282,7 +282,12 @@ export function AttendanceHistory({ period, range: requested, setRange, openMont
   return <>
     {nav}
     {!detail && <StudentSearch query={query} search={search} />}
-    {(!pendingRows && status) || (detail && !students.has(student) ? <p role="status">This student is no longer on the roster.</p>
+    {(!pendingRows && status) || (detail && !students.has(student) ? (
+      <div className="record-unavailable">
+        <button className="back-period" onClick={back}><Icon name="down" />Back to students</button>
+        <p role="status">This student is no longer on the roster.</p>
+      </div>
+    )
       : !people.length ? <p role="status">{query ? <>No matching students. <button onClick={() => search("")}>Clear search</button></> : "No students on the roster."}</p>
       : <div className="history-view" ref={view} data-returning={!detail && !!focus}>
           {detail ? report : <>

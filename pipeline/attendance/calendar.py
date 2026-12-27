@@ -21,7 +21,7 @@ from pipeline.recording.library import (
 from pipeline.recording.writer import load_manifest
 
 
-# Campus date, then identity, then confirmed crossings.
+# Campus date, then identity, then crossings and observations.
 Days = dict[str, dict[str, list[tuple[float, str]]]]
 
 _KIND_ORDER = {"entered": 0, "seen_inside": 1, "exited": 2, "seen_outside": 3}
@@ -49,15 +49,11 @@ def _stay(events: list[tuple[float, str]]) -> dict[str, Any]:
 
     for at, kind in ordered:
         if kind == "entered":
-            if open_start is not None:
-                if not open_confirmed and at - open_start <= _ENTRY_SETTLE_GRACE_S:
-                    open_confirmed = True
-                else:
-                    unpaired += 1
-                    entries.append(at)
-                    open_start = at
-                    open_confirmed = True
+            if open_start is not None and not open_confirmed and at - open_start <= _ENTRY_SETTLE_GRACE_S:
+                open_confirmed = True
             else:
+                if open_start is not None:
+                    unpaired += 1
                 entries.append(at)
                 open_start = at
                 open_confirmed = True

@@ -52,7 +52,7 @@ export function AttendanceRoster({ rows, columns, query, search, current, pick, 
   const attended = rows.filter((row) => row.attended).length;
   useLayoutEffect(() => {
     if (!current) return;
-    const target = [...list.current!.querySelectorAll<HTMLButtonElement>("[data-student]")]
+    const target = [...(list.current?.querySelectorAll<HTMLButtonElement>("[data-student]") ?? [])]
       .find((el) => el.dataset.student === current);
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: "nearest" });

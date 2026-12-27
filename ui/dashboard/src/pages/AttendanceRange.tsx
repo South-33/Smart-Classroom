@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { MonthNavigator, formatDayValue } from "../components/MonthNavigator";
 import { monthCells } from "../components/SiteCalendar";
 import { siteDayValue } from "../lib/siteTime";
@@ -37,7 +37,7 @@ export function CustomPeriod({ range, active, apply }: {
       aria-haspopup="dialog" onClick={() => expand(!expanded)}>
       Custom
     </button>
-    {expanded && <RangeEditor initial={range} trigger={trigger.current!} cancel={close}
+    {expanded && <RangeEditor initial={range} trigger={trigger} cancel={close}
       dismiss={() => expand(false)} apply={(dates) => { apply(dates); close(); }} />}
   </>;
 }
@@ -45,7 +45,7 @@ export function CustomPeriod({ range, active, apply }: {
 const arrows = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
 
 function RangeEditor({ initial, trigger, apply, dismiss, cancel }: {
-  initial: DateRange; trigger: HTMLButtonElement; apply: (range: DateRange) => void;
+  initial: DateRange; trigger: RefObject<HTMLButtonElement | null>; apply: (range: DateRange) => void;
   dismiss: () => void; cancel: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
@@ -71,7 +71,7 @@ function RangeEditor({ initial, trigger, apply, dismiss, cancel }: {
   useLayoutEffect(() => {
     function outside(event: Event) {
       const node = event.target as Node;
-      if (!trigger.contains(node) && !panel.current?.contains(node)) dismissRef.current();
+      if (!trigger.current?.contains(node) && !panel.current?.contains(node)) dismissRef.current();
     }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);

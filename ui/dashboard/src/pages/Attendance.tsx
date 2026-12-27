@@ -647,6 +647,7 @@ export function Attendance({
             setPeriod("Month");
           }}
           openDay={(report) => {
+            change(report.date.slice(0, 7));
             select(report.date);
             pick(report.label);
             setFocus("");
@@ -659,7 +660,7 @@ export function Attendance({
       ) : !phone ? <>
         {dateControls}
         {inRecord ? (
-          !unnamed && !record ? <div className="record-unavailable"><RegisterBack back={closeStudent} />
+          !unnamed && !record ? <div className="record-unavailable"><RegisterBack back={goBack} label={backLabel} />
             <p role="status">{rosterNotice || "Student unavailable."}</p></div> :
           <DayRecord key={unnamed ? "unnamed" : "person:" + student} {...{ day, record, unnamed, open }} report={returnTo?.report}
             students={matches} pick={pickStudent} back={<RegisterBack back={goBack} label={backLabel} />}

@@ -161,6 +161,9 @@ class _SubprocessQuerySubscription:
     def __aiter__(self) -> _SubprocessQuerySubscription:
         return self
 
+    async def _close(self) -> None:
+        await asyncio.to_thread(self.unsubscribe)
+
     async def __anext__(self) -> Any:
         line = await asyncio.to_thread(self._readline)
         if not line:
@@ -172,7 +175,7 @@ class _SubprocessQuerySubscription:
                     code = await asyncio.to_thread(self._proc.wait, 0.5)
                 except subprocess.TimeoutExpired:
                     code = self._proc.poll()
-            self.unsubscribe()
+            await self._close()
             if code not in (None, 0):
                 raise HostedEnrollmentTransportError(
                     f"Convex subscription subprocess exited with code {code}"
@@ -181,18 +184,18 @@ class _SubprocessQuerySubscription:
         try:
             payload = json.loads(line)
         except json.JSONDecodeError as exc:
-            self.unsubscribe()
+            await self._close()
             raise HostedEnrollmentTransportError(
                 f"Malformed Convex subscription payload: {line[:120]!r}"
             ) from exc
         if not isinstance(payload, dict):
-            self.unsubscribe()
+            await self._close()
             raise HostedEnrollmentTransportError("Unexpected Convex subscription payload type")
         if "error" in payload:
-            self.unsubscribe()
+            await self._close()
             raise HostedEnrollmentTransportError(str(payload["error"]))
         if "value" not in payload:
-            self.unsubscribe()
+            await self._close()
             raise HostedEnrollmentTransportError("Convex subscription payload missing 'value'")
         return payload["value"]
 
