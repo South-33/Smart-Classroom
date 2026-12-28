@@ -25,7 +25,7 @@ from pipeline.passage.review.package import (
 )
 
 
-DEFAULT_MODEL = "gemini-3.8-flash-medium"
+DEFAULT_MODEL = "gemini-helium-medium"
 DEFAULT_EFFORT = "medium"
 
 
@@ -173,19 +173,20 @@ def _trajectory(events: list[dict[str, Any]]) -> dict[str, Any]:
     for tool in tools:
         name = str(tool.get("name") or "")
         parameters = tool.get("parameters") if isinstance(tool.get("parameters"), Mapping) else {}
-        viewed = str(parameters.get("AbsolutePath") or "")
-        if name == "view_file" and Path(viewed).name.lower() == "review.mp4":
+        viewed = str(parameters.get("AbsolutePath") or parameters.get("Path") or "")
+        if name in {"view_file", "read_file"} and Path(viewed).name.lower() == "review.mp4":
             continue
         forbidden_tools.append(tool)
+
+    def _is_video_view(tool: Mapping[str, Any]) -> bool:
+        params = tool.get("parameters") if isinstance(tool.get("parameters"), Mapping) else {}
+        viewed = str(params.get("AbsolutePath") or params.get("Path") or "").lower()
+        return tool.get("name") in {"view_file", "read_file"} and viewed.endswith(".mp4")
+
     return {
         "tool_calls": tools,
         "tool_call_count": len(tools),
-        "video_view_calls": sum(
-            1
-            for tool in tools
-            if tool.get("name") == "view_file"
-            and str((tool.get("parameters") or {}).get("AbsolutePath") or "").lower().endswith(".mp4")
-        ),
+        "video_view_calls": sum(1 for tool in tools if _is_video_view(tool)),
         "forbidden_tool_calls": forbidden_tools,
         "agent_steps": agent_steps,
     }
