@@ -22,7 +22,7 @@ CAPTURE_CONTRACT = "native-alignment-footprint-v2"
 MIN_CAPTURE_FACE_SIDE_PX = 80
 MIN_CAPTURE_EYE_SPAN_PX = 32
 MIN_CAPTURE_LANDMARK_CONFIDENCE = 0.8
-MAX_CAPTURE_CHROMA_NOISE_RATIO = 0.8
+MAX_CAPTURE_CHROMA_NOISE_RATIO = 1.8
 
 
 def source_box(value: str | Sequence[float] | None) -> Sequence[float] | None:

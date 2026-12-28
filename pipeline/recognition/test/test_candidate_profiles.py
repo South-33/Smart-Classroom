@@ -308,7 +308,10 @@ def test_sample_quality_rejects_high_iso_color_noise() -> None:
     }
     assert sample_quality(base, (0, 0, 120, 120), 0.95)["eligible"] is True
 
-    noisy = dict(base, aligned_chroma_noise_ratio=1.2)
+    normal_yuyv = dict(base, aligned_chroma_noise_ratio=1.2)
+    assert sample_quality(normal_yuyv, (0, 0, 120, 120), 0.95)["eligible"] is True
+
+    noisy = dict(base, aligned_chroma_noise_ratio=2.5)
     noisy_q = sample_quality(noisy, (0, 0, 120, 120), 0.95)
     assert noisy_q["eligible"] is False
     assert "Color noise" in noisy_q["defects"]
