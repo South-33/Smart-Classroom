@@ -515,9 +515,20 @@ class PairDataset(Dataset):
                         shift = target_cx - anchor_cx
                         steps[valid_idx, 0] = np.clip(steps[valid_idx, 0] + shift, -0.2, 1.2)
                     elif kind == 1:
-                        cx0 = random.uniform(0.05, 0.95)
-                        cy0 = random.uniform(0.72, 0.94)
-                        h0 = random.uniform(0.10, 0.45)
+                        is_inside_cam = float(steps[valid_idx[0], 12]) > 0.5
+                        if random.random() < 0.5:
+                            # Doorway-edge stationary detector phantom / sliver.
+                            cx0 = (
+                                random.uniform(0.01, 0.18)
+                                if is_inside_cam
+                                else random.uniform(0.82, 0.99)
+                            )
+                            cy0 = random.uniform(0.65, 0.95)
+                            h0 = random.uniform(0.07, 0.28)
+                        else:
+                            cx0 = random.uniform(0.05, 0.95)
+                            cy0 = random.uniform(0.72, 0.94)
+                            h0 = random.uniform(0.10, 0.45)
                         w0 = h0 * random.uniform(0.35, 0.75)
                         steps[valid_idx, 0] = cx0 + np.random.normal(0.0, 0.002, size=len(valid_idx))
                         steps[valid_idx, 1] = cy0 + np.random.normal(0.0, 0.002, size=len(valid_idx))
