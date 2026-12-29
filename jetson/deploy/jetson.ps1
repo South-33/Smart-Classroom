@@ -1657,7 +1657,7 @@ journalctl --list-boots > "`$stage/boots.txt" 2>&1 || true
 journalctl --disk-usage > "`$stage/journal-disk-usage.txt" 2>&1 || true
 systemctl --user list-units 'smartcampus-*.service' --all --no-pager > "`$stage/services.txt" 2>&1 || true
 df -h > "`$stage/disk.txt" 2>&1 || true
-for u in smartcampus-engine smartcampus-recorder smartcampus-telemetry smartcampus-media smartcampus-operator smartcampus-shared smartcampus-terminal; do
+for u in smartcampus-engine smartcampus-recorder smartcampus-telemetry smartcampus-media smartcampus-remote smartcampus-shared smartcampus-terminal; do
   journalctl --user -u "`$u.service" --since $quotedSince --no-pager > "`$stage/journals/`$u.log" 2>&1 || true
 done
 journalctl -k --since $quotedSince --no-pager > "`$stage/journals/kernel.log" 2>&1 || true
@@ -1686,7 +1686,7 @@ ls -lh "$remoteArchive"
                     "-o", "StrictHostKeyChecking=accept-new",
                     $remoteSpec,
                     $localArchive
-                )
+                ) "Could not download Jetson diagnostic log bundle"
                 $sizeMb = [Math]::Round((Get-Item -LiteralPath $localArchive).Length / 1MB, 2)
                 Write-Host "Downloaded diagnostic log bundle: $localArchive ($sizeMb MiB)"
             }
