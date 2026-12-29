@@ -178,10 +178,11 @@ function StudentRecord({ label, days, range, period, openMonth, openDay, calenda
             {visits === 1 && partial > 0 && <p>1 complete visit</p>}
             {partial > 0 && <details>
               <summary><i />{partial} {partial === 1 ? "incomplete day" : "incomplete days"}<Icon name="down" size={14} /></summary>
-              <p>An entry, exit or inside sighting counts as attendance. Time includes only visits with an arrival and departure on the same day.</p>
+              <p>Only visits with both a start and an end on the same day add time.</p>
             </details>}
           </div>
         </>}
+        <p className="history-basis">History includes inside sightings. Camera observations can fill missing entry or exit times.</p>
         <div className="record-pages" key={calendar ? "calendar" : "list"}>
           {!phone && period === "Month" && !calendar && <DayStrip {...{ days, openDay }} start={range.start} />}
           {period === "Year" ? <Months {...{ days, range, openMonth, phone }} />

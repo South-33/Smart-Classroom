@@ -1,22 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AttendanceHistory, duration, periodDates, type Period } from "./AttendanceHistory";
 import { CustomPeriod } from "./AttendanceRange";
-import { DayRecord, dayRoster, ReportDifference } from "./AttendanceDay";
+import { StudentActivity, CrossingList, DayRecord, dayRoster, ReportDifference } from "./AttendanceDay";
 import { AttendanceRoster, RegisterBack, StudentSearch } from "./AttendanceRoster";
 import { SiteCalendar } from "../components/SiteCalendar";
 import { formatDayValue } from "../components/MonthNavigator";
 import {
   attendanceDayState,
   attendanceEvidenceNotice,
-  attendanceEventTitle,
-  attendanceEvidenceGroups,
-  unnamedActivity,
-  attendanceTimelineMoments,
   deriveAttendanceSubjects,
   eventsForDay,
 } from "../lib/attendance";
 import { siteDayValue } from "../lib/siteTime";
-import type { AttendanceCalendarPayload, AttendanceDayPayload, AttendanceEvent, AttendanceUnnamedPayload, StudentDay } from "../types";
+import type { AttendanceCalendarPayload, AttendanceDayPayload, AttendanceUnnamedPayload, StudentDay } from "../types";
 import { clock, Icon, roster, shortDate, type Status, useSnapshot } from "../common";
 
 export type Moment = {
@@ -111,45 +107,7 @@ export function useDay(date: string, active: boolean, status: Status, interval =
 }
 
 export type Day = ReturnType<typeof useDay>;
-type Row = { id: string; label: string; detail: string; play?: Moment; count?: number; seen?: boolean; expanded?: boolean; child?: boolean };
-
-const formatTime = (at = 0) => clock.format(at * 1000);
-const timeRange = (first: number, last: number) =>
-  first === last ? formatTime(first) : formatTime(first) + "–" + formatTime(last);
-
-function evidenceRows(events: AttendanceEvent[], person: string, expanded: string): Row[] {
-  const rows: Row[] = [];
-  for (const group of attendanceEvidenceGroups(events)) {
-    const first = group[0];
-    if (group.length > 1) {
-      const id = "group:" + (first.event_id ?? first.occurred_at);
-      rows.push({
-        id,
-        label: timeRange(first.occurred_at!, group.at(-1)!.occurred_at!),
-        detail: attendanceEventTitle(first.kind) + " · " + group.length + " times",
-        expanded: expanded === id,
-      });
-      if (expanded !== id) continue;
-    }
-    for (const e of group) {
-      const source = e.historical_source?.startsWith("recording") ? "Recording" : "Journal";
-      rows.push({
-        id: e.event_id ?? String(rows.length),
-        label: formatTime(e.occurred_at),
-        detail: group.length > 1 ? source : attendanceEventTitle(e.kind) +
-          (e.visit_seconds ? " · " + duration(e.visit_seconds) : ""),
-        child: group.length > 1,
-        play: {
-          at: e.occurred_at!,
-          session: e.recording_session_id,
-          seconds: e.recording_at_seconds,
-          person,
-        },
-      });
-    }
-  }
-  return rows;
-}
+type Row = { id: string; label: string; detail: string; count?: number; seen?: boolean; hasActivity: boolean };
 
 function PhoneTrail({
   day,
@@ -176,18 +134,14 @@ function PhoneTrail({
     if (unnamed) setHour(row?.id ?? "");
     else pick(row?.label ?? "");
   }
-  const [playing, setPlaying] = useState("");
-  const [expanded, setExpanded] = useState("");
   // Reveal only the detail the viewer opened, never move their list on a poll.
   const reveal = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     reveal.current?.scrollIntoView?.({ block: "nearest" });
     reveal.current = null;
-  }, [first, expanded]);
+  }, [first]);
   useLayoutEffect(() => {
     setHour("");
-    setPlaying("");
-    setExpanded("");
   }, [day.date]);
   const people = day.rows.filter(
     (row) =>
@@ -202,7 +156,7 @@ function PhoneTrail({
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(event);
     }
-  const roots: (Row & { hasActivity: boolean })[] = unnamed
+  const roots: Row[] = unnamed
     ? Array.from(groups, ([id, entries]) => ({ id, label: id, detail: "", count: entries.length, hasActivity: true }))
     : people.map((s) => ({
         id: s.id,
@@ -211,57 +165,11 @@ function PhoneTrail({
         hasActivity: s.events.length > 0,
         detail: s.stay ? duration(s.stay) + (s.insideNow ? " · Inside" : "")
           : s.insideNow ? "Inside"
-          : s.review
-            ? "Review"
-            : s.status === "sighting"
-              ? "Sighting"
-              : s.status === "unavailable" && !day.namedLoading
-                ? "Unknown"
-                : "",
+          : s.seen ? "Incomplete"
+          : s.review || s.status === "sighting" ? s.statusLabel
+          : s.status === "unavailable" && !day.namedLoading ? "Unknown" : "",
       }));
-  const focus = roots.find((r) => r.id === first) ?? roots[0];
-  const person = people.find((r) => r.id === focus?.id);
-  const moments = attendanceTimelineMoments(person?.events ?? []);
-  const bursts = unnamedActivity(groups.get(focus?.id) ?? []);
-  const sections = unnamed
-    ? bursts.map((group) => {
-        const first = group[0];
-        const entry = first.direction === "entry";
-        const noun = group.length === 1 ? (entry ? "Entry" : "Exit") : (entry ? "Entries" : "Exits");
-        return {
-          id: first.event_id,
-          label: noun + " · " + group.length,
-          detail: timeRange(first.occurred_at, group.at(-1)!.occurred_at),
-          heading: group.length > 1,
-        };
-      })
-    : moments.map((m) => {
-        const manual = m.event.certainty === "manual" || m.event.historical_source === "recording_manual";
-        return {
-          id: m.id,
-          label: m.title + (m.event.visit_seconds ? " · " + duration(m.event.visit_seconds) : ""),
-          detail: formatTime(m.transitionAt ?? m.event.occurred_at) +
-            (m.transitionAt ? " · Unconfirmed" : manual ? " · Manual" : ""),
-          heading: m.events.length > 1 || manual,
-        };
-      });
-  function footage(index: number): Row[] {
-    return unnamed
-      ? bursts[index].map((e) => ({
-          id: e.event_id,
-          label: formatTime(e.occurred_at),
-          detail: e.direction === "entry" ? "Entry" : "Exit",
-          play: { at: e.occurred_at, session: e.session_id, seconds: e.recording_at_seconds },
-        }))
-      : evidenceRows(moments[index].events, person!.label, expanded);
-  }
-  function selectEvidence(item: Row, key = item.id) {
-    if (item.expanded !== undefined) setExpanded(item.expanded ? "" : item.id);
-    else if (item.play) {
-      setPlaying(key);
-      open(item.play);
-    }
-  }
+  const person = people.find((r) => r.id === first);
   const empty = (unnamed ? day.unnamedLoading : day.namedLoading)
     ? "Checking…"
     : unnamed
@@ -277,7 +185,7 @@ function PhoneTrail({
         const canOpen = row.hasActivity;
         const detail = unnamed
           ? row.count + (row.count === 1 ? " crossing" : " crossings")
-          : row.detail || (row.seen ? "Confirmed" : day.namedLoading ? "…" : day.notice ? "Unknown" : null);
+          : row.detail || (day.namedLoading ? "…" : day.notice ? "Unknown" : null);
         const label = (
           <>
             <span className="student-name" data-seen={row.seen}>{row.label}</span>
@@ -291,33 +199,14 @@ function PhoneTrail({
               <button className="person-row" aria-expanded={rowOpen} onClick={(event) => {
                 if (!rowOpen) reveal.current = event.currentTarget.parentElement;
                 selectRoot(rowOpen ? undefined : row);
-                setExpanded("");
-                setPlaying("");
               }}>{label}</button>
             ) : <div className="person-row">{label}</div>}
-            {canOpen && rowOpen && sections.map((group, index) => {
-              const items = footage(index);
-              return (
-                <div key={group.id} className="moment">
-                  {group.heading && <h3>{group.label} · {group.detail}</h3>}
-                  {items.map((item) => {
-                    const key = group.id + ":" + item.id;
-                    return (
-                      <button key={key} className={item.child ? "evidence-time" : undefined}
-                        aria-pressed={item.play ? playing === key : undefined}
-                        aria-expanded={item.expanded} onClick={(event) => {
-                          if (item.expanded === false) reveal.current = event.currentTarget.parentElement;
-                          selectEvidence(item, key);
-                        }}>
-                        <span>{item.detail}</span>
-                        <time>{item.label}</time>
-                        <Icon name={item.play ? "play" : "down"} size={15} />
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
+            {canOpen && rowOpen && (
+              <div className="moment" key={day.date}>
+                {unnamed ? <CrossingList events={groups.get(row.id)!} open={open} />
+                  : person && <StudentActivity person={person} open={open} />}
+              </div>
+            )}
           </div>
         );
       })}
@@ -356,6 +245,7 @@ export function Attendance({
   rosterNotice?: string;
 }) {
   const [query, search] = useState("");
+  const [searchOpen, showSearch] = useState(false);
   const [student, pick] = useState("");
   const [period, setPeriod] = useState<"Day" | Period>("Day");
   const [range, setRange] = useState(() => periodDates("Month", selected, siteDayValue()));
@@ -392,6 +282,7 @@ export function Attendance({
     visible && dayMode && (!phone || expanded),
     30000,
   );
+  const searching = searchOpen || query !== "" || filter !== "all";
   const term = phone && dayMode && unnamed ? "" : query.trim().toLowerCase();
   const matches = term
     ? new Set([...day.students].filter((name) => name.toLowerCase().includes(term)))
@@ -440,6 +331,7 @@ export function Attendance({
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.stopPropagation();
         expand(false);
         calendarRef.current?.querySelector<HTMLButtonElement>(".date-picker")?.focus();
         return;
@@ -610,7 +502,10 @@ export function Attendance({
     <div className="sheet attendance" data-desktop={!phone} ref={sheet}
       onKeyDown={(e) => {
         if (inRecord && e.key === "Escape" && !expanded && !e.defaultPrevented &&
-          !(e.target as Element).closest("select, input, .range-editor")) goBack();
+          !(e.target as Element).closest("select, input, .range-editor")) {
+          e.stopPropagation();
+          goBack();
+        }
       }} onPointerOver={(e) => anticipate(e.target)}
       onFocus={(e) => anticipate(e.target)} onPointerLeave={cancelWarm} onBlur={cancelWarm}>
       <div className="attendance-scope">
@@ -700,7 +595,18 @@ export function Attendance({
               Unnamed <DayCount value={day.crossings?.length} loading={day.unnamedLoading} />
             </button>
           </div>
-          {!unnamed && !rosterNotice && (
+          {!unnamed && !rosterNotice && <button className="toggle-search"
+            aria-label={searching ? "Clear and close student filters" : "Search and filter students"}
+            aria-expanded={searching} onClick={() => {
+              if (searching) {
+                search("");
+                setFilter("all");
+              }
+              showSearch(!searching);
+            }}>
+            <Icon name={searching ? "close" : "search"} />
+          </button>}
+          {!unnamed && !rosterNotice && searching && (
             <>
               <StudentSearch query={query} search={search} />
               <select aria-label="Student attendance" value={filter} onChange={(e) => setFilter(e.target.value)}>

@@ -138,13 +138,12 @@ button.line:hover { color:var(--accent) }
     font-size:14px; font-weight:560; color:var(--accent);
   }
   .recent p { padding-block:16px }
-  .recent .crossing,.phone-trail button,.phone-trail .person-row {
+  .recent .crossing,.phone-trail .person-row {
     width:100%; min-height:48px; padding-block:9px; display:flex; align-items:center; gap:10px;
     border-bottom:1px solid var(--hair); text-align:left; font-size:14px; font-weight:500 }
   .recent svg,.phone-trail svg { color:var(--accent) }
-  .recent button.crossing svg:last-child,.moment button svg { fill:currentColor }
-  .recent .crossing time,.moment time { margin-left:auto; color:var(--ink-2) }
-  .moment time { font:13px var(--font-mono) }
+  .recent button.crossing svg:last-child { fill:currentColor }
+  .recent .crossing time { margin-left:auto; color:var(--ink-2) }
   .recent button:active { transform:none; background:var(--accent-3); transition-duration:65ms }
   @media (hover:hover) {
     .recent button:hover,.phone-trail button:hover { background:var(--surface) }
@@ -712,7 +711,12 @@ button.line:hover { color:var(--accent) }
   .attendance .attendance-tools { display:grid; grid-template-columns:minmax(0,1fr) max(132px,38%); gap:8px }
   .attendance-tools .student-search { min-width:0; padding-left:8px; background:var(--surface); box-shadow:none }
   .attendance .attendance-tools .student-search input { padding-inline:5px }
-  .attendance-tools .seg { width:100%; grid-column:1/-1 }
+  .attendance-tools .seg { width:100%; grid-area:1/1/2/-1 }
+  .attendance-tools:has(.toggle-search) .seg { width:calc(100% - 52px) }
+  .attendance-tools .toggle-search { grid-area:1/2; justify-self:end; width:44px; height:44px; color:var(--accent);
+    display:grid; place-items:center; background:var(--surface) }
+  .attendance-tools .student-search { grid-column:1 }
+  .phone-trail .moment,.attendance-tools .student-search,.supporting[open]>div { animation:enter .18s var(--ease) }
   .sheet .attendance-tools .seg button { flex:1; font-size:13px; padding:0 6px; min-height:44px }
   .attendance .attendance-tools :is(input,select) { width:100%; font-size:16px; height:44px; min-width:0 }
   .attendance .attendance-tools input { background:var(--surface) }
@@ -723,15 +727,8 @@ button.line:hover { color:var(--accent) }
   .phone-trail .person-row small { font-size:13px; font-weight:400; color:var(--ink-2); margin-left:auto; white-space:nowrap }
   .phone-trail .person-row:not(button) { padding-right:34px; color:var(--ink-2) }
   .phone-trail .person-row[aria-expanded=true] svg { transform:rotate(180deg) }
-  .phone-trail .moment { border-left:3px solid var(--accent); background:var(--surface) }
-  .phone-trail .moment h3 { font-size:13px; color:var(--ink-2); padding:14px 12px 2px }
-  .phone-trail .moment button { padding-inline:16px 10px; font-size:13px }
-  .phone-trail .moment button[aria-pressed=true] { background:var(--accent-3) }
-  .phone-trail .moment button[aria-expanded] { display:grid; grid-template-columns:minmax(0,1fr) max-content 15px }
-  .phone-trail .moment button[aria-expanded] svg { fill:none }
-  .phone-trail .moment button[aria-expanded=true] svg { transform:rotate(180deg) }
-  .phone-trail .moment button[aria-expanded] time { white-space:nowrap; font-size:12px }
-  .phone-trail .moment button.evidence-time { padding-left:30px; background:var(--raised) }
+  .phone-trail .moment { --inset:12px; --ledger-row:48px; border-left:3px solid var(--accent); background:var(--surface) }
+
 }
 @container (max-width:370px) {
   .attendance[data-desktop=false] .attendance-tools .student-search svg { display:none }

@@ -154,7 +154,7 @@ it("keeps a sighting-only student clickable and opens the saved outside evidence
   const student = host.querySelector<HTMLButtonElement>('[data-student="Alice"]')!;
   expect(student.disabled).toBe(false);
   await act(async () => student.click());
-  expect(host.textContent).toContain("Sighting");
+  expect(host.textContent).toContain("Seen outside");
   await tap(".event-line button");
   expect(openRecording).toHaveBeenCalledWith(expect.objectContaining({person:"Alice",at:occurredAt}));
 });
@@ -178,6 +178,7 @@ it("expands named and unnamed phone rows in place and keeps the exact clip offse
   const tap = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click());
   expect(host.querySelector(".moment")).toBeNull();
   expect(vi.mocked(apiGet).mock.calls.some(([path]) => path.includes("/calendar?"))).toBe(false);
+  await tap(".toggle-search");
   expect(host.querySelector("input[type=search]")).toBeTruthy();
   const filter = host.querySelector<HTMLSelectElement>('select[aria-label="Student attendance"]')!;
   filter.value = "missing";
@@ -249,31 +250,9 @@ it.each([false, true])("groups a cross-camera handoff without inventing a crossi
   const open = vi.fn();
   await act(async () => root.render(<AttendancePage status={status} active phone={phone} onOpenRecording={open} />));
   await tap('[aria-label="Previous day"]');
-  if (phone) {
-    const person = host.querySelector<HTMLButtonElement>(".person-row")!;
-    expect(person.textContent).toContain("Sighting");
-    await act(async () => person.click());
-    const group = host.querySelector<HTMLButtonElement>(".moment button[aria-expanded]")!;
-    expect(host.querySelector(".moment h3")?.textContent).toContain("Outside → inside");
-    expect(host.querySelector(".moment h3")?.textContent).toContain("Unconfirmed");
-    expect(group.textContent).toContain("3 times");
-    const reveal = vi.fn();
-    group.parentElement!.scrollIntoView = reveal;
-    await act(async () => group.click());
-    expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
-    expect(open).not.toHaveBeenCalled();
-    const clips = host.querySelectorAll<HTMLButtonElement>(".moment .evidence-time");
-    expect([...clips].map((el) => el.querySelector("time")?.textContent)).toEqual(["14:06:56", "14:06:59", "14:07:05"]);
-    await act(async () => clips[0].click());
-    expect(open).toHaveBeenLastCalledWith({ at: at(56.326), person: "Alice" });
-    await act(async () => clips[1].click());
-    expect(open).toHaveBeenLastCalledWith({ at: at(59.199), person: "Alice", session: "clip", seconds: 0 });
-    await act(async () => group.click());
-    expect(host.querySelector(".moment .evidence-time")).toBeNull();
-    return;
-  }
-  expect(host.querySelector("[data-student=Alice]")?.textContent).toContain("Sighting");
-  await tap("[data-student=Alice]");
+  const row = phone ? ".person-row" : "[data-student=Alice]";
+  expect(host.querySelector(row)?.textContent).toContain("Seen on both cameras");
+  await tap(row);
   expect(host.querySelectorAll(".event-line")).toHaveLength(1);
   expect(host.querySelector(".event-line")?.textContent).toContain("Outside → inside");
   expect(host.querySelector(".event-line")?.textContent).toContain("Unconfirmed");
@@ -292,6 +271,35 @@ it.each([false, true])("groups a cross-camera handoff without inventing a crossi
   expect(open).toHaveBeenLastCalledWith({ at: at(59.199), person: "Alice", session: "clip", seconds: 0 });
   await tap(".source-times .disclosure");
   expect(host.querySelector(".observations")).toBeNull();
+});
+
+it("shows a long stay as two crossings with optional observations by hour", async () => {
+  vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
+  const start = Date.parse("2026-10-19T09:00:00+07:00") / 1000;
+  const event = (kind: string, offset: number) => ({
+    event_id: String(offset), subject_id: "known:Alice", kind, occurred_at: start + offset,
+    recording_session_id: "room", recording_at_seconds: offset,
+  });
+  vi.mocked(apiGet).mockResolvedValue({
+    available: true, date: "2026-10-19", journal_available: true, recording_available: true,
+    events: [event("entered", 0), ...Array.from({ length: 120 }, (_, i) => event("seen_inside", 60 * i + 1)),
+      { ...event("exited", 7200), visit_seconds: 7200 }],
+  });
+  const status = { enrollment: { identity_states: [{ label: "Alice", roles: ["student"] }] } } as never;
+  const open = vi.fn();
+  await act(async () => root.render(<AttendancePage status={status} active phone onOpenRecording={open} />));
+  const tap = (selector: string) => act(async () => host.querySelector<HTMLElement>(selector)!.click());
+  await tap(".person-row");
+  expect(host.querySelectorAll(".event-line")).toHaveLength(2);
+  expect(host.querySelector(".person-row")?.textContent).toContain("2h");
+  expect(host.querySelector(".supporting summary")?.textContent).toContain("120 observations");
+  expect(host.querySelector(".observations")).toBeNull();
+  await tap(".supporting summary");
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(host.querySelectorAll(".observation-hours>details")).toHaveLength(2);
+  await tap(".observation-hours summary");
+  await tap(".clip-times button");
+  expect(open).toHaveBeenCalledWith({ at: start + 1, person: "Alice", session: "room", seconds: 1 });
 });
 
 it("drills unnamed Passage crossings by hour, direction and bounded time window", async () => {
@@ -453,7 +461,7 @@ it("keeps a conflicting history total separate from the events on that day", asy
   await tap("[data-student=Dalin]");
   await tap('.visit-log [data-date="2026-10-12"]');
   expect(host.querySelector(".report-difference")?.textContent).toContain("History shows 1h");
-  expect(host.querySelector(".day-total")?.textContent).toContain("1 missing entry");
+  expect(host.querySelector(".incomplete-visit")?.textContent).toContain("1 missing entry");
   expect(host.querySelector(".day-total strong")).toBeNull();
 });
 

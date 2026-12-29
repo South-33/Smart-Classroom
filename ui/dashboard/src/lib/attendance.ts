@@ -189,11 +189,12 @@ export function attendanceDayState(
   if (seen) {
     return { seen, review, insideNow, status: "seen", statusLabel: "Passage recorded" };
   }
-  if (review) {
-    return { seen, review, insideNow, status: "review", statusLabel: "Needs review" };
-  }
-  if (dayEvents.some((event) => event.kind === "seen_inside" || event.kind === "seen_outside")) {
-    return { seen, review, insideNow, status: "sighting", statusLabel: "Sighting only" };
+  const inside = dayEvents.some((event) => event.kind === "seen_inside");
+  const outside = dayEvents.some((event) => event.kind === "seen_outside");
+  if (review || inside || outside) {
+    const statusLabel = inside && outside ? "Seen on both cameras" : inside ? "Seen inside"
+      : outside ? "Seen outside" : "Unconfirmed";
+    return { seen, review, insideNow, status: review ? "review" : "sighting", statusLabel };
   }
   if (!evidenceAvailable) {
     return { seen, review, insideNow, status: "unavailable", statusLabel: "Evidence unavailable" };

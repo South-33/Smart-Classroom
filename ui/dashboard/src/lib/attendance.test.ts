@@ -90,7 +90,7 @@ describe("attendance state", () => {
     expect(attendanceDayState(subject, [event("seen_inside", 100)], false)).toMatchObject({
       seen: false,
       status: "sighting",
-      statusLabel: "Sighting only",
+      statusLabel: "Seen inside",
     });
     expect(attendanceDayState(subject, [event("entered", 100)], false)).toMatchObject({
       seen: true,
@@ -128,7 +128,7 @@ describe("attendance state", () => {
       seen: false,
       insideNow: false,
       status: "sighting",
-      statusLabel: "Sighting only",
+      statusLabel: "Seen outside",
     });
     expect(attendanceDayState(subject, events, false, false).status).toBe("sighting");
     expect(attendanceTimelineMoments(events)).toHaveLength(1);

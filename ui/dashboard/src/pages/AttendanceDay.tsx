@@ -42,9 +42,8 @@ function daySummary(person: Person) {
   else if (missingEntries && missingExits) status = "Unpaired";
   else if (missingExits) status = "No exit";
   else if (missingEntries) status = "No entry";
-  else if (person.review) status = "Review";
-  else if (person.status === "sighting") status = "Sighting only";
-  else if (!person.seen) status = "No crossing";
+  else if (person.review || person.status === "sighting") status = person.statusLabel;
+  else if (!person.seen) status = "No activity";
   const missing = [
     missingEntries && missingEntries + (missingEntries === 1 ? " missing entry" : " missing entries"),
     missingExits && missingExits + (missingExits === 1 ? " missing exit" : " missing exits"),
@@ -96,13 +95,16 @@ export function dayRoster(day: Day) {
     const entered = intervals.find((v) => v.missing !== "entry")?.start;
     const exited = intervals.slice().reverse().find((v) => v.missing !== "exit")?.end;
     const stamp = (at?: number) => at == null ? "—" : time(at).slice(0, 5);
-    const value = person.insideNow ? "Inside now" : visits ? duration(person.stay)
-      : day.notice && !person.events.length ? "Unknown" : status === "No crossing" ? "—" : status;
+    const value = visits ? duration(person.stay) : "—";
+    const activity = day.notice && !person.events.length ? "Unknown" : status;
     return {
       label: person.label, attended: person.seen, incomplete: !!missing,
       cells: <>
-        <time>{stamp(entered)}</time><time>{stamp(exited)}</time>
-        <span className="visit-plot">{axis && <VisitStrip {...{ intervals, from, to }} />}</span>
+        {intervals.length ? <>
+          <time>{entered == null ? "No entry" : stamp(entered)}</time>
+          <time>{exited == null ? person.insideNow ? "Inside" : "No exit" : stamp(exited)}</time>
+          <span className="visit-plot"><VisitStrip {...{ intervals, from, to }} /></span>
+        </> : <span className="no-crossing">{day.namedLoading ? "…" : activity}</span>}
         <small data-partial={!!missing && !person.insideNow} title={missing || undefined}>
           {day.namedLoading ? "…" : value}
         </small>
@@ -119,7 +121,27 @@ function playEvent(event: AttendanceEvent, person: string, open: Open) {
   });
 }
 
-function Observations({ events, person, open, selected }: { events: AttendanceEvent[]; person: string; open: Open; selected?: number }) {
+type ObservationProps = { events: AttendanceEvent[]; person: string; open: Open; selected?: number };
+
+function Observations({ events, ...props }: ObservationProps) {
+  if (events.length <= 12) return <ObservationTimes events={events} {...props} />;
+  const hours = byHour(events);
+  return (
+    <div className="observation-hours">
+      {Array.from(hours, ([hour, group]) => (
+        <details key={hour}>
+          <summary><time>{hour}</time>
+            <span>{group.length} {group.length === 1 ? "observation" : "observations"}</span>
+            <Icon name="down" size={15} />
+          </summary>
+          <ObservationTimes events={group} {...props} />
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function ObservationTimes({ events, person, open, selected }: ObservationProps) {
   // Label each camera run once. Keep every original timestamp and source accessible.
   const runs: AttendanceEvent[][][] = [];
   for (const group of attendanceEvidenceGroups(events)) {
@@ -163,7 +185,8 @@ function Observations({ events, person, open, selected }: { events: AttendanceEv
 
 type ActivityMoment = ReturnType<typeof attendanceTimelineMoments>[number];
 
-function ActivityItem({ moment, person, open, visits, selected }: {
+function ActivityItem({ moment, person, open, visits, selected, showSupporting }: {
+  showSupporting: boolean;
   moment: ActivityMoment; person: string; open: Open; visits: number; selected?: number;
 }) {
   const [expanded, expand] = useState(false);
@@ -172,7 +195,7 @@ function ActivityItem({ moment, person, open, visits, selected }: {
   const manual = event.certainty === "manual" || event.historical_source === "recording_manual";
   const at = event.occurred_at!;
   // A handoff has no exact crossing. Expose source times, never seek a made-up crossing.
-  const supporting = transitionAt ? events : events.filter((e) => e !== event);
+  const supporting = !showSupporting ? [] : transitionAt ? events : events.filter((e) => e !== event);
   function close(item: HTMLLIElement) {
     // When closing a long list from its pinned header, keep that event at the same height.
     const log = item.parentElement;
@@ -217,18 +240,36 @@ function ActivityItem({ moment, person, open, visits, selected }: {
   );
 }
 
-function Activity({ person, open, visits }: { person: Person; open: Open; visits: number }) {
+export function StudentActivity({ person, open, summary = daySummary(person) }: {
+  person: Person; open: Open; summary?: ReturnType<typeof daySummary>;
+}) {
+  const { visits, missing } = summary;
   const moments = attendanceTimelineMoments(person.events).reverse();
+  // Lead with confirmed crossings. Camera sightings are evidence, never extra visits.
+  const crossings = moments.filter(({ event }) => event.kind === "entered" || event.kind === "exited");
+  const evidence = crossings.length ? person.events.filter((event) =>
+    event.kind !== "entered" && event.kind !== "exited") : [];
   const [selected, select] = useState<number>();
+  const [expanded, expand] = useState(false);
   const play: Open = (moment) => {
     select(moment.at);
     open(moment);
   };
   return (
     <ol className="day-log" aria-label={person.label + " activity"}>
-      {moments.map((moment) => (
-        <ActivityItem key={moment.id} {...{ moment, selected, visits }} person={person.label} open={play} />
+      {(crossings.length ? crossings : moments).map((moment) => (
+        <ActivityItem key={moment.id} moment={moment} selected={selected} visits={visits}
+          person={person.label} open={play} showSupporting={!crossings.length} />
       ))}
+      {missing && !person.insideNow && <li className="incomplete-visit">{missing}</li>}
+      {evidence.length > 0 && <li>
+        <details className="supporting" onToggle={(e) => expand(e.currentTarget.open)}>
+          <summary>{evidence.length} {evidence.length === 1 ? "observation" : "observations"}
+            <Icon name="down" size={16} />
+          </summary>
+          {expanded && <Observations events={evidence} person={person.label} open={play} selected={selected} />}
+        </details>
+      </li>}
     </ol>
   );
 }
@@ -244,13 +285,38 @@ function CrossingButton({ event, open }: { event: Crossing; open: Open }) {
   );
 }
 
-function UnnamedLog({ events, open }: { events: Crossing[]; open: Open }) {
-  const hours = new Map<string, Crossing[]>();
+export function CrossingList({ events, open }: { events: Crossing[]; open: Open }) {
+  return (
+    <div className="crossing-list">
+      {unnamedActivity(events).map((batch) => {
+        const first = batch[0];
+        if (batch.length === 1) return <CrossingButton key={first.event_id} event={first} open={open} />;
+        return (
+          <details key={first.event_id}>
+            <summary><time>{time(first.occurred_at)}</time>
+              <span>{batch.length} {first.direction === "entry" ? "entries" : "exits"} through {time(batch.at(-1)!.occurred_at)}</span>
+              <Icon name="down" size={16} />
+            </summary>
+            {batch.map((event) => <CrossingButton key={event.event_id} event={event} open={open} />)}
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+function byHour<T extends { occurred_at?: number }>(events: T[]) {
+  const hours = new Map<string, T[]>();
   for (const event of events) {
-    const hour = time(event.occurred_at).slice(0, 2) + ":00";
+    const hour = time(event.occurred_at!).slice(0, 2) + ":00";
     if (!hours.has(hour)) hours.set(hour, []);
     hours.get(hour)!.push(event);
   }
+  return hours;
+}
+
+function UnnamedLog({ events, open }: { events: Crossing[]; open: Open }) {
+  const hours = byHour(events);
   const entries = events.filter((event) => event.direction === "entry").length;
   const exits = events.length - entries;
   return (
@@ -260,19 +326,7 @@ function UnnamedLog({ events, open }: { events: Crossing[]; open: Open }) {
         {Array.from(hours, ([hour, crossings]) => (
           <section key={hour}>
             <h3>{hour}</h3>
-            {unnamedActivity(crossings).map((batch) => {
-              const first = batch[0];
-              if (batch.length === 1) return <CrossingButton key={first.event_id} event={first} open={open} />;
-              return (
-                <details key={first.event_id}>
-                  <summary><time>{time(first.occurred_at)}</time>
-                    <span>{batch.length} {first.direction === "entry" ? "entries" : "exits"} through {time(batch.at(-1)!.occurred_at)}</span>
-                    <Icon name="down" size={16} />
-                  </summary>
-                  {batch.map((event) => <CrossingButton key={event.event_id} event={event} open={open} />)}
-                </details>
-              );
-            })}
+            <CrossingList events={crossings} open={open} />
           </section>
         ))}
       </div>
@@ -297,7 +351,8 @@ export function DayRecord({ day, record, report, unnamed, open, previous, back, 
   const { person, summary } = record ?? {};
   const loading = unnamed ? day.unnamedLoading : day.namedLoading;
   const visits = summary?.visits ?? 0;
-  const note = person?.insideNow ? summary?.status : summary?.missing || summary?.status;
+  const note = person && !person.seen && !person.insideNow ? "No confirmed entry or exit"
+    : person?.insideNow || !summary?.missing ? summary?.status : "";
   return (
     <section className="day-record">
       <div className="student-title">
@@ -314,11 +369,11 @@ export function DayRecord({ day, record, report, unnamed, open, previous, back, 
           {!day.notice && <p>{person.insideNow ? "Inside now. No crossing recorded." : "No activity recorded for this day."}</p>}
           {previous}
         </> : <>
-          <div className="day-total">
+          {(visits > 0 || note) && <div className="day-total">
             {visits > 0 && <><strong>{duration(person.stay)}</strong> recorded{visits > 1 && " across " + visits + " visits"}</>}
             {note && <span>{visits > 0 && " · "}{note}</span>}
-          </div>
-          <Activity key={day.date + person.id} {...{ person, open, visits }} />
+          </div>}
+          <StudentActivity key={day.date + person.id} {...{ person, open, summary }} />
         </>}
     </section>
   );

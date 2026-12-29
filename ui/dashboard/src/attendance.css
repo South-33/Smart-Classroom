@@ -124,11 +124,11 @@
 /* One full-width register or one record. The date and scope stay in the same grid row. */
 .attendance[data-desktop=true] {
   --control:40px; --inset:clamp(10px,1.72cqw,19px);
-  --ledger-row:clamp(48px,6.45dvh,66px);
+  --ledger-row:clamp(44px,5dvh,60px);
   --rail-width:clamp(265px,39cqw,364px);
   display:grid; grid-template:var(--control) minmax(0,1fr) / minmax(0,1fr) auto;
-  row-gap:clamp(20px,3.2dvh,35px); column-gap:10px;
-  padding:clamp(16px,2.9dvh,32px) var(--space) clamp(12px,2.75dvh,32px);
+  row-gap:12px; column-gap:10px;
+  padding:var(--gap) var(--space); min-height:350px;
   font:clamp(14px,1.84cqw,17px)/1.4 var(--font-ui); letter-spacing:-.012em;
   animation:none;
 }
@@ -234,7 +234,7 @@
 .register-tools,.room-crossings,.room-crossings button,.movements,.movements span,.record-summary,.record-unavailable {
   display:flex; align-items:center; gap:12px;
 }
-.register-tools { flex:none; height:var(--control); margin-bottom:clamp(12px,1.85dvh,20px); gap:8px }
+.register-tools { flex:none; height:var(--control); margin-bottom:10px; gap:8px }
 .register-count { margin-right:auto; color:var(--ink-2); font-weight:470 }
 .register-count b { color:var(--ink); font-weight:600; font-size:1.15em; letter-spacing:-.025em; margin-right:.15em }
 .register-tools .student-search {
@@ -257,6 +257,8 @@
 }
 .register-tools select:is(:hover,:open) { background-color:var(--accent-3) }
 .register-list { position:relative; flex:1 }
+.attendance[data-desktop=true] .register .register-list { scrollbar-width:thin }
+.attendance[data-desktop=true] .register .register-list::-webkit-scrollbar { display:block; width:6px }
 .register-columns,.register-row,.attendance[data-desktop=true] :is(.month-list,.visit-log)>* {
   display:grid; width:100%; align-items:center; text-align:left; column-gap:clamp(10px,2cqw,25px);
   grid-template-columns:var(--columns); padding:0 var(--inset);
@@ -275,6 +277,18 @@
 }
 .register-row small,.register-columns>span:last-child { text-align:right }
 .register-row small { font-size:1em }
+.register-row .no-crossing { grid-column:2/5; font-size:.95em }
+
+.history-basis { font-size:.92em; color:var(--ink-2); text-wrap:pretty }
+.incomplete-visit { padding:12px var(--inset); color:#89551f }
+.observation-hours { padding:0 var(--inset) }
+.observation-hours>details>summary { display:flex; gap:16px; min-height:44px; align-items:center;
+  border-top:1px solid var(--hair); color:var(--ink-2); font-size:.94em }
+.observation-hours>details>summary svg { margin-left:auto }
+.observation-hours .observations { padding-inline:0 }
+.supporting>summary { display:flex; align-items:center; justify-content:space-between; min-height:46px;
+  padding:0 var(--inset); font-weight:520; color:var(--accent) }
+.supporting[open]>summary { position:sticky; top:0; background:var(--surface); z-index:1 }
 .register[data-day-view=false] :is(.register-row,.register-columns)>span { text-align:right }
 .register[data-day-view=false] .register-columns>span:first-child { text-align:left }
 .register-row .attended-days { color:var(--ink); font-weight:570 }
@@ -290,11 +304,16 @@
 .register-list .missing-key::before,.register[data-day-view=false] small[data-partial=true]::before { content:""; display:inline-block; width:5px; height:5px; margin:0 7px 2px 0; background:#a0652e; border-radius:50% }
 .visit-plot { padding-inline:1.1em; display:flex; align-items:center; min-width:0 }
 .visit-axis { display:flex; justify-content:space-between; width:100%; font-size:.91em; color:var(--ink-3) }
-.visit-axis time:first-child { transform:translateX(-50%) }
-.visit-axis time:last-child { transform:translateX(50%) }
+.visit-plot:has(.visit-axis) { padding-inline:0 }
 .visit-strip { color:#487b61; overflow:hidden }
 .register-row:hover .visit-strip { color:var(--accent) }
-.room-crossings { justify-content:space-between; padding:10px var(--inset) 0; font-size:.94em; color:var(--ink-2) }
+.room-crossings { gap:2em; margin-right:auto; font-size:.94em; color:var(--ink-2) }
+@container (max-width:1040px) {
+  .register[data-day-view=true] .register-tools { flex-wrap:wrap; height:auto; row-gap:4px }
+  .register[data-day-view=true] .register-tools :is(.student-search,select) { height:var(--control) }
+  .room-crossings { order:1; width:100%; justify-content:space-between; gap:4px }
+  .room-crossings .movements { gap:10px }
+}
 .movements { gap:1.6em }
 .movements span { gap:.48em }
 .movements svg,.room-crossings button { color:var(--accent) }
@@ -359,13 +378,13 @@
 .day-record>.report-difference { margin-bottom:0; padding-left:calc(var(--control) + 15px); color:#89551f; font-size:.94em }
 .day-log { margin:0; list-style:none; padding:0 }
 .day-log>li { border-bottom:1px solid var(--hair) }
-.event-head,.event-line,.source-times button,.unnamed-log :is(button,summary),.clip-times :is(button,summary) {
+.event-head,.event-line,.source-times button,.crossing-list :is(button,summary),.clip-times :is(button,summary) {
   display:flex; align-items:center; gap:12px;
 }
 .event-head { background:var(--bg); min-height:var(--ledger-row); padding-inline:var(--inset); justify-content:space-between }
 .event-head:has([aria-expanded=true]) { position:sticky; top:0; z-index:1; background:var(--surface) }
 .event-line { position:relative; flex:1; min-width:0; font-weight:540 }
-.event-line time,.unnamed-log time { color:var(--ink-2); min-width:5.6em; font-weight:440 }
+.event-line time,.crossing-list time { color:var(--ink-2); min-width:5.6em; font-weight:440 }
 .passage-mark { fill:none; stroke:var(--accent); stroke-width:1.65; flex:none }
 .day-log li[data-kind=exited] .passage-mark { transform:scaleX(-1) }
 .day-log li[data-crossing=false] .passage-mark { stroke:var(--ink-3); stroke-width:1.2 }
@@ -374,10 +393,10 @@
 .event-line:not(:has(button)) { padding-left:40px }
 .event-line button::after { content:""; position:absolute; inset:0 }
 .event-line:has(button:hover) { color:var(--accent) }
-.day-log button[aria-pressed=true],.day-log button:hover,.day-log summary:hover,.unnamed-log :is(button,summary):hover { background:var(--accent-3) }
-:is(.day-log,.unnamed-log) button:not(.disclosure) svg { fill:currentColor; color:var(--accent) }
-:is(.day-log,.unnamed-log) summary { list-style:none; cursor:pointer }
-:is(.day-log,.unnamed-log) details[open]>summary>svg,.attendance .disclosure[aria-expanded=true] svg { rotate:180deg }
+.day-log button[aria-pressed=true],.day-log button:hover,.day-log summary:hover,.crossing-list :is(button,summary):hover { background:var(--accent-3) }
+:is(.day-log,.crossing-list) button:not(.disclosure) svg { fill:currentColor; color:var(--accent) }
+:is(.day-log,.crossing-list) summary { list-style:none; cursor:pointer }
+:is(.day-log,.crossing-list) details[open]>summary>svg,.attendance .disclosure[aria-expanded=true] svg { rotate:180deg }
 .source-times button { min-width:12em; min-height:36px; padding:0 8px; justify-content:space-between; color:var(--ink-2); font-size:.93em }
 .observations { padding:4px var(--inset) 14px }
 .observations section { padding-top:14px }
@@ -392,9 +411,9 @@
 .clip-times details[open]>summary { justify-content:flex-start; gap:12px; color:var(--accent) }
 .clip-times details[open]>button { width:auto; display:inline-flex; margin:2px 3px 2px 0; gap:10px }
 .unnamed-log section+section { margin-top:22px }
-.unnamed-log :is(button,summary) { min-height:44px; width:100%; padding-inline:var(--inset); border-bottom:1px solid var(--hair) }
-.unnamed-log :is(button,summary) svg { margin-left:auto }
-.unnamed-log details button { padding-left:3em }
+.crossing-list :is(button,summary) { min-height:44px; width:100%; padding-inline:var(--inset); border-bottom:1px solid var(--hair) }
+.crossing-list :is(button,summary) svg { margin-left:auto }
+.crossing-list details button { padding-left:3em }
 
 @container (max-width:740px) {
   .attendance[data-desktop=true] { --space:clamp(14px,3cqw,22px); --rail-width:clamp(242px,37cqw,264px) }
@@ -411,20 +430,34 @@
   .attendance[data-desktop=true] .date-summary .card { --day-inset:5px }
 }
 @container (max-width:590px) {
-  .attendance[data-desktop=true] { font-size:13px; --rail-width:219px }
+  .attendance[data-desktop=true] {
+    font-size:14px; --rail-width:100%; grid-template:var(--control) var(--control) minmax(0,1fr) / minmax(0,1fr);
+  }
+  .attendance[data-desktop=true] .attendance-scope { grid-area:1/1 }
+  .attendance[data-desktop=true] :is(.date-summary,.period-nav,.range-title) { grid-area:2/1 }
+  .attendance[data-desktop=true] :is(.day-record,.register,.history-view,.record-unavailable) { grid-area:3/1 }
+  .attendance[data-desktop=true] :is(.period-nav>button,.date-summary>.today-link) { margin-left:auto }
+  .attendance[data-desktop=true] .register-tools .student-search { width:11em }
+  .attendance[data-desktop=true] .date-summary .card { max-height:calc(100dvh - var(--foot) - var(--bar) - 132px) }
   .attendance[data-desktop=true] .period-nav>button { white-space:normal; line-height:1.12 }
-  .register[data-day-view=true] { --columns:1.18fr .72fr .72fr 1.35fr 5.6em 12px }
+  .register[data-day-view=true] { --columns:minmax(0,1.3fr) .8fr .8fr 5.6em 12px }
   .register-tools,.event-head,.event-line { gap:6px }
   .source-times button { min-width:auto; padding:0 4px; gap:4px }
-  .visit-plot { padding-inline:4px }
+  .visit-plot { display:none }
+  .register-row .no-crossing { grid-column:2/4 }
+  .attendance[data-desktop=true] .date-summary .cal-day { justify-content:center; flex-direction:column; gap:0 }
+  .attendance[data-desktop=true] .date-summary .cal-day>span { min-width:0 }
   .attendance[data-desktop=true] .visit-log { --columns:1.21fr .8fr .8fr 1fr 1fr 12px }
   .record-summary { font-size:.95em }
   .day-strip,.strip-scale { gap:1px }
+  .strip-scale span:first-child { justify-self:start }
+  .strip-scale span:last-child { justify-self:end }
   .attendance[data-desktop=true] .month-list { --columns:6em minmax(0,1fr) 3em 5em 13px }
   .day-strip[data-interactive=true] { display:none }
 }
 @media (max-height:700px) {
-  .attendance[data-desktop=true] { --control:36px; --ledger-row:44px; row-gap:15px; padding-block:14px }
+  .attendance[data-desktop=true] { --control:36px; --ledger-row:44px; row-gap:8px; padding-block:10px; height:auto; min-height:100% }
+  .attendance[data-desktop=true] :is(.register-list,.record-pages,.day-log,.unnamed-log) { overflow:visible }
   .register-tools { margin-bottom:12px }
   .range-editor { --range-day:28px; padding-block:10px; max-height:calc(100dvh - var(--foot) - var(--bar) - 65px) }
   .range-fields input,.range-actions button { height:31px }
@@ -432,6 +465,20 @@
   .range-editor .month-navigator { margin-top:5px }
   .range-actions { padding-top:8px; margin-top:4px }
   .day-total,.record-summary { margin-block:7px 14px }
+}
+/* The fixed camera and timeline leave too little space below the date triggers on short screens. */
+@media (min-width:960px) {
+  .workspace:has(.monitor[data-zoom=""]) .attendance :is(.date-summary .card,.range-editor) {
+    position:fixed; top:auto; bottom:calc(var(--foot) + var(--gap)); max-height:calc(100dvh - var(--foot) - var(--bar) - 2 * var(--gap));
+  }
+  .workspace:has(.monitor[data-zoom=""]) .attendance .date-summary .card { left:var(--space); --cell:clamp(32px,5.1dvh,64px) }
+  .workspace:has(.monitor[data-zoom=""]) .attendance .range-editor { right:var(--space) }
+}
+@media (max-width:959px) and (max-height:680px) {
+  .attendance[data-desktop=false] .range-editor {
+    position:fixed; inset:auto var(--edge-r) var(--foot) auto; width:min(392px,100cqw - var(--edge-l) - var(--edge-r));
+    max-height:calc(100dvh - var(--foot) - env(safe-area-inset-top));
+  }
 }
 @media (max-width:959px) { .visit-log .visit-status { display:none } }
 @media (prefers-reduced-motion:no-preference) {
@@ -444,6 +491,16 @@
 }
 
 @media (max-width:959px) {
+  .moment .event-head { background:var(--surface); gap:2px; flex-wrap:wrap }
+  .moment .event-line { flex-basis:100%; min-height:48px; gap:8px; font-size:14px }
+  .moment .event-line time { order:2; margin-left:auto; min-width:auto; white-space:nowrap }
+  .moment .event-line small { font-size:12px }
+  .moment .event-line button { order:3; width:30px; height:44px; margin:0 }
+  .moment .event-line:not(:has(button)) { padding-left:0 }
+  .moment .source-times { width:100% }
+  .moment .source-times button { width:100%; min-height:44px; padding:0 }
+  .moment .clip-times :is(button,summary) { min-height:44px; background:var(--raised) }
+  .moment .crossing-list :is(button,summary) { gap:8px; font-size:13px; text-align:left }
   .attendance-scope { position:relative; z-index:4 }
   .attendance .period-tabs { gap:0; padding:0; isolation:isolate; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
   .attendance .period-tabs::before {
@@ -462,7 +519,7 @@
   .attendance .range-editor :is(.range-grid,.month-navigator) { display:none }
   .attendance .range-fields input { font-size:16px; padding:0 4px; height:44px }
   .attendance .range-actions { margin-top:14px; padding-top:10px }
-  .attendance .range-actions button,.attendance .range-presets button { height:42px; padding:0 8px }
+  .attendance .range-actions button,.attendance .range-presets button { height:44px; padding:0 8px }
   .attendance .range-presets button { padding:0 2px; font-size:12px }
   .attendance :is(.history-roster,.visit-log,.phone-trail,.month-list) button:active {
     transform:none; background:var(--accent-3); transition-duration:65ms;
