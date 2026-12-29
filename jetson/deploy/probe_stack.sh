@@ -134,6 +134,38 @@ if [[ "$?" -ne 0 ]]; then
   telemetry_failures=1
 fi
 
+echo '--- recording continuity (24h) ---'
+python - <<'PY'
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+
+path = Path.home() / ".local/state/smartcampus/recorder/continuity.jsonl"
+if not path.is_file():
+    print("continuity: not initialized yet")
+else:
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    recent = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+            ts = datetime.fromisoformat(str(rec.get("recorded_at_utc") or "").replace("Z", "+00:00"))
+        except (ValueError, TypeError):
+            continue
+        if ts >= cutoff:
+            recent.append(rec)
+    counts = Counter(str(r.get("severity") or "unknown") for r in recent)
+    print(json.dumps({
+        "events_24h": len(recent),
+        "by_severity": dict(counts),
+        "latest": recent[-3:],
+    }, indent=2))
+PY
+
 print_recent_logs() {
   local unit="$1"
   local lines="$2"
