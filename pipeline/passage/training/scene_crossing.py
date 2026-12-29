@@ -1385,7 +1385,7 @@ def train_model(
                 event_logits[valid],
                 event_labels[valid],
                 positive_weights=positive_weights,
-                sample_weights=train_weights[valid, None, None],
+                sample_weights=train_weights[valid][:, None, None],
                 supervision_mask=event_supervision_mask[valid],
             )
             preservation_kl = event_logits.sum() * 0.0
