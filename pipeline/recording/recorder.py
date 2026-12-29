@@ -846,7 +846,15 @@ def recover_interrupted_sessions(root: Path) -> int:
     recovered = 0
     if not root.exists():
         return recovered
-    for session_dir, manifest in iter_recordings(root):
+    for session_dir in root.iterdir():
+        if not session_dir.is_dir():
+            continue
+        if (session_dir / RECORDING_COMPLETE_MARKER).is_file():
+            continue
+        try:
+            manifest = load_manifest(session_dir)
+        except (OSError, ValueError, TypeError):
+            continue
         if manifest.get("state") != "recording":
             continue
         metadata = _recording_metadata(manifest)
@@ -1094,10 +1102,14 @@ class AutomaticRecorder:
                 self.next_retention_at = started_at + interval
                 self._run_retention_once()
 
-    def _start_retention_worker(self) -> None:
+    def _start_retention_worker(self, *, run_immediately: bool = False) -> None:
         if self.stop_event.is_set() or self._retention_thread is not None:
             return
-        self.next_retention_at = time.monotonic() + self.policy.retention_check_seconds
+        self.next_retention_at = (
+            time.monotonic()
+            if run_immediately
+            else time.monotonic() + self.policy.retention_check_seconds
+        )
         self._retention_thread = threading.Thread(
             target=self._run_retention_worker,
             name="recording-retention",
@@ -1146,9 +1158,8 @@ class AutomaticRecorder:
         recovered = recover_interrupted_sessions(self.policy.root)
         if recovered:
             logger.warning("automatic recorder recovered %d interrupted session(s)", recovered)
-        self._run_retention_once(raise_on_error=True)
         self._restore_pre_roll_history()
-        self._start_retention_worker()
+        self._start_retention_worker(run_immediately=True)
         logger.info(
             "automatic recorder started root=%s preroll=%gfps %gsx%d event=%gfps validation_audit=%gs/%gs",
             self.policy.root,
@@ -1949,20 +1960,37 @@ class AutomaticRecorder:
             self._background_history.popleft()
 
     def _restore_pre_roll_history(self) -> None:
+        needed = int(self.policy.pre_roll_chunks)
+        self._background_history.clear()
+        if needed <= 0 or not self.policy.root.exists():
+            return
+        recent_dirs = sorted(
+            (entry for entry in self.policy.root.iterdir() if entry.is_dir()),
+            key=lambda entry: entry.name,
+            reverse=True,
+        )
         candidates: list[tuple[str, Path]] = []
-        for session_dir, manifest in iter_recordings(self.policy.root):
+        now_unix = time.time()
+        for scanned, session_dir in enumerate(recent_dirs):
+            if scanned >= 200 and candidates:
+                break
+            try:
+                manifest = load_manifest(session_dir)
+            except (OSError, ValueError, TypeError):
+                continue
             if manifest.get("state") == "recording":
                 continue
             if _retention_class(manifest) != RETENTION_BACKGROUND:
                 continue
             if (session_dir / VALIDATION_AUDIT_MARKER).is_file():
                 continue
-            if _review_lease_protected(session_dir, now_unix=time.time()):
+            if _review_lease_protected(session_dir, now_unix=now_unix):
                 continue
             candidates.append((str(manifest.get("started_at") or ""), session_dir))
+            if len(candidates) >= needed:
+                break
         candidates.sort(key=lambda item: item[0])
-        self._background_history.clear()
-        for _started_at, session_dir in candidates[-int(self.policy.pre_roll_chunks):]:
+        for _started_at, session_dir in candidates[-needed:]:
             self._background_history.append(session_dir)
 
     def _rotate_event(

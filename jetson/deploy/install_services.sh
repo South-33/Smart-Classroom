@@ -279,6 +279,7 @@ Nice=15
 UMask=0077
 NoNewPrivileges=true
 Environment=PYTHONUNBUFFERED=1
+UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
 
 [Install]
 WantedBy=default.target
@@ -295,13 +296,14 @@ StartLimitIntervalSec=0
 Type=simple
 ExecStart=$bin_dir/smartcampus-engine
 ExecStopPost=-/usr/bin/sudo -n /usr/local/sbin/smartcampus-jetson-performance restore --all
-Restart=on-failure
+Restart=always
 RestartSec=5
 TimeoutStopSec=25
 OOMPolicy=stop
 MemoryHigh=6000M
 MemoryMax=6500M
 Environment=PYTHONUNBUFFERED=1
+UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
 Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1
 Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=boosted
 Environment=SMARTCAMPUS_JETSON_CPU_MAX_KHZ=1728000
@@ -325,7 +327,7 @@ ExecStart=$bin_dir/smartcampus-recorder
 Restart=always
 RestartSec=5
 KillMode=mixed
-TimeoutStopSec=10
+TimeoutStopSec=25
 MemoryHigh=576M
 MemoryMax=640M
 MemorySwapMax=0
@@ -391,6 +393,7 @@ OOMScoreAdjust=700
 UMask=0077
 Environment=PYTHONUNBUFFERED=1
 Environment=MALLOC_ARENA_MAX=2
+UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
 
 [Install]
 WantedBy=default.target

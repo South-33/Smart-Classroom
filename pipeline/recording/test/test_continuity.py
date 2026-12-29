@@ -204,3 +204,53 @@ def test_single_camera_offline_placeholder_renders_clean_frame(tmp_path: Path) -
         assert int(placeholder.max()) > 0
     finally:
         publisher.close()
+
+
+def test_startup_recovery_and_preroll_skip_completed_history(tmp_path: Path) -> None:
+    from pipeline.recording.recorder import (
+        RECORDING_COMPLETE_MARKER,
+        recover_interrupted_sessions,
+    )
+
+    root = tmp_path / "recordings"
+    for idx in range(5):
+        session_dir = root / f"20261229_010{idx}00_abcd000{idx}"
+        session_dir.mkdir(parents=True)
+        (session_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "session_id": session_dir.name,
+                    "state": "complete",
+                    "started_at": f"2026-12-29T01:0{idx}:00+00:00",
+                    "ended_at": f"2026-12-29T01:0{idx + 1}:00+00:00",
+                    "metadata": {
+                        "automatic": True,
+                        "recording_mode": "background",
+                        "retention_class": "background",
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (session_dir / RECORDING_COMPLETE_MARKER).touch()
+
+    original_read_text = Path.read_text
+    manifest_reads: list[str] = []
+
+    def counting_read(self: Path, *args, **kwargs):
+        if self.name == "manifest.json":
+            manifest_reads.append(self.parent.name)
+        return original_read_text(self, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(Path, "read_text", counting_read)
+        assert recover_interrupted_sessions(root) == 0
+        # Completed sessions with .complete sentinel must not be parsed on startup.
+        assert manifest_reads == []
+
+        recorder = AutomaticRecorder(AutomaticRecordingPolicy(root=root, pre_roll_chunks=1))
+        recorder._restore_pre_roll_history()
+        assert len(recorder._background_history) == 1
+        assert recorder._background_history[0].name == "20261229_010400_abcd0004"
+        # Reverse-scanning stops after finding the 1 newest background chunk.
+        assert manifest_reads == ["20261229_010400_abcd0004"]
