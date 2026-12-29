@@ -128,6 +128,7 @@ export default function App() {
           <input
             type="password"
             className="field"
+            aria-label="Access token"
             placeholder="Access token"
             value={code}
             onChange={(e) => setCode(e.target.value)}
@@ -234,6 +235,21 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const nav = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const desk = useRef<HTMLElement>(null);
+  const [full, setFull] = useState(false);
+  const toggleFull = useCallback(() => {
+    if (full) {
+      if (document.fullscreenElement === workspace.current) void document.exitFullscreen();
+    } else {
+      // Keep the CSS viewer available where native fullscreen is unsupported.
+      void workspace.current?.requestFullscreen?.().catch(() => {});
+    }
+    setFull(!full);
+  }, [full]);
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement === workspace.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
   const [zoom, setZoom] = useState("");
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [phoneTools, setPhoneTools] = useState<HTMLDivElement | null>(null);
@@ -271,16 +287,17 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
   const syncPlayerDay = useCallback(
     (value: string) => {
       setPlayerDate(value);
-      // Phone playback is a separate view. Don't change the roster the viewer left.
+      // Keep the phone roster on its selected day while the viewer browses footage.
       if (!phone && value !== playerDate && page === "attendance" && review) select(value);
     },
     [page, phone, review, playerDate],
   );
   const date = page === "attendance" ? selected : page === "home" ? today : playerDate;
   const showRoster = page === "attendance" || page === "home";
-  const showPlayer = allowed.includes("recordings") && (!phone || !!zoom || review || page === "recordings");
-  const day = useDay(date, visible && (showPlayer || (showRoster && !phoneReport)), showRoster ? status : null);
-  const otherDay = useDay(playerDate, visible && showPlayer && date !== playerDate, null);
+  const showPlayer = allowed.includes("recordings");
+  const timelineDate = review ? playerDate : today;
+  const day = useDay(date, visible && ((showPlayer && date === timelineDate) || (showRoster && !phoneReport) || page === "recordings"), showRoster ? status : null);
+  const otherDay = useDay(timelineDate, visible && showPlayer && date !== timelineDate, null);
   const rosterNotice = (!admin || phone) && !Array.isArray(status?.enrollment?.identity_states)
     ? !status && !statusIssue ? "Checking the student list…" : "Student list unavailable. Retrying…"
     : undefined;
@@ -411,7 +428,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     showMore(false);
     aim(undefined);
     setPage(target);
-    setZoom("");
+    previousView.current = null;
     desk.current?.scrollTo(0, 0);
   }
   function tab(p: Page) {
@@ -423,7 +440,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
       onClick: () => go(p),
     };
   }
-  async function open({ at, person, session, seconds }: Moment, autoplay = false) {
+  async function open({ at, person, session, seconds }: Moment, autoplay = true) {
     if (!Number.isFinite(at) || at <= 0) return;
     if (!allowed.includes("recordings")) return notify("Recordings are not available for this viewer.");
     // The player owns exact time lookup and gap handling. Only bypass lookup
@@ -433,18 +450,15 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
       id: ++seq.current, person, atMs: at * 1000, exact: true, autoplay,
       ...(linked ? { sessionId: session, atSeconds: seconds } : {}),
     });
-    startReview();
-  }
-  function startReview() {
-    if (phone && !review) previousView.current = {
+    if (phone && !review && desk.current?.contains(document.activeElement)) previousView.current = {
       top: desk.current?.scrollTop ?? 0, focus: document.activeElement,
     };
     setReview(true);
   }
   useLayoutEffect(() => {
     if (phone && review) {
-      if (zoom) return;
-      workspace.current?.querySelector<HTMLButtonElement>(".review-back")?.focus({ preventScroll: true });
+      if (!previousView.current) return;
+      workspace.current?.querySelector<HTMLButtonElement>(".tl-live")?.focus({ preventScroll: true });
       return;
     }
     const previous = previousView.current;
@@ -455,7 +469,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         previous.focus.focus({ preventScroll: true });
       }
     }
-  }, [phone, review, zoom]);
+  }, [phone, review]);
   const running = status?.state === "running";
   const engine = admin && (
     <button className="engine-state" title="System status and controls" onClick={() => {
@@ -468,7 +482,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     </button>
   );
   return (
-    <div className="workspace" ref={workspace} data-review={review} data-profile={profile.profile} data-paused={!visible}>
+    <div className="workspace" ref={workspace} data-page={page} data-review={review} data-profile={profile.profile} data-paused={!visible}>
       {!visible && <div role="status" className="resume-status">{statusIssue === "Offline" ? "Offline. Retrying…" : "Reconnecting…"}</div>}
       <header className="topbar">
         <nav ref={nav} aria-label="Dashboard">
@@ -515,15 +529,14 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
         setZoom={setZoom}
         status={status}
         phone={phone}
-        returnLive={() => { setZoom(""); closeReview(); }}
-        playerDate={playerDate}
+        returnLive={closeReview}
+        full={full}
+        toggleFull={toggleFull}
         phoneTools={phoneTools}
         visible={visible && can.live}
         review={review}
         host={host}
         setHost={setHost}
-        page={page}
-        requestId={request?.id}
         overlays={review ? can.recording_overlays : admin && can.live_overlays}
         saved={saved}
         setSaved={setSaved}
@@ -564,7 +577,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
                 date={playerDate}
                 shared={!admin}
                 activity={day.activity}
-                open={(moment) => open(moment, true)}
+                open={open}
               />
             )}
             <RecordingsPage
@@ -572,20 +585,17 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               shared={!admin}
               active={visible}
               pageActive={visible && (review || page === "recordings")}
-              showArchive={page === "recordings" && !(phone && zoom && !review)}
+              showArchive={page === "recordings"}
               previewHost={host}
               timeline={{
                 browse: () => {
-                  if (phone && review) {
-                    previousView.current = null;
-                    closeReview();
-                  }
+                  if (full) toggleFull();
                   go("recordings");
                 },
                 phoneTools: phone ? setPhoneTools : undefined,
                 onDay: syncPlayerDay,
                 open,
-                activity: playerDate === date ? day.activity : otherDay.activity,
+                activity: timelineDate === date ? day.activity : otherDay.activity,
               }}
               showBoxes={saved.boxes}
               showLabels={saved.labels}
@@ -595,12 +605,12 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
               canEditIdentity={admin && can.recording_identity_edit}
               onRequestReview={(atMs, autoplay = true) => {
                 setRequest({ id: ++seq.current, atMs, exact: false, autoplay });
-                startReview();
+                setReview(true);
               }}
               onReviewDay={() => {
                 seq.current++;
                 setRequest(null);
-                startReview();
+                setReview(true);
               }}
               onReturnLive={closeReview}
             />

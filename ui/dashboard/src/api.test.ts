@@ -148,9 +148,8 @@ it("reports missing footage instead of treating an empty camera pair as played",
 });
 
 it("still displays retained footage when only one camera frame is missing", async () => {
-  const available = new Response(null, {
-    headers: { "X-SmartCampus-At-Seconds": "3" },
-  });
+  // A missing timing header should preserve the requested offset, not jump to zero.
+  const available = new Response(null);
   vi.spyOn(available, "blob").mockResolvedValue(
     new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }),
   );

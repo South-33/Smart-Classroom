@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { prefetchGet } from "./api";
+import "@fontsource-variable/inter";
 import "./styles.css";
 import "./design.css";
 import "./layout.css";

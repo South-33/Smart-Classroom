@@ -259,23 +259,7 @@ export function Home({
           <footer className="day-totals" aria-label="Today">{totals}{roll}</footer>
         </section>
       )}
-      {!phone && (admin ? devices : (
-        <div className="devices shared-cams">
-          {(["A", "B"] as const).map((id) => {
-            const cam = cameraState(status, id);
-            return (
-              <div key={id} className="device">
-                <Icon name="camera" size={22} />
-                <span>
-                  {id === "A" ? "Inside" : "Outside"}
-                  <small>{!status ? statusIssue ?? "Checking…" : id === "A" && delayed ? "Delayed" : cam.label}</small>
-                </span>
-                <b>{reading(id === "A" && delayed ? null : cam.fps, " FPS")}</b>
-              </div>
-            );
-          })}
-        </div>
-      ))}
+      {!phone && devices}
     </div>
   );
 }

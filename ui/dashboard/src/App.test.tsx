@@ -112,7 +112,8 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
   expect(!!host.querySelector(".door-link")).toBe(profile === "operator");
   await click(".roll");
   expect(currentPage()).toBe("Attendance");
-  expect(get.mock.calls.some(([path]) => path.includes("/recordings"))).toBe(false);
+  expect(host.querySelector(".tl")).toBeTruthy();
+  expect(recordingFramePair).not.toHaveBeenCalled();
   await click('button[aria-label="Enlarge Outside"]');
   expect(host.querySelector(".tl")).toBeTruthy();
   expect(!!host.querySelector(".layers")).toBe(profile === "operator");
@@ -120,8 +121,13 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
     await click('button[aria-label="Pose"]');
     expect(sendControl).toHaveBeenCalledWith("preview.overlay.set", { name: "pose", enabled: true });
   }
-  expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("B");
+  await click(".fullscreen");
+  expect(host.querySelector(".monitor")?.getAttribute("data-full")).toBe("true");
+  expect(host.querySelector(".tl")).toBeTruthy();
   await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+  expect(host.querySelector(".monitor")?.getAttribute("data-full")).toBe("false");
+  expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("B");
+  await click('[data-cam="B"] .zoom');
   expect(host.querySelector(".monitor")?.getAttribute("data-zoom")).toBe("");
   for (const [index, page] of phonePages.entries()) {
     await click("nav button:nth-child(" + (index + 1) + ")");
@@ -131,7 +137,7 @@ it.each(["shared", "operator"] as const)("keeps both live feeds mounted across %
     expect(next[0]).toBe(pair[0]);
     expect(next[1]).toBe(pair[1]);
   }
-  expect(host.querySelector(".tl, .layers, .timeline-drawer")).toBeNull();
+  expect(host.querySelector(".tl")).toBeTruthy();
   if (profile === "operator") {
     await click('button[aria-label="More pages"]');
     expect(host.querySelector(".engine-state")).toBeTruthy();
@@ -157,17 +163,36 @@ it.each(["shared", "operator"] as const)("leaves %s phone playback at the same e
   desk.scrollTop = 240;
   await act(async () => event.click());
   expect(workspace.dataset.review).toBe("true");
-  expect(document.activeElement?.getAttribute("aria-label")).toBe("Back to Attendance");
+  expect(document.activeElement).toBe(host.querySelector(".tl-live"));
   expect(host.querySelector<HTMLElement>(".timeline-drawer")?.hidden).toBe(true);
   await click('button[aria-label="Timeline options"]');
   expect(host.querySelector<HTMLElement>(".timeline-drawer")?.hidden).toBe(false);
   expect(host.querySelector('button[aria-label="Diagnostics"]')).toBeNull();
-  await click(".review-back");
+  await click(".tl-live");
   expect(document.activeElement).toBe(event);
   expect(desk.scrollTo).toHaveBeenLastCalledWith(0, 240);
   expect(host.querySelector(".person-row")?.getAttribute("aria-expanded")).toBe("true");
-  expect(host.querySelector(".tl")).toBeNull();
+  expect(host.querySelector(".tl-live")?.getAttribute("aria-pressed")).toBe("true");
   expect(host.querySelectorAll("video")).toHaveLength(2);
+});
+
+it("keeps playing from live at a crossing and respects a later pause", async () => {
+  vi.setSystemTime(new Date("2026-12-12T09:15:00+07:00"));
+  const at = Date.now() / 1000 - 60;
+  vi.mocked(recordingFramePair).mockResolvedValue({
+    cameraA: null, cameraB: null, atSeconds: 0, durationSeconds: 120, sampleIndex: 0,
+  });
+  await renderDashboard("shared", true, true, undefined, undefined, [{
+    event_id: "crossing", kind: "entered", occurred_at: at, subject_id: "known:Arun",
+    recording_session_id: "door", recording_at_seconds: 0,
+  }]);
+  const transport = () => host.querySelector(".tl-btn--play")?.getAttribute("aria-label");
+  await click(".crossings button");
+  expect(transport()).toBe("Pause");
+  expect(vi.mocked(recordingFramePair).mock.calls[0].slice(0, 2)).toEqual(["door", 0]);
+  await click(".tl-btn--play");
+  await click(".crossings button");
+  expect(transport()).toBe("Play");
 });
 
 it("lets phone viewers choose an archive day before playing it and keeps it on return", async () => {
@@ -177,12 +202,12 @@ it("lets phone viewers choose an archive day before playing it and keeps it on r
   const date = '.archive [data-day="2026-12-11"]';
   await click(date);
   expect(host.querySelector(date)?.getAttribute("aria-pressed")).toBe("true");
-  expect(host.querySelector(".tl")).toBeNull();
+  expect(host.querySelector(".tl-live")?.getAttribute("aria-pressed")).toBe("true");
   expect(host.querySelector<HTMLInputElement>(".finder input")?.value).toBe("08:00:00");
   await click('button[aria-label="Open footage at selected time"]');
-  expect(host.querySelector(".review-back")?.getAttribute("aria-label")).toBe("Back to Recordings");
-  await click(".review-back");
-  expect(host.querySelector(".tl")).toBeNull();
+  expect(host.querySelector(".tl-live")?.getAttribute("aria-pressed")).toBe("false");
+  await click(".tl-live");
+  expect(host.querySelector(".tl-live")?.getAttribute("aria-pressed")).toBe("true");
   expect(host.querySelector(date)?.getAttribute("aria-pressed")).toBe("true");
   expect(host.querySelector<HTMLInputElement>(".finder input")?.value).toBe("08:00:00");
 });
@@ -266,7 +291,7 @@ it("opens the latest indexed indoor sighting at its saved offset, independently 
   await click(".sighting");
   expect(vi.mocked(recordingFramePair).mock.calls[0].slice(0, 2)).toEqual(["indoor", 0]);
   expect(get.mock.calls.some(([path]) => path.includes("/recordings/locate"))).toBe(false);
-  expect(host.querySelector(".review-back")?.textContent).toContain("Home");
+  expect(currentPage()).toBe("Home");
 });
 
 it("keeps the shared count independent of daily zeros and unverified detector times", async () => {

@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { siteDayValue } from "../lib/siteTime";
 import type { Moment } from "../pages/Attendance";
-import { clock, Icon } from "../common";
+import { clock, Icon, shortDate } from "../common";
 
 const minute = 60000;
 const spans = [
@@ -38,7 +37,7 @@ export interface TimelineActions {
   phoneTools?: (element: HTMLDivElement | null) => void;
   onDay: (date: string) => void;
   activity?: Moment[];
-  open: (m: Moment) => void;
+  open: (m: Moment, autoplay: boolean) => void;
 }
 
 // Keep each target wide enough to hit. Dense groups open at their first crossing.
@@ -55,8 +54,9 @@ export function markers(activity: Moment[], left: number, width: number, pixels:
 }
 
 export function Timeline({
-  slider, live, bounds, activity, open, onDay, browse, phoneTools, speed, dayControls,
-}: TimelineActions & {
+  slider, live, bounds, activity, open, autoplay, browse, phoneTools, speed, dayControls,
+}: Omit<TimelineActions, "onDay"> & {
+  autoplay: boolean;
   speed: ReactNode;
   dayControls: ReactNode;
   slider: HTMLElement;
@@ -97,14 +97,11 @@ export function Timeline({
   }, [expanded, phoneTools, rail]);
 
   useLayoutEffect(() => {
-    onDay(siteDayValue(new Date(bounds.start)));
-  }, [bounds.start, onDay]);
-  useLayoutEffect(() => {
     const resize = new ResizeObserver(() => measure(rail.clientWidth));
     resize.observe(rail);
     const move = (e: PointerEvent) => {
       const rect = rail.getBoundingClientRect();
-      hover(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
+      hover(Math.min(1, Math.max(0, (e.clientX - rect.left - rail.clientLeft) / rail.clientWidth)));
     };
     const startDrag = (e: PointerEvent) => {
       move(e);
@@ -185,7 +182,7 @@ export function Timeline({
       disabled={!before}
       aria-label="Previous crossing"
       title="Previous crossing"
-      onClick={() => before && open(before)}
+      onClick={() => before && open(before, autoplay)}
     >
       <Icon name="previous" />{phoneTools && "Previous"}
     </button>
@@ -195,7 +192,7 @@ export function Timeline({
       disabled={!after}
       aria-label="Next crossing"
       title="Next crossing"
-      onClick={() => after && open(after)}
+      onClick={() => after && open(after, autoplay)}
     >
       {phoneTools && "Next"}<Icon name="next" />
     </button>
@@ -212,8 +209,8 @@ export function Timeline({
           return (
             <button
               key={first.at}
-              aria-label={"Play " + title}
-              onClick={() => open(first)}
+              aria-label={(autoplay ? "Play " : "Seek to ") + title}
+              onClick={() => open(first, autoplay)}
               style={{ left: x * 100 + "%", height: Math.min(96, 50 + Math.log2(count) * 13) + "%" }}
             >
               <i data-direction={first.direction} />
@@ -251,9 +248,10 @@ export function Timeline({
                 browse();
               }}
             >
-              <Icon name="calendar" size={18} />
+              <Icon name="calendar" size={17} />
+              {phoneTools && <time>{!live && <small>{shortDate.format(bounds.start)}</small>}{time}</time>}
             </button>
-            <time>{time}</time>
+            {!phoneTools && <time>{time}</time>}
             {phoneTools && (
               <button className="timeline-options" ref={options} aria-label="Timeline options"
                 aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>

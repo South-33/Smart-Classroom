@@ -491,7 +491,7 @@ export async function streamCameraVideo(
 }
 
 function numberHeader(response: Response, name: string, fallback = 0): number {
-  const value = Number(response.headers.get(name));
+  const value = Number(response.headers.get(name) ?? fallback);
   return Number.isFinite(value) ? value : fallback;
 }
 

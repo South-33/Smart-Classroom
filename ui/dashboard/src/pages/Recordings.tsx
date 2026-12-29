@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   apiGet,
@@ -11,7 +11,7 @@ import { CameraPreview } from "../components/CameraPreview";
 import { Picker, Segmented } from "../components/Controls";
 import { formatDayValue } from "../components/MonthNavigator";
 import { SiteCalendar } from "../components/SiteCalendar";
-import { SITE_TIME_ZONE, siteDayStartMs, siteDayValue } from "../lib/siteTime";
+import { siteDayStartMs, siteDayValue } from "../lib/siteTime";
 import {
   buildCoveragePeriods,
   buildPassageTimelineEvents,
@@ -27,7 +27,7 @@ import {
 } from "../lib/recordingTimeline";
 import { duration, record, text } from "../lib/data";
 import { startSerialPoll } from "../lib/serialPoll";
-import { useSnapshot } from "../common";
+import { clock, useSnapshot } from "../common";
 import type {
   RecordingCalendarPayload,
   RecordingOpenRequest,
@@ -55,14 +55,10 @@ const FOOTAGE_GAP = "Recording gap at this time.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LIVE_EDGE_SNAP_MS = 1500;
 
-const recordingClock = new Intl.DateTimeFormat(undefined, {
-  timeZone: SITE_TIME_ZONE, hour: "numeric", minute: "2-digit", second: "2-digit",
-});
-
 function formatClockPrecise(value?: string | number): string {
   if (value === undefined || value === null || value === "") return "--";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "--" : recordingClock.format(date);
+  return Number.isNaN(date.getTime()) ? "--" : clock.format(date);
 }
 
 function formatSavedDuration(value?: number): string {
@@ -427,9 +423,9 @@ export function RecordingsPage({
   // The phone archive is a date picker, not the live timeline. Choosing a date
   // must leave the time finder visible; only a particular moment opens playback.
   const onDay = timeline?.onDay;
-  useEffect(() => {
-    if (browsing) onDay?.(date);
-  }, [browsing, date, onDay]);
+  useLayoutEffect(() => {
+    onDay?.(browsing ? date : playerDate);
+  }, [browsing, date, playerDate, onDay]);
   useEffect(() => {
     if (!live || browsing) return;
     const currentDay = siteDayValue();
@@ -889,7 +885,7 @@ export function RecordingsPage({
     seekingRef.current = false;
     setSelectedEventId("");
     const targetMs = positionRef.current;
-    if (playing && playerDate === today && targetMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
+    if ((live || playing) && playerDate === today && targetMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
       setSeeking(false);
       onReturnLive?.();
       return;
@@ -925,7 +921,7 @@ export function RecordingsPage({
     cancelFrame();
     const baseMs = live ? timelineEndMs : positionRef.current;
     const nextMs = Math.max(timelineStartMs, Math.min(timelineEndMs, baseMs + seconds * 1000));
-    if (playing && playerDate === today && nextMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
+    if ((live || playing) && playerDate === today && nextMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
       seekingRef.current = false;
       setSeeking(false);
       onReturnLive?.();
@@ -1072,7 +1068,7 @@ export function RecordingsPage({
                       ? "No footage from this camera here." : "Loading recording…"}
                     className={switching ? "is-switching" : ""}
                   />
-                  {!phone && slot === currentCameras[0] && !switching && sourceItem?.target_fps != null && sourceItem.target_fps > 0 && (
+                  {!shared && !phone && slot === currentCameras[0] && !switching && sourceItem?.target_fps != null && sourceItem.target_fps > 0 && (
                     <span className="feed-notice">
                       {sourceKind} · {sourceItem.target_fps} FPS target
                       {sourceItem.target_fps > REVIEW_FPS_CAP && " · Preview up to " + REVIEW_FPS_CAP + " FPS"}
@@ -1189,14 +1185,14 @@ export function RecordingsPage({
           <button className="tl-live" type="button" aria-pressed={live} onClick={() => { setPlaying(false); onReturnLive?.(); }}><i className="dot" />Live</button>
         </div>
         {timeline && track?.parentElement && (
-          <Timeline {...timeline} slider={track} live={live} speed={speed} dayControls={dayControls}
+          <Timeline {...timeline} slider={track} live={live} autoplay={live || playing} speed={speed} dayControls={dayControls}
             bounds={{ start: timelineStartMs, end: timelineEndMs, position: Math.round(railPositionMs) }} />
         )}
       </div>
     </div>
   );
 
-  const player = previewHost && !browsing ? createPortal(recordingRailPreview, previewHost) : null;
+  const player = previewHost ? createPortal(recordingRailPreview, previewHost) : null;
   if (!showArchive) return player;
 
   return (
