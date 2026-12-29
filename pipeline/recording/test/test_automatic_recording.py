@@ -3034,7 +3034,7 @@ def test_automatic_recorder_reuses_frame_buffers_without_aliasing(tmp_path) -> N
             now += 1.0 / 15.0
         # 299 pairs = 598 frames read, but distinct backing buffers must stay bounded
         # near the lookback window + writer queue instead of growing linearly.
-        assert len(seen_buffers) <= recorder._buffer_limit * 2 + 24
+        assert len(seen_buffers) <= recorder._buffer_limit * 2 + 72
         assert len(recorder._frame_pool) > 0
     finally:
         recorder._flush_pending(now + 100.0, drain=True)

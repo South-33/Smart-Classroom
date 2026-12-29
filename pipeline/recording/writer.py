@@ -41,6 +41,7 @@ DEFAULT_RECORDING_FPS = 10.0
 REVIEW_SUMMARY_VERSION = 9
 RECORDER_THREAD_STOP_TIMEOUT_SECONDS = 7.0
 ENCODER_STOP_TIMEOUT_SECONDS = 5.0
+DURABILITY_SYNC_INTERVAL_SECONDS = 5.0
 RECORDING_COMPLETE_MARKER = "recording.complete"
 VALIDATION_AUDIT_MARKER = "validation_audit.marker"
 VALIDATION_AUDIT_COMPLETE_MARKER = "validation_audit.complete"
@@ -296,7 +297,12 @@ class _DurabilitySyncWorker:
             self._await_pending()
 
     def request(self, fds: tuple[int, ...], paths: tuple[Path, ...]) -> None:
-        self._await_pending()
+        if self._pending is not None:
+            if not self._pending.done():
+                # Coalesce overlapping checkpoints instead of blocking the writer thread
+                # during slow idle-class NVMe fsyncs. Final finish() always awaits.
+                return
+            self._await_pending()
         if self._closed:
             raise RuntimeError("recording durability worker is closed")
         self._pending = self._executor.submit(self._sync, tuple(fds), tuple(paths))
@@ -317,11 +323,16 @@ class FragmentedVideoWriter:
     def __init__(self, path: Path, fps: float, size: tuple[int, int]) -> None:
         width, height = size
         self.path = path
+        target_kbps = max(600, round(float(fps) * 300.0))
+        maxrate_kbps = max(800, round(float(fps) * 400.0))
+        bufsize_kbps = maxrate_kbps * 2
         self._process = subprocess.Popen([
             _ffmpeg_executable(), "-hide_banner", "-loglevel", "error", "-y",
             "-filter_threads", "1", "-f", "rawvideo", "-pixel_format", "bgr24",
             "-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "pipe:0",
-            "-an", "-c:v", "mpeg4", "-threads", "1", "-q:v", "3",
+            "-an", "-c:v", "mpeg4", "-threads", "1",
+            "-b:v", f"{target_kbps}k", "-maxrate", f"{maxrate_kbps}k",
+            "-bufsize", f"{bufsize_kbps}k", "-qmin", "3",
             "-pix_fmt", "yuv420p", "-g", str(max(1, round(fps))),
             "-movflags", "+empty_moov+default_base_moof", "-frag_duration", "1000000",
             "-flush_packets", "1", str(path),
@@ -984,7 +995,7 @@ class DualPreviewRecorder:
         root: Path,
         *,
         fps: float = DEFAULT_RECORDING_FPS,
-        queue_size: int = 8,
+        queue_size: int = 32,
         source: str = "shared_memory_recording",
         output_size: tuple[int, int] | None = None,
         on_pair_done: Callable[[RecordableFrame, RecordableFrame], None] | None = None,
@@ -1319,7 +1330,7 @@ class DualPreviewRecorder:
                                 + "\n"
                             )
                             tracks_30fps_rows += 1
-                        if time.monotonic() - last_flush >= 1:
+                        if time.monotonic() - last_flush >= DURABILITY_SYNC_INTERVAL_SECONDS:
                             flush_handles = [samples, timing]
                             if tracks_30fps_handle is not None:
                                 flush_handles.append(tracks_30fps_handle)

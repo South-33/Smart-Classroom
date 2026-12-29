@@ -65,7 +65,7 @@ class AutomaticRecordingPolicy:
     validation_audit_local_windows: tuple[str, ...] = ()
     status_poll_seconds: float = 0.25
     retention_check_seconds: float = 1800.0
-    health_suspend_seconds: float = 30.0
+    health_suspend_seconds: float = 5.0
     temperature_degrade_c: float = 65.0
     temperature_suspend_c: float = 70.0
     recording_reserve_bytes: int = 24 * GIB

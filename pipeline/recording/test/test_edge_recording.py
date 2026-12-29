@@ -74,12 +74,15 @@ def test_durability_sync_runs_off_the_recording_drain_thread(tmp_path, monkeypat
     assert calls[0][0].startswith("RecordingDurability")
 
 
-def test_durability_sync_allows_only_one_checkpoint_in_flight(tmp_path, monkeypatch):
+def test_durability_sync_coalesces_instead_of_blocking_writer_thread(tmp_path, monkeypatch):
     entered = threading.Event()
     release = threading.Event()
     second_returned = threading.Event()
+    fsync_calls = 0
 
     def blocked_fsync(_fd):
+        nonlocal fsync_calls
+        fsync_calls += 1
         entered.set()
         assert release.wait(timeout=5)
 
@@ -96,11 +99,11 @@ def test_durability_sync_allows_only_one_checkpoint_in_flight(tmp_path, monkeypa
             daemon=True,
         )
         thread.start()
-        assert not second_returned.wait(timeout=0.05)
+        assert second_returned.wait(timeout=1.0)
         release.set()
-        assert second_returned.wait(timeout=5)
         thread.join(timeout=5)
         worker.finish()
+    assert fsync_calls == 1
 
 
 def test_durability_sync_failure_is_not_hidden(tmp_path, monkeypatch):
@@ -116,9 +119,9 @@ def test_durability_sync_failure_is_not_hidden(tmp_path, monkeypatch):
             worker.finish()
 
 
-def test_default_recorder_queue_absorbs_eight_paired_samples(tmp_path):
+def test_default_recorder_queue_absorbs_burst_of_paired_samples(tmp_path):
     recorder = DualPreviewRecorder(tmp_path)
-    assert recorder._queue_size == 8
+    assert recorder._queue_size == 32
     assert DualPreviewRecorder(tmp_path, queue_size=4)._queue_size == 4
 
 

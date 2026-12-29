@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -21,6 +22,10 @@ from pipeline.passage.review import recording_has_saved_review
 from pipeline.recording.policy import (
     AutomaticRecordingPolicy,
     _validation_audit_window_bounds,
+)
+from pipeline.recording.continuity import (
+    RecordingContinuityLedger,
+    default_continuity_log_path,
 )
 
 from pipeline.runtime.doorway import PASSAGE_CONTACT_PAIR_SECONDS
@@ -52,6 +57,10 @@ from pipeline.recording.timing import (
     load_timing_rows,
     read_boot_id,
 )
+from pipeline.runtime.logging_config import configure_application_logging
+
+
+logger = logging.getLogger(__name__)
 
 
 GIB = 1024**3
@@ -466,6 +475,58 @@ def _session_size_bytes(session_dir: Path, manifest: Mapping[str, Any]) -> int:
 class RecordingRetention:
     def __init__(self, policy: AutomaticRecordingPolicy) -> None:
         self.policy = policy
+        self._manifest_cache: dict[str, tuple[tuple[int, int, bool], dict[str, Any]]] = {}
+
+    def _scan_session_record(
+        self,
+        session_dir: Path,
+        *,
+        now_unix: float,
+    ) -> dict[str, Any] | None:
+        manifest_path = session_dir / "manifest.json"
+        try:
+            st = manifest_path.stat()
+        except OSError:
+            return None
+        val_audit = (session_dir / VALIDATION_AUDIT_MARKER).is_file()
+        cache_key = (st.st_mtime_ns, st.st_size, val_audit)
+        cached = self._manifest_cache.get(session_dir.name)
+        if cached is not None and cached[0] == cache_key:
+            base = dict(cached[1])
+        else:
+            try:
+                manifest = load_manifest(session_dir)
+            except (OSError, ValueError, TypeError):
+                return None
+            retention_class = _retention_class(manifest)
+            if retention_class is None:
+                return None
+            base = {
+                "path": session_dir,
+                "class": retention_class,
+                "event_group_id": _event_group_id(manifest),
+                "passage_direct": _has_passage_evidence(manifest),
+                "enrolled_passage_direct": _has_enrolled_passage_evidence(manifest),
+                "recognized_event": retention_class != RETENTION_BACKGROUND
+                and bool((manifest.get("review_summary") or {}).get("known_presence")),
+                "useful_face_capture": "useful_face_capture"
+                in set(_recording_metadata(manifest).get("sampling_reasons") or ()),
+                "has_people": bool((manifest.get("review_summary") or {}).get("has_people")),
+                "attendance_evidence": manifest_has_attendance_evidence(manifest),
+                "started_at": str(manifest.get("started_at") or ""),
+                "day_segments": RecordingLibrary._manifest_day_segments(manifest),
+                "bytes": _session_size_bytes(session_dir, manifest),
+                "active": manifest.get("state") == "recording",
+                "validation_audit": val_audit,
+            }
+            self._manifest_cache[session_dir.name] = (cache_key, base)
+            base = dict(base)
+        base["saved_review"] = recording_has_saved_review(session_dir.name)
+        base["review_lease_protected"] = _review_lease_protected(
+            session_dir,
+            now_unix=now_unix,
+        )
+        return base
 
     def snapshot(self) -> dict[str, Any]:
         root = self.policy.root
@@ -532,35 +593,18 @@ class RecordingRetention:
         root.mkdir(parents=True, exist_ok=True)
         free_bytes = int(shutil.disk_usage(root).free)
         all_sessions: list[dict[str, Any]] = []
-        for session_dir, manifest in iter_recordings(root):
-            retention_class = _retention_class(manifest)
-            if retention_class is None:
+        seen_names: set[str] = set()
+        for entry in sorted(root.iterdir(), key=lambda p: p.name):
+            if not entry.is_dir() or entry.name.startswith("."):
                 continue
-            all_sessions.append(
-                {
-                    "path": session_dir,
-                    "class": retention_class,
-                    "event_group_id": _event_group_id(manifest),
-                    "passage_direct": _has_passage_evidence(manifest),
-                    "enrolled_passage_direct": _has_enrolled_passage_evidence(manifest),
-                    "recognized_event": retention_class != RETENTION_BACKGROUND
-                    and bool((manifest.get("review_summary") or {}).get("known_presence")),
-                    "useful_face_capture": "useful_face_capture"
-                    in set(_recording_metadata(manifest).get("sampling_reasons") or ()),
-                    "has_people": bool((manifest.get("review_summary") or {}).get("has_people")),
-                    "attendance_evidence": manifest_has_attendance_evidence(manifest),
-                    "started_at": str(manifest.get("started_at") or ""),
-                    "day_segments": RecordingLibrary._manifest_day_segments(manifest),
-                    "bytes": _session_size_bytes(session_dir, manifest),
-                    "active": manifest.get("state") == "recording",
-                    "saved_review": recording_has_saved_review(session_dir.name),
-                    "validation_audit": (session_dir / VALIDATION_AUDIT_MARKER).is_file(),
-                    "review_lease_protected": _review_lease_protected(
-                        session_dir,
-                        now_unix=now_unix,
-                    ),
-                }
-            )
+            record = self._scan_session_record(entry, now_unix=now_unix)
+            if record is None:
+                continue
+            seen_names.add(entry.name)
+            all_sessions.append(record)
+        if len(self._manifest_cache) > len(seen_names):
+            for stale_name in set(self._manifest_cache) - seen_names:
+                self._manifest_cache.pop(stale_name, None)
         passage_groups = {
             str(item["event_group_id"])
             for item in all_sessions
@@ -650,6 +694,7 @@ class RecordingRetention:
             ):
                 return False
             shutil.rmtree(path, ignore_errors=False)
+            self._manifest_cache.pop(path.name, None)
             deleted.append(path.name)
             free_bytes = int(shutil.disk_usage(root).free)
             return True
@@ -859,6 +904,9 @@ class AutomaticRecorder:
         }
         self.health_gate = RecorderHealthGate(self.policy)
         self.retention = RecordingRetention(self.policy)
+        self.continuity = RecordingContinuityLedger(
+            log_path=default_continuity_log_path(self.status_path),
+        )
         self.stop_event = threading.Event()
         self.recorder: DualPreviewRecorder | None = None
         self.mode = "idle"
@@ -901,7 +949,7 @@ class AutomaticRecorder:
         # Reuse 960x540x3 frame buffers instead of allocating/freeing 46 MB/s on the
         # glibc brk heap, which fragments RSS across long-running 24/7 recorder sessions.
         self._pool_lock = threading.Lock()
-        self._frame_pool: deque[bytearray] = deque(maxlen=self._buffer_limit * 2 + 24)
+        self._frame_pool: deque[bytearray] = deque(maxlen=self._buffer_limit * 2 + 72)
         self._latest_backing: dict[str, int] = {}
         self._in_flight_backings: set[int] = set()
         self._buffer_dropped_pairs = 0
@@ -1008,7 +1056,7 @@ class AutomaticRecorder:
                 "error": message,
             }
             self._last_error = f"retention: {message}"
-            print(f"automatic recorder retention error: {message}", flush=True)
+            logger.error("automatic recorder retention error: %s", message)
             if raise_on_error:
                 raise
         finally:
@@ -1087,21 +1135,29 @@ class AutomaticRecorder:
         self._last_retention = {"state": "starting"}
         self._publish_state(force=True)
         self.policy.root.mkdir(parents=True, exist_ok=True)
+        startup_event = self.continuity.record_startup()
+        if startup_event and startup_event.get("event") == "recording_gap":
+            logger.warning(
+                "recording gap before startup cause=%s duration=%ss prev_session=%s",
+                startup_event.get("cause"),
+                startup_event.get("duration_seconds"),
+                startup_event.get("previous_session_id"),
+            )
         recovered = recover_interrupted_sessions(self.policy.root)
         if recovered:
-            print(f"automatic recorder recovered {recovered} interrupted session(s)", flush=True)
+            logger.warning("automatic recorder recovered %d interrupted session(s)", recovered)
         self._run_retention_once(raise_on_error=True)
         self._restore_pre_roll_history()
         self._start_retention_worker()
-        print(
-            "automatic recorder started "
-            f"root={self.policy.root} preroll={self.policy.background_fps:g}fps "
-            f"{self.policy.background_chunk_seconds:g}s"
-            f"x{self.policy.pre_roll_chunks} "
-            f"event={self.policy.event_fps:g}fps "
-            f"validation_audit={self.policy.validation_audit_duration_seconds:g}s/"
-            f"{self.policy.validation_audit_interval_seconds:g}s",
-            flush=True,
+        logger.info(
+            "automatic recorder started root=%s preroll=%gfps %gsx%d event=%gfps validation_audit=%gs/%gs",
+            self.policy.root,
+            self.policy.background_fps,
+            self.policy.background_chunk_seconds,
+            self.policy.pre_roll_chunks,
+            self.policy.event_fps,
+            self.policy.validation_audit_duration_seconds,
+            self.policy.validation_audit_interval_seconds,
         )
         try:
             while not self.stop_event.is_set():
@@ -1112,11 +1168,20 @@ class AutomaticRecorder:
                 self._sample_if_due(now)
                 self._flush_pending(now)
                 self._publish_state()
+                self.continuity.heartbeat(
+                    monotonic_now=now,
+                    session_id=None if self.current_session is None else self.current_session.name,
+                    engine_run_id=self.engine_run_id,
+                )
                 self.stop_event.wait(self._seconds_until_next_work())
         finally:
             self._stop_retention_worker()
             self._flush_pending(time.monotonic(), drain=True)
-            self._close_session()
+            last_closed = self._close_session()
+            self.continuity.record_shutdown(
+                session_id=None if last_closed is None else last_closed.name,
+                engine_run_id=self.engine_run_id,
+            )
             for reader in self.readers.values():
                 reader.close()
             self.mode = "stopped"
@@ -1222,13 +1287,22 @@ class AutomaticRecorder:
         if self._storage["storage_pressure"]:
             reasons = tuple(dict.fromkeys((*health.reasons, storage_reason)))
             health = RecorderHealthDecision(False, 0.0, reasons)
-        if self._last_health.allowed and health.reasons in (("engine_not_running",), ("engine_status_unavailable",)):
+        # Drain already-captured lookback frames before any non-storage suspension so
+        # transient thermal/camera/engine hiccups never discard 8s of healthy footage.
+        if (
+            self._last_health.allowed
+            and not health.allowed
+            and not (set(health.reasons) & {"storage_pressure", "storage_unavailable"})
+        ):
             self._flush_pending(now, drain=True)
         self._last_health = health
+        self.continuity.observe_health(allowed=health.allowed, reasons=health.reasons)
+        self.continuity.observe_cameras(status)
         if status is None or delayed:
             return
         incoming_run_id = str(status.get("engine_run_id") or "").strip() or None
         if self.engine_run_id is not None and incoming_run_id != self.engine_run_id:
+            previous_run_id = self.engine_run_id
             self._flush_pending(now, drain=True)
             closed = self._close_session()
             if closed is not None:
@@ -1239,6 +1313,17 @@ class AutomaticRecorder:
                     )
                 except (OSError, ValueError, TypeError):
                     pass
+            self.continuity.record_engine_restart(
+                previous_run_id=previous_run_id,
+                new_run_id=incoming_run_id,
+                closed_session_id=None if closed is None else closed.name,
+            )
+            logger.info(
+                "engine run changed previous=%s new=%s closed=%s",
+                previous_run_id,
+                incoming_run_id,
+                None if closed is None else closed.name,
+            )
             self.mode = "idle"
             self._clear_latest_previews()
             self.sequences = {"A": None, "B": None}
@@ -1982,7 +2067,10 @@ class AutomaticRecorder:
             )
         self.session_started_at = now
         self._next_write_at = 0.0
-        print(f"automatic recorder mode={retention_class} session={self.current_session.name}", flush=True)
+        if retention_class == RETENTION_BACKGROUND and not validation_audit:
+            logger.debug("automatic recorder mode=%s session=%s", retention_class, self.current_session.name)
+        else:
+            logger.info("automatic recorder mode=%s session=%s", retention_class, self.current_session.name)
 
     def _close_session(self) -> Path | None:
         recorder = self.recorder
@@ -2016,15 +2104,40 @@ class AutomaticRecorder:
                 if validation_audit and recorder.error is None:
                     # Audit completion sentinel written only after writer drain and file close.
                     (completed / VALIDATION_AUDIT_COMPLETE_MARKER).touch(exist_ok=False)
-                print(
-                    f"automatic recorder closed session={completed.name} "
-                    f"pairs={recorder.written_pairs} drops={recorder.dropped_pairs}",
-                    flush=True,
+                try:
+                    closed_manifest = load_manifest(completed)
+                except (OSError, ValueError, TypeError):
+                    closed_manifest = {}
+                coverage_gaps = (
+                    (closed_manifest.get("timing") or {}).get("coverage_gaps")
+                    if isinstance(closed_manifest, Mapping)
+                    else None
                 )
+                self.continuity.record_session_issues(
+                    session_id=completed.name,
+                    written_pairs=recorder.written_pairs,
+                    dropped_pairs=recorder.dropped_pairs,
+                    coverage_gaps=coverage_gaps if isinstance(coverage_gaps, list) else None,
+                    error=recorder.error,
+                )
+                if recorder.dropped_pairs > 0 or recorder.error:
+                    logger.warning(
+                        "automatic recorder closed session=%s pairs=%d drops=%d error=%s",
+                        completed.name,
+                        recorder.written_pairs,
+                        recorder.dropped_pairs,
+                        recorder.error,
+                    )
+                else:
+                    logger.debug(
+                        "automatic recorder closed session=%s pairs=%d drops=0",
+                        completed.name,
+                        recorder.written_pairs,
+                    )
             return completed
         except Exception as exc:
             self._last_error = f"{type(exc).__name__}: {exc}"
-            print(f"automatic recorder stop error: {self._last_error}", flush=True)
+            logger.error("automatic recorder stop error: %s", self._last_error)
             return None
 
     def _event_link_metadata(self, retention_class: str) -> dict[str, Any]:
@@ -2074,6 +2187,11 @@ class AutomaticRecorder:
                 )
                 if not submitted:
                     self._release_in_flight_pair(camera_a, camera_b)
+                    # Advance the cadence clock on drop so a full queue at 2 FPS is not
+                    # hammered at 15 FPS on every subsequent lookback frame.
+                    self._next_write_at = _next_periodic_deadline(
+                        self._next_write_at, captured_at, 1.0 / self._effective_fps,
+                    )
                     continue
                 self._next_write_at = _next_periodic_deadline(
                     self._next_write_at, captured_at, 1.0 / self._effective_fps,
@@ -2400,6 +2518,7 @@ class AutomaticRecorder:
 
 
 def main() -> int:
+    configure_application_logging()
     return AutomaticRecorder().run()
 
 
