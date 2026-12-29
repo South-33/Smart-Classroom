@@ -173,6 +173,7 @@ def open_linux_camera(
     camera_cfg: Any,
     *,
     native_yuyv: bool = False,
+    allow_bgr_fallback: bool = True,
 ) -> tuple[cv2.VideoCapture, np.ndarray, dict[str, Any]] | None:
     """Open a configured Linux camera and return a validated first frame."""
     require_arducam_superspeed(camera_index)
@@ -217,6 +218,12 @@ def open_linux_camera(
                     _NATIVE_YUYV_OPEN_ATTEMPTS,
                 )
                 time.sleep(_NATIVE_YUYV_REOPEN_DELAY_SECONDS)
+        if not allow_bgr_fallback:
+            logger.warning(
+                "Camera %s could not reopen raw 1920x1080 YUYV; waiting for device instead of BGR fallback",
+                camera_index,
+            )
+            return None
         logger.warning(
             "Camera %s could not negotiate qualified raw 1920x1080 YUYV; using BGR capture",
             camera_index,

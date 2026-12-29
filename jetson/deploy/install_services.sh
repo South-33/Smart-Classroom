@@ -109,6 +109,15 @@ flags="/proc/net/rtl88x2ce/$1/roam_flags"
 read -r value < "$flags"
 printf '%x\n' "$((value & ~4))" > "$flags"
 WIFI
+  # Keep the two fixed USB cameras out of USB autosuspend so the xHCI controller
+  # does not power-cycle or reset them mid-capture (uvcvideo -71 / ENODEV).
+  sudo -n install -m 0644 /dev/stdin /etc/udev/rules.d/70-smartcampus-cameras.rules <<'UDEV'
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="0497", ATTR{power/control}="on", ATTR{power/autosuspend}="-1"
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="32e4", ATTR{idProduct}=="0298", ATTR{power/control}="on", ATTR{power/autosuspend}="-1"
+UDEV
+  sudo -n udevadm control --reload-rules >/dev/null 2>&1 || true
+  sudo -n udevadm trigger --subsystem-match=usb --attr-match=idVendor=04b4 >/dev/null 2>&1 || true
+  sudo -n udevadm trigger --subsystem-match=usb --attr-match=idVendor=32e4 >/dev/null 2>&1 || true
 else
   echo "WARNING: passwordless sudo unavailable; system service trim and the Jetson performance helper were not refreshed" >&2
 fi

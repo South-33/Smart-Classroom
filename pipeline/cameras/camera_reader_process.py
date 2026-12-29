@@ -238,12 +238,18 @@ def _open_valid_camera(
     camera_cfg: Any,
     stop_event: Any,
     native_yuyv: bool = False,
+    allow_bgr_fallback: bool = True,
 ) -> tuple[Any, np.ndarray, Any] | None:
     """Open and probe a configured camera, remaining responsive to shutdown."""
     if sys.platform.startswith("linux"):
         from pipeline.cameras.linux_camera_capture import normalize_frame, open_linux_camera
 
-        opened = open_linux_camera(camera_index, camera_cfg, native_yuyv=native_yuyv)
+        opened = open_linux_camera(
+            camera_index,
+            camera_cfg,
+            native_yuyv=native_yuyv,
+            allow_bgr_fallback=allow_bgr_fallback,
+        )
         if opened is None:
             return None
         capture, frame, negotiation = opened
@@ -467,7 +473,16 @@ def _camera_reader_child(
                     if stop_event.is_set():
                         break
                     try:
-                        reopened = _open_valid_camera(camera_index, camera_cfg, stop_event, native_yuyv)
+                        keep_yuyv_ring = (
+                            native_yuyv and len(frame_shape) == 3 and frame_shape[2] == 2
+                        )
+                        reopened = _open_valid_camera(
+                            camera_index,
+                            camera_cfg,
+                            stop_event,
+                            native_yuyv,
+                            not keep_yuyv_ring,
+                        )
                     except Exception as exc:
                         reopened = None
                         _put_latest(

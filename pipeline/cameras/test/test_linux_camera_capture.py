@@ -79,3 +79,38 @@ def test_native_yuyv_reopens_after_failed_probe_without_expanding_read_budget(mo
     assert created[0].released is True
     assert created[1].released is False
     assert sleeps == [camera_capture._NATIVE_YUYV_REOPEN_DELAY_SECONDS]
+
+
+def test_native_yuyv_skips_bgr_fallback_when_disallowed(monkeypatch) -> None:
+    calls: list[tuple[object, ...]] = []
+
+    class ClosedCapture:
+        def isOpened(self) -> bool:
+            return False
+
+        def release(self) -> None:
+            return None
+
+    def video_capture(*args):
+        calls.append(args)
+        return ClosedCapture()
+
+    monkeypatch.setattr(camera_capture.cv2, "VideoCapture", video_capture)
+    monkeypatch.setattr(camera_capture, "apply_v4l2_controls", lambda *_args: None)
+    monkeypatch.setattr(camera_capture, "require_arducam_superspeed", lambda *_args: None)
+    monkeypatch.setattr(camera_capture.time, "sleep", lambda _seconds: None)
+
+    config = SimpleNamespace(
+        profile_id="outside",
+        active_profile=lambda: SimpleNamespace(),
+    )
+    opened = camera_capture.open_linux_camera(
+        2,
+        config,
+        native_yuyv=True,
+        allow_bgr_fallback=False,
+    )
+
+    assert opened is None
+    # Only the V4L2 native YUYV attempt(s) should run; never the GStreamer BGR fallback pipeline.
+    assert all(not isinstance(args[0], str) for args in calls if args)
