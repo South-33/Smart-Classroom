@@ -248,7 +248,6 @@ class AttendanceStore:
                         monotonic_ms = payload.get("monotonic_ms")
                         if monotonic_ms is not None:
                             payload["occurred_at"] = wall_clock_offset + (float(monotonic_ms) / 1000.0)
-                    self._wall_clock_offset = wall_clock_offset
                 records = list(self._pending.values())
                 deletions = list(self._pending_deletes)
                 self._pending.clear()
@@ -300,6 +299,9 @@ class AttendanceStore:
                         records,
                     )
                     database.commit()
+                if rebase_run:
+                    with self._lock:
+                        self._wall_clock_offset = wall_clock_offset
             except Exception:
                 with self._lock:
                     self._pending_deletes.update(deletions)
@@ -363,12 +365,14 @@ class AttendanceStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         database = sqlite3.connect(self.path, timeout=2.0)
         database.row_factory = sqlite3.Row
+        # Keep FULL durability on every connection so sudden classroom power
+        # cuts cannot drop already-committed attendance rows in WAL mode.
+        database.execute("PRAGMA synchronous=FULL")
         return database
 
     def _ensure_database(self) -> None:
         with closing(self._connect()) as database:
             database.execute("PRAGMA journal_mode=WAL")
-            database.execute("PRAGMA synchronous=NORMAL")
             database.execute(
                 """
                 CREATE TABLE IF NOT EXISTS attendance_events (

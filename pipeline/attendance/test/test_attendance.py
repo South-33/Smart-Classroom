@@ -712,3 +712,48 @@ def test_stay_does_not_double_count_same_timestamp_exit() -> None:
     assert result["visits"] == 0
     assert result["seconds"] is None
     assert result["unpaired"] == 1
+
+
+def test_flush_preserves_wall_clock_rebase_when_commit_fails(tmp_path, monkeypatch) -> None:
+    import sqlite3
+    from pipeline.attendance import store as store_mod
+
+    path = tmp_path / "attendance.sqlite3"
+    wall = {"now": 1_700_000_000.0}
+    mono = {"now": 100.0}
+    monkeypatch.setattr(store_mod.time, "time", lambda: wall["now"])
+    monkeypatch.setattr(store_mod.time, "monotonic", lambda: mono["now"])
+
+    journal = store_mod.AttendanceStore(path, run_id="run-rebase")
+    journal.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=1,
+        timestamp_ms=100_000.0,
+        confidence=0.9,
+    )
+    assert journal.flush() == 1
+
+    # Simulate NTP jump (+10s) and a transient SQLite failure on the first flush.
+    wall["now"] = 1_700_000_010.0
+    real_connect = journal._connect
+    attempts = {"count": 0}
+
+    def flaky_connect():
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return real_connect()
+
+    monkeypatch.setattr(journal, "_connect", flaky_connect)
+    try:
+        journal.flush()
+        assert False, "expected transient sqlite failure"
+    except sqlite3.OperationalError:
+        pass
+
+    # Retry must still rebase the previously committed row from run-rebase.
+    journal.flush()
+    with sqlite3.connect(path) as db:
+        occurred_at = db.execute("SELECT occurred_at FROM attendance_events").fetchone()[0]
+    assert abs(occurred_at - 1_700_000_010.0) < 0.01

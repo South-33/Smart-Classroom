@@ -92,10 +92,20 @@ export const deleteFrameObjects = internalAction({
     }
     const bucket = requireEnv("R2_BUCKET");
     const client = r2Client();
-    await client.send(new DeleteObjectsCommand({
+    const response = await client.send(new DeleteObjectsCommand({
       Bucket: bucket,
       Delete: { Objects: args.objectKeys.map((Key) => ({ Key })), Quiet: true },
     }));
+    const failures = (response.Errors ?? []).filter(
+      (entry) => entry.Code !== "NoSuchKey",
+    );
+    if (failures.length > 0) {
+      const summary = failures
+        .slice(0, 5)
+        .map((entry) => `${entry.Key ?? "unknown"}:${entry.Code ?? "error"}`)
+        .join(", ");
+      throw new Error(`R2 failed to delete ${failures.length} enrollment object(s): ${summary}`);
+    }
     return { deleted: args.objectKeys.length };
   },
 });

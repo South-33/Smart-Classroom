@@ -15,6 +15,7 @@ ACCESS_MODES = {"open", "recognized_only", "hosted_guests"}
 ARRIVAL_ACTIONS = {"restore", "preset", "nothing"}
 PRESENCE_DEBOUNCE_SECONDS = 3.0
 COMMAND_RETRY_SECONDS = 5.0
+COMMAND_RETRY_MAX_SECONDS = 60.0
 
 
 @dataclass(slots=True)
@@ -81,6 +82,7 @@ class RoomAutomation:
         self._pending_actions: list[dict[str, Any]] = []
         self._pending_reason = ""
         self._next_retry_at = 0.0
+        self._retry_failures = 0
 
     def start(self) -> None:
         if not self._thread.is_alive():
@@ -150,6 +152,7 @@ class RoomAutomation:
                 self._pending_actions.clear()
                 self._pending_reason = ""
                 self._last_error = ""
+                self._retry_failures = 0
 
                 if not policy.enabled:
                     self._baseline_needed = True
@@ -219,6 +222,7 @@ class RoomAutomation:
             if not self._pending_actions:
                 self._pending_reason = ""
                 self._last_error = ""
+                self._retry_failures = 0
 
     def tick(self, *, now: float | None = None) -> None:
         with self._operation_lock:
@@ -235,6 +239,7 @@ class RoomAutomation:
                 self._state = "disabled"
                 self._pending_actions.clear()
                 self._pending_reason = ""
+                self._retry_failures = 0
                 return
 
             observation = _inside_observation(status)
@@ -276,6 +281,7 @@ class RoomAutomation:
             if became_eligible:
                 self._pending_actions.clear()
                 self._pending_reason = ""
+                self._retry_failures = 0
                 actions = _arrival_actions(self.policy, self._saved_room_state)
                 action_reason = self.policy.arrival_action
                 self._light_shutdown_done = False
@@ -289,10 +295,12 @@ class RoomAutomation:
                 if self._pending_reason == "shutdown":
                     self._pending_actions.clear()
                     self._pending_reason = ""
+                    self._retry_failures = 0
             else:
                 if self._pending_reason in {"restore", "preset"}:
                     self._pending_actions.clear()
                     self._pending_reason = ""
+                    self._retry_failures = 0
                 if self._empty_since is None:
                     self._empty_since = current_time
                 assert self._empty_since is not None
@@ -362,11 +370,17 @@ class RoomAutomation:
                 if failed:
                     self._pending_actions = [dict(action) for action in failed]
                     self._pending_reason = action_reason
-                    self._next_retry_at = current_time + COMMAND_RETRY_SECONDS
+                    delay = min(
+                        COMMAND_RETRY_MAX_SECONDS,
+                        COMMAND_RETRY_SECONDS * (2 ** self._retry_failures),
+                    )
+                    self._retry_failures += 1
+                    self._next_retry_at = current_time + delay
                     self._last_error = "; ".join(errors)
                 else:
                     self._pending_actions.clear()
                     self._pending_reason = ""
+                    self._retry_failures = 0
                     self._last_action = (
                         "last light setup restored"
                         if action_reason == "restore"
@@ -379,7 +393,12 @@ class RoomAutomation:
             with self._lock:
                 self._pending_actions = [dict(action) for action in actions]
                 self._pending_reason = action_reason
-                self._next_retry_at = current_time + COMMAND_RETRY_SECONDS
+                delay = min(
+                    COMMAND_RETRY_MAX_SECONDS,
+                    COMMAND_RETRY_SECONDS * (2 ** self._retry_failures),
+                )
+                self._retry_failures += 1
+                self._next_retry_at = current_time + delay
                 self._last_error = str(exc)
 
     def _run(self) -> None:

@@ -602,3 +602,33 @@ def test_editing_policy_after_shutdown_preserves_restore_snapshot(tmp_path) -> N
     assert controller.actions == []
     assert (tmp_path / "room-last-state.json").read_text(encoding="utf-8") == saved_before
     assert room.snapshot()["state"] == "access inactive — room switched off"
+
+
+def test_outage_retries_use_capped_exponential_backoff_and_reset_on_recovery(tmp_path) -> None:
+    (tmp_path / "room-last-state.json").write_text(
+        '{"lights":{"front":true,"back":false}}',
+        encoding="utf-8",
+    )
+    current = {"value": status(live_total=1)}
+    controller = OfflineLightController()
+    room = automation(tmp_path, controller, current, empty_minutes=1, access_mode="open")
+
+    # Initial attempt fails at t=0 -> next retry at t=5 (5s)
+    room.tick(now=0)
+    assert len(controller.actions) == 2
+    controller.actions.clear()
+
+    # Retry 1 fails at t=5 -> next retry at t=15 (+10s)
+    room.tick(now=5)
+    assert len(controller.actions) == 2
+    controller.actions.clear()
+
+    # At t=10 (5s later), backoff must prevent hammering Tuya.
+    room.tick(now=10)
+    assert controller.actions == []
+
+    # Retry 2 at t=15 succeeds when gateway recovers -> clears backoff.
+    controller.light_online = True
+    room.tick(now=15)
+    assert len(controller.actions) == 2
+    assert room.snapshot()["error"] == ""
