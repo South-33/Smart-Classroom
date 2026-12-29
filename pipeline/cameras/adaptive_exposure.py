@@ -789,7 +789,7 @@ class AdaptiveExposureController:
             self._last_inside_command_direction = (
                 1 if command_direction == "brighter" else -1 if command_direction == "darker" else 0
             )
-            logger.info(
+            logger.debug(
                 "Inside AE %s source=%s measured=%.1f target=%.1f shutter=%d gain=%d command=%s",
                 actuator_decision,
                 control_source,

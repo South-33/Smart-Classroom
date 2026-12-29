@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import gzip
 import json
 import os
 from pathlib import Path
@@ -370,16 +371,37 @@ class RotatingJsonlWriter:
             handle.write(line)
 
     def _rotate(self) -> None:
+        # Clean up any legacy uncompressed backups (.1 .. .N) left from older builds.
+        for index in range(1, self.backup_count + 1):
+            legacy = self.path.with_name(f"{self.path.name}.{index}")
+            if legacy.exists():
+                legacy.unlink(missing_ok=True)
         if self.backup_count == 0:
             self.path.unlink(missing_ok=True)
             return
         for index in range(self.backup_count, 1, -1):
-            source = self.path.with_name(f"{self.path.name}.{index - 1}")
-            destination = self.path.with_name(f"{self.path.name}.{index}")
+            source = self.path.with_name(f"{self.path.name}.{index - 1}.gz")
+            destination = self.path.with_name(f"{self.path.name}.{index}.gz")
             if source.exists():
                 os.replace(source, destination)
         if self.path.exists():
-            os.replace(self.path, self.path.with_name(f"{self.path.name}.1"))
+            target = self.path.with_name(f"{self.path.name}.1.gz")
+            tmp_target = self.path.with_name(f"{self.path.name}.1.gz.tmp")
+            try:
+                with self.path.open("rb") as src:
+                    descriptor = os.open(
+                        tmp_target,
+                        os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+                        0o600,
+                    )
+                    with os.fdopen(descriptor, "wb", closefd=True) as raw_dst:
+                        with gzip.GzipFile(filename="", mode="wb", fileobj=raw_dst, mtime=0) as gz_dst:
+                            while chunk := src.read(65536):
+                                gz_dst.write(chunk)
+                os.replace(tmp_target, target)
+                self.path.unlink(missing_ok=True)
+            finally:
+                tmp_target.unlink(missing_ok=True)
 
 
 def collect_forever(

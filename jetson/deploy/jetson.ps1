@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "deploy-status", "alignment", "benchmark", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "check", "doctor", "health", "diagnose", "soak", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "deploy-status", "alignment", "benchmark", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "check", "doctor", "health", "diagnose", "logs", "soak", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -565,6 +565,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
+    Write-Host "  .\dev.ps1 jetson logs ...     View recording gaps/warnings or --download a full diagnostic log bundle"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
     Write-Host "  .\dev.ps1 jetson benchmark run ...  Measure production with timed scenarios (--phases, --disable, --probe); brief, query, report, compare, recover read saved runs"
     Write-Host "  .\dev.ps1 jetson benchmark trace record|report|inspect|query ...  Whole-device Perfetto + CUPTI GPU timeline tracing"
@@ -1605,6 +1606,127 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
     }
     "diagnose" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/deploy/diagnose_resources.sh" }
+    }
+    "logs" {
+        $since = "24 hours ago"
+        $unit = "all"
+        $lines = 120
+        $download = $false
+        $outDir = Join-Path $repoRoot "jetson\deploy\output"
+        for ($i = 0; $i -lt $ForwardArgs.Count; $i++) {
+            $arg = $ForwardArgs[$i]
+            switch ($arg) {
+                "--since" {
+                    if ($i + 1 -ge $ForwardArgs.Count) { throw "--since requires a value (e.g. '24 hours ago' or '7 days ago')." }
+                    $since = $ForwardArgs[++$i]
+                }
+                "--unit" {
+                    if ($i + 1 -ge $ForwardArgs.Count) { throw "--unit requires a value (all|recorder|engine|telemetry|kernel|gaps)." }
+                    $unit = $ForwardArgs[++$i].ToLowerInvariant()
+                }
+                "--lines" {
+                    if ($i + 1 -ge $ForwardArgs.Count) { throw "--lines requires an integer." }
+                    $lines = [int]$ForwardArgs[++$i]
+                }
+                "--download" { $download = $true }
+                "--out" {
+                    if ($i + 1 -ge $ForwardArgs.Count) { throw "--out requires a directory path." }
+                    $outDir = $ForwardArgs[++$i]
+                }
+                "--help" {
+                    Write-Host "Usage: .\dev.ps1 jetson logs [--since '24 hours ago'] [--unit all|recorder|engine|telemetry|kernel|gaps] [--lines 120] [--download] [--out <dir>]"
+                    return
+                }
+                default {
+                    throw "Unknown logs option: $arg. Use --help for usage."
+                }
+            }
+        }
+        $quotedSince = Quote-BashArgument $since
+        if ($download) {
+            . $PSScriptRoot\jetson_env.ps1
+            Assert-JetsonClientTools -NeedsScp
+            $stamp = [DateTime]::Now.ToString("yyyyMMdd_HHmmss")
+            $remoteArchive = "/tmp/smartcampus-logs-$stamp.tar.gz"
+            $remoteCmd = @"
+set -euo pipefail
+stage="/tmp/smartcampus-logs-$stamp"
+rm -rf "`$stage" "$remoteArchive"
+mkdir -p "`$stage/journals" "`$stage/state"
+journalctl --list-boots > "`$stage/boots.txt" 2>&1 || true
+journalctl --disk-usage > "`$stage/journal-disk-usage.txt" 2>&1 || true
+systemctl --user list-units 'smartcampus-*.service' --all --no-pager > "`$stage/services.txt" 2>&1 || true
+df -h > "`$stage/disk.txt" 2>&1 || true
+for u in smartcampus-engine smartcampus-recorder smartcampus-telemetry smartcampus-media smartcampus-operator smartcampus-shared smartcampus-terminal; do
+  journalctl --user -u "`$u.service" --since $quotedSince --no-pager > "`$stage/journals/`$u.log" 2>&1 || true
+done
+journalctl -k --since $quotedSince --no-pager > "`$stage/journals/kernel.log" 2>&1 || true
+for f in \
+  "`$HOME/.local/state/smartcampus/recorder/status.json" \
+  "`$HOME/.local/state/smartcampus/recorder/continuity_state.json" \
+  "`$HOME/.local/state/smartcampus/recorder/continuity.jsonl"*; do
+  [ -e "`$f" ] && cp -p "`$f" "`$stage/state/" || true
+done
+for f in "`$HOME/.local/state/smartcampus/telemetry/engine-health.jsonl"*; do
+  [ -e "`$f" ] && cp -p "`$f" "`$stage/state/" || true
+done
+tar -czf "$remoteArchive" -C /tmp "smartcampus-logs-$stamp"
+rm -rf "`$stage"
+ls -lh "$remoteArchive"
+"@
+            Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remoteCmd }
+            New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+            $localArchive = Join-Path $outDir "smartcampus-logs-$stamp.tar.gz"
+            $remoteSpec = $JetsonDefaults.User + "@" + $JetsonDefaults.HostName + ":" + $remoteArchive
+            try {
+                Invoke-JetsonNative "scp" @(
+                    "-q",
+                    "-i", $JetsonDefaults.KeyPath,
+                    "-o", "ConnectTimeout=7",
+                    "-o", "StrictHostKeyChecking=accept-new",
+                    $remoteSpec,
+                    $localArchive
+                )
+                $sizeMb = [Math]::Round((Get-Item -LiteralPath $localArchive).Length / 1MB, 2)
+                Write-Host "Downloaded diagnostic log bundle: $localArchive ($sizeMb MiB)"
+            }
+            finally {
+                Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "rm -f $(Quote-BashArgument $remoteArchive)" }
+            }
+        }
+        else {
+            $remoteCmd = switch ($unit) {
+                "gaps" {
+                    "f=`$HOME/.local/state/smartcampus/recorder/continuity.jsonl; if [ -f `"`$f`" ]; then tail -n $lines `"`$f`"; else echo 'No continuity.jsonl yet.'; fi"
+                }
+                "recorder" {
+                    "journalctl --user -u smartcampus-recorder.service --since $quotedSince -n $lines --no-pager"
+                }
+                "engine" {
+                    "journalctl --user -u smartcampus-engine.service --since $quotedSince -n $lines --no-pager"
+                }
+                "telemetry" {
+                    "journalctl --user -u smartcampus-telemetry.service --since $quotedSince -n $lines --no-pager"
+                }
+                "kernel" {
+                    "journalctl -k --since $quotedSince --no-pager | grep -iE 'uvcvideo|usb|oom|killed|throttl|thermal|nvme|ext4|reset' | tail -n $lines || true"
+                }
+                default {
+                    @"
+echo '=== RECORDING CONTINUITY LEDGER (last 30) ==='
+f="`$HOME/.local/state/smartcampus/recorder/continuity.jsonl"
+if [ -f "`$f" ]; then tail -n 30 "`$f"; else echo '(no continuity.jsonl yet)'; fi
+echo ''
+echo '=== SMARTCAMPUS WARNINGS / ERRORS ==='
+journalctl --user -u 'smartcampus-*.service' --since $quotedSince -p warning --no-pager | tail -n $lines || true
+echo ''
+echo '=== KERNEL USB / THERMAL / OOM ==='
+journalctl -k --since $quotedSince --no-pager | grep -iE 'uvcvideo|oom|killed|throttl|nvme|ext4' | tail -n 40 || true
+"@
+                }
+            }
+            Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remoteCmd }
+        }
     }
     "soak" {
         Invoke-CurrentRemotePython "jetson/deploy/soak.py" $ForwardArgs

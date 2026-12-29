@@ -267,8 +267,12 @@ def test_read_status_document_classifies_failures(tmp_path: Path) -> None:
 
 
 def test_rotating_writer_keeps_bounded_parseable_jsonl(tmp_path: Path) -> None:
+    import gzip
+
     path = tmp_path / "engine-health.jsonl"
     writer = RotatingJsonlWriter(path, max_bytes=180, backup_count=2)
+    legacy = tmp_path / "engine-health.jsonl.1"
+    legacy.write_text('{"legacy":true}\n', encoding="utf-8")
 
     for index in range(20):
         writer.write({"index": index, "payload": "x" * 25})
@@ -276,14 +280,17 @@ def test_rotating_writer_keeps_bounded_parseable_jsonl(tmp_path: Path) -> None:
     files = sorted(tmp_path.glob("engine-health.jsonl*"))
     assert {item.name for item in files} == {
         "engine-health.jsonl",
-        "engine-health.jsonl.1",
-        "engine-health.jsonl.2",
+        "engine-health.jsonl.1.gz",
+        "engine-health.jsonl.2.gz",
     }
     assert all(item.stat().st_size <= 180 for item in files)
-    records = [
-        json.loads(line)
-        for item in files
-        for line in item.read_text(encoding="utf-8").splitlines()
-    ]
+    records = []
+    for item in files:
+        text = (
+            gzip.decompress(item.read_bytes()).decode("utf-8")
+            if item.suffix == ".gz"
+            else item.read_text(encoding="utf-8")
+        )
+        records.extend(json.loads(line) for line in text.splitlines())
     assert records
     assert max(record["index"] for record in records) == 19
