@@ -1517,6 +1517,37 @@ class ProductionEngine:
             )
             batch_recording_hotpath_ms += (time.perf_counter() - recording_hotpath_started) * 1000.0
         if recording_items:
+            # Single-camera degraded recording: if one camera is down/reconnecting,
+            # publish a paired offline placeholder for the missing slot so the
+            # surviving camera keeps recording without blinding both streams.
+            if len(recording_items) < len(SLOT_IDS) and self.scheduler is not None:
+                present_slots = {item.slot_id for item in recording_items}
+                slot_states = self.scheduler.slot_states()
+                reference = recording_items[0]
+                for slot_id in SLOT_IDS:
+                    if slot_id in present_slots or slot_states.get(slot_id) == "healthy":
+                        continue
+                    recording_items.append(
+                        RecordingPublishItem(
+                            slot_id=slot_id,
+                            frame_index=0,
+                            captured_at=reference.captured_at,
+                            frame=None,
+                            source_frame_size=reference.source_frame_size,
+                            snapshots=(),
+                            person_tracks=(),
+                            detection_rows=None,
+                            detection_frame_shape=None,
+                            engine_run_id=self.run_id,
+                            dispatch_id=recording_dispatch_id,
+                            recording_available=False,
+                            recording_unavailable_reason="camera_offline",
+                            detector_signal=None,
+                            tracker_lifecycle=None,
+                            exposure=None,
+                            lease=None,
+                        )
+                    )
             recording_submit_started = time.perf_counter()
             # Retain only once the whole pair is ready; a failed second camera must not pin the first.
             for item in recording_items:

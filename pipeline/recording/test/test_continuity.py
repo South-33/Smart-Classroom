@@ -185,3 +185,22 @@ def test_retention_incremental_manifest_cache_reuses_unchanged_manifests(tmp_pat
         second = retention._scan_session_record(session_dir, now_unix=1_800_000_000.0)
     assert second is not None
     assert reads == 0
+
+
+def test_single_camera_offline_placeholder_renders_clean_frame(tmp_path: Path) -> None:
+    from pipeline.recording.publish import RecordingPublisher
+
+    publisher = RecordingPublisher(
+        ("A", "B"),
+        ipc_dir=tmp_path,
+        max_width=320,
+        max_height=180,
+    )
+    try:
+        placeholder = publisher._unavailable_frame((1920, 1080), "camera_offline")
+        assert placeholder.shape == (180, 320, 3)
+        assert placeholder.dtype == np.uint8
+        # Non-zero pixels confirm the "CAMERA OFFLINE" label rendered on the black frame.
+        assert int(placeholder.max()) > 0
+    finally:
+        publisher.close()
