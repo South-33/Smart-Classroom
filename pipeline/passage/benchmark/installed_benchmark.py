@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import json
 import math
@@ -28,6 +29,7 @@ from pipeline.passage.training.source_binding import (
     require_stable_artifact_bindings,
     sha256_file,
 )
+from pipeline.passage.training.resource_policy import initialize_cpu_worker
 from pipeline.recording.timing import audit_source_gap_eligible, verified_audit_source_fps
 
 
@@ -220,6 +222,18 @@ def _read_suite(
     return hashlib.sha256(manifest_bytes).hexdigest(), raw_sessions
 
 
+def _evaluate_session_worker(
+    task: tuple[Path, Path, Path, float | None],
+) -> dict[str, Any]:
+    trace_dir, ground_truth, model_path, fixed_feature_hz = task
+    return evaluate_installed_scene_crossing(
+        trace_dir=trace_dir,
+        ground_truth_path=ground_truth,
+        model_path=model_path,
+        fixed_feature_hz=fixed_feature_hz,
+    )
+
+
 def benchmark_installed_scene_crossing_suite(
     *,
     manifest_path: Path,
@@ -227,6 +241,7 @@ def benchmark_installed_scene_crossing_suite(
     max_sessions: int = 16,
     fixed_feature_hz: float | None = None,
     session_ids: Sequence[str] | None = None,
+    workers: int = 1,
 ) -> dict[str, Any]:
     """Score one explicit real-camera suite with the complete joint-scene runtime."""
     manifest_sha256, raw_sessions = _read_suite(
@@ -257,6 +272,7 @@ def benchmark_installed_scene_crossing_suite(
     failures: list[dict[str, Any]] = []
     started_at = time.perf_counter()
 
+    prepared: list[tuple[Mapping[str, Any], str, str, Path, Path, dict[str, Any], bool]] = []
     for raw in raw_sessions:
         session_id, split, trace_dir, ground_truth = _validate_session(
             raw,
@@ -266,83 +282,106 @@ def benchmark_installed_scene_crossing_suite(
         truth_binding = artifact_binding(ground_truth)
         artifacts[f"ground truth {session_id}"] = truth_binding
         aggregate_metrics = _aggregate_session_metrics(raw, session_id=session_id)
-        report = evaluate_installed_scene_crossing(
-            trace_dir=trace_dir,
-            ground_truth_path=ground_truth,
-            model_path=model_path,
-            fixed_feature_hz=fixed_feature_hz,
+        prepared.append((raw, session_id, split, trace_dir, ground_truth, truth_binding, aggregate_metrics))
+
+    worker_count = max(1, int(workers))
+    if worker_count > 1 and len(prepared) > 1:
+        tasks = [
+            (trace_dir, ground_truth, model_path, fixed_feature_hz)
+            for _, _, _, trace_dir, ground_truth, _, _ in prepared
+        ]
+        pool = ProcessPoolExecutor(max_workers=worker_count, initializer=initialize_cpu_worker)
+        report_iter = pool.map(_evaluate_session_worker, tasks, chunksize=1)
+    else:
+        pool = None
+        report_iter = (
+            evaluate_installed_scene_crossing(
+                trace_dir=trace_dir,
+                ground_truth_path=ground_truth,
+                model_path=model_path,
+                fixed_feature_hz=fixed_feature_hz,
+            )
+            for _, _, _, trace_dir, ground_truth, _, _ in prepared
         )
-        session_bindings = dict(report.get("bindings") or {})
-        if session_bindings.pop("runtime_source_sha256", runtime_sources) != runtime_sources:
-            raise RuntimeError("Passage runtime source changed between benchmark sessions")
-        for slot, binding in (session_bindings.get("traces") or {}).items():
-            artifacts[f"trace {session_id}/{slot}"] = binding
-        if session_bindings.get("replay_report"):
-            artifacts[f"replay report {session_id}"] = session_bindings["replay_report"]
-        metrics = dict(report.get("metrics") or {})
-        counts = {key: int(metrics.get(key) or 0) for key in count_keys}
-        if aggregate_metrics:
-            for key, value in counts.items():
-                totals[key] += value
-                split_counts[split][key] += value
 
-        sessions.append({
-            "session_id": session_id,
-            "split": split,
-            "trace_dir": str(trace_dir),
-            "ground_truth": str(ground_truth),
-            "ground_truth_sha256": truth_binding["sha256"],
-            "source_tags": list(raw.get("source_tags") or []),
-            "aggregate_metrics": aggregate_metrics,
-            "aggregation_note": raw.get("aggregation_note"),
-            "evidence_scope": report.get("evidence_scope"),
-            "cross_camera_timing_usable": bool(
-                (report.get("timing") or {}).get("cross_camera_timing_usable")
-            ),
-            "metrics": _event_summary_from_counts(**counts),
-            "event_outcomes": list(metrics.get("events") or []),
-            "bindings": session_bindings,
-            "runtime": report.get("runtime"),
-            "observation_diagnostics": report.get("observation_diagnostics"),
-            "score_diagnostics": report.get("score_diagnostics"),
-            "support_diagnostics": report.get("support_diagnostics"),
-            "missed_truth_event_ids": list(metrics.get("missed_truth_event_ids") or []),
-        })
+    try:
+        for (raw, session_id, split, trace_dir, ground_truth, truth_binding, aggregate_metrics), report in zip(
+            prepared, report_iter, strict=True
+        ):
+            session_bindings = dict(report.get("bindings") or {})
+            if session_bindings.pop("runtime_source_sha256", runtime_sources) != runtime_sources:
+                raise RuntimeError("Passage runtime source changed between benchmark sessions")
+            for slot, binding in (session_bindings.get("traces") or {}).items():
+                artifacts[f"trace {session_id}/{slot}"] = binding
+            if session_bindings.get("replay_report"):
+                artifacts[f"replay report {session_id}"] = session_bindings["replay_report"]
+            metrics = dict(report.get("metrics") or {})
+            counts = {key: int(metrics.get(key) or 0) for key in count_keys}
+            if aggregate_metrics:
+                for key, value in counts.items():
+                    totals[key] += value
+                    split_counts[split][key] += value
 
-        for event in metrics.get("events") or []:
-            if not isinstance(event, Mapping):
-                continue
-            outcome = str(event.get("outcome") or "")
-            if outcome not in {"fp", "duplicate", "wrong_direction"}:
-                continue
-            failures.append({
+            sessions.append({
                 "session_id": session_id,
                 "split": split,
-                "kind": outcome,
-                "direction": event.get("direction"),
-                "emitted_at_ms": event.get("emitted_at_ms"),
-                "evidence_ids": list(event.get("evidence_ids") or []),
-                "evidence_timestamps_ms": list(event.get("evidence_timestamps_ms") or []),
-                "status": event.get("status"),
-                "positive_matches": list(event.get("positive_matches") or []),
-                "wrong_direction_matches": list(event.get("wrong_direction_matches") or []),
-                "negative_matches": list(event.get("negative_matches") or []),
-            })
-        for event_id in metrics.get("missed_truth_event_ids") or []:
-            failures.append({
-                "session_id": session_id,
-                "split": split,
-                "kind": "fn",
-                "truth_event_id": str(event_id),
+                "trace_dir": str(trace_dir),
+                "ground_truth": str(ground_truth),
+                "ground_truth_sha256": truth_binding["sha256"],
+                "source_tags": list(raw.get("source_tags") or []),
+                "aggregate_metrics": aggregate_metrics,
+                "aggregation_note": raw.get("aggregation_note"),
+                "evidence_scope": report.get("evidence_scope"),
+                "cross_camera_timing_usable": bool(
+                    (report.get("timing") or {}).get("cross_camera_timing_usable")
+                ),
+                "metrics": _event_summary_from_counts(**counts),
+                "event_outcomes": list(metrics.get("events") or []),
+                "bindings": session_bindings,
+                "runtime": report.get("runtime"),
+                "observation_diagnostics": report.get("observation_diagnostics"),
+                "score_diagnostics": report.get("score_diagnostics"),
+                "support_diagnostics": report.get("support_diagnostics"),
+                "missed_truth_event_ids": list(metrics.get("missed_truth_event_ids") or []),
             })
 
-        if len(sessions) % 20 == 0 or len(sessions) == len(raw_sessions):
-            print(json.dumps({
-                "phase": "real_benchmark_progress",
-                "completed": len(sessions),
-                "total": len(raw_sessions),
-                "seconds": round(time.perf_counter() - started_at, 3),
-            }), file=sys.stderr, flush=True)
+            for event in metrics.get("events") or []:
+                if not isinstance(event, Mapping):
+                    continue
+                outcome = str(event.get("outcome") or "")
+                if outcome not in {"fp", "duplicate", "wrong_direction"}:
+                    continue
+                failures.append({
+                    "session_id": session_id,
+                    "split": split,
+                    "kind": outcome,
+                    "direction": event.get("direction"),
+                    "emitted_at_ms": event.get("emitted_at_ms"),
+                    "evidence_ids": list(event.get("evidence_ids") or []),
+                    "evidence_timestamps_ms": list(event.get("evidence_timestamps_ms") or []),
+                    "status": event.get("status"),
+                    "positive_matches": list(event.get("positive_matches") or []),
+                    "wrong_direction_matches": list(event.get("wrong_direction_matches") or []),
+                    "negative_matches": list(event.get("negative_matches") or []),
+                })
+            for event_id in metrics.get("missed_truth_event_ids") or []:
+                failures.append({
+                    "session_id": session_id,
+                    "split": split,
+                    "kind": "fn",
+                    "truth_event_id": str(event_id),
+                })
+
+            if len(sessions) % 20 == 0 or len(sessions) == len(raw_sessions):
+                print(json.dumps({
+                    "phase": "real_benchmark_progress",
+                    "completed": len(sessions),
+                    "total": len(raw_sessions),
+                    "seconds": round(time.perf_counter() - started_at, 3),
+                }), file=sys.stderr, flush=True)
+    finally:
+        if pool is not None:
+            pool.shutdown(wait=True)
 
     require_stable_artifact_bindings(artifacts)
     require_stable_source_binding(runtime_sources, root=_REPO_ROOT, scored_runtime_only=True)
@@ -733,6 +772,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         type=Path,
         help="save the full report and print a summary; scoring defaults under pipeline/passage/benchmark/output",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="number of parallel CPU worker processes for isolated session replay (default: 1)",
+    )
     args = parser.parse_args(argv)
 
     if args.audit:
@@ -766,6 +811,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         manifest_path=args.manifest, model_path=selected_model,
         max_sessions=args.max_sessions, fixed_feature_hz=args.fixed_feature_hz,
         session_ids=args.session_ids,
+        workers=args.workers,
     )
     rendered = json.dumps(result, indent=2, sort_keys=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
