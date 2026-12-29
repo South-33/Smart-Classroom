@@ -323,8 +323,8 @@ class FragmentedVideoWriter:
     def __init__(self, path: Path, fps: float, size: tuple[int, int]) -> None:
         width, height = size
         self.path = path
-        target_kbps = max(600, round(float(fps) * 300.0))
-        maxrate_kbps = max(800, round(float(fps) * 400.0))
+        target_kbps = max(400, round(float(fps) * 300.0))
+        maxrate_kbps = max(550, round(float(fps) * 400.0))
         bufsize_kbps = maxrate_kbps * 2
         self._process = subprocess.Popen([
             _ffmpeg_executable(), "-hide_banner", "-loglevel", "error", "-y",

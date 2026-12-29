@@ -228,7 +228,7 @@
     "memory_critical_mib": 512
   },
   "recording": {
-    "background_fps": 2,
+    "background_fps": 1,
     "event_fps": 15,
     "degraded_event_fps": 5,
     "background_chunk_seconds": 60,
