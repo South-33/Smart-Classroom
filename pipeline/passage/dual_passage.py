@@ -528,7 +528,7 @@ class DualPassageRuntime:
         for event in events_since(tp_events, tp_total, self._tp_seen):
             ev_d = dict(event)
             d_ev = str(ev_d["direction"])
-            self._tp_recent.append((d_ev, float(ev_d["timestamp_ms"]), float(ev_d.get("probability", 0.0))))
+            p_ev = float(ev_d.get("probability", 0.0))
             min_p_th = min(
                 self.pair_corroborated_th[d_ev],
                 getattr(self, "long_gap_pair_corroborated_th", self.pair_corroborated_th)[d_ev],
@@ -540,8 +540,11 @@ class DualPassageRuntime:
                     else ()
                 ),
             )
-            if float(ev_d.get("probability", 0.0)) >= min_p_th:
+            weak_pair_th = getattr(self, "weak_pair_th", 0.15)
+            if p_ev >= min_p_th:
                 self._pending_tp.append(ev_d)
+            elif p_ev >= weak_pair_th:
+                self._tp_recent.append((d_ev, float(ev_d["timestamp_ms"]), p_ev))
         self._tp_seen = tp_total
 
         sc_events = getattr(self.scene, "_events", None)
@@ -655,6 +658,8 @@ class DualPassageRuntime:
             elif not force_flush and now_ms < (max(ts, dst_ts) if is_long_gap else ts) + self.corroborate_window_ms:
                 still_tp.append(ev)
             else:
+                if p_tp >= getattr(self, "weak_pair_th", 0.15):
+                    self._tp_recent.append((d, ts, p_tp))
                 self._record_dropped(
                     "tp_dropped",
                     {
@@ -674,10 +679,15 @@ class DualPassageRuntime:
             d = str(ev["direction"])
             ts = float(ev["timestamp_ms"])
             p_sc = float(ev.get("confidence", ev.get("probability", 0.0)))
-            has_weak_tp = any(
-                td == d and tp_p >= self.weak_pair_th and abs(tp_ts - ts) <= 2_000.0
-                for td, tp_ts, tp_p in self._tp_recent
-            )
+            weak_tp_idx: int | None = None
+            weak_tp_dist = 2_000.0 + 1.0
+            for i_tp, (td, tp_ts, tp_p) in enumerate(self._tp_recent):
+                if td == d and tp_p >= self.weak_pair_th:
+                    dist_tp = abs(tp_ts - ts)
+                    if dist_tp <= 2_000.0 and dist_tp < weak_tp_dist:
+                        weak_tp_dist = dist_tp
+                        weak_tp_idx = i_tp
+            has_weak_tp = weak_tp_idx is not None
             p_df = self._flow_peak_near(d, ts) if self.flow is not None else 0.0
             qualifies_solo = p_sc >= self.scene_solo_th[d]
             qualifies_weak = p_sc >= self.scene_weak_pair_sc_th[d] and has_weak_tp
@@ -723,6 +733,8 @@ class DualPassageRuntime:
                 settlement = "dual_scene_solo"
             elif qualifies_weak:
                 settlement = "dual_scene_corroborated"
+                if weak_tp_idx is not None:
+                    del self._tp_recent[weak_tp_idx]
             else:
                 settlement = "tri_scene_flow_corroborated"
             self._emit(
