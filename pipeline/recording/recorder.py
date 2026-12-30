@@ -128,6 +128,7 @@ RECORDING_TRACK_FIELDS = (
     "pose_keypoints",
     "pose_direction",
     "track_association",
+    "appearance",
 )
 
 PASSAGE_PROVENANCE_FIELDS = (

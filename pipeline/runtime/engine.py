@@ -35,6 +35,7 @@ from pipeline.runtime.inference_batch import (
     sha256_file,
 )
 from pipeline.runtime.config import ProductionConfig, load_production_config
+from pipeline.runtime.appearance import attach_track_appearance
 from pipeline.runtime.ipc_contracts import ControlRequest, status_document
 from pipeline.runtime.control_ipc import ControlServer
 from pipeline.recognition.enrollment import EdgeEnrollmentService
@@ -1223,6 +1224,9 @@ class ProductionEngine:
                 manifest_ms=manifest_ms,
                 model_ms=model_ms,
             )
+            for packet, tracked_result in zip(packets, processed.tracked, strict=True):
+                if packet.inference_enabled and tracked_result.person_tracks:
+                    attach_track_appearance(packet.frame, tracked_result.person_tracks)
             tracker_lifecycle_by_slot = {
                 packet.slot_id: {
                     "active_track_ids": tuple(

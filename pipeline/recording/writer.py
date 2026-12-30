@@ -167,6 +167,8 @@ def _compact_tracks_30fps_list(tracks: Any) -> list[dict[str, Any]]:
             entry["pose_keypoints"] = tr["pose_keypoints"]
         if tr.get("pose_direction") is not None:
             entry["pose_direction"] = tr["pose_direction"]
+        if tr.get("appearance") is not None:
+            entry["appearance"] = tr["appearance"]
         out.append(entry)
     return out
 

@@ -52,6 +52,8 @@ class RecordingPublishItem:
         payloads = {snapshot.track_id: snapshot.payload() for snapshot in self.snapshots}
         for track in self.person_tracks:
             if track.track_id in payloads:
+                if track.appearance is not None:
+                    payloads[track.track_id]["appearance"] = track.appearance
                 continue
             payloads[track.track_id] = {
                 "track_id": track.track_id,
@@ -69,6 +71,8 @@ class RecordingPublishItem:
                     "reciprocal": track.association_reciprocal,
                 },
             }
+            if track.appearance is not None:
+                payloads[track.track_id]["appearance"] = track.appearance
         return list(payloads.values())
 
     def compact_track_snapshot(self) -> dict[str, Any]:
@@ -85,6 +89,8 @@ class RecordingPublishItem:
                     entry["pose_keypoints"] = track.pose_keypoints
                 if track.pose_direction is not None:
                     entry["pose_direction"] = track.pose_direction
+                if track.appearance is not None:
+                    entry["appearance"] = track.appearance
                 tracks.append(entry)
         elif self.snapshots:
             for snap in self.snapshots:
