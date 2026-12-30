@@ -1098,3 +1098,55 @@ def test_dual_passage_cold_start_pair_solo_only_during_warmup() -> None:
     rt._harvest_and_settle(8000.0, force_flush=True)
     assert len(rt._events) == 1
     assert rt._events[0]["timestamp_ms"] == 1800.0
+
+
+def test_dual_passage_wide_gap_anchor_dedups_even_when_corroborated() -> None:
+    from collections import deque
+    from types import SimpleNamespace
+    from pipeline.passage.dual_passage import DualPassageRuntime
+
+    rt = DualPassageRuntime.__new__(DualPassageRuntime)
+    rt.run_id = "test-anchor-dedup"
+    rt.pair_corroborated_th = {"entry": 0.55, "exit": 0.25}
+    rt.scene_corroborate_th = {"entry": 0.35, "exit": 0.35}
+    rt.pair_solo_th = {"entry": 0.92, "exit": 0.96}
+    rt.scene_solo_th = {"entry": 0.72, "exit": 0.72}
+    rt.scene_weak_pair_sc_th = {"entry": 1.01, "exit": 1.01}
+    rt.flow_corroborate_th = {"entry": 0.50, "exit": 0.60}
+    rt.scene_flow_sc_th = {"entry": 0.45, "exit": 0.45}
+    rt.scene_flow_df_th = {"entry": 0.55, "exit": 0.65}
+    rt.long_gap_threshold_ms = {"entry": 2400.0, "exit": 2400.0}
+    rt.long_gap_pair_corroborated_th = {"entry": 0.75, "exit": 0.50}
+    rt.long_gap_pair_solo_th = {"entry": 0.97, "exit": 0.90}
+    rt.long_gap_scene_corroborate_th = {"entry": 0.35, "exit": 1.01}
+    rt.long_gap_flow_corroborate_th = {"entry": 1.01, "exit": 1.01}
+    rt.anchor_long_gap_scene_th = 0.35
+    rt.cold_start_ms = 2000.0
+    rt.cold_start_pair_th = {"entry": 0.92, "exit": 0.50}
+    rt._first_advance_ms = 0.0
+    rt.corroborate_window_ms = 1500.0
+    rt.solo_dedup_window_ms = 1500.0
+    rt.scene_solo_wait_ms = 3400.0
+    rt.weak_pair_th = 0.15
+    rt.flow = None
+    rt._sc_scores = deque([(3500.0, 0.85, 0.50, 0.0, 0.0)], maxlen=600)
+    rt._df_scores = deque(maxlen=600)
+    rt._tp_recent = deque(maxlen=120)
+    rt._tp_seen = 0
+    rt._sc_seen = 0
+    rt._pending_tp = []
+    rt._pending_sc = []
+    rt._df_cand = {"entry": None, "exit": None}
+    rt._pending_df = []
+    rt._events = deque([{"direction": "entry", "timestamp_ms": 3400.0, "settlement": "dual_corroborated"}], maxlen=500)
+    rt._sc_dedup_consumed = set()
+    rt._event_count = 1
+    rt.scene = SimpleNamespace(_events=[], _event_count=0)
+    rt.track_pair = SimpleNamespace(
+        _events=[
+            {"direction": "entry", "timestamp_ms": 5000.0, "src_anchor_ms": 2000.0, "dst_anchor_ms": 8000.0, "gap_ms": 6000.0, "probability": 0.95, "evidence_ids": ["out:1", "in:1"]},
+        ],
+        _event_count=1,
+    )
+    rt._harvest_and_settle(12000.0, force_flush=True)
+    assert len(rt._events) == 1

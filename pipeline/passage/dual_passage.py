@@ -640,7 +640,7 @@ class DualPassageRuntime:
                     pk_val, pk_ts = self._scene_peak_and_ts_in_span(d, src_ts, dst_ts, default_ts_ms=ts)
                     if pk_val >= anchor_th:
                         emit_ts = pk_ts
-                        if not corroborated and self._has_emitted_near(d, emit_ts, 1_200.0):
+                        if self._has_emitted_near(d, emit_ts, 1_200.0):
                             continue
                 self._emit(
                     direction=d,
