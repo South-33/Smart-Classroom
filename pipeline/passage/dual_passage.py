@@ -224,6 +224,12 @@ class DualPassageRuntime:
             d: float(fusion[d].get("long_gap_flow_corroborate_th", self.flow_corroborate_th[d]))
             for d in ("entry", "exit")
         }
+        self.anchor_long_gap_scene_th = float(fusion.get("anchor_long_gap_scene_th", 1.01))
+        self.cold_start_ms = float(fusion.get("cold_start_ms", 0.0))
+        self.cold_start_pair_th = {
+            d: float(fusion[d].get("cold_start_pair_th", self.pair_solo_th[d]))
+            for d in ("entry", "exit")
+        }
 
         self.track_pair = _build_track_pair_from_payload(
             payload["track_pair_payload"],
@@ -266,6 +272,7 @@ class DualPassageRuntime:
         self._fusion_counts: dict[str, int] = {}
         self._recent_dropped: deque[dict[str, Any]] = deque(maxlen=8)
         self.sample_count = 0
+        self._first_advance_ms: float | None = None
         self._last_advance_ms = 0.0
 
     def _update_df_peak_candidates(self, df_ts: float, e_prob: float, x_prob: float) -> None:
@@ -344,14 +351,29 @@ class DualPassageRuntime:
         return peak
 
     def _scene_peak_and_ts_near(self, direction: str, ts_ms: float) -> tuple[float, float]:
+        return self._scene_peak_and_ts_in_span(
+            direction,
+            ts_ms - self.corroborate_window_ms,
+            ts_ms + self.corroborate_window_ms,
+            default_ts_ms=ts_ms,
+        )
+
+    def _scene_peak_and_ts_in_span(
+        self,
+        direction: str,
+        lo_ts_ms: float,
+        hi_ts_ms: float,
+        *,
+        default_ts_ms: float | None = None,
+    ) -> tuple[float, float]:
         idx = 1 if direction == "entry" else 3
-        lo = ts_ms - self.corroborate_window_ms
-        hi = ts_ms + self.corroborate_window_ms
+        lo = min(lo_ts_ms, hi_ts_ms)
+        hi = max(lo_ts_ms, hi_ts_ms)
         from pipeline.passage.scene_crossing import DECISION_DELAY_MS
 
         delay_ms = float(DECISION_DELAY_MS)
         peak = 0.0
-        peak_ts = ts_ms
+        peak_ts = float(default_ts_ms) if default_ts_ms is not None else 0.5 * (lo + hi)
         for row in self._sc_scores:
             ev_ts = row[0] - delay_ms
             if lo <= ev_ts <= hi and row[idx] > peak:
@@ -512,6 +534,11 @@ class DualPassageRuntime:
                 getattr(self, "long_gap_pair_corroborated_th", self.pair_corroborated_th)[d_ev],
                 self.pair_solo_th[d_ev],
                 getattr(self, "long_gap_pair_solo_th", self.pair_solo_th)[d_ev],
+                *(
+                    (self.cold_start_pair_th[d_ev],)
+                    if getattr(self, "cold_start_ms", 0.0) > 0.0
+                    else ()
+                ),
             )
             if float(ev_d.get("probability", 0.0)) >= min_p_th:
                 self._pending_tp.append(ev_d)
@@ -586,6 +613,17 @@ class DualPassageRuntime:
                     p_sc >= sc_corr_th or p_df >= df_corr_th
                 )
             solo = p_tp >= p_solo_th
+            cold_start_ms = getattr(self, "cold_start_ms", 0.0)
+            first_ms = getattr(self, "_first_advance_ms", None)
+            if (
+                cold_start_ms > 0.0
+                and first_ms is not None
+                and (ts - first_ms) < cold_start_ms
+                and not has_prior_near
+                and not is_long_gap
+                and p_tp >= self.cold_start_pair_th[d]
+            ):
+                solo = True
             if solo or (p_tp >= p_corr_th and corroborated):
                 if is_long_gap and has_prior_near and not corroborated:
                     continue
@@ -596,9 +634,17 @@ class DualPassageRuntime:
                 )
                 if scene_dup:
                     continue
+                emit_ts = ts
+                anchor_th = getattr(self, "anchor_long_gap_scene_th", 1.01)
+                if is_long_gap and anchor_th <= 1.0:
+                    pk_val, pk_ts = self._scene_peak_and_ts_in_span(d, src_ts, dst_ts, default_ts_ms=ts)
+                    if pk_val >= anchor_th:
+                        emit_ts = pk_ts
+                        if not corroborated and self._has_emitted_near(d, emit_ts, 1_200.0):
+                            continue
                 self._emit(
                     direction=d,
-                    timestamp_ms=ts,
+                    timestamp_ms=emit_ts,
                     emitted_at_ms=now_ms,
                     probability=p_tp if solo else max(p_tp, 0.5 * (p_tp + max(p_sc, p_df))),
                     support=ev,
@@ -732,6 +778,8 @@ class DualPassageRuntime:
         now_ms = float(timestamp_ms)
         if not math.isfinite(now_ms):
             return
+        if self._first_advance_ms is None:
+            self._first_advance_ms = now_ms
         self._last_advance_ms = max(self._last_advance_ms, now_ms)
         self.sample_count += 1
         self.track_pair.advance(now_ms)

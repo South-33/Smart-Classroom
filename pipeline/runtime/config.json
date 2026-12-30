@@ -221,7 +221,7 @@
   },
   "passage": {
     "enabled": true,
-    "model_path": "../passage/tri_passage_v8.pt"
+    "model_path": "../passage/tri_passage_v9.pt"
   },
   "resources": {
     "memory_warning_mib": 1024,
