@@ -459,20 +459,16 @@
   .attendance[data-desktop=true] { --control:36px; --ledger-row:44px; row-gap:8px; padding-block:10px; height:auto; min-height:100% }
   .attendance[data-desktop=true] :is(.register-list,.record-pages,.day-log,.unnamed-log) { overflow:visible }
   .register-tools { margin-bottom:12px }
-  .range-editor { --range-day:28px; padding-block:10px; max-height:calc(100dvh - var(--foot) - var(--bar) - 65px) }
+  .range-editor { --range-day:28px; padding-block:10px }
+  .attendance[data-desktop=true] .range-editor {
+    position:fixed; inset:auto var(--space) calc(var(--foot) + var(--gap)) auto;
+    max-height:calc(100dvh - var(--bar) - var(--foot) - 2 * var(--gap));
+  }
   .range-fields input,.range-actions button { height:31px }
   .range-presets { margin-bottom:7px }
   .range-editor .month-navigator { margin-top:5px }
   .range-actions { padding-top:8px; margin-top:4px }
   .day-total,.record-summary { margin-block:7px 14px }
-}
-/* The fixed camera and timeline leave too little space below the date triggers on short screens. */
-@media (min-width:960px) {
-  .workspace:has(.monitor[data-zoom=""]) .attendance :is(.date-summary .card,.range-editor) {
-    position:fixed; top:auto; bottom:calc(var(--foot) + var(--gap)); max-height:calc(100dvh - var(--foot) - var(--bar) - 2 * var(--gap));
-  }
-  .workspace:has(.monitor[data-zoom=""]) .attendance .date-summary .card { left:var(--space); --cell:clamp(32px,5.1dvh,64px) }
-  .workspace:has(.monitor[data-zoom=""]) .attendance .range-editor { right:var(--space) }
 }
 @media (max-width:959px) and (max-height:680px) {
   .attendance[data-desktop=false] .range-editor {

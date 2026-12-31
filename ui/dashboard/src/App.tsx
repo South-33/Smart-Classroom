@@ -376,7 +376,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     const observer = new ResizeObserver(([entry]) => {
       const width = entry.contentRect.width;
       const em = width / parseFloat(getComputedStyle(root.parentElement!).fontSize);
-      setLimit(em >= 64 ? 8 : em >= 52 ? 5 : 3);
+      setLimit(em >= 64 ? 8 : em >= 52 ? 5 : em >= 33 ? 3 : 2);
     });
     if (admin && !phone) observer.observe(root.parentElement!);
     function close(e: Event) {
@@ -482,7 +482,7 @@ function Dashboard({ profile, expire }: { profile: DashboardBootstrap; expire: (
     </button>
   );
   return (
-    <div className="workspace" ref={workspace} data-page={page} data-review={review} data-profile={profile.profile} data-paused={!visible}>
+    <div className="workspace" ref={workspace} data-review={review} data-profile={profile.profile} data-paused={!visible}>
       {!visible && <div role="status" className="resume-status">{statusIssue === "Offline" ? "Offline. Retrying…" : "Reconnecting…"}</div>}
       <header className="topbar">
         <nav ref={nav} aria-label="Dashboard">
