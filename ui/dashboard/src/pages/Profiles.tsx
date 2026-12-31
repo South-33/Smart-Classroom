@@ -49,21 +49,19 @@ function Naming({
     working(true);
     setError("");
     try {
-      const result = await sendControl("face_gallery.promote", {
+      const params: Record<string, unknown> = {
         lifecycle_profile_id: profile.profile_id,
         encounter_id: profile.encounter_id,
         confirmed_encounter_ids: encounters.map((e) => e.encounter_id),
         capture_ids: captureIds,
         label,
-      });
+      };
+      if (!existing && role) params.roles = [role];
+      const result = await sendControl("face_gallery.promote", params);
       if (result.ok === false) throw new Error(String(result.error || "Could not save profile"));
-      if (!existing && !result.already_enrolled) {
-        try {
-          await sendControl("identity.set_roles", { label: result.label || label, roles: [role] });
-        } catch {
-          done(label + " was enrolled. Set the role in Enrollment because the role update failed.");
-          return;
-        }
+      if (result.role_error) {
+        done(label + " was enrolled. Set the role in Enrollment because the role update failed.");
+        return;
       }
       done(result.already_enrolled ? "Confirmed sightings for " + label : "Enrolled " + label);
     } catch (e) {
@@ -177,7 +175,7 @@ interface ProfileProps {
 
 export function Profiles({ active = true, ...props }: ProfileProps & { active?: boolean }) {
   const [manage, setManage] = useState(false);
-  const gallery = useSnapshot<FaceGalleryReviewPayload>("/api/v1/face-gallery/review", props.visible && !manage);
+  const gallery = useSnapshot<FaceGalleryReviewPayload>("/api/v1/face-gallery/review?view=lifecycle", props.visible && !manage, 15000, false);
   if (!active) return null;
   if(manage) return <div className="sheet">
     <button className="btn btn--ghost" style={{alignSelf:"flex-start"}} onClick={()=>setManage(false)}>← Back to profiles</button>
@@ -191,7 +189,7 @@ function CaptureGroups({status, notify, manage, gallery}: ProfileProps & {
   gallery: ReturnType<typeof useSnapshot<FaceGalleryReviewPayload>>;
 }) {
   const { data, loading, error, retry } = gallery;
-  const [filter, choose] = useState("All");
+  const [filter, choose] = useState<"Locked" | "Provisional" | "All">("Locked");
   const [snapshot, review] = useState<Review>();
   const origin = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -199,11 +197,13 @@ function CaptureGroups({status, notify, manage, gallery}: ProfileProps & {
   const [busy, working] = useState(false);
   const [notice, report] = useState("");
   const byId = useMemo(() => new Map(data?.encounters?.map((e) => [e.encounter_id, e])), [data]);
+  const allGroups = data?.lifecycle_profiles ?? [];
+  const lockedCount = useMemo(() => allGroups.filter((p) => p.lifecycle_state === "locked").length, [allGroups]);
+  const provisionalCount = allGroups.length - lockedCount;
   const profiles = useMemo(() => {
-    const groups = data?.lifecycle_profiles ?? [];
-    if (filter !== "All") return groups.filter((p) => (filter === "Locked") === (p.lifecycle_state === "locked"));
-    return [...groups].sort((a, b) => Number(b.lifecycle_state === "locked") - Number(a.lifecycle_state === "locked"));
-  }, [data, filter]);
+    if (filter !== "All") return allGroups.filter((p) => (filter === "Locked") === (p.lifecycle_state === "locked"));
+    return [...allGroups].sort((a, b) => Number(b.lifecycle_state === "locked") - Number(a.lifecycle_state === "locked"));
+  }, [allGroups, filter]);
   const size = 12;
   const last = Math.max(0, Math.ceil(profiles.length / size) - 1);
   const current = Math.min(last, page);
@@ -216,7 +216,11 @@ function CaptureGroups({status, notify, manage, gallery}: ProfileProps & {
           {loading || error ? "Capture groups" : profiles.length + (profiles.length === 1 ? " capture group" : " capture groups")}
         </h2>
         <div className="seg">
-          {["All", "Locked", "Provisional"].map((f) => (
+          {([
+            ["Locked", lockedCount],
+            ["Provisional", provisionalCount],
+            ["All", allGroups.length],
+          ] as const).map(([f, count]) => (
             <button
               key={f}
               disabled={busy}
@@ -227,7 +231,7 @@ function CaptureGroups({status, notify, manage, gallery}: ProfileProps & {
                 review(undefined);
               }}
             >
-              {f}
+              {loading || error ? f : `${f} (${count})`}
             </button>
           ))}
         </div>

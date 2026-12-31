@@ -214,9 +214,20 @@ def capture_quality(row: Mapping[str, Any]) -> dict[str, Any]:
     return quality
 
 
-def select_capture_ids(rows: Sequence[Mapping[str, Any]], maximum: int = 5) -> list[str]:
+def select_capture_ids(
+    rows: Sequence[Mapping[str, Any]],
+    maximum: int = 5,
+    *,
+    qualities: Mapping[str, Mapping[str, Any]] | None = None,
+) -> list[str]:
     """Choose useful observed views, then the best distinct remaining pixels."""
-    qualities = {str(row["capture_id"]): capture_quality(row) for row in rows}
+    if qualities is None:
+        qualities = {str(row["capture_id"]): capture_quality(row) for row in rows}
+    else:
+        qualities = {
+            str(row["capture_id"]): qualities.get(str(row["capture_id"])) or capture_quality(row)
+            for row in rows
+        }
     ranked = sorted(
         (row for row in rows if qualities[str(row["capture_id"])]["eligible"]),
         key=lambda row: qualities[str(row["capture_id"])]["selection_score"], reverse=True,
@@ -319,6 +330,7 @@ def build_candidate_profiles(
     *,
     decisions: list[dict[str, Any]] | None = None,
     prepared: Mapping[str, Mapping[str, Any]] | None = None,
+    qualities_by_id: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Suggest direct seed matches, never a transitive similarity chain.
 
@@ -343,7 +355,12 @@ def build_candidate_profiles(
                            min(bounds[2], timestamp) if bounds else timestamp,
                            max(bounds[3], timestamp) if bounds else timestamp)
         sample = _prepared_sample(row, prepared)
-        quality = sample["quality"] if sample is not None else capture_quality(row)
+        if sample is not None:
+            quality = sample["quality"]
+        elif qualities_by_id is not None and str(row["capture_id"]) in qualities_by_id:
+            quality = qualities_by_id[str(row["capture_id"])]
+        else:
+            quality = capture_quality(row)
         qualities.append(quality)
         sequence.append(float(row["capture_sequence"]) if "capture_sequence" in row.keys() else float(row["created_at"]))
         contract = CAPTURE_CONTRACT if "Old crop contract" not in quality["defects"] else ""

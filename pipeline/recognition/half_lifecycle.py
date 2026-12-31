@@ -382,6 +382,7 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
 def _routing_sample(
     row: Mapping[str, Any],
     prepared: Mapping[str, Mapping[str, Any]] | None,
+    qualities: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[np.ndarray | None, dict[str, Any]]:
     # Only database-backed samples carry a source. Pending captures and changed
     # records must pass the original quality and normalization checks.
@@ -392,7 +393,9 @@ def _routing_sample(
         and len(sample["embedding"]) == int(row["embedding_dim"])
     ):
         return (sample["embedding"] if sample["quality"]["eligible"] else None), sample["quality"]
-    quality = capture_quality(row)
+    capture_id = str(row["capture_id"])
+    cached_quality = qualities.get(capture_id) if qualities is not None else None
+    quality = dict(cached_quality) if cached_quality is not None else capture_quality(row)
     return (row_vector(row) if quality["eligible"] else None), quality
 
 
@@ -401,6 +404,7 @@ def build_staged_encounters(
     *,
     rules: StagedRules,
     prepared: Mapping[str, Mapping[str, Any]] | None = None,
+    qualities: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Build chronological identity evidence without reading identity truth."""
     result: list[dict[str, Any]] = []
@@ -429,7 +433,7 @@ def build_staged_encounters(
                     strong.clear()
                     conflicts.clear()
                     break
-                vector, quality = _routing_sample(row, prepared)
+                vector, quality = _routing_sample(row, prepared, qualities)
                 if vector is None:
                     continue
                 norm = row["embedding_norm"]
@@ -662,11 +666,12 @@ def route_half_lifecycle(
     creation_min: int | None = None,
     candidate_id: str = "staged-half",
     prepared: Mapping[str, Mapping[str, Any]] | None = None,
+    qualities: Mapping[str, Mapping[str, Any]] | None = None,
     rank_cache: RankCache | None = None,
 ) -> dict[str, Any]:
     """Derive anonymous lifecycle state without labels or persistent identity state."""
     return route_staged_encounters(
-        build_staged_encounters(datasets, rules=rules, prepared=prepared),
+        build_staged_encounters(datasets, rules=rules, prepared=prepared, qualities=qualities),
         full_references,
         rules=rules,
         creation_min=creation_min,

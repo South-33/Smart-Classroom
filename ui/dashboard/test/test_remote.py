@@ -844,6 +844,25 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
         finally:
             connection.close()
 
+        (tmp_path / "half_lifecycle_state.json").write_text("{}", encoding="utf-8")
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", server.httpd.server_port, timeout=5.0,
+        )
+        try:
+            connection.request(
+                "GET",
+                "/api/v1/face-gallery/review"
+                f"?view=lifecycle&revision={changed['revision']}",
+            )
+            response = connection.getresponse()
+            lifecycle_view = json.loads(response.read())
+            assert response.status == 200
+            assert lifecycle_view.get("unchanged") is not True
+            assert lifecycle_view["revision"] != changed["revision"]
+            assert lifecycle_view["profiles"] == []
+        finally:
+            connection.close()
+
         image_bytes = client.get_face_gallery_capture_image(capture["capture_id"])
         decoded = cv2.imdecode(
             np.frombuffer(image_bytes, dtype=np.uint8),

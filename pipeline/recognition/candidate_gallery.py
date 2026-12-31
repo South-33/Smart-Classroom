@@ -364,6 +364,7 @@ def _derive_lifecycle_state(
     registry_path: Path,
     *,
     prepared: Mapping[str, Mapping[str, Any]] | None = None,
+    qualities: Mapping[str, Mapping[str, Any]] | None = None,
     rank_cache: RankCache | None = None,
 ) -> tuple[dict[str, Any], set[str]]:
     if not rows:
@@ -391,6 +392,7 @@ def _derive_lifecycle_state(
         rules=rules,
         candidate_id=candidate_id,
         prepared=prepared,
+        qualities=qualities,
         rank_cache=rank_cache,
     )
     return _stable_lifecycle_projection(rows, routed)
@@ -1542,14 +1544,18 @@ def _capture_rows(database: sqlite3.Connection) -> list[sqlite3.Row]:
     ).fetchall()
 
 
-def _automatic_source_ids(rows: list[sqlite3.Row]) -> set[str]:
+def _automatic_source_ids(
+    rows: list[sqlite3.Row],
+    *,
+    qualities: Mapping[str, Mapping[str, Any]] | None = None,
+) -> set[str]:
     """Apply the router's exact evidence gate, independent of operator grouping."""
     _, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
     # Legacy captures predate the writer's face-to-body check. Do not let
     # their mismatches through or promote a later rejected crop in their place.
     return {
         sample.capture_id
-        for encounter in build_staged_encounters([rows], rules=rules)
+        for encounter in build_staged_encounters([rows], rules=rules, qualities=qualities)
         for sample in encounter["strong"]
         if stored_face_on_track(sample.row)
     }
@@ -1559,11 +1565,18 @@ def _lifecycle_review_profiles(
     rows: list[sqlite3.Row],
     lifecycle: Mapping[str, Any],
     source_ids: set[str],
+    *,
+    qualities: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Present derived half identities without persisting their routing state."""
     by_encounter: dict[str, list[sqlite3.Row]] = {}
     for row in rows:
         by_encounter.setdefault(str(row["encounter_id"]), []).append(row)
+    row_qualities = (
+        qualities
+        if qualities is not None
+        else {str(row["capture_id"]): capture_quality(row) for row in rows}
+    )
 
     profiles: list[dict[str, Any]] = []
     for state in lifecycle.get("half_profile_states") or []:
@@ -1576,19 +1589,18 @@ def _lifecycle_review_profiles(
         if not captures:
             continue
         usable = [row for row in captures if str(row["capture_id"]) in source_ids]
-        qualities = {str(row["capture_id"]): capture_quality(row) for row in usable}
-        selected = select_capture_ids(usable, maximum=5)
+        selected = select_capture_ids(usable, maximum=5, qualities=row_qualities)
         slots = []
         for view, label in VIEWS:
             candidates = [
                 row
                 for row in usable
-                if qualities[str(row["capture_id"])]["view"] == view
+                if row_qualities[str(row["capture_id"])]["view"] == view
             ]
             best = (
                 max(
                     candidates,
-                    key=lambda row: qualities[str(row["capture_id"])][
+                    key=lambda row: row_qualities[str(row["capture_id"])][
                         "selection_score"
                     ],
                 )
@@ -1603,7 +1615,7 @@ def _lifecycle_review_profiles(
                 "selection_score": (
                     None
                     if best is None
-                    else qualities[capture_id]["selection_score"]
+                    else row_qualities[capture_id]["selection_score"]
                 ),
             })
         profile_id = str(state["profile_id"])
@@ -1621,8 +1633,7 @@ def _lifecycle_review_profiles(
             "suggested_group": len(encounter_ids) > 1,
             "lifecycle_state": str(state["state"]),
             "current_crop_contract": all(
-                str(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") or "")
-                == CAPTURE_CONTRACT
+                "Old crop contract" not in row_qualities[str(row["capture_id"])]["defects"]
                 for row in captures
             ),
             "slots": slots,
@@ -1644,6 +1655,7 @@ def candidate_review_payload(
     path: Path,
     *,
     registry_path: Path | None = None,
+    include_review_groups: bool = True,
 ) -> dict[str, Any]:
     """Read one shared analysis per database revision; callers own their copy."""
     source = Path(path).resolve()
@@ -1664,11 +1676,12 @@ def candidate_review_payload(
             registry_signature,
             lifecycle_state,
             lifecycle_signature,
+            bool(include_review_groups),
         )
     return deepcopy(report)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def _candidate_review_payload(
     path: Path,
     signature: tuple[Any, ...],
@@ -1676,6 +1689,7 @@ def _candidate_review_payload(
     registry_signature: tuple[int, int] | None,
     lifecycle_state_path: Path,
     lifecycle_signature: tuple[int, int] | None,
+    include_review_groups: bool = True,
 ) -> dict[str, Any]:
     """Return source metadata and provisional profiles, never vectors or pixels."""
     source = Path(path)
@@ -1695,7 +1709,7 @@ def _candidate_review_payload(
         database.execute("BEGIN")
         _require_candidate_schema(database)
         rows = _capture_rows(database)
-        actions = _read_actions(database)
+        actions = _read_actions(database) if include_review_groups else []
         deleted_count = int(
             database.execute(
                 "SELECT COUNT(*) FROM deleted_encounters"
@@ -1710,9 +1724,64 @@ def _candidate_review_payload(
     by_encounter: dict[str, list[sqlite3.Row]] = {}
     for row in rows:
         by_encounter.setdefault(str(row["encounter_id"]), []).append(row)
-    topology = replay_review_topology(by_encounter, actions)
+    qualities = {str(row["capture_id"]): capture_quality(row) for row in rows}
+    registry = registry_path
+    lifecycle = None
+    lifecycle_profiles = None
+    lifecycle_persisted = False
+    lifecycle_generated_at = None
+    if rows and registry.is_file():
+        persisted = _load_persisted_lifecycle_state(
+            lifecycle_state_path,
+            rows,
+            registry,
+        )
+        if persisted is not None:
+            lifecycle = dict(persisted["lifecycle"])
+            lifecycle_persisted = True
+            lifecycle_generated_at = persisted.get("generated_at")
+        else:
+            lifecycle, _protected = _derive_lifecycle_state(
+                rows, registry, qualities=qualities
+            )
+        lifecycle_rows = rows
+        if not include_review_groups:
+            lifecycle_encounters = {
+                str(eid)
+                for state in (lifecycle.get("half_profile_states") or [])
+                for eid in (state.get("encounter_ids") or [])
+            }
+            lifecycle_rows = [
+                row for row in rows if str(row["encounter_id"]) in lifecycle_encounters
+            ]
+        lifecycle_profiles = _lifecycle_review_profiles(
+            lifecycle_rows,
+            lifecycle,
+            _automatic_source_ids(lifecycle_rows, qualities=qualities),
+            qualities=qualities,
+        )
+    if include_review_groups:
+        topology = replay_review_topology(by_encounter, actions)
+        profiles = build_candidate_profiles(
+            rows, topology, qualities_by_id=qualities
+        )
+        included_encounters = by_encounter
+    else:
+        topology = {"encounter_graph": {}, "profiles": [], "cannot_link_pairs": []}
+        profiles = []
+        referenced = {
+            encounter_id
+            for profile in (lifecycle_profiles or [])
+            for encounter_id in profile["encounter_ids"]
+        }
+        included_encounters = {
+            encounter_id: captures
+            for encounter_id, captures in by_encounter.items()
+            if encounter_id in referenced
+        }
+
     encounter_rows: list[dict[str, Any]] = []
-    for encounter_id, captures in by_encounter.items():
+    for encounter_id, captures in included_encounters.items():
         graph = topology["encounter_graph"].get(
             encounter_id,
             {
@@ -1744,7 +1813,7 @@ def _candidate_review_payload(
                     "face_width": int(row["face_width"]),
                     "face_height": int(row["face_height"]),
                     "pad_live_score": row["pad_live_score"],
-                    **capture_quality(row),
+                    **qualities[str(row["capture_id"])],
                 }
                 for row in captures
             ],
@@ -1753,28 +1822,9 @@ def _candidate_review_payload(
         key=lambda item: (float(item["created_at"]), str(item["encounter_id"])),
         reverse=True,
     )
-    registry = registry_path
-    lifecycle = None
-    lifecycle_profiles = None
-    lifecycle_persisted = False
-    lifecycle_generated_at = None
-    if rows and registry.is_file():
-        persisted = _load_persisted_lifecycle_state(
-            lifecycle_state_path,
-            rows,
-            registry,
-        )
-        if persisted is not None:
-            lifecycle = dict(persisted["lifecycle"])
-            lifecycle_persisted = True
-            lifecycle_generated_at = persisted.get("generated_at")
-        else:
-            lifecycle, _protected = _derive_lifecycle_state(rows, registry)
-        lifecycle_profiles = _lifecycle_review_profiles(rows, lifecycle, _automatic_source_ids(rows))
-    profiles = build_candidate_profiles(rows, topology)
 
     return {
-        "available": bool(encounter_rows),
+        "available": bool(by_encounter),
         "mode": "capture_review",
         "automatic_linking": False,
         "grouping_role": "suggestion_only",
@@ -1810,7 +1860,7 @@ def _candidate_review_payload(
         ),
         "review_store": {
             "captures": len(rows),
-            "encounters": len(encounter_rows),
+            "encounters": len(by_encounter),
             "review_actions": action_count,
             "deleted_encounters": deleted_count,
             "profiles": len(topology["profiles"]),

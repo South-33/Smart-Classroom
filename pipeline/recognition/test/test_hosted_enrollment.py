@@ -766,7 +766,7 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
         "source_faces": 2,
         "candidate_captures_removed": 2,
     }
-    assert uploads == [
+    assert sorted(uploads) == [
         ("https://upload/0", face_bytes, "image/png"),
         ("https://upload/1", face_bytes, "image/png"),
     ]
@@ -783,7 +783,6 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
         "mark_uploaded",
         "claim",
         "verify",
-        "renew",
         "retain_review",
         "replace",
     ]
@@ -800,6 +799,127 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
     assert recovered["session_id"] == "session-promote"
     assert publications[1] == publications[0]
     assert calls[-3:] == ["recover_publication", "converge", "retain_review"]
+
+
+def test_candidate_promotion_applies_roles_atomically_and_skips_reactive_worker_reclaim(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    backend = "adaface-test-rgb-v1"
+    source_hash = "e" * 64
+    face_bytes = b"exact-native-face"
+    role_calls: list[dict] = []
+
+    monkeypatch.setattr(
+        hosted,
+        "candidate_profile_export",
+        lambda _path, _encounter: {
+            "profile_id": "profile-test",
+            "encounter_ids": ["enc-1", "enc-2"],
+            "backend_id": backend,
+            "embedding_dim": 2,
+            "reviewed_source_sha256s": [hosted.hashlib.sha256(face_bytes).hexdigest(), "f" * 64],
+            "samples": [
+                {
+                    "capture_id": "capture-1",
+                    "encounter_id": "enc-1",
+                    "track_id": 1,
+                    "frame_index": 10,
+                    "timestamp_ms": 1_000.0,
+                    "embedding": np.array([1.0, 0.0], dtype=np.float32),
+                    "embedding_norm": 20.0,
+                    "face_png": face_bytes,
+                    "face_sha256": hosted.hashlib.sha256(face_bytes).hexdigest(),
+                    "quality": {},
+                },
+                {
+                    "capture_id": "capture-2",
+                    "encounter_id": "enc-2",
+                    "track_id": 2,
+                    "frame_index": 20,
+                    "timestamp_ms": 2_000.0,
+                    "embedding": np.array([0.99, 0.03], dtype=np.float32),
+                    "embedding_norm": 19.0,
+                    "face_png": face_bytes,
+                    "face_sha256": hosted.hashlib.sha256(face_bytes).hexdigest(),
+                    "quality": {},
+                },
+            ],
+        },
+    )
+    monkeypatch.setattr(hosted, "delete_candidate_profile", lambda *_args, **_kwargs: 2)
+    monkeypatch.setattr(hosted, "record_source_confirmations", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(hosted, "_upload_signed_bytes", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        hosted,
+        "default_enrollment_config",
+        lambda _runtime: SimpleNamespace(model=SimpleNamespace(adaface_model_path=None)),
+    )
+
+    class Client:
+        def query(self, path, args):
+            assert path == "identitySync:listForWorker"
+            return []
+
+        def mutation(self, path, args):
+            if path == "enrollment:createSession":
+                return {"sessionId": "session-role-promote"}
+            if path == "enrollment:markFramesUploaded":
+                return None
+            if path == "enrollment:claimUploadedSessionForWorker":
+                return {"claimed": True, "status": "processing"}
+            if path == "identitySync:replaceForWorker":
+                return None
+            if path == "identitySync:setRolesForWorker":
+                role_calls.append(dict(args))
+                return None
+            raise AssertionError(path)
+
+        def action(self, path, args):
+            if path == "r2:createFrameUploadUrls":
+                return {
+                    "uploads": [
+                        {"objectKey": f"enrollment/session-role-promote/00{i}.png", "url": f"https://upload/{i}", "contentType": "image/png"}
+                        for i in range(2)
+                    ]
+                }
+            if path == "r2:verifySourceMediaForWorker":
+                return {"sourceMediaState": "verified", "sourceMediaManifestHash": source_hash, "missingCount": 0, "corruptCount": 0}
+            raise AssertionError(path)
+
+    staged_store = EnrollmentStore([], embedding_backend=backend)
+    live_store = EnrollmentStore([], embedding_backend=backend)
+    registry = EnrollmentRegistry({backend: live_store})
+    runtime = SimpleNamespace(
+        _embedder_proxy=SimpleNamespace(backend_id=backend),
+        inference_admission_lock=threading.RLock(),
+        enrollment_lock=threading.RLock(),
+        enrollment_registry=registry,
+        registry_path=tmp_path / "registry.json",
+        store_for_config=lambda _config: staged_store,
+        _save_enrollment_registry_locked=lambda: None,
+        discard_staged_enrollment_store=lambda: None,
+    )
+    sync = HostedEnrollmentSync(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="token",
+    )
+    sync.client = Client()
+
+    result = sync.promote_candidate_profile(
+        tmp_path / "candidate.sqlite3",
+        "enc-1",
+        "alice",
+        roles=["student"],
+    )
+
+    assert result["roles"] == ["student"]
+    assert len(role_calls) == 1
+    assert role_calls[0]["roles"] == ["student"]
+    assert next(r for r in staged_store.records if r.label == "alice").roles == ("student",)
+    # Reactive worker ignores self-promoted sessions without making a wasted claim call.
+    assert sync._process_subscribed_sessions([{"_id": "session-role-promote"}]) == 0
 
 
 def test_naming_cannot_ignore_an_explicit_source_snapshot_without_member_ids(tmp_path, monkeypatch) -> None:

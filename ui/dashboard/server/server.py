@@ -229,10 +229,12 @@ def _path_revision(path: Path) -> str:
 def _candidate_review_revision(path: Path) -> str:
     source = Path(path).resolve()
     registry = source.with_name("enrollment_registry.json")
+    lifecycle = source.with_name("half_lifecycle_state.json")
     return (
         f"{_path_revision(source)}:"
         f"{_path_revision(Path(str(source) + '-wal'))}:"
-        f"{_path_revision(registry)}"
+        f"{_path_revision(registry)}:"
+        f"{_path_revision(lifecycle)}"
     )
 
 
@@ -994,6 +996,10 @@ class RemoteServer:
             return error
         try:
             requested_revision = str(request.query_params.get("revision") or "").strip()
+            include_review_groups = (
+                str(request.query_params.get("view") or "").strip().casefold()
+                != "lifecycle"
+            )
             revision = _candidate_review_revision(self.face_candidate_db_path)
             if requested_revision and requested_revision == revision:
                 return self._json({
@@ -1004,38 +1010,31 @@ class RemoteServer:
             report = await run_in_threadpool(
                 candidate_review_payload,
                 self.face_candidate_db_path,
+                include_review_groups=include_review_groups,
             )
             after_revision = _candidate_review_revision(self.face_candidate_db_path)
             if after_revision != revision:
                 report = await run_in_threadpool(
                     candidate_review_payload,
                     self.face_candidate_db_path,
+                    include_review_groups=include_review_groups,
                 )
                 revision = _candidate_review_revision(self.face_candidate_db_path)
             else:
                 revision = after_revision
-            encounters = []
             for raw in report.get("encounters") or []:
                 if not isinstance(raw, dict):
                     continue
-                encounter = dict(raw)
-                captures = []
-                for raw_capture in encounter.get("captures") or []:
+                for raw_capture in raw.get("captures") or []:
                     if not isinstance(raw_capture, dict):
                         continue
-                    capture = dict(raw_capture)
-                    capture_id = str(capture.get("capture_id") or "").strip()
+                    capture_id = str(raw_capture.get("capture_id") or "").strip()
                     if capture_id:
-                        capture["image_path"] = (
+                        raw_capture["image_path"] = (
                             f"/api/v1/face-gallery/capture/{capture_id}/image"
                         )
-                    captures.append(capture)
-                encounter["captures"] = captures
-                encounters.append(encounter)
-            payload = dict(report)
-            payload["revision"] = revision
-            payload["encounters"] = encounters
-            return self._json(payload)
+            report["revision"] = revision
+            return self._json(report)
         except (OSError, ValueError, sqlite3.Error) as exc:
             return self._json({"error": str(exc)}, status_code=422)
 

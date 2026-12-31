@@ -2403,7 +2403,7 @@ class ProductionEngine:
                 raise ValueError("encounter_id is required")
             if not label:
                 raise ValueError("label is required")
-            self.face_gallery.flush()
+            self.face_gallery.flush(force_lifecycle=True)
             options = {}
             if "confirmed_encounter_ids" in params:
                 members = params.get("confirmed_encounter_ids")
@@ -2425,6 +2425,11 @@ class ProductionEngine:
                 if not lifecycle_profile_id.startswith("half:") or not options:
                     raise ValueError("automatic lifecycle naming requires a half profile and exact source IDs")
                 options["lifecycle_profile_id"] = lifecycle_profile_id
+            if "roles" in params and params.get("roles") is not None:
+                raw_roles = params.get("roles")
+                if not isinstance(raw_roles, list):
+                    raise ValueError("roles must be a list")
+                options["roles"] = [str(role).strip().lower() for role in raw_roles]
             result = self.enrollment.promote_candidate(
                 self.face_gallery.path,
                 encounter_id,

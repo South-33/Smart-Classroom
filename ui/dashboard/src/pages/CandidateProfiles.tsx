@@ -29,7 +29,7 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
   const [page, setPage] = useState(0);
   const [showExcluded, setShowExcluded] = useState(false);
   const [profileSource, setProfileSource] = useState<"lifecycle" | "review">(initialSource);
-  const [lifecycleFilter, setLifecycleFilter] = useState<"all" | "locked" | "provisional">("all");
+  const [lifecycleFilter, setLifecycleFilter] = useState<"all" | "locked" | "provisional">("locked");
 
   const lifecycle = record(report?.lifecycle);
   const lifecycleHalfProfiles = number(lifecycle.half_profiles);
@@ -83,7 +83,7 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
 
   function switchProfileSource(source: "lifecycle" | "review") {
     setProfileSource(source);
-    setLifecycleFilter("all");
+    setLifecycleFilter("locked");
     clearSelection();
     setCombineId("");
     setExcluded([]);
@@ -184,9 +184,9 @@ export function CandidateProfilesPage({ active, status, initialSource = "lifecyc
       <button className={!usingLifecycle ? "btn" : "btn btn--ghost"} disabled={working} onClick={() => switchProfileSource("review")}>Review groups</button>
     </>}
     {usingLifecycle && <>
-      <button className={lifecycleFilter === "all" ? "btn btn--sm" : "btn btn--ghost btn--sm"} disabled={working} onClick={() => { setLifecycleFilter("all"); setPage(0); }}>All ({allProfiles.length})</button>
       <button className={lifecycleFilter === "locked" ? "btn btn--sm" : "btn btn--ghost btn--sm"} disabled={working} onClick={() => { setLifecycleFilter("locked"); setPage(0); }}>Locked ({lockedCount})</button>
       <button className={lifecycleFilter === "provisional" ? "btn btn--sm" : "btn btn--ghost btn--sm"} disabled={working} onClick={() => { setLifecycleFilter("provisional"); setPage(0); }}>Provisional ({provisionalCount})</button>
+      <button className={lifecycleFilter === "all" ? "btn btn--sm" : "btn btn--ghost btn--sm"} disabled={working} onClick={() => { setLifecycleFilter("all"); setPage(0); }}>All ({allProfiles.length})</button>
     </>}
     {!usingLifecycle && excludedProfiles > 0 && <button className="btn btn--ghost" onClick={() => setShowExcluded((value) => !value)}>
       {showExcluded ? "Hide excluded profiles" : `Show excluded profiles (${excludedProfiles})`}

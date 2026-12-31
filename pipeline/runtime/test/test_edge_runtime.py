@@ -315,7 +315,7 @@ def test_candidate_promotion_control_is_reachable_and_uses_existing_enrollment_o
 
     assert result == {"promoted": True, "label": "alice"}
     assert events == [
-        ("flush", False),
+        ("flush", True),
         ("promote", candidate_path, "enc-1", "alice"),
         ("flush", True),
         ("status", "running"),

@@ -10,6 +10,7 @@ vi.mock("../api", () => ({
 }));
 import { apiGet, getFaceGalleryCaptureImage, sendControl, setFaceGalleryReviewAction } from "../api";
 import { CandidateProfilesPage } from "./CandidateProfiles";
+import { Profiles } from "./Profiles";
 import type { FaceGalleryReviewPayload } from "../types";
 
 let host: HTMLDivElement;
@@ -174,6 +175,10 @@ it("filters automatic profiles by lock state, labels mature state, and deletes a
   try {
     await act(async () => root.render(<CandidateProfilesPage active />));
     expect(host.textContent).toContain("Locked half identity");
+    expect(host.textContent).not.toContain("Mature half identity");
+    expect(host.querySelectorAll(".candidate-profile-card")).toHaveLength(1);
+    const allBtn = [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "All (2)");
+    await act(async () => allBtn?.click());
     expect(host.textContent).toContain("Mature half identity");
     const lockedBtn = [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Locked (1)");
     await act(async () => lockedBtn?.click());
@@ -283,4 +288,69 @@ it("keeps rejected evidence inspectable without offering it for enrollment", asy
   expect(host.querySelector<HTMLButtonElement>(".candidate-profile-name button")!.disabled).toBe(true);
   await act(async () => host.querySelector<HTMLFormElement>(".candidate-profile-name")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(sendControl).not.toHaveBeenCalled();
+});
+
+it("Profiles defaults to Locked, uses lifecycle view, and sends role in one promote call", async () => {
+  const report = candidateReport();
+  report.lifecycle = {
+    candidate_id: "adaface-staged-provisional-v5",
+    full_profiles_loaded: 1,
+    half_profiles: 2,
+    locked_half_profiles: 1,
+    persisted: true,
+  };
+  report.lifecycle_profiles = [
+    {
+      ...report.profiles![0]!,
+      profile_id: "half:locked-one",
+      display_name: "Unnamed locked-one",
+      selected_capture_ids: ["capture-a", "capture-b"],
+      lifecycle_state: "locked",
+    },
+    {
+      ...report.profiles![0]!,
+      profile_id: "half:prov-two",
+      encounter_id: "encounter-b",
+      encounter_ids: ["encounter-b"],
+      display_name: "Unnamed prov-two",
+      lifecycle_state: "provisional",
+    },
+  ];
+  vi.mocked(apiGet).mockResolvedValue(report);
+  vi.mocked(sendControl).mockResolvedValue({ ok: true, promoted: true, label: "Dara", roles: ["student"] });
+  const status = { enrollment: { identity_states: [] } } as never;
+  const notify = vi.fn();
+
+  await act(async () => root.render(<Profiles active visible status={status} notify={notify} />));
+  expect(vi.mocked(apiGet).mock.calls[0]![0]).toBe("/api/v1/face-gallery/review?view=lifecycle");
+  const cards = host.querySelectorAll<HTMLButtonElement>(".contacts button");
+  expect(cards).toHaveLength(1);
+  expect(cards[0]!.textContent).toContain("Locked");
+
+  await act(async () => cards[0]!.click());
+  await act(async () => {
+    host.querySelectorAll(".evidence img").forEach((img) => img.dispatchEvent(new Event("load")));
+  });
+  const nameInput = host.querySelector<HTMLInputElement>(".review-pane input")!;
+  const roleSelect = host.querySelector<HTMLSelectElement>(".review-pane select")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(nameInput, "Dara");
+    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(roleSelect, "student");
+    roleSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const form = host.querySelector<HTMLFormElement>(".review-pane form")!;
+  await act(async () => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+
+  expect(sendControl).toHaveBeenCalledTimes(1);
+  expect(sendControl).toHaveBeenCalledWith("face_gallery.promote", {
+    lifecycle_profile_id: "half:locked-one",
+    encounter_id: "encounter-a",
+    confirmed_encounter_ids: ["encounter-a", "encounter-b"],
+    capture_ids: ["capture-a", "capture-b"],
+    label: "Dara",
+    roles: ["student"],
+  });
+  expect(notify).toHaveBeenCalledWith("Enrolled Dara");
 });

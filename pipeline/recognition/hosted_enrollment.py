@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from http.cookiejar import DefaultCookiePolicy
 import importlib.util
 import json
 import logging
@@ -20,6 +22,12 @@ from urllib.request import Request, urlopen
 
 import cv2
 import numpy as np
+try:
+    import requests as _requests
+    from requests.adapters import HTTPAdapter as _HTTPAdapter
+except ImportError:  # pragma: no cover - fallback when requests is absent
+    _requests = None
+    _HTTPAdapter = None
 
 from pipeline.runtime.config import load_config
 from pipeline.recognition.candidate_gallery import (
@@ -59,9 +67,24 @@ _SAMPLE_METADATA_FIELDS = (
 )
 
 
+def _create_http_session(pool_size: int = 8):
+    if _requests is None or _HTTPAdapter is None:
+        return None
+    session = _requests.Session()
+    session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+    adapter = _HTTPAdapter(pool_connections=pool_size, pool_maxsize=pool_size)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    return session
+
+
+_UPLOAD_HTTP_SESSION = _create_http_session(pool_size=8)
+
+
 class ConvexHttpClient:
     def __init__(self, url: str) -> None:
         self.url = url.rstrip("/")
+        self._session = _create_http_session(pool_size=8)
 
     def query(self, path: str, args: dict[str, Any]) -> Any:
         return self._call("query", path, args)
@@ -74,24 +97,35 @@ class ConvexHttpClient:
 
     def _call(self, function_type: str, path: str, args: dict[str, Any]) -> Any:
         body = json.dumps({"path": path, "args": args, "format": "json"}).encode("utf-8")
-        request = Request(
-            f"{self.url}/api/{function_type}",
-            data=body,
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
-            method="POST",
-        )
-        try:
-            with urlopen(request, timeout=30) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except HTTPError as exc:
-            message = f"Convex {function_type} {path} failed: {exc}"
-            if exc.code in {408, 429} or exc.code >= 500:
-                raise HostedEnrollmentTransportError(message) from exc
-            raise RuntimeError(message) from exc
-        except (URLError, TimeoutError) as exc:
-            raise HostedEnrollmentTransportError(
-                f"Convex {function_type} {path} failed: {exc}"
-            ) from exc
+        url = f"{self.url}/api/{function_type}"
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if self._session is not None:
+            try:
+                response = self._session.post(url, data=body, headers=headers, timeout=30)
+            except _requests.RequestException as exc:
+                raise HostedEnrollmentTransportError(
+                    f"Convex {function_type} {path} failed: {exc}"
+                ) from exc
+            if response.status_code >= 400:
+                message = f"Convex {function_type} {path} failed: HTTP {response.status_code}"
+                if response.status_code in {408, 429} or response.status_code >= 500:
+                    raise HostedEnrollmentTransportError(message)
+                raise RuntimeError(message)
+            payload = response.json()
+        else:
+            request = Request(url, data=body, headers=headers, method="POST")
+            try:
+                with urlopen(request, timeout=30) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except HTTPError as exc:
+                message = f"Convex {function_type} {path} failed: {exc}"
+                if exc.code in {408, 429} or exc.code >= 500:
+                    raise HostedEnrollmentTransportError(message) from exc
+                raise RuntimeError(message) from exc
+            except (URLError, TimeoutError) as exc:
+                raise HostedEnrollmentTransportError(
+                    f"Convex {function_type} {path} failed: {exc}"
+                ) from exc
         if payload.get("status") != "success":
             # ConvexError (user-facing) propagates in errorData; generic server errors use errorMessage.
             error_msg = (
@@ -285,22 +319,32 @@ def _embedding_key(embedding: object) -> str:
 
 
 def _upload_signed_bytes(url: str, payload: bytes, content_type: str) -> None:
-    request = Request(
-        str(url),
-        data=payload,
-        headers={
-            "Content-Type": str(content_type),
-            "Content-Length": str(len(payload)),
-        },
-        method="PUT",
-    )
-    try:
-        with urlopen(request, timeout=30) as response:
-            status = int(getattr(response, "status", 200))
-    except (HTTPError, URLError, TimeoutError) as exc:
-        raise HostedEnrollmentTransportError(
-            f"Unable to upload reviewed candidate source media: {exc}"
-        ) from exc
+    headers = {
+        "Content-Type": str(content_type),
+        "Content-Length": str(len(payload)),
+    }
+    if _UPLOAD_HTTP_SESSION is not None:
+        try:
+            response = _UPLOAD_HTTP_SESSION.put(
+                str(url),
+                data=payload,
+                headers=headers,
+                timeout=30,
+            )
+            status = int(response.status_code)
+        except _requests.RequestException as exc:
+            raise HostedEnrollmentTransportError(
+                f"Unable to upload reviewed candidate source media: {exc}"
+            ) from exc
+    else:
+        request = Request(str(url), data=payload, headers=headers, method="PUT")
+        try:
+            with urlopen(request, timeout=30) as response:
+                status = int(getattr(response, "status", 200))
+        except (HTTPError, URLError, TimeoutError) as exc:
+            raise HostedEnrollmentTransportError(
+                f"Unable to upload reviewed candidate source media: {exc}"
+            ) from exc
     if status < 200 or status >= 300:
         raise HostedEnrollmentTransportError(
             f"Reviewed candidate source upload returned HTTP {status}"
@@ -1427,6 +1471,7 @@ class HostedEnrollmentSync:
         self._last_synced_identity_count = 0
         self._consecutive_failures = 0
         self._retry_seconds = self.base_retry_seconds
+        self._promoted_session_ids: deque[str] = deque(maxlen=64)
 
     @property
     def enabled(self) -> bool:
@@ -1614,6 +1659,16 @@ class HostedEnrollmentSync:
     def _process_subscribed_sessions(self, sessions: list[dict[str, Any]]) -> int | None:
         """Return None when local resource state requires a later retry."""
         with self.runtime.inference_admission_lock:
+            with self._state_lock:
+                promoted = set(self._promoted_session_ids)
+            if promoted:
+                sessions = [
+                    session
+                    for session in sessions
+                    if str(session.get("_id") or session.get("sessionId") or "") not in promoted
+                ]
+            if not sessions:
+                return 0
             resources = self.runtime.system_resources()
             memory_pressure = resources.get("memory_pressure")
             live_run = self.runtime.has_active_inference_jobs()
@@ -1653,6 +1708,7 @@ class HostedEnrollmentSync:
         confirmed_encounter_ids: list[str] | None = None,
         capture_ids: list[str] | None = None,
         lifecycle_profile_id: str | None = None,
+        roles: list[str] | None = None,
     ) -> dict[str, Any]:
         """Publish one operator-confirmed profile as source-backed enrollment."""
         if not self.worker_token:
@@ -1660,6 +1716,11 @@ class HostedEnrollmentSync:
         normalized_label = str(label).strip()
         if not normalized_label:
             raise ValueError("label is required")
+        normalized_roles = (
+            list(normalize_identity_roles(roles))
+            if roles is not None
+            else None
+        )
 
         export_options = {}
         if confirmed_encounter_ids is not None:
@@ -1734,6 +1795,8 @@ class HostedEnrollmentSync:
         session_id = str((created or {}).get("sessionId") or "").strip()
         if not session_id:
             raise RuntimeError("Candidate promotion did not create an enrollment session")
+        with self._state_lock:
+            self._promoted_session_ids.append(session_id)
 
         upload_plan = self.client.action(
             "r2:createFrameUploadUrls",
@@ -1753,16 +1816,23 @@ class HostedEnrollmentSync:
         if len(uploads) != len(samples):
             raise RuntimeError("Candidate promotion upload plan is incomplete")
 
-        uploaded_manifest: list[dict[str, Any]] = []
-        for sample, upload in zip(samples, uploads, strict=True):
+        def _upload_one(pair: tuple[dict[str, Any], dict[str, Any]]) -> dict[str, Any]:
+            sample, upload = pair
             payload = bytes(sample["face_png"])
             content_type = str(upload.get("contentType") or "image/png")
             _upload_signed_bytes(str(upload["url"]), payload, content_type)
-            uploaded_manifest.append({
+            return {
                 "objectKey": str(upload["objectKey"]),
                 "sizeBytes": len(payload),
                 "sha256": hashlib.sha256(payload).hexdigest(),
-            })
+            }
+
+        pairs = list(zip(samples, uploads, strict=True))
+        if len(pairs) > 1:
+            with ThreadPoolExecutor(max_workers=min(5, len(pairs))) as pool:
+                uploaded_manifest = list(pool.map(_upload_one, pairs))
+        else:
+            uploaded_manifest = [_upload_one(pair) for pair in pairs]
         self.client.mutation(
             "enrollment:markFramesUploaded",
             {
@@ -1864,12 +1934,6 @@ class HostedEnrollmentSync:
                     "Candidate promotion failed the source-backed enrollment contract"
                 )
 
-            renew_processing_claim(
-                self.client,
-                session_id=session_id,
-                token=self.worker_token,
-                claim_id=claim_id,
-            )
             publication = {
                 "embeddingBackend": active_backend,
                 **identity,
@@ -1890,6 +1954,27 @@ class HostedEnrollmentSync:
                 if not any(item.get("label") == normalized_label and item.get("embeddingProvenance") == identity.get("embeddingProvenance") and item.get("embeddingKeys") == identity["embeddingKeys"] for item in identities):
                     raise
             published = True
+            role_error: str | None = None
+            if normalized_roles is not None:
+                try:
+                    self.client.mutation(
+                        "identitySync:setRolesForWorker",
+                        {
+                            "embeddingBackend": active_backend,
+                            "label": normalized_label,
+                            "roles": normalized_roles,
+                            "workerToken": self.worker_token,
+                        },
+                    )
+                    store.set_roles(normalized_label, normalized_roles)
+                except Exception as exc:
+                    role_error = str(exc)
+                    logger.warning(
+                        "Candidate promotion %s published %s but role update failed: %s",
+                        session_id,
+                        normalized_label,
+                        exc,
+                    )
             try:
                 with self.runtime.enrollment_lock:
                     self.runtime._save_enrollment_registry_locked()
@@ -1944,13 +2029,19 @@ class HostedEnrollmentSync:
         if confirmed_encounter_ids is not None:
             delete_options["confirmed_encounter_ids"] = confirmed_encounter_ids
         removed = delete_candidate_profile(candidate_db_path, encounter_id, **delete_options)
-        return {
+        response: dict[str, Any] = {
             "promoted": True,
             "label": normalized_label,
             "session_id": session_id,
             "source_faces": len(samples),
             "candidate_captures_removed": removed,
         }
+        if normalized_roles is not None:
+            if role_error is None:
+                response["roles"] = normalized_roles
+            else:
+                response["role_error"] = role_error
+        return response
 
     def delete_identity(self, embedding_backend: str, label: str) -> None:
         if not self.worker_token:
