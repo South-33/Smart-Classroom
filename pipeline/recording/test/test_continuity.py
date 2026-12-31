@@ -94,7 +94,7 @@ def test_flush_pending_does_not_retry_storm_when_writer_queue_is_full(tmp_path: 
         event_fps=15.0,
     )
     recorder = AutomaticRecorder(policy)
-    recorder._continuity = RecordingContinuityLedger(
+    recorder.continuity = RecordingContinuityLedger(
         log_path=tmp_path / "continuity.jsonl",
         state_path=tmp_path / "continuity_state.json",
         boot_id="boot-test",
@@ -254,3 +254,75 @@ def test_startup_recovery_and_preroll_skip_completed_history(tmp_path: Path) -> 
         assert recorder._background_history[0].name == "20261229_010400_abcd0004"
         # Reverse-scanning stops after finding the 1 newest background chunk.
         assert manifest_reads == ["20261229_010400_abcd0004"]
+
+
+def test_observe_cameras_ignores_engine_restart_and_logs_real_disconnect(tmp_path: Path) -> None:
+    log_path = tmp_path / "continuity.jsonl"
+    state_path = tmp_path / "continuity_state.json"
+    ledger = RecordingContinuityLedger(log_path=log_path, state_path=state_path, boot_id="boot-1")
+
+    down_streams = {
+        "A": {"capture_health": {"camera_connection_state": "connected", "scheduler_state": "down"}},
+        "B": {"capture_health": {"camera_connection_state": "connected", "scheduler_state": "down"}},
+    }
+    healthy_streams = {
+        "A": {"capture_health": {"camera_connection_state": "connected", "scheduler_state": "healthy"}},
+        "B": {"capture_health": {"camera_connection_state": "connected", "scheduler_state": "healthy"}},
+    }
+
+    # Engine stopping/starting must never be logged as hardware camera outages.
+    ledger.observe_cameras({"state": "starting", "streams": down_streams}, now=_t(0))
+    ledger.observe_cameras(None, now=_t(5))
+    ledger.observe_cameras({"state": "running", "streams": healthy_streams}, now=_t(15))
+    assert not log_path.exists()
+
+    # A real disconnect while state=="running" must still be logged as hardware.
+    b_disconnected = {
+        "A": healthy_streams["A"],
+        "B": {
+            "capture_health": {
+                "camera_connection_state": "reconnecting",
+                "scheduler_state": "down",
+                "camera_last_error": "usb_timeout",
+            }
+        },
+    }
+    ledger.observe_cameras({"state": "running", "streams": b_disconnected}, now=_t(20))
+    ledger.observe_cameras({"state": "running", "streams": healthy_streams}, now=_t(28.5))
+
+    events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    assert len(events) == 1
+    assert events[0]["event"] == "camera_outage"
+    assert events[0]["severity"] == "hardware"
+    assert events[0]["camera"] == "B"
+    assert events[0]["duration_seconds"] == pytest.approx(8.5, abs=0.05)
+    assert events[0]["error"] == "usb_timeout"
+
+
+def test_intra_session_gap_attributes_mid_session_camera_disconnect(tmp_path: Path) -> None:
+    log_path = tmp_path / "continuity.jsonl"
+    state_path = tmp_path / "continuity_state.json"
+    ledger = RecordingContinuityLedger(log_path=log_path, state_path=state_path, boot_id="boot-1")
+
+    healthy_streams = {
+        "A": {"capture_health": {"camera_connection_state": "connected", "scheduler_state": "healthy"}},
+        "B": {"capture_health": {"camera_connection_state": "connected", "scheduler_state": "healthy"}},
+    }
+    a_down = {
+        "A": {"capture_health": {"camera_connection_state": "reconnecting", "scheduler_state": "down"}},
+        "B": healthy_streams["B"],
+    }
+    # Camera disconnects mid-session and recovers BEFORE the session closes.
+    ledger.observe_cameras({"state": "running", "streams": a_down}, now=_t(10))
+    ledger.observe_cameras({"state": "running", "streams": healthy_streams}, now=_t(14))
+    ledger.record_session_issues(
+        session_id="20261231_140000_abcd1234",
+        written_pairs=56,
+        dropped_pairs=0,
+        coverage_gaps=[{"duration_seconds": 4.0}],
+    )
+    events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    gap_events = [e for e in events if e["event"] == "intra_session_gap"]
+    assert len(gap_events) == 1
+    assert gap_events[0]["cause"] == "camera_disconnect"
+    assert gap_events[0]["severity"] == "hardware"

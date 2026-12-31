@@ -36,11 +36,6 @@ def default_continuity_log_path(status_path: Path | None = None) -> Path:
     return base / "continuity.jsonl"
 
 
-def default_continuity_state_path(status_path: Path | None = None) -> Path:
-    base = (status_path or default_recorder_status_path()).parent
-    return base / "continuity_state.json"
-
-
 def _utc_iso(ts: datetime | None = None) -> str:
     current = datetime.now(timezone.utc) if ts is None else ts.astimezone(timezone.utc)
     return current.isoformat(timespec="milliseconds")
@@ -112,6 +107,7 @@ class RecordingContinuityLedger:
         self._suspended_at: datetime | None = None
         self._suspended_reasons: tuple[str, ...] = ()
         self._camera_down_since: dict[str, tuple[datetime, str]] = {}
+        self._camera_outage_in_session: bool = False
         self._last_heartbeat_write = 0.0
 
     def _append(self, record: dict[str, Any]) -> None:
@@ -247,7 +243,10 @@ class RecordingContinuityLedger:
         *,
         now: datetime | None = None,
     ) -> None:
-        if not isinstance(status, Mapping):
+        if not isinstance(status, Mapping) or str(status.get("state") or "").lower() != "running":
+            # Engine shutdown/startup briefly reports scheduler_state=down; never attribute that to camera hardware.
+            self._camera_down_since.clear()
+            self._camera_outage_in_session = False
             return
         streams = status.get("streams")
         if not isinstance(streams, Mapping):
@@ -266,6 +265,7 @@ class RecordingContinuityLedger:
                 if slot_id not in self._camera_down_since:
                     err = str(ch.get("camera_last_error") or f"{conn}/{sched}")
                     self._camera_down_since[slot_id] = (current, err)
+                self._camera_outage_in_session = True
             elif slot_id in self._camera_down_since:
                 started, err = self._camera_down_since.pop(slot_id)
                 dur = round(max(0.0, (current - started).total_seconds()), 3)
@@ -281,6 +281,12 @@ class RecordingContinuityLedger:
                             "duration_seconds": dur,
                             "error": err,
                         }
+                    )
+                    logger.warning(
+                        "camera outage camera=%s duration=%ss error=%s",
+                        slot_id,
+                        dur,
+                        err,
                     )
 
     def observe_health(
@@ -371,7 +377,7 @@ class RecordingContinuityLedger:
             total_s = round(sum(float(g.get("duration_seconds") or 0.0) for g in coverage_gaps), 3)
             max_s = round(max((float(g.get("duration_seconds") or 0.0) for g in coverage_gaps), default=0.0), 3)
             if total_s >= MIN_LOGGED_GAP_SECONDS:
-                if self._camera_down_since:
+                if self._camera_down_since or self._camera_outage_in_session:
                     cause, severity = "camera_disconnect", "hardware"
                 elif dropped_pairs > 0:
                     cause, severity = "writer_drop", "bug"
@@ -389,3 +395,11 @@ class RecordingContinuityLedger:
                         "dropped_pairs": int(dropped_pairs),
                     }
                 )
+                logger.warning(
+                    "intra-session recording gap session=%s cause=%s duration=%ss gaps=%d",
+                    session_id,
+                    cause,
+                    total_s,
+                    len(coverage_gaps),
+                )
+        self._camera_outage_in_session = bool(self._camera_down_since)

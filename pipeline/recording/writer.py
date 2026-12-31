@@ -1352,13 +1352,13 @@ class DualPreviewRecorder:
                 durability.finish()
         except Exception as exc:
             with self._lock:
-                self._error = str(exc)
+                self._error = f"{type(exc).__name__}: {exc}"
         finally:
             try:
                 durability.finish()
             except Exception as exc:
                 with self._lock:
-                    self._error = self._error or str(exc)
+                    self._error = self._error or f"{type(exc).__name__}: {exc}"
             self._queue.close()
             if self._on_pair_done is not None:
                 while (pair := self._queue.get()) is not None:

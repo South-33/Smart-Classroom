@@ -1309,7 +1309,8 @@ class AutomaticRecorder:
             self._flush_pending(now, drain=True)
         self._last_health = health
         self.continuity.observe_health(allowed=health.allowed, reasons=health.reasons)
-        self.continuity.observe_cameras(status)
+        if not delayed:
+            self.continuity.observe_cameras(status)
         if status is None or delayed:
             return
         incoming_run_id = str(status.get("engine_run_id") or "").strip() or None
@@ -1782,6 +1783,7 @@ class AutomaticRecorder:
         if validation_audit_active is None:
             validation_audit_active = self._validation_audit_active(now, available=health.allowed)
         if not health.allowed:
+            was_suspended = self.mode == "suspended"
             if self.mode != "suspended" or self.recorder is not None:
                 closed = self._close_session()
                 if closed is not None:
@@ -1797,6 +1799,15 @@ class AutomaticRecorder:
                         pass
                 self.mode = "suspended"
                 self._effective_fps = 0.0
+                if not was_suspended:
+                    reasons_text = ",".join(health.reasons) or "unknown"
+                    if set(health.reasons) <= {"engine_not_running", "engine_status_unavailable"}:
+                        logger.info("automatic recorder suspended reasons=%s", reasons_text)
+                    else:
+                        logger.warning(
+                            "automatic recorder suspended reasons=%s",
+                            reasons_text,
+                        )
             return
 
         event_active = self.event_started_at <= now < self.event_until
@@ -1812,6 +1823,10 @@ class AutomaticRecorder:
         effective_fps = min(requested, health.max_fps)
         if self.recorder is not None and (not self.recorder.active or self.recorder.error):
             self._last_error = self.recorder.error or "recording writer stopped unexpectedly"
+            logger.warning(
+                "automatic recorder rotating after writer stop: %s",
+                self._last_error,
+            )
             self._rotate_current(
                 now,
                 fps=effective_fps,
@@ -2115,14 +2130,16 @@ class AutomaticRecorder:
             if recorder.error:
                 self._last_error = recorder.error
             if completed is not None:
+                closed_manifest: dict[str, Any] = {}
                 try:
-                    if _retention_class(load_manifest(completed)) == RETENTION_EVENT:
-                        update_recording_metadata(
+                    closed_manifest = load_manifest(completed)
+                    if _retention_class(closed_manifest) == RETENTION_EVENT:
+                        closed_manifest = update_recording_metadata(
                             completed,
                             self._event_link_metadata(RETENTION_EVENT),
                         )
                 except (OSError, ValueError, TypeError):
-                    pass
+                    closed_manifest = {}
                 if recorder.error is None:
                     # Completion sentinel written only after writer drain and file close.
                     (completed / RECORDING_COMPLETE_MARKER).touch(exist_ok=False)
@@ -2133,10 +2150,6 @@ class AutomaticRecorder:
                 if validation_audit and recorder.error is None:
                     # Audit completion sentinel written only after writer drain and file close.
                     (completed / VALIDATION_AUDIT_COMPLETE_MARKER).touch(exist_ok=False)
-                try:
-                    closed_manifest = load_manifest(completed)
-                except (OSError, ValueError, TypeError):
-                    closed_manifest = {}
                 coverage_gaps = (
                     (closed_manifest.get("timing") or {}).get("coverage_gaps")
                     if isinstance(closed_manifest, Mapping)
