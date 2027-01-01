@@ -408,7 +408,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
         if int(args.general_world_count) > 0:
             t_gw = time.perf_counter()
-            gw_densities = ("low", "medium", "crowded", "burst")
+            gw_densities = ("light", "medium", "dense", "mixed")
             gw_fps_choices = (15.0, 20.0, 25.0, 30.0)
             gw_tasks = [
                 (
@@ -427,7 +427,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
         if int(args.general_world_dev_count) > 0:
             t_gwd = time.perf_counter()
-            gw_densities = ("low", "medium", "crowded", "burst")
+            gw_densities = ("light", "medium", "dense", "mixed")
             gw_fps_choices = (15.0, 20.0, 25.0, 30.0)
             gwd_tasks = [
                 (

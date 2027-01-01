@@ -22,11 +22,11 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from pipeline.passage.training.geometry import recording_constrained_cameras
 from pipeline.passage.training.physical_worlds import (
     Camera,
     Scene,
     TruthEvent,
-    installed_research_cameras,
 )
 
 
@@ -509,7 +509,7 @@ def generate_general_world(
     world_rng = random.Random(_derive_seed(cfg.seed, "world"))
     sc = Scene() if scene is None else scene
 
-    base_cams = installed_research_cameras() if cameras is None else dict(cameras)
+    base_cams = recording_constrained_cameras(scene=sc) if cameras is None else dict(cameras)
     if cfg.randomize_cameras:
         sim_cams = {
             role: _jitter_camera(cam, random.Random(_derive_seed(cfg.seed, f"cam:{role}")))

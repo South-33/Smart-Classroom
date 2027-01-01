@@ -1052,7 +1052,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
         if args.general_world_count > 0:
             t_gw = time.perf_counter()
-            densities = ("sparse", "medium", "crowded", "burst")
+            densities = ("light", "medium", "dense", "mixed")
             fps_choices = (15.0, 20.0, 24.0, 30.0)
             trackers = (
                 "pipeline/tracking/tracktrack.yaml",
@@ -1095,7 +1095,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
         if args.general_world_dev_count > 0:
             t_gwd = time.perf_counter()
-            densities = ("sparse", "medium", "crowded", "burst")
+            densities = ("light", "medium", "dense", "mixed")
             fps_choices = (15.0, 20.0, 24.0, 30.0)
             trackers = (
                 "pipeline/tracking/tracktrack.yaml",
