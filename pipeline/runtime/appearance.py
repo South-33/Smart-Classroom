@@ -14,6 +14,10 @@ import cv2
 import numpy as np
 
 from pipeline.pose.body_pose import PoseKeypoints
+from pipeline.runtime.native_appearance import (
+    extract_lab_stats_batch,
+    warm_native_appearance,
+)
 from pipeline.runtime.types import PersonTrack
 
 # COCO-17 keypoint indices for torso / lower body
@@ -187,9 +191,71 @@ def attach_track_appearance(
     """Populate track.appearance in-place for all person tracks in a frame."""
     if frame_bgr is None or not person_tracks:
         return
+    if _attach_track_appearance_native(frame_bgr, person_tracks):
+        return
     for track in person_tracks:
         track.appearance = extract_clothing_appearance(
             frame_bgr,
             track.bbox,
             track.pose_keypoints,
         )
+
+
+def _attach_track_appearance_native(
+    frame_bgr: np.ndarray,
+    person_tracks: Sequence[PersonTrack],
+) -> bool:
+    if not warm_native_appearance() or frame_bgr.ndim != 3 or frame_bgr.shape[2] != 3:
+        return False
+    frame_h, frame_w = int(frame_bgr.shape[0]), int(frame_bgr.shape[1])
+    if frame_h < _MIN_CROP_PX or frame_w < _MIN_CROP_PX:
+        for track in person_tracks:
+            track.appearance = None
+        return True
+
+    boxes: list[tuple[int, int, int, int]] = []
+    include_std: list[int] = []
+    mapping: list[tuple[int, int]] = []
+    for track in person_tracks:
+        upper_box, lower_box = _region_boxes(
+            track.bbox, track.pose_keypoints, frame_w, frame_h
+        )
+        u_idx = -1
+        l_idx = -1
+        if upper_box is not None:
+            u_idx = len(boxes)
+            boxes.append(upper_box)
+            include_std.append(1)
+        if lower_box is not None:
+            l_idx = len(boxes)
+            boxes.append(lower_box)
+            include_std.append(0)
+        mapping.append((u_idx, l_idx))
+
+    if not boxes:
+        for track in person_tracks:
+            track.appearance = None
+        return True
+
+    solved = extract_lab_stats_batch(
+        frame_bgr,
+        np.asarray(boxes, dtype=np.int32),
+        np.asarray(include_std, dtype=np.uint8),
+    )
+    if solved is None:
+        return False
+    out_med, out_std = solved
+    med_list = out_med.tolist()
+    std_list = out_std.tolist()
+    for track, (u_idx, l_idx) in zip(person_tracks, mapping, strict=True):
+        if u_idx < 0 and l_idx < 0:
+            track.appearance = None
+            continue
+        out: dict[str, list[int]] = {}
+        if u_idx >= 0:
+            out["u"] = med_list[u_idx]
+            out["s"] = std_list[u_idx]
+        if l_idx >= 0:
+            out["l"] = med_list[l_idx]
+        track.appearance = out
+    return True

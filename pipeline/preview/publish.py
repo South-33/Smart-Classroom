@@ -15,6 +15,7 @@ from pipeline.recognition.live import RecognitionSnapshot
 from pipeline.cameras.frame_lease import FrameLease
 from pipeline.preview.ipc import PreviewStreamWriter
 from pipeline.preview.overlay_style import draw_person_box, draw_pose, person_box_color
+from pipeline.preview.native_overlay import draw_poses_and_boxes_native
 from pipeline.preview.native_area_resize import (
     resize_bgr_1080p_to_640x360_area,
     warm_native_area_resize,
@@ -270,19 +271,17 @@ def annotate_preview(
     prepared_badges: list[
         tuple[str, tuple[int, int, int, int], tuple[int, int, int], int, int, int, tuple[str, ...]]
     ] = []
+    boxes_to_draw: list[tuple[int, int, int, int]] = []
+    box_colors_to_draw: list[tuple[int, int, int]] = []
+    pose_offsets: list[int] = [0]
+    pose_kpts_flat: list[tuple[float, float, float]] = []
     # Draw boxes first so badges render on top.
     for snapshot in items:
         keypoints = snapshot.pose_keypoints
-        if show_pose and keypoints is not None:
-            scaled_points = [
-                (
-                    int(round(point[0] * scale)),
-                    int(round(point[1] * scale)),
-                    float(point[2]),
-                )
-                for point in keypoints
-            ]
-            draw_pose(rendered, scaled_points)
+        if show_pose:
+            if keypoints is not None:
+                pose_kpts_flat.extend(keypoints)
+            pose_offsets.append(len(pose_kpts_flat))
         track_id = getattr(snapshot, "track_id", None)
         display_bbox = snapshot.bbox
         if bbox_overrides is not None and track_id is not None:
@@ -294,7 +293,8 @@ def annotate_preview(
         color = _preview_color(snapshot)
         if show_boxes:
             box_color = (255, 255, 255) if show_diagnostics else color
-            draw_person_box(rendered, (x1, y1, x2, y2), box_color)
+            boxes_to_draw.append((x1, y1, x2, y2))
+            box_colors_to_draw.append(box_color)
 
         label_text = _preview_label(snapshot) if show_labels else None
         details: tuple[str, ...] = ()
@@ -345,6 +345,35 @@ def annotate_preview(
         prepared_badges.append(
             (label_text, (x1, y1, x2, y2), color, text_w, text_h, 6, details)
         )
+
+    if (show_pose or show_boxes) and not draw_poses_and_boxes_native(
+        rendered,
+        boxes=boxes_to_draw,
+        box_colors=box_colors_to_draw,
+        pose_offsets=pose_offsets,
+        pose_kpts=pose_kpts_flat,
+        show_boxes=show_boxes,
+        show_pose=show_pose,
+        scale=scale,
+    ):
+        for index, snapshot in enumerate(items):
+            keypoints = snapshot.pose_keypoints
+            if show_pose and keypoints is not None:
+                scaled_points = [
+                    (
+                        int(round(point[0] * scale)),
+                        int(round(point[1] * scale)),
+                        float(point[2]),
+                    )
+                    for point in keypoints
+                ]
+                draw_pose(rendered, scaled_points)
+            if show_boxes:
+                draw_person_box(
+                    rendered,
+                    boxes_to_draw[index],
+                    box_colors_to_draw[index],
+                )
 
     occupied: list[tuple[int, int, int, int]] = []
     prepared_badges.sort(key=lambda item: (item[1][1], item[1][0], item[1][2]))

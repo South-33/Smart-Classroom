@@ -113,3 +113,59 @@ def test_tracker_borrows_rows_and_state_buffers_without_pointer_cycles(monkeypat
     assert tracker.tracked_stracks == (owner.NativeTrackState(42, True, "main", .25, -.125, False),)
     assert all(values.shape == (0, 6) for values in filtered)
     tracker.close()
+
+
+def test_appearance_keeps_frame_and_box_buffers_alive_without_pointer_cycles(monkeypatch, no_pointer_cycles):
+    from pipeline.runtime import native_appearance as owner
+
+    frame = np.full((64, 64, 3), 120, dtype=np.uint8)
+    frame_ref = weakref.ref(frame)
+    def extract(frame_p, _h, _w, _stride, boxes_p, std_p, n_boxes, out_med, out_std):
+        gc.collect()
+        assert frame_ref() is not None and frame_p[0] == 120
+        assert n_boxes == 2 and boxes_p[0] == 4 and std_p[0] == 1
+        for idx in range(n_boxes):
+            out_med[idx * 3 + 0] = 50
+            out_med[idx * 3 + 1] = 128
+            out_med[idx * 3 + 2] = 128
+            out_std[idx * 3 + 0] = 4
+            out_std[idx * 3 + 1] = 5
+            out_std[idx * 3 + 2] = 6
+        return 0
+    monkeypatch.setattr(owner, "_try_library", lambda: SimpleNamespace(na_extract_lab_batch=extract))
+    result = owner.extract_lab_stats_batch(
+        frame,
+        np.array([[4, 4, 24, 24], [24, 24, 44, 44]], dtype=np.int32),
+        np.array([1, 0], dtype=np.uint8),
+    )
+    assert result is not None
+    med, std = result
+    assert med.shape == (2, 3) and int(med[0, 0]) == 50
+    assert std.shape == (2, 3) and int(std[0, 0]) == 4
+
+
+def test_overlay_keeps_canvas_and_pose_buffers_alive_without_pointer_cycles(monkeypatch, no_pointer_cycles):
+    from pipeline.preview import native_overlay as owner
+
+    frame = np.zeros((64, 64, 3), dtype=np.uint8)
+    frame_ref = weakref.ref(frame)
+    def draw(frame_p, _h, _w, _stride, n_items, boxes_p, colors_p, _sb, offsets_p, kpts_p, _sp, _scale):
+        gc.collect()
+        assert frame_ref() is not None
+        assert n_items == 1 and boxes_p[0] == 2 and colors_p[0] == 70
+        assert offsets_p[0] == 0 and offsets_p[1] == 1 and kpts_p[0] == 10.0
+        frame_p[0] = 99
+        return 0
+    monkeypatch.setattr(owner, "_try_library", lambda: SimpleNamespace(nov_draw_poses_and_boxes=draw))
+    ok = owner.draw_poses_and_boxes_native(
+        frame,
+        boxes=[(2, 3, 20, 30)],
+        box_colors=[(70, 220, 120)],
+        pose_offsets=[0, 1],
+        pose_kpts=[(10.0, 20.0, 0.9)],
+        show_boxes=True,
+        show_pose=True,
+        scale=0.5,
+    )
+    assert ok is True
+    assert int(frame[0, 0, 0]) == 99

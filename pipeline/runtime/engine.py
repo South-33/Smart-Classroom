@@ -802,8 +802,16 @@ class ProductionEngine:
             from pipeline.recognition.native_pose_geometry import (
                 warm_native_pose_geometry,
             )
+            from pipeline.runtime.native_appearance import (
+                warm_native_appearance,
+            )
+            from pipeline.preview.native_overlay import (
+                warm_native_overlay,
+            )
 
             native_pose_geometry_ready = warm_native_pose_geometry()
+            warm_native_appearance()
+            warm_native_overlay()
         from pipeline.recognition.pose_face_crop import (
             MIN_POSE_EYE_SPAN_PX,
             NATIVE_POSE_GEOMETRY_MIN_TRACKS,
