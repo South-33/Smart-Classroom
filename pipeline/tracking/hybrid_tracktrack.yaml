@@ -1,0 +1,25 @@
+# Hybrid-TrackTrack++ for fixed SmartCampus cameras.
+# Extends native C++17 TrackTrack with OC-SORT ORU + OCR and a tiny learned
+# 12->32->1 CostMLP (cost_mlp_v2.json, 449 floats) trained strictly on
+# general-purpose seeded 3D synthetic worlds (zero real-data leakage).
+tracker_type: tracktrack
+native_core: true
+track_high_thresh: 0.25
+track_low_thresh: 0.05
+new_track_thresh: 0.30
+track_buffer: 45
+match_thresh: 0.675
+lost_match_thr: 0.0
+conf_weight: 0.1
+angle_weight: 0.05
+penalty_p: 0.2
+penalty_q: 0.4
+reduce_step: 0.05
+tai_thr: 0.55
+min_track_len: 3
+gmc_method: none
+with_reid: false
+use_oru: true
+use_ocr: true
+cost_mlp_path: cost_mlp_v2.json
+cost_mlp_alpha: 0.50

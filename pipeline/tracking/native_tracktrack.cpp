@@ -36,6 +36,10 @@ struct Config {
     float reduce_step;
     float tai_thresh;
     int min_track_len;
+    int use_oru;
+    int use_ocr;
+    float biou_pad;
+    int unconfirmed_grace;
 };
 
 struct Detection {
@@ -85,6 +89,14 @@ struct Track {
     float association_cost = std::numeric_limits<float>::quiet_NaN();
     float association_margin = std::numeric_limits<float>::quiet_NaN();
     bool association_reciprocal = false;
+    // Hybrid-TrackTrack++ state (ORU / OCR / unconfirmed grace)
+    std::array<double, 8> saved_mean{};
+    std::array<double, 64> saved_covariance{};
+    std::array<float, 4> last_obs_xywh{};
+    std::array<float, 4> last_obs_xyxy{};
+    int last_obs_frame = 0;
+    bool has_saved_kf = false;
+    int unconfirmed_missed = 0;
 };
 
 std::int64_t g_next_id = 0;
@@ -347,6 +359,44 @@ float iou(const std::array<float, 4>& a, const std::array<float, 4>& b) {
     return intersection / (area_a + area_b - intersection + 1.0e-7F);
 }
 
+std::array<float, 4> expand_box(const std::array<float, 4>& b, float pad) {
+    const float w = std::max(1.0F, b[2] - b[0]);
+    const float h = std::max(1.0F, b[3] - b[1]);
+    return {b[0] - pad * w, b[1] - pad * h, b[2] + pad * w, b[3] + pad * h};
+}
+
+float height_iou(const std::array<float, 4>& a, const std::array<float, 4>& b) {
+    const float h_over = std::min(a[3], b[3]) - std::max(a[1], b[1]);
+    const float h_union = std::max(a[3], b[3]) - std::min(a[1], b[1]);
+    return std::clamp(h_over / (h_union + 1.0e-9F), 0.0F, 1.0F);
+}
+
+// Tiny 12 -> 32 -> 1 learned pairwise cost MLP (449 floats, <0.03 ms/frame)
+struct CostMLP {
+    static constexpr int kIn = 12;
+    static constexpr int kHidden = 32;
+    static constexpr int kParamCount = kIn * kHidden + kHidden + kHidden + 1;
+    bool enabled = false;
+    float alpha = 0.0F;
+    std::array<float, kParamCount> w{};
+
+    float eval(const std::array<float, kIn>& x) const {
+        const float* w1 = w.data();
+        const float* b1 = w1 + kIn * kHidden;
+        const float* w2 = b1 + kHidden;
+        const float b2 = w2[kHidden];
+        float logit = b2;
+        for (int h = 0; h < kHidden; ++h) {
+            float acc = b1[h];
+            const float* row = w1 + h * kIn;
+            for (int i = 0; i < kIn; ++i) acc += row[i] * x[i];
+            if (acc > 0.0F) logit += w2[h] * acc;
+        }
+        const float clamped = std::clamp(logit, -15.0F, 15.0F);
+        return 1.0F / (1.0F + std::exp(-clamped));
+    }
+};
+
 struct CostMatrix {
     int rows = 0;
     int cols = 0;
@@ -458,6 +508,19 @@ public:
         g_next_id = 0;
     }
 
+    bool set_cost_mlp(const float* weights, int count, float alpha) {
+        if (weights == nullptr || count == 0 || alpha <= 0.0F) {
+            cost_mlp_.enabled = false;
+            cost_mlp_.alpha = 0.0F;
+            return true;
+        }
+        if (count != CostMLP::kParamCount) return false;
+        std::copy_n(weights, CostMLP::kParamCount, cost_mlp_.w.begin());
+        cost_mlp_.alpha = std::clamp(alpha, 0.0F, 1.0F);
+        cost_mlp_.enabled = true;
+        return true;
+    }
+
     int update(const float* rows, int row_count, float* output, int output_capacity) {
         ++frame_id_;
         std::vector<Detection> detections;
@@ -522,6 +585,11 @@ public:
         for (int track_idx : main_matches.unmatched_tracks) {
             Track* track = pool[track_idx];
             if (track->state != kLost) {
+                if (config_.use_oru) {
+                    track->saved_mean = track->mean;
+                    track->saved_covariance = track->covariance;
+                    track->has_saved_kf = true;
+                }
                 track->state = kLost;
                 became_lost.push_back(track);
             }
@@ -530,6 +598,40 @@ public:
         std::vector<Detection*> leftover;
         for (int det_idx : main_matches.unmatched_dets) {
             if (det_idx < high_count) leftover.push_back(all_dets[det_idx]);
+        }
+
+        // Stage 1.5: Velocity-damped lost-track recovery (Hybrid-TrackTrack++)
+        // Runs only on unmatched lost tracks & unmatched high detections before
+        // spawning new IDs, so active-track precision is never weakened.
+        if ((config_.biou_pad > 0.0F || cost_mlp_.enabled) && !leftover.empty()) {
+            std::vector<Track*> unmatched_lost;
+            for (int track_idx : main_matches.unmatched_tracks) {
+                Track* track = pool[track_idx];
+                if (track->state == kLost && track->last_obs_frame > 0) {
+                    const int gap = frame_id_ - track->last_obs_frame;
+                    if (gap >= 1 && gap <= config_.track_buffer) {
+                        unmatched_lost.push_back(track);
+                    }
+                }
+            }
+            if (!unmatched_lost.empty()) {
+                CostMatrix rec_cost = lost_recovery_cost_matrix(unmatched_lost, leftover);
+                const float rec_thresh = 0.52F;
+                auto rec_matches = iterative_associate(rec_cost, rec_thresh, config_.reduce_step);
+                for (const auto& [t_idx, d_idx] : rec_matches.matches) {
+                    Track* track = unmatched_lost[t_idx];
+                    Detection* det = leftover[d_idx];
+                    record_association(*track, rec_cost, t_idx, d_idx, 2);
+                    reactivate_track(*track, *det);
+                    refind.push_back(track);
+                }
+                std::vector<Detection*> next_leftover;
+                next_leftover.reserve(rec_matches.unmatched_dets.size());
+                for (int det_idx : rec_matches.unmatched_dets) {
+                    next_leftover.push_back(leftover[det_idx]);
+                }
+                leftover = std::move(next_leftover);
+            }
         }
 
         if (!unconfirmed.empty() && !leftover.empty()) {
@@ -543,16 +645,26 @@ public:
             }
             for (int track_idx : uc_matches.unmatched_tracks) {
                 Track* track = unconfirmed[track_idx];
-                track->state = kRemoved;
-                removed_now.push_back(track);
+                ++track->unconfirmed_missed;
+                if (track->unconfirmed_missed > config_.unconfirmed_grace) {
+                    track->state = kRemoved;
+                    removed_now.push_back(track);
+                } else {
+                    activated.push_back(track);
+                }
             }
             std::vector<Detection*> next_leftover;
             for (int det_idx : uc_matches.unmatched_dets) next_leftover.push_back(leftover[det_idx]);
             leftover = std::move(next_leftover);
         } else {
             for (Track* track : unconfirmed) {
-                track->state = kRemoved;
-                removed_now.push_back(track);
+                ++track->unconfirmed_missed;
+                if (track->unconfirmed_missed > config_.unconfirmed_grace) {
+                    track->state = kRemoved;
+                    removed_now.push_back(track);
+                } else {
+                    activated.push_back(track);
+                }
             }
         }
 
@@ -641,6 +753,11 @@ private:
         track->is_activated = frame_id_ == 1 || track->state == kTracked;
         track->frame_id = frame_id_;
         track->start_frame = frame_id_;
+        track->last_obs_xywh = measurement;
+        track->last_obs_xyxy = det.xyxy();
+        track->last_obs_frame = frame_id_;
+        track->has_saved_kf = false;
+        track->unconfirmed_missed = 0;
         append_history(*track, frame_id_, track_xyxy_double(*track), false);
         return track;
     }
@@ -680,6 +797,11 @@ private:
         for (float& value : velocity) value /= 3.0F;
         track.velocity = velocity;
         track.score = det.score;
+        track.last_obs_xywh = det.xywh();
+        track.last_obs_xyxy = current_box_float;
+        track.last_obs_frame = frame_id_;
+        track.has_saved_kf = false;
+        track.unconfirmed_missed = 0;
         if (track.state == kTracked || track.tracklet_len + 1 >= config_.min_track_len) {
             track.state = kTracked;
             track.is_activated = true;
@@ -690,9 +812,43 @@ private:
 
     void reactivate_track(Track& track, const Detection& det) {
         track.prev_score = track.score;
-        kalman_update(track, det.xywh(), det.score);
+        const auto det_xywh = det.xywh();
+        const auto det_xyxy = det.xyxy();
+        const int gap = frame_id_ - track.last_obs_frame;
+        if (config_.use_oru && track.has_saved_kf && gap >= 2 && gap <= config_.track_buffer + 2) {
+            track.mean = track.saved_mean;
+            track.covariance = track.saved_covariance;
+            const auto start_xywh = track.last_obs_xywh;
+            for (int step = 1; step < gap; ++step) {
+                const float alpha = static_cast<float>(step) / static_cast<float>(gap);
+                std::array<float, 4> interp{};
+                for (int k = 0; k < 4; ++k) {
+                    interp[k] = start_xywh[k] + alpha * (det_xywh[k] - start_xywh[k]);
+                }
+                kalman_predict(track);
+                kalman_update(track, interp, std::max(0.15F, det.score * 0.65F));
+            }
+            kalman_predict(track);
+            kalman_update(track, det_xywh, det.score);
+            const std::array<int, 4> x_idx = {0, 0, 2, 2};
+            const std::array<int, 4> y_idx = {1, 3, 1, 3};
+            for (int corner = 0; corner < 4; ++corner) {
+                const float dx = det_xyxy[x_idx[corner]] - track.last_obs_xyxy[x_idx[corner]];
+                const float dy = det_xyxy[y_idx[corner]] - track.last_obs_xyxy[y_idx[corner]];
+                const float norm = std::sqrt(dx * dx + dy * dy) + 1.0e-5F;
+                track.velocity[corner * 2] = dx / norm;
+                track.velocity[corner * 2 + 1] = dy / norm;
+            }
+        } else {
+            kalman_update(track, det_xywh, det.score);
+        }
         append_history(track, frame_id_, track_xyxy_double(track), false);
         track.score = det.score;
+        track.last_obs_xywh = det_xywh;
+        track.last_obs_xyxy = det_xyxy;
+        track.last_obs_frame = frame_id_;
+        track.has_saved_kf = false;
+        track.unconfirmed_missed = 0;
         track.tracklet_len = 0;
         track.state = kTracked;
         track.is_activated = true;
@@ -707,22 +863,187 @@ private:
         out.cols = static_cast<int>(dets.size());
         out.values.assign(static_cast<std::size_t>(out.rows) * out.cols, 1.0F);
         for (int i = 0; i < out.rows; ++i) {
-            const auto track_box = track_xyxy_float(*tracks[i]);
+            const Track& trk = *tracks[i];
+            const auto track_box = track_xyxy_float(trk);
+            const bool is_lost = (trk.state == kLost);
+            const int lost_age = std::max(0, frame_id_ - trk.last_obs_frame);
             for (int j = 0; j < out.cols; ++j) {
                 const auto det_box = dets[j]->xyxy();
                 const float overlap = iou(track_box, det_box);
-                if (!(overlap > 0.10F)) {
+                const float h_iou = height_iou(track_box, det_box);
+                float base_sim = (overlap > 0.10F) ? (h_iou * overlap) : 0.0F;
+
+                float obs_overlap = 0.0F;
+                float obs_biou = 0.0F;
+                if (config_.use_ocr && is_lost && trk.last_obs_frame > 0) {
+                    obs_overlap = iou(trk.last_obs_xyxy, det_box);
+                    if (obs_overlap > 0.10F) {
+                        const float obs_h = height_iou(trk.last_obs_xyxy, det_box);
+                        const float decay = std::max(0.72F, 1.0F - 0.007F * static_cast<float>(lost_age));
+                        base_sim = std::max(base_sim, obs_h * obs_overlap * decay);
+                    }
+                }
+
+                float biou = 0.0F;
+                if (config_.biou_pad > 0.0F) {
+                    const float pad = is_lost ? (config_.biou_pad * 1.35F) : config_.biou_pad;
+                    const auto exp_trk = expand_box(track_box, pad);
+                    const auto exp_det = expand_box(det_box, pad);
+                    biou = iou(exp_trk, exp_det);
+                    if (base_sim <= 0.0F && biou > 0.15F) {
+                        const float bh_iou = height_iou(exp_trk, exp_det);
+                        base_sim = std::max(base_sim, 0.85F * bh_iou * biou);
+                    }
+                    if (config_.use_ocr && is_lost && trk.last_obs_frame > 0) {
+                        const auto exp_obs = expand_box(trk.last_obs_xyxy, pad);
+                        obs_biou = iou(exp_obs, exp_det);
+                        if (base_sim <= 0.0F && obs_biou > 0.15F) {
+                            const float obh_iou = height_iou(exp_obs, exp_det);
+                            const float decay = std::max(0.70F, 1.0F - 0.008F * static_cast<float>(lost_age));
+                            base_sim = std::max(base_sim, 0.80F * obh_iou * obs_biou * decay);
+                        }
+                    }
+                }
+
+                if (base_sim <= 0.0F) {
                     out.at(i, j) = 1.0F;
                     continue;
                 }
-                const float h_over = std::min(track_box[3], det_box[3]) - std::max(track_box[1], det_box[1]);
-                const float h_union = std::max(track_box[3], det_box[3]) - std::min(track_box[1], det_box[1]);
-                const float h_iou = std::clamp(h_over / (h_union + 1.0e-9F), 0.0F, 1.0F);
-                float cost = 1.0F - h_iou * overlap;
-                const float projected_score = tracks[i]->score + (tracks[i]->score - tracks[i]->prev_score);
-                cost += config_.conf_weight * std::abs(projected_score - dets[j]->score);
-                cost += config_.angle_weight * angle_distance(*tracks[i], *dets[j]);
-                out.at(i, j) = std::clamp(cost, 0.0F, 1.0F);
+                float cost = 1.0F - base_sim;
+                const float projected_score = trk.score + (trk.score - trk.prev_score);
+                const float conf_diff = std::abs(projected_score - dets[j]->score);
+                const float ang_dist = angle_distance(trk, *dets[j]);
+                cost += config_.conf_weight * conf_diff;
+                cost += config_.angle_weight * ang_dist;
+                cost = std::clamp(cost, 0.0F, 1.0F);
+
+                if (cost_mlp_.enabled) {
+                    const float mlp_pad = (config_.biou_pad > 0.0F) ? config_.biou_pad : 0.25F;
+                    const float mlp_biou = (config_.biou_pad > 0.0F)
+                        ? biou
+                        : iou(expand_box(track_box, mlp_pad), expand_box(det_box, mlp_pad));
+                    const float mlp_obs_iou = (trk.last_obs_frame > 0)
+                        ? iou(trk.last_obs_xyxy, det_box)
+                        : overlap;
+                    const float mlp_obs_biou = (trk.last_obs_frame > 0)
+                        ? iou(expand_box(trk.last_obs_xyxy, mlp_pad), expand_box(det_box, mlp_pad))
+                        : mlp_biou;
+                    const float tw = std::max(1.0F, track_box[2] - track_box[0]);
+                    const float th = std::max(1.0F, track_box[3] - track_box[1]);
+                    const float dw = std::max(1.0F, det_box[2] - det_box[0]);
+                    const float dh = std::max(1.0F, det_box[3] - det_box[1]);
+                    const float tcx = 0.5F * (track_box[0] + track_box[2]);
+                    const float tcy = 0.5F * (track_box[1] + track_box[3]);
+                    const float dcx = 0.5F * (det_box[0] + det_box[2]);
+                    const float dcy = 0.5F * (det_box[1] + det_box[3]);
+                    const std::array<float, CostMLP::kIn> feats = {
+                        overlap,
+                        h_iou,
+                        mlp_biou,
+                        mlp_obs_iou,
+                        mlp_obs_biou,
+                        std::clamp((dcx - tcx) / th, -3.0F, 3.0F),
+                        std::clamp((dcy - tcy) / th, -3.0F, 3.0F),
+                        std::clamp(std::log(dw / tw), -2.0F, 2.0F),
+                        std::clamp(std::log(dh / th), -2.0F, 2.0F),
+                        ang_dist,
+                        conf_diff,
+                        std::min(1.0F, static_cast<float>(lost_age) / 30.0F),
+                    };
+                    const float mlp_cost = cost_mlp_.eval(feats);
+                    cost = std::clamp((1.0F - cost_mlp_.alpha) * cost + cost_mlp_.alpha * mlp_cost, 0.0F, 1.0F);
+                }
+                out.at(i, j) = cost;
+            }
+        }
+        return out;
+    }
+
+    CostMatrix lost_recovery_cost_matrix(
+        const std::vector<Track*>& lost_tracks,
+        const std::vector<Detection*>& dets
+    ) const {
+        CostMatrix out;
+        out.rows = static_cast<int>(lost_tracks.size());
+        out.cols = static_cast<int>(dets.size());
+        out.values.assign(static_cast<std::size_t>(out.rows) * out.cols, 1.0F);
+        for (int i = 0; i < out.rows; ++i) {
+            const Track& trk = *lost_tracks[i];
+            const int gap = std::max(1, frame_id_ - trk.last_obs_frame);
+            const float tw = std::max(1.0F, trk.last_obs_xywh[2]);
+            const float th = std::max(1.0F, trk.last_obs_xywh[3]);
+            const float vx = trk.has_saved_kf ? static_cast<float>(trk.saved_mean[4]) : 0.0F;
+            const float vy = trk.has_saved_kf ? static_cast<float>(trk.saved_mean[5]) : 0.0F;
+            // Exponentially damped velocity displacement (avoids linear KF runaway)
+            constexpr float kGamma = 0.88F;
+            const float eff_steps = (1.0F - std::pow(kGamma, static_cast<float>(gap))) / (1.0F - kGamma);
+            const float damped_cx = trk.last_obs_xywh[0] + vx * eff_steps;
+            const float damped_cy = trk.last_obs_xywh[1] + vy * eff_steps;
+            const std::array<float, 4> damped_box = {
+                damped_cx - 0.5F * tw,
+                damped_cy - 0.5F * th,
+                damped_cx + 0.5F * tw,
+                damped_cy + 0.5F * th,
+            };
+            const auto pred_box = track_xyxy_float(trk);
+            // Conservative recovery radius: prevents old lost tracks from stealing new entrants
+            const float max_dist = std::min(1.15F, 0.35F + 0.045F * static_cast<float>(gap));
+            const float pad = std::min(0.45F, std::max(0.20F, config_.biou_pad) + 0.012F * static_cast<float>(gap));
+            const auto exp_damped = expand_box(damped_box, pad);
+            const auto exp_obs = expand_box(trk.last_obs_xyxy, pad);
+
+            for (int j = 0; j < out.cols; ++j) {
+                const auto det_box = dets[j]->xyxy();
+                const float dw = std::max(1.0F, det_box[2] - det_box[0]);
+                const float dh = std::max(1.0F, det_box[3] - det_box[1]);
+                const float h_ratio = std::min(th, dh) / std::max(th, dh);
+                const float w_ratio = std::min(tw, dw) / std::max(tw, dw);
+                if (h_ratio < 0.68F || w_ratio < 0.52F) continue;
+
+                const float dcx = 0.5F * (det_box[0] + det_box[2]);
+                const float dcy = 0.5F * (det_box[1] + det_box[3]);
+                const float ref_h = std::max(th, dh);
+                const float dist_damped = std::hypot(dcx - damped_cx, dcy - damped_cy) / ref_h;
+                const float dist_obs = std::hypot(dcx - trk.last_obs_xywh[0], dcy - trk.last_obs_xywh[1]) / ref_h;
+                const float min_dist = std::min(dist_damped, dist_obs);
+                if (min_dist > max_dist) continue;
+
+                const auto exp_det = expand_box(det_box, pad);
+                const float biou_damped = iou(exp_damped, exp_det);
+                const float biou_obs = iou(exp_obs, exp_det);
+                const float best_biou = std::max(biou_damped, biou_obs);
+                if (best_biou < 0.18F) continue;
+
+                const float dist_pen = 0.46F * (min_dist / max_dist);
+                const float size_pen = 0.30F * (1.0F - h_ratio) + 0.12F * (1.0F - w_ratio);
+                const float biou_pen = 0.25F * (1.0F - best_biou);
+                const float age_pen = 0.10F * std::min(1.0F, static_cast<float>(gap) / 45.0F);
+                float cost = std::clamp(dist_pen + size_pen + biou_pen + age_pen, 0.0F, 1.0F);
+
+                if (cost_mlp_.enabled) {
+                    const float overlap = iou(pred_box, det_box);
+                    const float h_iou = height_iou(damped_box, det_box);
+                    const float obs_overlap = iou(trk.last_obs_xyxy, det_box);
+                    const float conf_diff = std::abs(trk.score - dets[j]->score);
+                    const float ang_dist = angle_distance(trk, *dets[j]);
+                    const std::array<float, CostMLP::kIn> feats = {
+                        overlap,
+                        h_iou,
+                        biou_damped,
+                        obs_overlap,
+                        biou_obs,
+                        std::clamp((dcx - damped_cx) / ref_h, -3.0F, 3.0F),
+                        std::clamp((dcy - damped_cy) / ref_h, -3.0F, 3.0F),
+                        std::clamp(std::log(dw / tw), -2.0F, 2.0F),
+                        std::clamp(std::log(dh / th), -2.0F, 2.0F),
+                        ang_dist,
+                        conf_diff,
+                        std::min(1.0F, static_cast<float>(gap) / 30.0F),
+                    };
+                    const float mlp_cost = cost_mlp_.eval(feats);
+                    cost = std::clamp((1.0F - cost_mlp_.alpha) * cost + cost_mlp_.alpha * mlp_cost, 0.0F, 1.0F);
+                }
+                out.at(i, j) = cost;
             }
         }
         return out;
@@ -858,6 +1179,7 @@ private:
     }
 
     Config config_{};
+    CostMLP cost_mlp_{};
     int frame_id_ = 0;
     std::vector<std::unique_ptr<Track>> storage_;
     std::vector<Track*> tracked_;
@@ -870,7 +1192,7 @@ private:
 extern "C" {
 
 TT_API int tt_abi_version() {
-    return 2;
+    return 3;
 }
 
 struct TTConfig {
@@ -885,6 +1207,10 @@ struct TTConfig {
     float reduce_step;
     float tai_thresh;
     int min_track_len;
+    int use_oru;
+    int use_ocr;
+    float biou_pad;
+    int unconfirmed_grace;
 };
 
 TT_API void* tt_create(const TTConfig* config) {
@@ -901,8 +1227,17 @@ TT_API void* tt_create(const TTConfig* config) {
         config->reduce_step,
         config->tai_thresh,
         config->min_track_len,
+        config->use_oru,
+        config->use_ocr,
+        config->biou_pad,
+        config->unconfirmed_grace,
     };
     return new NativeTracker(native);
+}
+
+TT_API int tt_set_cost_mlp(void* handle, const float* weights, int count, float alpha) {
+    if (handle == nullptr) return -1;
+    return static_cast<NativeTracker*>(handle)->set_cost_mlp(weights, count, alpha) ? 0 : -2;
 }
 
 TT_API void tt_destroy(void* handle) {

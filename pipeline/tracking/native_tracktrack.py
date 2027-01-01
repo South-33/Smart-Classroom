@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ctypes
 from dataclasses import dataclass
+import json
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ import numpy as np
 from pipeline.runtime.native_build import build_native_library
 
 
-_ABI_VERSION = 2
+_ABI_VERSION = 3
 _ASSOCIATION_STAGES = {1: "new", 2: "main", 3: "unconfirmed"}
 _SOURCE = Path(__file__).with_suffix(".cpp")
 _OUTPUT_DIR = Path(__file__).resolve().parent / "output" / "native-tracktrack"
@@ -35,6 +36,10 @@ class _Config(ctypes.Structure):
         ("reduce_step", ctypes.c_float),
         ("tai_thresh", ctypes.c_float),
         ("min_track_len", ctypes.c_int),
+        ("use_oru", ctypes.c_int),
+        ("use_ocr", ctypes.c_int),
+        ("biou_pad", ctypes.c_float),
+        ("unconfirmed_grace", ctypes.c_int),
     ]
 
 
@@ -75,6 +80,13 @@ def _load_library() -> tuple[ctypes.CDLL, Path]:
     dll.tt_abi_version.restype = ctypes.c_int
     dll.tt_create.argtypes = [ctypes.POINTER(_Config)]
     dll.tt_create.restype = ctypes.c_void_p
+    dll.tt_set_cost_mlp.argtypes = [
+        ctypes.c_void_p,
+        float_p,
+        ctypes.c_int,
+        ctypes.c_float,
+    ]
+    dll.tt_set_cost_mlp.restype = ctypes.c_int
     dll.tt_destroy.argtypes = [ctypes.c_void_p]
     dll.tt_reset.argtypes = [ctypes.c_void_p]
     dll.tt_update.argtypes = [
@@ -215,6 +227,10 @@ class NativeTrackTrack:
             float(getattr(args, "reduce_step", 0.05)),
             float(getattr(args, "tai_thr", 0.55)),
             int(getattr(args, "min_track_len", 3)),
+            1 if bool(getattr(args, "use_oru", False)) else 0,
+            1 if bool(getattr(args, "use_ocr", False)) else 0,
+            float(getattr(args, "biou_pad", 0.0)),
+            int(getattr(args, "unconfirmed_grace", 0)),
         )
         self._handle = self._dll.tt_create(ctypes.byref(native_config))
         if not self._handle:
@@ -227,6 +243,31 @@ class NativeTrackTrack:
         self.lost_stracks: tuple[NativeTrackState, ...] = ()
         self.removed_stracks: tuple[NativeTrackState, ...] = ()
         self.frame_id = 0
+        mlp_weights = getattr(args, "cost_mlp_weights", None)
+        mlp_path = getattr(args, "cost_mlp_path", None)
+        if mlp_weights is None and mlp_path:
+            resolved = Path(str(mlp_path))
+            if not resolved.is_absolute():
+                resolved = Path(__file__).resolve().parent / resolved
+            mlp_weights = json.loads(resolved.read_text(encoding="utf-8"))["weights"]
+        mlp_alpha = float(getattr(args, "cost_mlp_alpha", 0.0))
+        if mlp_weights is not None and mlp_alpha > 0.0:
+            self.set_cost_mlp(mlp_weights, mlp_alpha)
+
+    def set_cost_mlp(self, weights: np.ndarray | list[float] | None, alpha: float) -> None:
+        float_p = ctypes.POINTER(ctypes.c_float)
+        if weights is None or alpha <= 0.0:
+            rc = self._dll.tt_set_cost_mlp(self._handle, ctypes.cast(0, float_p), 0, 0.0)
+        else:
+            arr = np.ascontiguousarray(weights, dtype=np.float32).reshape(-1)
+            rc = self._dll.tt_set_cost_mlp(
+                self._handle,
+                ctypes.cast(arr.ctypes.data, float_p),
+                len(arr),
+                float(alpha),
+            )
+        if rc != 0:
+            raise RuntimeError(f"Native TrackTrack set_cost_mlp failed: {rc}")
 
     def close(self) -> None:
         handle = getattr(self, "_handle", None)

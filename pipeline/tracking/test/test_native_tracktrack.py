@@ -293,3 +293,67 @@ def test_native_tracktrack_raw_numpy_rows_match_boxes_over_sequence() -> None:
         np.testing.assert_array_equal(raw, boxed)
     assert raw_tracked == boxed_tracked
     assert raw_lost == boxed_lost
+
+
+def test_hybrid_oru_ocr_recovers_track_after_occlusion_pause() -> None:
+    """Hybrid ORU+OCR keeps track ID when a person pauses during an occlusion."""
+    cfg = _config()
+    cfg.use_oru = True
+    cfg.use_ocr = True
+    native = NativeTrackTrack(cfg)
+    native.reset()
+    try:
+        # Person moves right for 8 frames, then occluded for 10 frames while pausing
+        # near x=240 (where linear KF drifts far right to x~440), then reappears at x=245.
+        first_id = None
+        for f in range(8):
+            x = 100.0 + 20.0 * f
+            out = native.update(np.array([[x, 120, x + 80, 360, 0.90, 0.0]], dtype=np.float32))
+            if len(out):
+                first_id = int(out[0, 4])
+        assert first_id is not None
+        for _ in range(10):
+            native.update(np.empty((0, 6), dtype=np.float32))
+        reappear = native.update(np.array([[245.0, 120, 325.0, 360, 0.90, 0.0]], dtype=np.float32))
+        assert len(reappear) == 1
+        assert int(reappear[0, 4]) == first_id
+    finally:
+        native.close()
+
+
+def test_cost_mlp_abi_accepts_valid_weights_and_rejects_wrong_length() -> None:
+    """C++17 CostMLP hook validates exact 449-float layout and runs cleanly."""
+    cfg = _config()
+    cfg.use_oru = True
+    cfg.use_ocr = True
+    native = NativeTrackTrack(cfg)
+    native.reset()
+    try:
+        native.set_cost_mlp(np.zeros(449, dtype=np.float32), alpha=0.5)
+        out = native.update(np.array([[100, 100, 180, 340, 0.90, 0.0]], dtype=np.float32))
+        assert len(out) == 1
+        with pytest.raises(RuntimeError):
+            native.set_cost_mlp(np.zeros(123, dtype=np.float32), alpha=0.5)
+    finally:
+        native.close()
+
+
+def test_hybrid_tracktrack_yaml_loads_cost_mlp_v2() -> None:
+    """Hybrid-TrackTrack++ YAML loads cost_mlp_v2.json cleanly and tracks frames."""
+    hybrid_cfg_path = ROOT / "pipeline" / "tracking" / "hybrid_tracktrack.yaml"
+    cfg = IterableSimpleNamespace(**YAML.load(str(hybrid_cfg_path)))
+    assert getattr(cfg, "use_oru", False) is True
+    assert getattr(cfg, "use_ocr", False) is True
+    assert getattr(cfg, "cost_mlp_path", None) == "cost_mlp_v2.json"
+    native = NativeTrackTrack(cfg)
+    native.reset()
+    try:
+        for f in range(5):
+            x = 120.0 + 10.0 * f
+            out = native.update(
+                np.array([[x, 120, x + 80, 360, 0.90, 0.0]], dtype=np.float32)
+            )
+        assert len(out) == 1
+        assert int(out[0, 4]) >= 1
+    finally:
+        native.close()
