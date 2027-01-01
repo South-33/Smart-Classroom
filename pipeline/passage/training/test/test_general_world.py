@@ -4,6 +4,7 @@ import numpy as np
 
 from pipeline.passage.training.general_world import (
     GeneralWorldConfig,
+    general_world_to_tape,
     generate_general_world,
 )
 
@@ -39,3 +40,18 @@ def test_general_world_projects_causal_boxes_and_truth_events() -> None:
                 assert cls_id == 0.0
                 det_count += 1
     assert det_count > 100
+
+
+def test_general_world_to_tape_matches_truth_actor_ids() -> None:
+    cfg = GeneralWorldConfig(
+        seed=42, num_actors=10, duration_ms=4000.0, fps=15.0, crowd_density="medium"
+    )
+    w = generate_general_world(cfg)
+    bundle = general_world_to_tape(w)
+    assert bundle.world_id == "gw_42"
+    assert len(bundle.tape.camera_samples) == 2 * len(w["frames"])
+    assert len(bundle.tape.observations) > 0
+    assert len(bundle.scorer_labels) > 0
+    truth_ids = {ev.actor_id for ev in bundle.truths}
+    label_ids = {row["actor_id"] for row in bundle.scorer_labels}
+    assert truth_ids.issubset(label_ids)

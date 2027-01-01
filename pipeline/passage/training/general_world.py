@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import math
+from pathlib import Path
 import random
 from typing import Any, Mapping, Sequence
 
@@ -952,3 +953,114 @@ def generate_general_world(
         "truth_events": truth_events,
         "frames": frames,
     }
+
+
+def _box_iou_xyxy(a: Sequence[float], b: Sequence[float]) -> float:
+    ix1 = max(float(a[0]), float(b[0]))
+    iy1 = max(float(a[1]), float(b[1]))
+    ix2 = min(float(a[2]), float(b[2]))
+    iy2 = min(float(a[3]), float(b[3]))
+    iw = max(0.0, ix2 - ix1)
+    ih = max(0.0, iy2 - iy1)
+    inter = iw * ih
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(0.0, float(a[2]) - float(a[0])) * max(0.0, float(a[3]) - float(a[1]))
+    area_b = max(0.0, float(b[2]) - float(b[0])) * max(0.0, float(b[3]) - float(b[1]))
+    union = area_a + area_b - inter
+    return inter / union if union > 0.0 else 0.0
+
+
+def general_world_to_tape(
+    world: Mapping[str, Any],
+    *,
+    tracker_yaml: str | Path = Path("pipeline/tracking/tracktrack.yaml"),
+) -> Any:
+    """Track a general_world dict and return a Passage-compatible (tape, scorer_labels, truths) bundle."""
+    from types import SimpleNamespace
+    import yaml
+
+    from pipeline.passage.training.runtime_tape import CameraSample, RuntimeTape
+    from pipeline.tracking.native_tracktrack import NativeTrackTrack
+
+    cfg_path = Path(tracker_yaml)
+    if not cfg_path.is_absolute() and not cfg_path.is_file():
+        cfg_path = Path(__file__).resolve().parents[3] / cfg_path
+    with cfg_path.open("r", encoding="utf-8") as fh:
+        trk_cfg = yaml.safe_load(fh)
+
+    fps_int = max(1, int(round(float(world["fps"]))))
+    cams = world["cameras"]
+    trackers = {
+        "outside": NativeTrackTrack(SimpleNamespace(**trk_cfg), frame_rate=fps_int),
+        "inside": NativeTrackTrack(SimpleNamespace(**trk_cfg), frame_rate=fps_int),
+    }
+    observations: list[dict[str, Any]] = []
+    camera_samples: list[CameraSample] = []
+    scorer_labels: list[dict[str, Any]] = []
+    try:
+        for fi, fr in enumerate(world["frames"]):
+            for slot_id, role in (("B", "outside"), ("A", "inside")):
+                cam = cams[role]
+                frame_size = (int(cam.width), int(cam.height))
+                cam_f = fr[role]
+                ts_ms = float(cam_f["timestamp_ms"])
+                camera_samples.append(
+                    CameraSample(
+                        slot_id=slot_id,
+                        camera_role=role,
+                        timestamp_ms=ts_ms,
+                        frame_index=fi,
+                        batch_index=fi,
+                    )
+                )
+                det_rows = cam_f["det_rows"]
+                det_actor_ids = cam_f["det_actor_ids"]
+                out = trackers[role].update(det_rows, None)
+                for row in out:
+                    bbox = (float(row[0]), float(row[1]), float(row[2]), float(row[3]))
+                    tid = int(row[4])
+                    conf = float(row[5])
+                    observations.append(
+                        {
+                            "slot_id": slot_id,
+                            "camera_role": role,
+                            "local_track_id": tid,
+                            "timestamp_ms": ts_ms,
+                            "frame_index": fi,
+                            "bbox": bbox,
+                            "frame_size": frame_size,
+                            "detection_confidence": conf,
+                            "association": None,
+                            "pose_keypoints": None,
+                        }
+                    )
+                    best_iou = 0.0
+                    best_aid: str | None = None
+                    for di in range(len(det_actor_ids)):
+                        ov = _box_iou_xyxy(bbox, det_rows[di])
+                        if ov > best_iou:
+                            best_iou = ov
+                            best_aid = f"gen_{int(det_actor_ids[di]) - 1:02d}"
+                    if best_aid is not None and best_iou >= 0.40:
+                        scorer_labels.append(
+                            {
+                                "camera_role": role,
+                                "local_track_id": tid,
+                                "timestamp_ms": ts_ms,
+                                "actor_id": best_aid,
+                            }
+                        )
+    finally:
+        for trk in trackers.values():
+            trk.close()
+
+    return SimpleNamespace(
+        tape=RuntimeTape(
+            observations=tuple(observations),
+            camera_samples=tuple(camera_samples),
+        ),
+        scorer_labels=tuple(scorer_labels),
+        truths=list(world["truth_events"]),
+        world_id=f"gw_{int(world['seed'])}",
+    )

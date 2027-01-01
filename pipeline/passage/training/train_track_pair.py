@@ -43,6 +43,11 @@ from pipeline.passage.training.curriculum import (
     CurriculumWorld,
     build_curriculum,
 )
+from pipeline.passage.training.general_world import (
+    GeneralWorldConfig,
+    general_world_to_tape,
+    generate_general_world,
+)
 from pipeline.passage.training.resource_policy import (
     configure_development_environment,
     initialize_cpu_worker,
@@ -87,6 +92,8 @@ def _pairs_from_build(
     *,
     pair_min_gap_ms: float = PAIR_MIN_GAP_MS,
     pair_max_gap_ms: float = PAIR_MAX_GAP_MS,
+    truths_override: list[Any] | None = None,
+    max_neg_per_pos: int = 0,
 ) -> tuple[list[PairSample], dict[str, Any]]:
     tape = build.tape
     if tape is None:
@@ -181,7 +188,7 @@ def _pairs_from_build(
                 }
             )
 
-    truths = _world_truth(item)
+    truths = truths_override if truths_override is not None else _world_truth(item)
     truth_by_actor_dir: dict[tuple[str, str], list[tuple[int, float]]] = defaultdict(list)
     for idx, ev in enumerate(truths):
         truth_by_actor_dir[(str(ev.actor_id), str(ev.direction))].append(
@@ -246,6 +253,8 @@ def _pairs_from_build(
 
     winner_cand_indices = {cand_idx for _, cand_idx in best_for_truth.values()}
     samples: list[PairSample] = []
+    pos_samples: list[PairSample] = []
+    neg_with_gap: list[tuple[float, PairSample]] = []
     for idx, c in enumerate(candidates):
         src, dst = c["src"], c["dst"]
         pair_extra = pack_pair_extra(
@@ -254,22 +263,31 @@ def _pairs_from_build(
             dt_gap_ms=c["gap_ms"],
             direction=c["direction"],
         )
-        samples.append(
-            PairSample(
-                src_steps=src["steps"],
-                src_mask=src["mask"],
-                src_summary=src["summary"],
-                dst_steps=dst["steps"],
-                dst_mask=dst["mask"],
-                dst_summary=dst["summary"],
-                pair_extra=pair_extra,
-                y_pair=1.0 if idx in winner_cand_indices else 0.0,
-                y_src=c["y_src"],
-                y_dst=c["y_dst"],
-                direction=c["direction"],
-                world_id=str(item.world.world_id),
-            )
+        sample = PairSample(
+            src_steps=src["steps"],
+            src_mask=src["mask"],
+            src_summary=src["summary"],
+            dst_steps=dst["steps"],
+            dst_mask=dst["mask"],
+            dst_summary=dst["summary"],
+            pair_extra=pair_extra,
+            y_pair=1.0 if idx in winner_cand_indices else 0.0,
+            y_src=c["y_src"],
+            y_dst=c["y_dst"],
+            direction=c["direction"],
+            world_id=str(item.world.world_id),
         )
+        if max_neg_per_pos > 0:
+            if sample.y_pair > 0.5:
+                pos_samples.append(sample)
+            else:
+                neg_with_gap.append((abs(float(c["gap_ms"])), sample))
+        else:
+            samples.append(sample)
+    if max_neg_per_pos > 0:
+        neg_with_gap.sort(key=lambda t: t[0])
+        cap = max(8, max_neg_per_pos * len(pos_samples))
+        samples = pos_samples + [s for _, s in neg_with_gap[:cap]]
     meta = {
         "world_id": str(item.world.world_id),
         "family": str(item.family),
@@ -318,6 +336,37 @@ def _extract_dev_world(
     )
     truths = _world_truth(item)
     return samples, build.tape, truths, str(item.world.world_id)
+
+
+def _extract_general_world_task(
+    task: tuple[int, float, str, str, float, float, int, bool],
+) -> tuple[list[PairSample], Any, list[Any], str]:
+    """Generate and track one general_world.py scene and extract TrackPair samples."""
+    from types import SimpleNamespace
+
+    seed, fps, density, tracker_yaml, min_gap, max_gap, max_neg_mult, keep_tape = task
+    w = generate_general_world(
+        GeneralWorldConfig(
+            seed=seed,
+            duration_ms=10_000.0,
+            fps=fps,
+            crowd_density=density,
+        )
+    )
+    bundle = general_world_to_tape(w, tracker_yaml=tracker_yaml)
+    stub = SimpleNamespace(
+        world=SimpleNamespace(world_id=bundle.world_id),
+        family=f"general_{density}",
+    )
+    samples, _ = _pairs_from_build(
+        stub,  # type: ignore[arg-type]
+        bundle,
+        pair_min_gap_ms=min_gap,
+        pair_max_gap_ms=max_gap,
+        truths_override=bundle.truths,
+        max_neg_per_pos=max_neg_mult,
+    )
+    return samples, (bundle.tape if keep_tape else None), bundle.truths, bundle.world_id
 
 
 def _with_domain_randomization(items: Sequence[CurriculumWorld], *, seed_salt: str) -> list[CurriculumWorld]:
@@ -808,6 +857,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--doorway-pause-count", type=int, default=0)
     parser.add_argument("--long-gap-neg-count", type=int, default=0)
+    parser.add_argument("--general-world-count", type=int, default=0)
+    parser.add_argument("--general-world-dev-count", type=int, default=0)
+    parser.add_argument("--general-world-neg-mult", type=int, default=4)
+    parser.add_argument(
+        "--base-cache-path",
+        type=Path,
+        default=None,
+        help="Optional existing synthetic dataset cache to extend with --general-world-count worlds.",
+    )
     parser.add_argument("--out-dir", type=Path, default=Path("pipeline/passage/output/track_pair_v1"))
     parser.add_argument("--cache-path", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -869,7 +927,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             key: getattr(args, key)
             for key in (
                 'scale', 'seed', 'pair_min_gap_ms', 'pair_max_gap_ms', 'clean_pause_gap_ms',
-                'doorway_pause_count', 'long_gap_neg_count',
+                'doorway_pause_count', 'long_gap_neg_count', 'general_world_count',
+                'general_world_dev_count', 'general_world_neg_mult',
             )
         }
     )
@@ -894,82 +953,190 @@ def main(argv: Sequence[str] | None = None) -> None:
             flush=True,
         )
     else:
-        t0 = time.perf_counter()
-        train_items = _with_domain_randomization(
-            build_curriculum(split="tp-v1-train", counts=train_counts, base_seed=args.seed + 100),
-            seed_salt="tp-v1-train",
-        )
-        dev_items = _with_domain_randomization(
-            build_curriculum(split="tp-v1-dev", counts=dev_counts, base_seed=args.seed + 9001),
-            seed_salt="tp-v1-dev",
-        )
-        train_world_count = len(train_items)
-        dev_world_count = len(dev_items)
-        print(
-            json.dumps(
-                {
-                    "phase": "curriculum_built",
-                    "train_worlds": train_world_count,
-                    "dev_worlds": dev_world_count,
-                    "seconds": round(time.perf_counter() - t0, 2),
-                }
-            ),
-            flush=True,
-        )
-        t1 = time.perf_counter()
-        train_samples = []
         min_gap = float(args.pair_min_gap_ms)
         max_gap = float(args.pair_max_gap_ms)
         pause_gap = max(max_gap, float(args.clean_pause_gap_ms))
-        _pause_fams = {"doorway_pause_crossing", "long_gap_unrelated"}
-        with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
-            for idx, (samples, _) in enumerate(
-                pool.map(
-                    _extract_world_pairs,
-                    [(w, min_gap, (pause_gap if w.family in _pause_fams else max_gap)) for w in train_items],
-                    chunksize=4,
+        if args.base_cache_path is not None and args.base_cache_path.is_file():
+            base_cached = torch.load(args.base_cache_path, map_location="cpu", weights_only=False)
+            train_samples = list(base_cached["train_samples"])
+            dev_samples = list(base_cached["dev_samples"])
+            dev_worlds = list(base_cached["dev_worlds"])
+            train_world_count = int(base_cached.get("train_world_count", 0))
+            dev_world_count = len(dev_worlds)
+            print(
+                json.dumps(
+                    {
+                        "phase": "base_cache_loaded",
+                        "base_cache": str(args.base_cache_path),
+                        "train_pairs": len(train_samples),
+                        "dev_pairs": len(dev_samples),
+                        "dev_worlds": dev_world_count,
+                    }
                 ),
-                1,
-            ):
-                train_samples.extend(samples)
-                if idx % 200 == 0 or idx == len(train_items):
-                    print(
-                        json.dumps(
-                            {
-                                "phase": "train_extract",
-                                "worlds": idx,
-                                "total": len(train_items),
-                                "pairs": len(train_samples),
-                                "pos": sum(1 for x in train_samples if x.y_pair > 0.5),
-                                "seconds": round(time.perf_counter() - t1, 2),
-                            }
-                        ),
-                        flush=True,
-                    )
+                flush=True,
+            )
+        else:
+            t0 = time.perf_counter()
+            train_items = _with_domain_randomization(
+                build_curriculum(split="tp-v1-train", counts=train_counts, base_seed=args.seed + 100),
+                seed_salt="tp-v1-train",
+            )
+            dev_items = _with_domain_randomization(
+                build_curriculum(split="tp-v1-dev", counts=dev_counts, base_seed=args.seed + 9001),
+                seed_salt="tp-v1-dev",
+            )
+            train_world_count = len(train_items)
+            dev_world_count = len(dev_items)
+            print(
+                json.dumps(
+                    {
+                        "phase": "curriculum_built",
+                        "train_worlds": train_world_count,
+                        "dev_worlds": dev_world_count,
+                        "seconds": round(time.perf_counter() - t0, 2),
+                    }
+                ),
+                flush=True,
+            )
+            t1 = time.perf_counter()
+            train_samples = []
+            _pause_fams = {"doorway_pause_crossing", "long_gap_unrelated"}
+            with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
+                for idx, (samples, _) in enumerate(
+                    pool.map(
+                        _extract_world_pairs,
+                        [(w, min_gap, (pause_gap if w.family in _pause_fams else max_gap)) for w in train_items],
+                        chunksize=4,
+                    ),
+                    1,
+                ):
+                    train_samples.extend(samples)
+                    if idx % 200 == 0 or idx == len(train_items):
+                        print(
+                            json.dumps(
+                                {
+                                    "phase": "train_extract",
+                                    "worlds": idx,
+                                    "total": len(train_items),
+                                    "pairs": len(train_samples),
+                                    "pos": sum(1 for x in train_samples if x.y_pair > 0.5),
+                                    "seconds": round(time.perf_counter() - t1, 2),
+                                }
+                            ),
+                            flush=True,
+                        )
 
-        t2 = time.perf_counter()
-        dev_samples = []
-        dev_worlds = []
-        with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
-            for samples, tape, truths, wid in pool.map(
-                _extract_dev_world,
-                [(w, min_gap, (pause_gap if w.family in _pause_fams else max_gap)) for w in dev_items],
-                chunksize=4,
-            ):
-                dev_samples.extend(samples)
-                dev_worlds.append((tape, truths, wid))
-        print(
-            json.dumps(
-                {
-                    "phase": "dev_extract",
-                    "worlds": len(dev_worlds),
-                    "pairs": len(dev_samples),
-                    "pos": sum(1 for x in dev_samples if x.y_pair > 0.5),
-                    "seconds": round(time.perf_counter() - t2, 2),
-                }
-            ),
-            flush=True,
-        )
+            t2 = time.perf_counter()
+            dev_samples = []
+            dev_worlds = []
+            with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
+                for samples, tape, truths, wid in pool.map(
+                    _extract_dev_world,
+                    [(w, min_gap, (pause_gap if w.family in _pause_fams else max_gap)) for w in dev_items],
+                    chunksize=4,
+                ):
+                    dev_samples.extend(samples)
+                    dev_worlds.append((tape, truths, wid))
+            print(
+                json.dumps(
+                    {
+                        "phase": "dev_extract",
+                        "worlds": len(dev_worlds),
+                        "pairs": len(dev_samples),
+                        "pos": sum(1 for x in dev_samples if x.y_pair > 0.5),
+                        "seconds": round(time.perf_counter() - t2, 2),
+                    }
+                ),
+                flush=True,
+            )
+
+        if args.general_world_count > 0:
+            t_gw = time.perf_counter()
+            densities = ("sparse", "medium", "crowded", "burst")
+            fps_choices = (15.0, 20.0, 24.0, 30.0)
+            trackers = (
+                "pipeline/tracking/tracktrack.yaml",
+                "pipeline/tracking/hybrid_tracktrack.yaml",
+            )
+            gw_tasks = [
+                (
+                    args.seed + 100_000 + i,
+                    fps_choices[i % len(fps_choices)],
+                    densities[i % len(densities)],
+                    trackers[i % len(trackers)],
+                    min_gap,
+                    pause_gap,
+                    int(args.general_world_neg_mult),
+                    False,
+                )
+                for i in range(int(args.general_world_count))
+            ]
+            gw_pos = 0
+            gw_total = 0
+            with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
+                for samples, _, _, _ in pool.map(_extract_general_world_task, gw_tasks, chunksize=2):
+                    train_samples.extend(samples)
+                    gw_total += len(samples)
+                    gw_pos += sum(1 for x in samples if x.y_pair > 0.5)
+            train_world_count += int(args.general_world_count)
+            print(
+                json.dumps(
+                    {
+                        "phase": "general_world_train_extract",
+                        "worlds": int(args.general_world_count),
+                        "gw_pairs": gw_total,
+                        "gw_pos": gw_pos,
+                        "total_train_pairs": len(train_samples),
+                        "seconds": round(time.perf_counter() - t_gw, 2),
+                    }
+                ),
+                flush=True,
+            )
+
+        if args.general_world_dev_count > 0:
+            t_gwd = time.perf_counter()
+            densities = ("sparse", "medium", "crowded", "burst")
+            fps_choices = (15.0, 20.0, 24.0, 30.0)
+            trackers = (
+                "pipeline/tracking/tracktrack.yaml",
+                "pipeline/tracking/hybrid_tracktrack.yaml",
+            )
+            gwd_tasks = [
+                (
+                    args.seed + 200_000 + i,
+                    fps_choices[i % len(fps_choices)],
+                    densities[i % len(densities)],
+                    trackers[i % len(trackers)],
+                    min_gap,
+                    pause_gap,
+                    int(args.general_world_neg_mult),
+                    True,
+                )
+                for i in range(int(args.general_world_dev_count))
+            ]
+            gwd_pos = 0
+            gwd_total = 0
+            with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
+                for samples, tape, truths, wid in pool.map(_extract_general_world_task, gwd_tasks, chunksize=2):
+                    dev_samples.extend(samples)
+                    dev_worlds.append((tape, truths, wid))
+                    gwd_total += len(samples)
+                    gwd_pos += sum(1 for x in samples if x.y_pair > 0.5)
+            dev_world_count = len(dev_worlds)
+            print(
+                json.dumps(
+                    {
+                        "phase": "general_world_dev_extract",
+                        "worlds": int(args.general_world_dev_count),
+                        "gwd_pairs": gwd_total,
+                        "gwd_pos": gwd_pos,
+                        "total_dev_pairs": len(dev_samples),
+                        "total_dev_worlds": dev_world_count,
+                        "seconds": round(time.perf_counter() - t_gwd, 2),
+                    }
+                ),
+                flush=True,
+            )
         torch.save(
             {
                 "binding": cache_binding,
