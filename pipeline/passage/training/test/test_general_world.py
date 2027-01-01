@@ -55,3 +55,15 @@ def test_general_world_to_tape_matches_truth_actor_ids() -> None:
     truth_ids = {ev.actor_id for ev in bundle.truths}
     label_ids = {row["actor_id"] for row in bundle.scorer_labels}
     assert truth_ids.issubset(label_ids)
+
+
+def test_extract_general_world_seq_for_doorway_flow() -> None:
+    from pipeline.passage.training.train_doorway_flow import _extract_general_world_seq
+
+    seq = _extract_general_world_seq(
+        (42, 15.0, "crowded", "pipeline/tracking/hybrid_tracktrack.yaml", 300.0)
+    )
+    assert seq is not None
+    assert seq["world_id"] == "gw_42"
+    assert seq["in_toks"].ndim == 3
+    assert seq["targets"].shape == (len(seq["tick_ts"]), 2)

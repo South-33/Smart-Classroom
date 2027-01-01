@@ -36,6 +36,11 @@ from pipeline.passage.training.resource_policy import (
     configure_development_environment,
     initialize_cpu_worker,
 )
+from pipeline.passage.training.general_world import (
+    GeneralWorldConfig,
+    general_world_to_tape,
+    generate_general_world,
+)
 from pipeline.passage.training.runtime_replay import replay_runtime_tape
 from pipeline.passage.training.train import samples_for_world
 from pipeline.passage.training.train_track_pair import (
@@ -45,18 +50,15 @@ from pipeline.passage.training.train_track_pair import (
 from pipeline.runtime.types import PersonTrack
 
 
-def _extract_world_seq(task: tuple[Any, ...]) -> dict[str, Any] | None:
-    item, sigma_ms = task
-    build = samples_for_world(
-        item,
-        start_observe_seconds=1.0,
-        include_pose=False,
-        retain_scorer_labels=False,
-    )
-    tape = build.tape
+def _extract_tape_seq(
+    tape: Any,
+    truths: Sequence[Any],
+    world_id: str,
+    sigma_ms: float,
+) -> dict[str, Any] | None:
+    """Replay a RuntimeTape through DoorwayFlowFeatureBuilder and build Gaussian crossing targets."""
     if tape is None or not tape.camera_samples:
         return None
-    truths = _world_truth(item)
     builder = DoorwayFlowFeatureBuilder()
     in_toks_l: list[np.ndarray] = []
     in_mask_l: list[np.ndarray] = []
@@ -126,7 +128,7 @@ def _extract_world_seq(task: tuple[Any, ...]) -> dict[str, Any] | None:
         targets[:, col] = np.maximum(targets[:, col], gauss)
 
     return {
-        "world_id": str(item.world.world_id),
+        "world_id": str(world_id),
         "in_toks": np.stack(in_toks_l).astype(np.float16),
         "in_mask": np.stack(in_mask_l),
         "out_toks": np.stack(out_toks_l).astype(np.float16),
@@ -136,6 +138,31 @@ def _extract_world_seq(task: tuple[Any, ...]) -> dict[str, Any] | None:
         "tick_ts": ts_arr,
         "truths": truth_list,
     }
+
+
+def _extract_world_seq(task: tuple[Any, ...]) -> dict[str, Any] | None:
+    item, sigma_ms = task
+    build = samples_for_world(
+        item,
+        start_observe_seconds=1.0,
+        include_pose=False,
+        retain_scorer_labels=False,
+    )
+    return _extract_tape_seq(build.tape, _world_truth(item), str(item.world.world_id), float(sigma_ms))
+
+
+def _extract_general_world_seq(task: tuple[int, float, str, str, float]) -> dict[str, Any] | None:
+    seed, fps, density, tracker_yaml, sigma_ms = task
+    world = generate_general_world(
+        GeneralWorldConfig(
+            seed=int(seed),
+            duration_ms=10_000.0,
+            fps=float(fps),
+            crowd_density=str(density),
+        )
+    )
+    bundle = general_world_to_tape(world, tracker_yaml=str(tracker_yaml))
+    return _extract_tape_seq(bundle.tape, bundle.truths, str(bundle.world_id), float(sigma_ms))
 
 
 class FlowSeqDataset(Dataset):
@@ -306,8 +333,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--cam-drop-prob", type=float, default=0.0)
     parser.add_argument("--doorway-pause-count", type=int, default=0)
     parser.add_argument("--long-gap-neg-count", type=int, default=0)
+    parser.add_argument("--general-world-count", type=int, default=0)
+    parser.add_argument("--general-world-dev-count", type=int, default=0)
     parser.add_argument("--out-dir", type=Path, default=Path("pipeline/passage/output/doorway_flow_v1"))
     parser.add_argument("--cache-path", type=Path, default=None)
+    parser.add_argument("--base-cache-path", type=Path, default=None)
     args = parser.parse_args(argv)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -319,6 +349,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             for key in (
                 'scale', 'seed', 'sigma_ms',
                 'doorway_pause_count', 'long_gap_neg_count',
+                'general_world_count', 'general_world_dev_count',
             )
         }
     )
@@ -330,44 +361,88 @@ def main(argv: Sequence[str] | None = None) -> None:
         dev_seqs = cached["dev_seqs"]
         print(json.dumps({"phase": "cache_loaded", "train_seqs": len(train_seqs), "dev_seqs": len(dev_seqs)}), flush=True)
     else:
-        t0 = time.perf_counter()
-        def s(n: int) -> int:
-            return max(4, int(round(n * args.scale)))
-        train_counts = CurriculumCounts(
-            ordinary=s(200), crowded=s(160), mirrored_crowded=s(160),
-            reverse_edge_negative=s(100), slow_out_and_back=s(80),
-            archive_failure_per_pattern=s(24), near_jamb_transfer=s(80),
-            inside_edge_entry_transfer=s(80), multi_crossing=s(120),
-            local_multiplicity=s(80), handoff_robustness=s(64),
-            dense_crowd=s(200), tangential_edge_transfer=s(64),
-            doorway_pause_crossing=(s(args.doorway_pause_count) if args.doorway_pause_count > 0 else 0),
-            long_gap_unrelated=(s(args.long_gap_neg_count) if args.long_gap_neg_count > 0 else 0),
-        )
-        dev_counts = CurriculumCounts(
-            ordinary=48, crowded=40, mirrored_crowded=40,
-            reverse_edge_negative=24, slow_out_and_back=20,
-            archive_failure_per_pattern=8, near_jamb_transfer=20,
-            inside_edge_entry_transfer=20, multi_crossing=32,
-            local_multiplicity=20, handoff_robustness=16,
-            dense_crowd=64, tangential_edge_transfer=20,
-            doorway_pause_crossing=(max(8, args.doorway_pause_count // 4) if args.doorway_pause_count > 0 else 0),
-            long_gap_unrelated=(max(8, args.long_gap_neg_count // 4) if args.long_gap_neg_count > 0 else 0),
-        )
-        train_items = _with_domain_randomization(
-            build_curriculum(split="df-train", counts=train_counts, base_seed=args.seed + 100),
-            seed_salt=f"df-tr-{args.seed}",
-        )
-        dev_items = _with_domain_randomization(
-            build_curriculum(split="df-dev", counts=dev_counts, base_seed=args.seed + 9001),
-            seed_salt=f"df-dv-{args.seed}",
-        )
-        print(json.dumps({"phase": "curriculum_built", "train_worlds": len(train_items), "dev_worlds": len(dev_items), "seconds": round(time.perf_counter() - t0, 2)}), flush=True)
-        t1 = time.perf_counter()
         sigma_ms = float(args.sigma_ms)
-        with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
-            train_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms) for w in train_items], chunksize=4) if x is not None]
-            dev_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms) for w in dev_items], chunksize=4) if x is not None]
-        print(json.dumps({"phase": "extracted", "train_seqs": len(train_seqs), "dev_seqs": len(dev_seqs), "seconds": round(time.perf_counter() - t1, 2)}), flush=True)
+        if args.base_cache_path is not None and args.base_cache_path.is_file():
+            base_cached = torch.load(args.base_cache_path, map_location="cpu", weights_only=False)
+            train_seqs = list(base_cached["train_seqs"])
+            dev_seqs = list(base_cached["dev_seqs"])
+            print(json.dumps({"phase": "base_cache_loaded", "base_cache": str(args.base_cache_path), "train_seqs": len(train_seqs), "dev_seqs": len(dev_seqs)}), flush=True)
+        else:
+            t0 = time.perf_counter()
+            def s(n: int) -> int:
+                return max(4, int(round(n * args.scale)))
+            train_counts = CurriculumCounts(
+                ordinary=s(200), crowded=s(160), mirrored_crowded=s(160),
+                reverse_edge_negative=s(100), slow_out_and_back=s(80),
+                archive_failure_per_pattern=s(24), near_jamb_transfer=s(80),
+                inside_edge_entry_transfer=s(80), multi_crossing=s(120),
+                local_multiplicity=s(80), handoff_robustness=s(64),
+                dense_crowd=s(200), tangential_edge_transfer=s(64),
+                doorway_pause_crossing=(s(args.doorway_pause_count) if args.doorway_pause_count > 0 else 0),
+                long_gap_unrelated=(s(args.long_gap_neg_count) if args.long_gap_neg_count > 0 else 0),
+            )
+            dev_counts = CurriculumCounts(
+                ordinary=48, crowded=40, mirrored_crowded=40,
+                reverse_edge_negative=24, slow_out_and_back=20,
+                archive_failure_per_pattern=8, near_jamb_transfer=20,
+                inside_edge_entry_transfer=20, multi_crossing=32,
+                local_multiplicity=20, handoff_robustness=16,
+                dense_crowd=64, tangential_edge_transfer=20,
+                doorway_pause_crossing=(max(8, args.doorway_pause_count // 4) if args.doorway_pause_count > 0 else 0),
+                long_gap_unrelated=(max(8, args.long_gap_neg_count // 4) if args.long_gap_neg_count > 0 else 0),
+            )
+            train_items = _with_domain_randomization(
+                build_curriculum(split="df-train", counts=train_counts, base_seed=args.seed + 100),
+                seed_salt=f"df-tr-{args.seed}",
+            )
+            dev_items = _with_domain_randomization(
+                build_curriculum(split="df-dev", counts=dev_counts, base_seed=args.seed + 9001),
+                seed_salt=f"df-dv-{args.seed}",
+            )
+            print(json.dumps({"phase": "curriculum_built", "train_worlds": len(train_items), "dev_worlds": len(dev_items), "seconds": round(time.perf_counter() - t0, 2)}), flush=True)
+            t1 = time.perf_counter()
+            with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
+                train_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms) for w in train_items], chunksize=4) if x is not None]
+                dev_seqs = [x for x in pool.map(_extract_world_seq, [(w, sigma_ms) for w in dev_items], chunksize=4) if x is not None]
+            print(json.dumps({"phase": "extracted", "train_seqs": len(train_seqs), "dev_seqs": len(dev_seqs), "seconds": round(time.perf_counter() - t1, 2)}), flush=True)
+
+        if int(args.general_world_count) > 0:
+            t_gw = time.perf_counter()
+            gw_densities = ("low", "medium", "crowded", "burst")
+            gw_fps_choices = (15.0, 20.0, 25.0, 30.0)
+            gw_tasks = [
+                (
+                    args.seed + 300_000 + i,
+                    gw_fps_choices[i % len(gw_fps_choices)],
+                    gw_densities[i % len(gw_densities)],
+                    "pipeline/tracking/hybrid_tracktrack.yaml" if (i % 2 == 1) else "pipeline/tracking/tracktrack.yaml",
+                    sigma_ms,
+                )
+                for i in range(int(args.general_world_count))
+            ]
+            with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
+                gw_train = [x for x in pool.map(_extract_general_world_seq, gw_tasks, chunksize=4) if x is not None]
+            train_seqs.extend(gw_train)
+            print(json.dumps({"phase": "general_world_train_extract", "worlds": len(gw_train), "total_train_seqs": len(train_seqs), "seconds": round(time.perf_counter() - t_gw, 2)}), flush=True)
+
+        if int(args.general_world_dev_count) > 0:
+            t_gwd = time.perf_counter()
+            gw_densities = ("low", "medium", "crowded", "burst")
+            gw_fps_choices = (15.0, 20.0, 25.0, 30.0)
+            gwd_tasks = [
+                (
+                    args.seed + 700_000 + i,
+                    gw_fps_choices[i % len(gw_fps_choices)],
+                    gw_densities[i % len(gw_densities)],
+                    "pipeline/tracking/hybrid_tracktrack.yaml" if (i % 2 == 1) else "pipeline/tracking/tracktrack.yaml",
+                    sigma_ms,
+                )
+                for i in range(int(args.general_world_dev_count))
+            ]
+            with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_cpu_worker) as pool:
+                gw_dev = [x for x in pool.map(_extract_general_world_seq, gwd_tasks, chunksize=4) if x is not None]
+            dev_seqs.extend(gw_dev)
+            print(json.dumps({"phase": "general_world_dev_extract", "worlds": len(gw_dev), "total_dev_seqs": len(dev_seqs), "seconds": round(time.perf_counter() - t_gwd, 2)}), flush=True)
         torch.save({"binding": cache_binding, "train_seqs": train_seqs, "dev_seqs": dev_seqs}, cache_path)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
