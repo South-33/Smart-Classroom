@@ -821,7 +821,10 @@ class ProductionEngine:
             "perception_sources": {
                 relative: sha256_file(Path(__file__).parent / relative)
                 for relative in (
-                    "tracking/tracktrack.yaml", "tracking/tracker.py",
+                    "tracking/tracktrack.yaml",
+                    "tracking/hybrid_tracktrack.yaml",
+                    "tracking/cost_mlp_v2.json",
+                    "tracking/tracker.py",
                     "tracking/native_tracktrack.py",
                     "tracking/native_tracktrack.cpp",
                     "pose/topdown_pose.py", "pose/yolo_pose_frame.py",

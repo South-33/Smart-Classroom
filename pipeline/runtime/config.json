@@ -3,7 +3,7 @@
   "model": {
     "yolo_model": "../detection/models/yolo26n.pt",
     "yolo_engine_path": "../detection/models/yolo26n.engine",
-    "tracker": "../tracking/tracktrack.yaml",
+    "tracker": "../tracking/hybrid_tracktrack.yaml",
     "person_confidence": 0.18,
     "detector_iou": 0.78,
     "topdown_pose_model": "../pose/models/yolo26n-pose.pt",
