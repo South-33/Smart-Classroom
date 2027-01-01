@@ -262,6 +262,30 @@ def _project_points_batch(
     return u, v, np.where(valid, z, -1.0)
 
 
+def _unblocked_by_partition_batch(
+    pts_3d: np.ndarray,
+    origin: np.ndarray,
+    scene: Scene,
+) -> np.ndarray:
+    """Vectorized ray-vs-partition test: True if ray from camera to point is not blocked by wall."""
+    cy = float(origin[1])
+    py = pts_3d[:, 1]
+    denom = py - cy
+    safe_denom = np.where(np.abs(denom) > 1e-12, denom, 1.0)
+    frac = (float(scene.partition_y) - cy) / safe_denom
+    crosses_plane = (np.abs(denom) > 1e-12) & (frac > 0.0) & (frac < 1.0)
+    hit_x = float(origin[0]) + (pts_3d[:, 0] - float(origin[0])) * frac
+    hit_z = float(origin[2]) + (pts_3d[:, 2] - float(origin[2])) * frac
+    in_doorway = (
+        (hit_x >= float(scene.doorway_min_x))
+        & (hit_x <= float(scene.doorway_max_x))
+        & (hit_z >= 0.0)
+        & (hit_z <= float(scene.doorway_height))
+    )
+    blocked = crosses_plane & (~in_doorway)
+    return ~blocked
+
+
 def _doorway_x(scene: Scene, rng: random.Random, margin: float = 0.24) -> float:
     lo = scene.doorway_min_x + margin
     hi = scene.doorway_max_x - margin
@@ -797,8 +821,9 @@ def generate_general_world(
                     spin_turns=act.spin_turns,
                 )
                 u, v, z = _project_points_batch(pts3d, origin, right, up, fwd, focal_px, w_px, h_px)
-                valid_mask = z > 0.25
-                if int(np.sum(valid_mask)) < 4:
+                unblocked = _unblocked_by_partition_batch(pts3d, origin, sc)
+                valid_mask = (z > 0.25) & unblocked
+                if int(np.sum(valid_mask)) < 2:
                     continue
                 uv_valid = np.stack([u[valid_mask], v[valid_mask]], axis=1)
                 x1_raw = float(np.min(uv_valid[:, 0]))
@@ -807,11 +832,11 @@ def generate_general_world(
                 y2_raw = float(np.max(uv_valid[:, 1]))
                 bw = max(4.0, x2_raw - x1_raw)
                 bh = max(8.0, y2_raw - y1_raw)
-                x1 = max(0.0, x1_raw - 0.08 * bw)
-                y1 = max(0.0, y1_raw - 0.04 * bh)
-                x2 = min(float(w_px), x2_raw + 0.08 * bw)
-                y2 = min(float(h_px), y2_raw + 0.04 * bh)
-                if (x2 - x1) < 10.0 or (y2 - y1) < 18.0:
+                x1 = min(float(w_px), max(0.0, x1_raw - 0.06 * bw))
+                y1 = min(float(h_px), max(0.0, y1_raw - 0.03 * bh))
+                x2 = min(float(w_px), max(0.0, x2_raw + 0.06 * bw))
+                y2 = min(float(h_px), max(0.0, y2_raw + 0.03 * bh))
+                if (x2 - x1) < 8.0 or (y2 - y1) < 12.0:
                     continue
                 in_frame_pts = (
                     (uv_valid[:, 0] >= 0.0)
@@ -819,8 +844,10 @@ def generate_general_world(
                     & (uv_valid[:, 1] >= 0.0)
                     & (uv_valid[:, 1] <= float(h_px))
                 )
-                in_frame_frac = float(np.mean(in_frame_pts))
-                if in_frame_frac < 0.18:
+                in_frame_frac = float(np.sum(in_frame_pts)) / float(len(pts3d))
+                occ_area_frac = ((x2 - x1) * (y2 - y1)) / float(w_px * h_px)
+                edge_vis = max(in_frame_frac, occ_area_frac)
+                if edge_vis < 0.035:
                     continue
                 depth = float(np.median(z[valid_mask]))
                 candidates.append(
@@ -834,6 +861,7 @@ def generate_general_world(
                         "speed": spd,
                         "state": state_name,
                         "in_frame_frac": in_frame_frac,
+                        "edge_vis": edge_vis,
                     }
                 )
 
@@ -845,18 +873,22 @@ def generate_general_world(
 
             for cand in candidates:
                 pts_uv = cand["pts_uv"]
-                unoccluded = np.ones(len(pts_uv), dtype=bool)
-                for nb in nearer_boxes:
-                    inside_nb = (
-                        (pts_uv[:, 0] >= nb[0])
-                        & (pts_uv[:, 0] <= nb[2])
-                        & (pts_uv[:, 1] >= nb[1])
-                        & (pts_uv[:, 1] <= nb[3])
-                    )
-                    unoccluded &= ~inside_nb
-
-                vis_frac = float(np.mean(unoccluded)) * float(cand["in_frame_frac"])
                 ax1, ay1, ax2, ay2 = cand["bbox_amodal"]
+                if len(pts_uv) > 0:
+                    unoccluded = np.ones(len(pts_uv), dtype=bool)
+                    for nb in nearer_boxes:
+                        inside_nb = (
+                            (pts_uv[:, 0] >= nb[0])
+                            & (pts_uv[:, 0] <= nb[2])
+                            & (pts_uv[:, 1] >= nb[1])
+                            & (pts_uv[:, 1] <= nb[3])
+                        )
+                        unoccluded &= ~inside_nb
+                    person_unocc = float(np.mean(unoccluded))
+                else:
+                    unoccluded = np.zeros(0, dtype=bool)
+                    person_unocc = 1.0
+                vis_frac = person_unocc * float(cand["edge_vis"])
                 if int(np.sum(unoccluded)) >= 2:
                     vis_pts = pts_uv[unoccluded]
                     vx1 = max(ax1, float(np.min(vis_pts[:, 0])) - 0.08 * (ax2 - ax1))
@@ -871,7 +903,7 @@ def generate_general_world(
                 else:
                     bx1, by1, bx2, by2 = ax1, ay1, ax2, ay2
 
-                if vis_frac >= 0.14:
+                if vis_frac >= 0.035:
                     gt_tracks.append(
                         {
                             "actor_id": cand["actor_id"],
@@ -893,9 +925,11 @@ def generate_general_world(
                 nearer_boxes.append((ax1, ay1, ax2, ay2))
 
                 # Causal YOLO occlusion dropout: severe occlusion or strong NMS overlap
-                if vis_frac < 0.24:
+                if person_unocc < 0.24 or vis_frac < 0.04:
                     continue
-                if vis_frac < 0.55 and drng.random() < (0.55 - vis_frac) * 1.25:
+                if person_unocc < 0.55 and drng.random() < (0.55 - person_unocc) * 1.25:
+                    continue
+                if vis_frac < 0.18 and drng.random() < (0.18 - vis_frac) * 2.0:
                     continue
                 if max_iou_nearer > 0.48 and drng.random() < (max_iou_nearer - 0.42) * 1.65:
                     continue
@@ -903,7 +937,7 @@ def generate_general_world(
                 bh = max(1.0, by2 - by1)
                 bw = max(1.0, bx2 - bx1)
                 size_factor = min(1.0, bh / 85.0)
-                vis_factor = min(1.0, max(0.0, (vis_frac - 0.20) / 0.65))
+                vis_factor = min(1.0, max(0.0, (min(person_unocc, max(vis_frac, 0.35)) - 0.15) / 0.70))
                 base_conf = 0.90 * (0.18 + 0.82 * vis_factor) * (0.45 + 0.55 * size_factor)
                 base_conf -= 0.48 * max(0.0, max_iou_nearer - 0.22)
                 ar_conf[key] = 0.74 * ar_conf[key] + drng.gauss(0.0, 0.055)
@@ -953,22 +987,6 @@ def generate_general_world(
         "truth_events": truth_events,
         "frames": frames,
     }
-
-
-def _box_iou_xyxy(a: Sequence[float], b: Sequence[float]) -> float:
-    ix1 = max(float(a[0]), float(b[0]))
-    iy1 = max(float(a[1]), float(b[1]))
-    ix2 = min(float(a[2]), float(b[2]))
-    iy2 = min(float(a[3]), float(b[3]))
-    iw = max(0.0, ix2 - ix1)
-    ih = max(0.0, iy2 - iy1)
-    inter = iw * ih
-    if inter <= 0.0:
-        return 0.0
-    area_a = max(0.0, float(a[2]) - float(a[0])) * max(0.0, float(a[3]) - float(a[1]))
-    area_b = max(0.0, float(b[2]) - float(b[0])) * max(0.0, float(b[3]) - float(b[1]))
-    union = area_a + area_b - inter
-    return inter / union if union > 0.0 else 0.0
 
 
 def general_world_to_tape(
